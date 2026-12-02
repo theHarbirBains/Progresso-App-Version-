@@ -41,6 +41,7 @@ import { DailyStepsWidget } from '../feed/DailyStepsWidget';
 import { useStepsToday } from '../health/useStepsToday';
 import { goToSection } from '../navigation/sectionNavigation';
 import { FeedHeroCard } from '../feed/FeedHeroCard';
+import { useNextWorkoutPreview } from '../feed/useNextWorkoutPreview';
 import { LiveNowCard } from '../feed/LiveNowCard';
 import { showNextWorkoutWidget } from '../widgets/widgetUpdates';
 import { endClosedWorkoutActivities } from '../widgets/workoutActivity';
@@ -213,6 +214,8 @@ export function FeedScreen({ navigation }: Props) {
   // Whether the next workout has been read at least once -- until then a missing one isn't
   // "no split", just not known yet, and the Next Workout widget isn't told otherwise.
   const [nextLoaded, setNextLoaded] = useState(shown.nextPlan !== undefined);
+  // The next day's plan with last time's sets, for the hero (Meet Day, Harbir's call).
+  const nextPreview = useNextWorkoutPreview(userId || null, nextPlan, weightUnit);
   // Whether that read has finished at least once, even by failing -- all the page waits for.
   const [nextSettled, setNextSettled] = useState(shown.nextPlan !== undefined);
   const setNextPlan = useCallback(
@@ -652,7 +655,8 @@ export function FeedScreen({ navigation }: Props) {
         header={
           <AppHeader
             testID="feed-header"
-            title="Progresso"
+            title="Feed"
+            large
             titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
             leftAction={{
               icon: 'search',
@@ -721,9 +725,9 @@ export function FeedScreen({ navigation }: Props) {
           <RiseIn>
             <FeedHeroCard
               testID={liveHero.testID}
-              eyebrow="Workout in Progress"
+              status="live"
               title={liveHero.title}
-              meta={
+              detail={
                 liveHero.startedAt
                   ? `${liveHero.kind} · started ${startedTime(liveHero.startedAt)}`
                   : liveHero.kind
@@ -750,14 +754,18 @@ export function FeedScreen({ navigation }: Props) {
           <RiseIn>
             <FeedHeroCard
               testID="feed-next-workout"
-              eyebrow="Next Workout"
+              status="next"
               title={nextPlan.day.name}
-              muscles={nextPlan.day.muscleGroups.length > 0 ? musclesLabel(nextPlan.day) : null}
-              meta={
-                nextPlan.previousDayName
-                  ? `Up next after ${nextPlan.previousDayName}`
-                  : "Let's get started"
+              detail={
+                [
+                  nextPlan.day.muscleGroups.length > 0 ? musclesLabel(nextPlan.day) : null,
+                  nextPlan.previousDayName ? `after ${nextPlan.previousDayName}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || "Let's get started"
               }
+              preview={nextPreview}
+              unit={weightUnit}
               actionLabel="Start Workout"
               onPress={() => navigation.navigate('NewWorkout')}
               accessibilityLabel={`Next workout: ${nextPlan.day.name}${
@@ -771,9 +779,8 @@ export function FeedScreen({ navigation }: Props) {
           <RiseIn>
             <FeedHeroCard
               testID="feed-start-workout"
-              eyebrow="Ready to Train"
               title="Start a Workout"
-              meta={noNextDayLine}
+              detail={noNextDayLine}
               actionLabel="Start Workout"
               onPress={() => navigation.navigate('NewWorkout')}
               accessibilityLabel={`Start a workout. ${noNextDayLine}`}

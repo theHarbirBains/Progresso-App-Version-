@@ -92,15 +92,16 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radii.xl,
+    borderRadius: radii.lg,
     padding: spacing.lg,
     overflow: 'hidden',
   },
   surface: {
     backgroundColor: withAlpha(colors.surfaceRaised, widgetFillAlpha),
   },
+  // The one hero a screen may have (Meet Day): the raised surface, solid, a hairline at its edge.
   heroSurface: {
-    backgroundColor: colors.surfaceHero,
+    backgroundColor: colors.surface,
   },
   layer: {
     position: 'absolute',
@@ -110,11 +111,11 @@ const styles = StyleSheet.create({
     left: 0,
   },
   edge: {
-    borderRadius: radii.xl,
+    borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassBorder,
   },
   heroEdge: {
-    borderColor: colors.borderHero,
+    borderColor: colors.hairline,
   },
 });

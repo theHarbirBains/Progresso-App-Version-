@@ -57,7 +57,8 @@ describe('Card', () => {
     const style = StyleSheet.flatten(screen.getByTestId('card').props.style);
     // surfaceRaised (#26211C) at 80%: translucent, not opaque.
     expect(style.backgroundColor).toBe('rgba(38, 33, 28, 0.8)');
-    expect(style.borderRadius).toBe(radii.xl);
+    // Meet Day's card corner: 16, so a button inside stays concentric.
+    expect(style.borderRadius).toBe(radii.lg);
   });
 
   it('traces its edge with a warm hairline that takes no layout space', () => {
@@ -75,7 +76,7 @@ describe('Card', () => {
     expect(edge.borderColor).toBe(colors.glassBorder);
   });
 
-  it('gives a hero card the warm hero fill and its warmer edge, so it stands out on the plain background', () => {
+  it("gives a hero card Meet Day's raised surface, solid, with a hairline at its edge", () => {
     render(
       <Card testID="card" hero>
         <Text>Content</Text>
@@ -83,10 +84,10 @@ describe('Card', () => {
     );
 
     const style = StyleSheet.flatten(screen.getByTestId('card').props.style);
-    expect(style.backgroundColor).toBe(colors.surfaceHero);
+    expect(style.backgroundColor).toBe(colors.surface);
     expect(style.padding).toBe(16);
     expect(StyleSheet.flatten(screen.getByTestId('card-edge').props.style).borderColor).toBe(
-      colors.borderHero,
+      colors.hairline,
     );
     expect(screen.getByText('Content')).toBeTruthy();
   });

@@ -1,3 +1,5 @@
+import { fetchDayPlan } from '../workouts/splitPlanQueries';
+import { fetchPreviousPerformance } from '../workouts/workoutQueries';
 import { Alert, StyleSheet } from 'react-native';
 import { fetchActiveWorkout } from '../workouts/workoutQueries';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -63,6 +65,12 @@ jest.mock('../trainer/clientQueries', () => ({
 
 jest.mock('../workouts/workoutQueries', () => ({
   fetchActiveWorkout: jest.fn().mockResolvedValue(null),
+  fetchPreviousPerformance: jest.fn().mockResolvedValue(null),
+}));
+
+// The next day's plan, for the hero's attempt card (feed/useNextWorkoutPreview.ts).
+jest.mock('../workouts/splitPlanQueries', () => ({
+  fetchDayPlan: jest.fn().mockResolvedValue([]),
 }));
 
 jest.mock('../feed/feedQueries', () => ({
@@ -942,13 +950,13 @@ describe('FeedScreen -- Next Workout widget', () => {
     renderScreen();
 
     const card = await screen.findByTestId('feed-start-workout');
-    expect(card).toHaveTextContent(/Ready to Train.*Start a Workout.*No split chosen yet/);
+    expect(card).toHaveTextContent(/Start a Workout.*No split chosen yet/);
     expect(card.props.accessibilityLabel).toBe('Start a workout. No split chosen yet');
     expect(screen.queryByTestId('feed-next-workout')).toBeNull();
     expect(mockFetchWorkoutSplitDetail).not.toHaveBeenCalled();
-    // The same hero: the warm hero fill, with the cream button.
-    expect(StyleSheet.flatten(card.props.style).backgroundColor).toBe(colors.surfaceHero);
-    expect(screen.UNSAFE_getByType(PrimaryButton).props.accentColor).toBe(colors.heroAction);
+    // The same hero: Meet Day's raised surface, with the amber button (the theme's accent).
+    expect(StyleSheet.flatten(card.props.style).backgroundColor).toBe(colors.surface);
+    expect(screen.UNSAFE_getByType(PrimaryButton).props.accentColor).toBeUndefined();
 
     fireEvent.press(card);
     expect(mockNavigate).toHaveBeenCalledWith('NewWorkout');
@@ -1005,19 +1013,59 @@ describe('FeedScreen -- Next Workout widget', () => {
     expect(await screen.findByTestId('feed-next-workout')).toBeTruthy();
   });
 
-  it('is the one hero card, on the warm hero fill with its warmer edge, with a cream Start Workout button', async () => {
+  it("is the one hero card: Meet Day's raised surface with a hairline edge, and the amber Start Workout button", async () => {
     mockFetchWorkoutSplitDetail.mockResolvedValue(oneDaySplit);
     mockFetchLastWorkoutSplitDayId.mockResolvedValue(null);
     renderScreen();
 
     const card = await screen.findByTestId('feed-next-workout');
-    expect(StyleSheet.flatten(card.props.style).backgroundColor).toBe(colors.surfaceHero);
+    expect(StyleSheet.flatten(card.props.style).backgroundColor).toBe(colors.surface);
     expect(
       StyleSheet.flatten(screen.getByTestId('feed-next-workout-edge').props.style).borderColor,
-    ).toBe(colors.borderHero);
+    ).toBe(colors.hairline);
     const button = screen.UNSAFE_getByType(PrimaryButton);
-    expect(button.props.accentColor).toBe(colors.heroAction);
-    expect(button.props.onAccentColor).toBe(colors.onAccent);
+    expect(button.props.accentColor).toBeUndefined();
+    expect(button.props.label).toBe('Start Workout');
+  });
+
+  it("lays the day's plan out as an attempt card: each exercise, a box per set, last time's sets inside", async () => {
+    mockFetchWorkoutSplitDetail.mockResolvedValue(oneDaySplit);
+    mockFetchLastWorkoutSplitDayId.mockResolvedValue(null);
+    jest.mocked(fetchDayPlan).mockResolvedValue([
+      {
+        id: 'p1',
+        exerciseId: 'ex-bench',
+        exerciseName: 'Bench Press',
+        muscleGroup: 'chest',
+        movementType: 'bilateral',
+        measurementType: 'weight_reps',
+        position: 1,
+        targetSets: 3,
+      },
+    ] as never);
+    jest.mocked(fetchPreviousPerformance).mockResolvedValue({
+      performedAt: '2026-11-28T10:00:00Z',
+      sets: [
+        {
+          id: 's1',
+          setIndex: 1,
+          weightKg: 100,
+          reps: 8,
+          durationSeconds: null,
+          side: null,
+          completedAt: '2026-11-28T10:05:00Z',
+        },
+      ],
+    } as never);
+    renderScreen();
+
+    expect(await screen.findByTestId('feed-next-workout-plan')).toHaveTextContent(
+      /1 exercise · 3 sets.*Last time, kg.*Bench Press/,
+    );
+    expect(await screen.findByText('100×8')).toBeTruthy();
+    expect(screen.getByTestId('feed-next-workout-up-next')).toHaveTextContent('Up next');
+    jest.mocked(fetchDayPlan).mockResolvedValue([]);
+    jest.mocked(fetchPreviousPerformance).mockResolvedValue(null);
   });
 });
 
@@ -1130,11 +1178,11 @@ describe('FeedScreen live workout', () => {
     renderScreen();
 
     const hero = await screen.findByTestId('feed-live-workout');
-    expect(hero).toHaveTextContent(/Workout in Progress.*Leg Day.*Your workout · started/);
-    expect(StyleSheet.flatten(hero.props.style).backgroundColor).toBe(colors.surfaceHero);
+    expect(hero).toHaveTextContent(/Leg Day.*In progress.*Your workout · started/);
+    expect(StyleSheet.flatten(hero.props.style).backgroundColor).toBe(colors.surface);
     const button = screen.UNSAFE_getByType(PrimaryButton);
     expect(button.props.label).toBe('Resume Workout');
-    expect(button.props.accentColor).toBe(colors.heroAction);
+    expect(button.props.accentColor).toBeUndefined();
   });
 
   it('shows a workout going at once, from what the live workout noted, before its own check comes back', async () => {

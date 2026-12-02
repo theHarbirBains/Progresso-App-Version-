@@ -19,6 +19,8 @@ interface Props {
   backgroundColor?: string;
   /** A small count badge on the button's corner -- e.g. a pending-request count on a notifications bell. Omitted or 0 shows nothing; capped at "9+" past 9. Brand accent, matching DESIGN.md's one-accent rule -- never a separate alert color. */
   badgeCount?: number;
+  /** A plain 24pt glyph with a 44pt target, no circle -- a large header's actions (Meet Day). */
+  bare?: boolean;
   testID?: string;
 }
 
@@ -49,6 +51,7 @@ export function IconButton({
   color = colors.textPrimary,
   backgroundColor,
   badgeCount,
+  bare = false,
   testID,
 }: Props) {
   const themeAccent = useAppTheme().accent;
@@ -57,24 +60,24 @@ export function IconButton({
       <Press
         testID={testID}
         style={[
-          styles.button,
-          backgroundColor ? { backgroundColor, borderWidth: 0 } : null,
+          bare ? styles.bareButton : styles.button,
+          !bare && backgroundColor ? { backgroundColor, borderWidth: 0 } : null,
           disabled && styles.disabled,
         ]}
         onPress={onPress}
         disabled={disabled || loading}
         // The 36pt circle is the visible size; the touch area is extended to
         // the 44pt minimum (see theme.minTouchTarget) without changing it.
-        hitSlop={ICON_BUTTON_HIT_SLOP}
+        hitSlop={bare ? undefined : ICON_BUTTON_HIT_SLOP}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled: Boolean(disabled) }}
       >
-        {!backgroundColor ? <GlassBackground /> : null}
+        {!backgroundColor && !bare ? <GlassBackground /> : null}
         {loading ? (
           <ActivityIndicator size="small" color={color} />
         ) : (
-          <Feather name={icon} size={18} color={color} />
+          <Feather name={icon} size={bare ? 24 : 18} color={color} />
         )}
       </Press>
 
@@ -104,6 +107,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  bareButton: {
+    width: minTouchTarget,
+    height: minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   disabled: {
     opacity: 0.5,

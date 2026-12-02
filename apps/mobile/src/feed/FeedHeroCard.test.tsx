@@ -1,48 +1,81 @@
-import { render, screen } from '@testing-library/react-native';
-import { Decorated } from '../testUtils/decorated';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { FeedHeroCard } from './FeedHeroCard';
-import { FeedGreeting } from './FeedGreeting';
 
-const hidden = { includeHiddenElements: true };
+const preview = {
+  rows: [
+    { id: 'p1', name: 'Bench Press', sets: 4, boxes: ['100×8', '100×7', null, null] },
+    { id: 'p2', name: 'Cable Fly', sets: 3, boxes: [null, null, null] },
+  ],
+  more: 2,
+  exercises: 4,
+  sets: 13,
+};
 
-function hero() {
-  return (
-    <FeedHeroCard
-      testID="hero"
-      eyebrow="Next Workout"
-      title="Push"
-      meta="Let's get started"
-      actionLabel="Start Workout"
-      onPress={jest.fn()}
-      accessibilityLabel="Next workout: Push"
-    />
-  );
-}
+describe('FeedHeroCard', () => {
+  it("is the next workout as an attempt card: its name, up next with its lights unlit, each exercise's boxes with last time inside", () => {
+    const onPress = jest.fn();
+    render(
+      <FeedHeroCard
+        testID="hero"
+        status="next"
+        title="Push Day"
+        detail="Chest, Shoulders · after Pull"
+        preview={preview}
+        unit="kg"
+        actionLabel="Start Workout"
+        onPress={onPress}
+        accessibilityLabel="Next workout: Push Day"
+      />,
+    );
 
-describe('the holidays on Feed', () => {
-  it('lays snow along the hero card, with Holiday Decorations on -- and none otherwise', () => {
-    const { unmount } = render(<Decorated>{hero()}</Decorated>);
-    expect(screen.getByTestId('hero-snow', hidden)).toBeTruthy();
-    unmount();
+    expect(screen.getByTestId('hero')).toHaveTextContent(/Push Day.*Chest, Shoulders · after Pull/);
+    expect(screen.getByTestId('hero-up-next')).toHaveTextContent('Up next');
+    expect(screen.getByLabelText('Not started')).toBeTruthy();
+    expect(screen.getByTestId('hero-plan')).toHaveTextContent(
+      /4 exercises · 13 sets.*Last time, kg/,
+    );
+    expect(screen.getByTestId('hero-plan-0')).toHaveTextContent(/Bench Press.*4 sets/);
+    expect(screen.getByTestId('hero-plan-0-box-0')).toHaveTextContent('100×8');
+    expect(screen.getByTestId('hero-plan-0-box-1')).toHaveTextContent('100×7');
+    expect(screen.getByTestId('hero-plan-0-box-2')).toHaveTextContent('');
+    expect(screen.getByTestId('hero-plan-more')).toHaveTextContent('+2 more');
 
-    render(hero());
-    expect(screen.queryByTestId('hero-snow', hidden)).toBeNull();
+    fireEvent.press(screen.getByTestId('hero'));
+    expect(onPress).toHaveBeenCalled();
   });
 
-  it('greets festively, with a small star, with Holiday Decorations on', () => {
-    const christmas = new Date(2026, 11, 25, 9);
-    const { unmount } = render(
-      <Decorated>
-        <FeedGreeting displayName="Harbir Bains" now={christmas} />
-      </Decorated>,
+  it('shows no plan when the day has none, and a workout under way as in progress', () => {
+    render(
+      <FeedHeroCard
+        testID="hero"
+        status="live"
+        title="Pull Day"
+        detail="Your workout · started 6:42 PM"
+        actionLabel="Resume Workout"
+        onPress={jest.fn()}
+        accessibilityLabel="Pull Day. Workout in progress. Resume"
+      />,
     );
-    expect(screen.getByTestId('feed-greeting-headline')).toHaveTextContent(
-      'Merry Christmas, Harbir',
-    );
-    expect(screen.getByTestId('feed-greeting-star', hidden)).toBeTruthy();
-    unmount();
 
-    render(<FeedGreeting displayName="Harbir Bains" now={christmas} />);
-    expect(screen.queryByTestId('feed-greeting-star', hidden)).toBeNull();
+    expect(screen.getByTestId('hero-live')).toHaveTextContent('In progress');
+    expect(screen.queryByTestId('hero-plan')).toBeNull();
+    expect(screen.queryByTestId('hero-up-next')).toBeNull();
+    expect(screen.getByText('Resume Workout', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('is one tap target for VoiceOver, its button hidden from it', () => {
+    render(
+      <FeedHeroCard
+        testID="hero"
+        title="Start a Workout"
+        detail="Pick a split, or start any workout"
+        actionLabel="Start Workout"
+        onPress={jest.fn()}
+        accessibilityLabel="Start a workout"
+      />,
+    );
+
+    expect(screen.getByTestId('hero').props.accessibilityLabel).toBe('Start a workout');
+    expect(screen.queryByRole('button', { name: 'Start Workout' })).toBeNull();
   });
 });

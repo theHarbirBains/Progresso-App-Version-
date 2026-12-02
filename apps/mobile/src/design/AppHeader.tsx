@@ -36,6 +36,8 @@ interface Props {
   safeArea?: boolean;
   /** Something other than text in the title's place (e.g. Feed's workspace switcher); replaces title/subtitle when given. */
   titleContent?: ReactNode;
+  /** A tab's own page: the title large and left-aligned, every action a bare glyph on the right. */
+  large?: boolean;
   testID?: string;
 }
 
@@ -56,10 +58,56 @@ export function AppHeader({
   loading,
   safeArea = true,
   titleContent,
+  large = false,
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { decorating } = useAppTheme();
+
+  // A tab's own page (Meet Day): its title large and left-aligned on the screen's one left edge,
+  // every action a bare glyph on the right -- no back arrow, no centring.
+  if (large) {
+    const actions = [leftAction, leftAction2, rightAction2, rightAction].filter(
+      (action): action is HeaderAction => Boolean(action),
+    );
+    return (
+      <View
+        testID={testID}
+        style={[styles.largeRow, safeArea && { paddingTop: insets.top + spacing.sm }]}
+      >
+        <View style={styles.titleColumn}>
+          {titleContent ?? (
+            <>
+              {title ? (
+                <View style={styles.largeHatted}>
+                  <Text style={styles.largeTitle} numberOfLines={1} accessibilityRole="header">
+                    {title}
+                  </Text>
+                  {decorating ? <SantaHat style={styles.hat} /> : null}
+                </View>
+              ) : null}
+              {subtitle ? <Text style={styles.largeSubtitle}>{subtitle}</Text> : null}
+            </>
+          )}
+        </View>
+        {loading ? <ActivityIndicator size="small" color={colors.textSecondary} /> : null}
+        <View style={styles.largeActions}>
+          {actions.map((action) => (
+            <IconButton
+              key={action.testID ?? action.icon}
+              bare
+              testID={action.testID}
+              icon={action.icon}
+              onPress={action.onPress}
+              accessibilityLabel={action.accessibilityLabel}
+              disabled={action.disabled}
+              badgeCount={action.badgeCount}
+            />
+          ))}
+        </View>
+      </View>
+    );
+  }
   const left =
     leftAction ??
     (onBack
@@ -215,5 +263,29 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
     textAlign: 'center',
+  },
+  largeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+    paddingBottom: spacing.sm,
+  },
+  largeHatted: {
+    alignSelf: 'flex-start',
+  },
+  largeTitle: {
+    ...typeScale.largeTitle,
+    color: colors.textPrimary,
+  },
+  largeSubtitle: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  largeActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
 });

@@ -42,11 +42,11 @@ export const feedStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   greetingHeadline: {
-    ...typeScale.screenTitle,
+    ...typeScale.title3,
     flexShrink: 1,
   },
   greetingLine: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     marginTop: 2,
   },
   // "Get Started" (the empty-state actions card's header) sits directly on
