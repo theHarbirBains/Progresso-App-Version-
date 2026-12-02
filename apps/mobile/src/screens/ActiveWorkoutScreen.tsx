@@ -589,6 +589,27 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     }
   }
 
+  // Removing an exercise takes its sets with it, so one with anything logged or typed in is asked
+  // about first -- a stray tap in its menu never loses a workout's sets. An exercise with nothing
+  // in it goes straight away, as an empty set does.
+  function confirmRemoveExercise(exercise: WorkoutExerciseWithSets) {
+    const hasData = exercise.sets.some(
+      (set) => set.completedAt !== null || hasDraftInput(setInputsRef.current[set.id]),
+    );
+    if (!hasData) {
+      void handleRemoveExercise(exercise.id);
+      return;
+    }
+    Alert.alert(`Remove ${exercise.exerciseName}?`, 'Its sets are removed from this workout too.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove Exercise',
+        style: 'destructive',
+        onPress: () => void handleRemoveExercise(exercise.id),
+      },
+    ]);
+  }
+
   function dropSetInputs(...setIds: string[]) {
     setSetInputs((prev) => {
       const next = { ...prev };
@@ -1123,7 +1144,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           onRemoveSet={removeSet}
           onToggleWarmup={toggleWarmup}
           warmupHint={showWarmupHint && exercise.id === hintedExerciseId ? warmupHint : null}
-          onRemoveExercise={() => handleRemoveExercise(exercise.id)}
+          onRemoveExercise={() => confirmRemoveExercise(exercise)}
           reorder={dragItem ? dragHandle(dragItem) : undefined}
           accentColor={theme.accent}
           onAccentColor={theme.onAccent}

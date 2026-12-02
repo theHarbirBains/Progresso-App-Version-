@@ -1016,7 +1016,65 @@ describe('ActiveWorkoutScreen', () => {
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('3');
   });
 
-  it('removes an exercise using the existing soft-delete function', async () => {
+  it('asks before removing an exercise with a logged set, then removes it using the existing soft-delete function', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons) => {
+      if (title === 'Remove Barbell Bench Press?') {
+        buttons?.find((button) => button.text === 'Remove Exercise')?.onPress?.();
+      }
+    });
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we1');
+
+    fireEvent.press(screen.getByTestId('exercise-card-we1-menu'));
+    fireEvent.press(screen.getByTestId('exercise-card-we1-remove'));
+
+    expect(alert).toHaveBeenCalledWith(
+      'Remove Barbell Bench Press?',
+      'Its sets are removed from this workout too.',
+      expect.any(Array),
+    );
+    await waitFor(() => expect(mockRemoveExerciseFromWorkout).toHaveBeenCalledWith('we1'));
+    expect(screen.queryByTestId('exercise-card-we1')).toBeNull();
+    alert.mockRestore();
+  });
+
+  it('keeps the exercise and its sets when Remove is cancelled', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons) => {
+      if (title === 'Remove Barbell Bench Press?') {
+        buttons?.find((button) => button.text === 'Cancel')?.onPress?.();
+      }
+    });
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we1');
+
+    fireEvent.press(screen.getByTestId('exercise-card-we1-menu'));
+    fireEvent.press(screen.getByTestId('exercise-card-we1-remove'));
+
+    expect(alert).toHaveBeenCalledWith(
+      'Remove Barbell Bench Press?',
+      expect.any(String),
+      expect.any(Array),
+    );
+    expect(mockRemoveExerciseFromWorkout).not.toHaveBeenCalled();
+    expect(screen.getByTestId('exercise-card-we1')).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it('removes an exercise with nothing logged or typed in it straight away, without asking', async () => {
+    mockFetchWorkoutDetail.mockResolvedValue({
+      ...baseWorkout,
+      exercises: [
+        {
+          ...baseWorkout.exercises[0],
+          sets: [{ id: 's2', setIndex: 1, weightKg: null, reps: null, completedAt: null }],
+        },
+      ],
+    });
+    const alert = jest.spyOn(Alert, 'alert');
     render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
     });
@@ -1026,7 +1084,12 @@ describe('ActiveWorkoutScreen', () => {
     fireEvent.press(screen.getByTestId('exercise-card-we1-remove'));
 
     await waitFor(() => expect(mockRemoveExerciseFromWorkout).toHaveBeenCalledWith('we1'));
-    expect(screen.queryByTestId('exercise-card-we1')).toBeNull();
+    expect(alert).not.toHaveBeenCalledWith(
+      expect.stringMatching(/^Remove /),
+      expect.anything(),
+      expect.anything(),
+    );
+    alert.mockRestore();
   });
 
   it('removes a set using the existing soft-delete function, updating Total Sets', async () => {
