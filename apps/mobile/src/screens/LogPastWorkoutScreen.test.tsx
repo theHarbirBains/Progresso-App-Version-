@@ -871,6 +871,39 @@ describe('LogPastWorkoutScreen -- which workout', () => {
   });
 });
 
+describe('LogPastWorkoutScreen -- reordering', () => {
+  it('saves the exercises in the order they were moved to', async () => {
+    mockFetchExercises.mockResolvedValue([squat, { ...splitSquat, movementType: 'bilateral' }]);
+    mockAddExerciseToWorkout.mockResolvedValueOnce('we1').mockResolvedValueOnce('we2');
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+    fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
+    await addExerciseViaPicker(squat);
+    await addExerciseViaPicker(splitSquat);
+    const second = 'log-past-workout-exercise-local-3';
+    for (const prefix of [EX, second]) {
+      fireEvent.changeText(screen.getByTestId(`${prefix}-set-1-weight`), '60');
+      fireEvent.changeText(screen.getByTestId(`${prefix}-set-1-reps`), '8');
+    }
+
+    // The split squat moved above the back squat.
+    fireEvent(screen.getByTestId(`${second}-grip`), 'accessibilityAction', {
+      nativeEvent: { actionName: 'moveUp' },
+    });
+    expect(
+      screen.getAllByTestId(/^log-past-workout-exercise-local-\d+$/).map((c) => c.props.testID),
+    ).toEqual([second, EX]);
+
+    fireEvent.press(screen.getByTestId('log-past-workout-save'));
+
+    await waitFor(() => expect(mockAddExerciseToWorkout).toHaveBeenCalledTimes(2));
+    expect(mockAddExerciseToWorkout.mock.calls).toEqual([
+      ['w1', 'ex-split-squat', 1],
+      ['w1', 'ex-squat', 2],
+    ]);
+  });
+});
+
 describe('LogPastWorkoutScreen -- last time', () => {
   const lastSquat = {
     performedAt: '2026-11-20T12:00:00.000Z',

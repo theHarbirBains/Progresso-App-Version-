@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { resolveClientExercise } from '../lib/api';
@@ -16,7 +16,9 @@ import { sameCardio } from '../cardio/cardioActivities';
 import { addCardio, deleteCardio, updateCardio } from '../cardio/cardioQueries';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { reassignOrder } from '../workouts/exerciseOrder';
 import { usePastLastTimes } from '../workouts/pastLastTime';
+import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import {
   PastExerciseCard,
@@ -41,6 +43,7 @@ import {
   deleteWorkout,
   fetchWorkoutDetail,
   moveSets,
+  reorderExercises,
   removeExerciseFromWorkout,
   updateSet,
   updateWorkout,
@@ -103,6 +106,12 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
     before: original?.performedAt ?? null,
     excludeWorkoutId: workoutId,
   });
+
+  // Drag to reorder the exercises: saved as the page's order on Save.
+  const drag = useDragReorder(
+    exercises.map((exercise) => exercise.localId),
+    draft.reorderExercises,
+  );
 
   useEffect(() => {
     // Wait for the weight unit to be known before seeding the editable text --
@@ -256,6 +265,10 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
       // Starts from every order index this workout has ever used, not just the visible
       // exercises -- a removed one still holds its slot (see fetchNextExerciseOrderIndex).
       let nextOrderIndex = await fetchNextExerciseOrderIndex(workoutId);
+      // Each exercise kept, in the page's order, with the order index it holds -- put in the
+      // page's order (dragged, maybe) once they're all saved.
+      const originalOrder = new Map(original.exercises.map((ex) => [ex.id, ex]));
+      const placed: { id: string; exerciseId: string; orderIndex: number }[] = [];
 
       for (const exercise of exercises) {
         const type = exercise.measurementType;
@@ -274,7 +287,17 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
                   .exerciseId
               : exercise.exerciseId;
           workoutExerciseId = await addExerciseToWorkout(workoutId, exerciseId, nextOrderIndex);
+          placed.push({ id: workoutExerciseId, exerciseId, orderIndex: nextOrderIndex });
           nextOrderIndex += 1;
+        } else {
+          const saved = originalOrder.get(workoutExerciseId);
+          if (saved) {
+            placed.push({
+              id: workoutExerciseId,
+              exerciseId: saved.exerciseId,
+              orderIndex: saved.orderIndex,
+            });
+          }
         }
 
         const keptSetIds = new Set(validSets.filter((s) => s.id !== null).map((s) => s.id));
@@ -328,6 +351,19 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
           });
         }
         if (added.length > 0) await createCompletedSets(workoutExerciseId, added, performedAtIso);
+      }
+
+      // The exercises in the page's order: the order indices they hold, handed out again.
+      const reordered = reassignOrder(placed);
+      if (reordered.length > 0) {
+        await reorderExercises(
+          reordered.map(({ item, orderIndex }) => ({
+            id: item.id,
+            workoutId,
+            exerciseId: item.exerciseId,
+            orderIndex,
+          })),
+        );
       }
 
       // Its cardio: what was removed goes, what changed is saved, what's new is added -- after the
@@ -424,6 +460,8 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          // No scrolling while a card is dragged.
+          scrollEnabled={!drag.dragging}
         >
           <RiseInStack>
             {error ? (
@@ -449,17 +487,28 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
               }
             />
 
-            {exercises.map((exercise) => (
-              <PastExerciseCard
-                key={exercise.localId}
-                testID="edit-workout"
-                exercise={exercise}
-                draft={draft}
-                accentColor={theme.accent}
-                lastTime={lastTimeFor(exercise.exerciseId)}
-                weightUnit={weightUnit}
-              />
-            ))}
+            {exercises.map((exercise) => {
+              // Each card draggable to reorder (useDragReorder).
+              const dragItem = drag.item(exercise.localId);
+              return (
+                <Animated.View
+                  key={exercise.localId}
+                  ref={dragItem.ref}
+                  onLayout={dragItem.onLayout}
+                  style={dragItem.style}
+                >
+                  <PastExerciseCard
+                    testID="edit-workout"
+                    exercise={exercise}
+                    draft={draft}
+                    accentColor={theme.accent}
+                    lastTime={lastTimeFor(exercise.exerciseId)}
+                    weightUnit={weightUnit}
+                    reorder={dragHandle(dragItem)}
+                  />
+                </Animated.View>
+              );
+            })}
 
             {clientId ? null : (
               <PastWorkoutCardio

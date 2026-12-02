@@ -234,6 +234,15 @@ export function usePastWorkoutDraft() {
     removeExercise(localId: string) {
       setExercises((prev) => prev.filter((ex) => ex.localId !== localId));
     },
+    /** The exercises in a new order (a drag, or VoiceOver's moves), by their local ids. */
+    reorderExercises(orderedLocalIds: string[]) {
+      setExercises((prev) => {
+        const byId = new Map(prev.map((ex) => [ex.localId, ex]));
+        const ordered = orderedLocalIds.flatMap((id) => byId.get(id) ?? []);
+        // Anything not named keeps its place at the end.
+        return [...ordered, ...prev.filter((ex) => !orderedLocalIds.includes(ex.localId))];
+      });
+    },
     addSet(exercise: PastDraftExercise) {
       const nextIndex = exercise.sets.reduce((max, s) => Math.max(max, s.setIndex), 0) + 1;
       const newSets = blankSets(exercise.movementType, nextIndex);

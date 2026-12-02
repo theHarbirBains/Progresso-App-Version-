@@ -44,6 +44,7 @@ import type {
 import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { groupUnilateralSets, isValidDraft } from './setInputDrafts';
 import type { LogSplitDays } from './useLogSplitDays';
+import type { DragHandle } from './useDragReorder';
 import type { SetRecord } from './workoutQueries';
 import { formatCardDate, formatShortDate } from './workoutFormat';
 import type { WorkoutSplitDay } from './workoutSplitQueries';
@@ -254,6 +255,8 @@ interface ExerciseProps {
   /** The session before (Log a Past Workout's day, or the saved workout's), for its LAST column. */
   lastTime?: PreviousSession | null;
   weightUnit?: 'kg' | 'lb';
+  /** Drag to reorder (useDragReorder): its grip or its name, held, picks it up. */
+  reorder?: DragHandle;
 }
 
 /**
@@ -270,7 +273,10 @@ export function PastExerciseCard({
   accentColor,
   lastTime = null,
   weightUnit = 'kg',
+  reorder,
 }: ExerciseProps) {
+  // Shrunk to its row while a card is dragged: its header stays (so the touch does), the rest goes.
+  const compact = reorder?.compact ?? false;
   const isUnilateral = exercise.movementType === 'unilateral';
   const unilateralRows = isUnilateral ? groupUnilateralSets(exercise.sets) : [];
   const orderedSets = isUnilateral
@@ -303,136 +309,174 @@ export function PastExerciseCard({
       ? unilateralRows.some((row) => !row.left.isWarmup && filled(row.left) && filled(row.right))
       : orderedSets.some((set) => !set.isWarmup && filled(set)));
 
+  const setCount = isUnilateral ? unilateralRows.length : orderedSets.length;
+
   return (
-    <Card testID={prefix}>
+    <Card
+      testID={prefix}
+      style={
+        reorder?.dragged ? [liveWorkoutStyles.cardDragged, { borderColor: accentColor }] : undefined
+      }
+    >
       <View style={liveWorkoutStyles.exerciseHeader}>
-        <View style={liveWorkoutStyles.exerciseTitleBlock}>
+        <View
+          testID={`${prefix}-title`}
+          style={liveWorkoutStyles.exerciseTitleBlock}
+          {...reorder?.handlers}
+        >
           <Text style={liveWorkoutStyles.exerciseName}>{exercise.exerciseName}</Text>
           <Text style={liveWorkoutStyles.exerciseMuscle}>
             {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+            {compact ? ` · ${setCount} ${setCount === 1 ? 'set' : 'sets'}` : ''}
           </Text>
-          {showLast ? (
+          {showLast && !compact ? (
             <Text testID={`${prefix}-last-done`} style={styles.lastDone}>
               Last time · {formatShortDate(lastTime.performedAt)}
             </Text>
           ) : null}
-          {isUnilateral ? (
+          {isUnilateral && !compact ? (
             <Text style={liveWorkoutStyles.perSideNote}>
               {PER_SIDE_NOTE[exercise.measurementType]}
             </Text>
           ) : null}
         </View>
-        <View style={liveWorkoutStyles.exerciseActions}>
-          <TouchableOpacity
-            testID={`${prefix}-remove`}
-            style={liveWorkoutStyles.exerciseAction}
-            onPress={() => draft.removeExercise(exercise.localId)}
-            accessibilityRole="button"
-            accessibilityLabel="Remove exercise"
+        {compact ? null : (
+          <View style={liveWorkoutStyles.exerciseActions}>
+            <TouchableOpacity
+              testID={`${prefix}-remove`}
+              style={liveWorkoutStyles.exerciseAction}
+              onPress={() => draft.removeExercise(exercise.localId)}
+              accessibilityRole="button"
+              accessibilityLabel="Remove exercise"
+            >
+              <Text style={styles.removeExerciseGlyph}>×</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {reorder ? (
+          <View
+            testID={`${prefix}-grip`}
+            style={liveWorkoutStyles.exerciseGrip}
+            {...reorder.handlers}
+            accessible
+            accessibilityLabel={`Move ${exercise.exerciseName}`}
+            accessibilityHint="Hold and drag to move it"
+            accessibilityActions={reorder.accessibilityActions}
+            onAccessibilityAction={reorder.onAccessibilityAction}
           >
-            <Text style={styles.removeExerciseGlyph}>×</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {hasRows ? (
-        <SetColumnHeader
-          measurementType={exercise.measurementType}
-          last={showLast}
-          unilateral={isUnilateral}
-        />
-      ) : null}
-
-      {isUnilateral
-        ? unilateralRows.map((row, position) => {
-            const sideId = (side: 'left' | 'right') =>
-              side === 'left' ? row.left.localId : row.right.localId;
-            const label = labels[position];
-            const pair = lastPairs[position];
-            const lastLeft = lastOf(pair?.left);
-            const lastRight = lastOf(pair?.right);
-            return (
-              <PastUnilateralSetRow
-                key={row.left.localId}
-                testID={`${prefix}-set-${row.setIndex}`}
-                setIndex={label.number}
-                left={row.left}
-                right={row.right}
-                onChangeWeight={(side, text) => change(sideId(side), 'weight', text)}
-                onChangeReps={(side, text) => change(sideId(side), 'reps', text)}
-                onChangeDuration={(side, text) => change(sideId(side), 'duration', text)}
-                measurementType={exercise.measurementType}
-                onRemove={() => draft.removeUnilateralSet(exercise, row.setIndex)}
-                warmup={row.left.isWarmup === true}
-                drop={label.drop}
-                onToggleWarmup={
-                  label.drop ? undefined : () => draft.toggleWarmup(exercise.localId, row.setIndex)
-                }
-                showLast={showLast}
-                last={{ left: lastLeft?.display ?? null, right: lastRight?.display ?? null }}
-                onCopyLast={(side) => {
-                  const value = side === 'left' ? lastLeft : lastRight;
-                  if (value) draft.fillSet(exercise.localId, sideId(side), value.values);
-                }}
-                accentColor={accentColor}
-              />
-            );
-          })
-        : orderedSets.map((set, position) => {
-            const last = lastOf(lastSets[position]);
-            return (
-              <PastSetRow
-                key={set.localId}
-                testID={`${prefix}-set-${set.setIndex}`}
-                setIndex={labels[position].number}
-                weight={set.weight}
-                reps={set.reps}
-                duration={set.duration}
-                measurementType={exercise.measurementType}
-                onChangeDuration={(text) => change(set.localId, 'duration', text)}
-                onChangeWeight={(text) => change(set.localId, 'weight', text)}
-                onChangeReps={(text) => change(set.localId, 'reps', text)}
-                onRemove={() => draft.removeSet(exercise, set.localId)}
-                warmup={set.isWarmup === true}
-                drop={labels[position].drop}
-                onToggleWarmup={
-                  labels[position].drop
-                    ? undefined
-                    : () => draft.toggleWarmup(exercise.localId, set.setIndex)
-                }
-                showLast={showLast}
-                last={last?.display ?? null}
-                onCopyLast={() => {
-                  if (last) draft.fillSet(exercise.localId, set.localId, last.values);
-                }}
-                accentColor={accentColor}
-              />
-            );
-          })}
-
-      <View style={[liveWorkoutStyles.addSet, canDrop ? liveWorkoutStyles.addSetRow : null]}>
-        <View style={canDrop ? liveWorkoutStyles.addSetButton : undefined}>
-          <SecondaryButton
-            testID={`${prefix}-add-set`}
-            size="md"
-            label="+ Add Set"
-            accessibilityLabel="Add Set"
-            onPress={() => draft.addSet(exercise)}
-          />
-        </View>
-        {canDrop ? (
-          <View style={liveWorkoutStyles.addSetButton}>
-            <SecondaryButton
-              testID={`${prefix}-add-drop-set`}
-              size="md"
-              icon="corner-down-right"
-              label="Drop Set"
-              accessibilityLabel="Add a drop set under the last set"
-              onPress={() => draft.addDropSet(exercise)}
+            <Feather
+              name="menu"
+              size={18}
+              color={reorder.dragged ? accentColor : colors.textMuted}
             />
           </View>
         ) : null}
       </View>
+
+      {compact ? null : (
+        <>
+          {hasRows ? (
+            <SetColumnHeader
+              measurementType={exercise.measurementType}
+              last={showLast}
+              unilateral={isUnilateral}
+            />
+          ) : null}
+
+          {isUnilateral
+            ? unilateralRows.map((row, position) => {
+                const sideId = (side: 'left' | 'right') =>
+                  side === 'left' ? row.left.localId : row.right.localId;
+                const label = labels[position];
+                const pair = lastPairs[position];
+                const lastLeft = lastOf(pair?.left);
+                const lastRight = lastOf(pair?.right);
+                return (
+                  <PastUnilateralSetRow
+                    key={row.left.localId}
+                    testID={`${prefix}-set-${row.setIndex}`}
+                    setIndex={label.number}
+                    left={row.left}
+                    right={row.right}
+                    onChangeWeight={(side, text) => change(sideId(side), 'weight', text)}
+                    onChangeReps={(side, text) => change(sideId(side), 'reps', text)}
+                    onChangeDuration={(side, text) => change(sideId(side), 'duration', text)}
+                    measurementType={exercise.measurementType}
+                    onRemove={() => draft.removeUnilateralSet(exercise, row.setIndex)}
+                    warmup={row.left.isWarmup === true}
+                    drop={label.drop}
+                    onToggleWarmup={
+                      label.drop
+                        ? undefined
+                        : () => draft.toggleWarmup(exercise.localId, row.setIndex)
+                    }
+                    showLast={showLast}
+                    last={{ left: lastLeft?.display ?? null, right: lastRight?.display ?? null }}
+                    onCopyLast={(side) => {
+                      const value = side === 'left' ? lastLeft : lastRight;
+                      if (value) draft.fillSet(exercise.localId, sideId(side), value.values);
+                    }}
+                    accentColor={accentColor}
+                  />
+                );
+              })
+            : orderedSets.map((set, position) => {
+                const last = lastOf(lastSets[position]);
+                return (
+                  <PastSetRow
+                    key={set.localId}
+                    testID={`${prefix}-set-${set.setIndex}`}
+                    setIndex={labels[position].number}
+                    weight={set.weight}
+                    reps={set.reps}
+                    duration={set.duration}
+                    measurementType={exercise.measurementType}
+                    onChangeDuration={(text) => change(set.localId, 'duration', text)}
+                    onChangeWeight={(text) => change(set.localId, 'weight', text)}
+                    onChangeReps={(text) => change(set.localId, 'reps', text)}
+                    onRemove={() => draft.removeSet(exercise, set.localId)}
+                    warmup={set.isWarmup === true}
+                    drop={labels[position].drop}
+                    onToggleWarmup={
+                      labels[position].drop
+                        ? undefined
+                        : () => draft.toggleWarmup(exercise.localId, set.setIndex)
+                    }
+                    showLast={showLast}
+                    last={last?.display ?? null}
+                    onCopyLast={() => {
+                      if (last) draft.fillSet(exercise.localId, set.localId, last.values);
+                    }}
+                    accentColor={accentColor}
+                  />
+                );
+              })}
+
+          <View style={[liveWorkoutStyles.addSet, canDrop ? liveWorkoutStyles.addSetRow : null]}>
+            <View style={canDrop ? liveWorkoutStyles.addSetButton : undefined}>
+              <SecondaryButton
+                testID={`${prefix}-add-set`}
+                size="md"
+                label="+ Add Set"
+                accessibilityLabel="Add Set"
+                onPress={() => draft.addSet(exercise)}
+              />
+            </View>
+            {canDrop ? (
+              <View style={liveWorkoutStyles.addSetButton}>
+                <SecondaryButton
+                  testID={`${prefix}-add-drop-set`}
+                  size="md"
+                  icon="corner-down-right"
+                  label="Drop Set"
+                  accessibilityLabel="Add a drop set under the last set"
+                  onPress={() => draft.addDropSet(exercise)}
+                />
+              </View>
+            ) : null}
+          </View>
+        </>
+      )}
     </Card>
   );
 }

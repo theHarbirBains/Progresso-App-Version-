@@ -788,3 +788,64 @@ describe('ExerciseCard progression', () => {
     expect(arePropsEqual(props, { ...props, sessionCue: 'Top of your range.' })).toBe(false);
   });
 });
+
+describe('ExerciseCard -- drag to reorder', () => {
+  const handle = (compact: boolean, dragged = false) => ({
+    handlers: {},
+    compact,
+    dragged,
+    accessibilityActions: [{ name: 'moveDown', label: 'Move down' }],
+    onAccessibilityAction: jest.fn(),
+  });
+
+  it('has a grip VoiceOver can move it with, beside its menu', () => {
+    render(<ExerciseCard {...baseProps} reorder={handle(false)} />);
+
+    const grip = screen.getByTestId('exercise-card-grip');
+    expect(grip.props.accessibilityLabel).toBe('Move Barbell Bench Press');
+    expect(grip.props.accessibilityActions).toEqual([{ name: 'moveDown', label: 'Move down' }]);
+    expect(screen.getByTestId('exercise-card-menu')).toBeTruthy();
+    expect(screen.getByTestId('exercise-card-set-s1-weight')).toBeTruthy();
+  });
+
+  it('shrinks to its row while one is dragged: its name, how many sets, and its grip', () => {
+    render(<ExerciseCard {...baseProps} reorder={handle(true, true)} />);
+
+    expect(screen.getByTestId('exercise-card-muscle-group')).toHaveTextContent(/Chest · 1 set$/);
+    expect(screen.getByTestId('exercise-card-grip')).toBeTruthy();
+    expect(screen.queryByTestId('exercise-card-menu')).toBeNull();
+    expect(screen.queryByTestId('exercise-card-set-s1-weight')).toBeNull();
+    expect(screen.queryByTestId('exercise-card-add-set')).toBeNull();
+  });
+
+  it('has no grip where the order is not changed by hand', () => {
+    render(<ExerciseCard {...baseProps} />);
+    expect(screen.queryByTestId('exercise-card-grip')).toBeNull();
+  });
+
+  it('re-renders when it shrinks, is picked up, or its moves change -- and not otherwise', () => {
+    const resting = handle(false);
+    expect(
+      arePropsEqual({ ...baseProps, reorder: resting }, { ...baseProps, reorder: { ...resting } }),
+    ).toBe(true);
+    expect(
+      arePropsEqual(
+        { ...baseProps, reorder: resting },
+        { ...baseProps, reorder: { ...resting, compact: true } },
+      ),
+    ).toBe(false);
+    expect(
+      arePropsEqual(
+        { ...baseProps, reorder: resting },
+        { ...baseProps, reorder: { ...resting, dragged: true } },
+      ),
+    ).toBe(false);
+    expect(
+      arePropsEqual(
+        { ...baseProps, reorder: resting },
+        { ...baseProps, reorder: { ...resting, accessibilityActions: [] } },
+      ),
+    ).toBe(false);
+    expect(arePropsEqual({ ...baseProps }, { ...baseProps, reorder: resting })).toBe(false);
+  });
+});

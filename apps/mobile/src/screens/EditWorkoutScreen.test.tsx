@@ -21,6 +21,7 @@ import {
   updateWorkout,
   fetchNextExerciseOrderIndex,
   fetchPreviousPerformance,
+  reorderExercises,
 } from '../workouts/workoutQueries';
 import { addCardio, deleteCardio, updateCardio } from '../cardio/cardioQueries';
 import { EditWorkoutScreen } from './EditWorkoutScreen';
@@ -104,6 +105,7 @@ jest.mock('../workouts/workoutQueries', () => ({
   deleteSet: jest.fn(),
   deleteWorkout: jest.fn(),
   moveSets: jest.fn(),
+  reorderExercises: jest.fn(async () => undefined),
   fetchPreviousPerformance: jest.fn(async () => null),
 }));
 
@@ -124,6 +126,7 @@ const mockUpdateSet = updateSet as jest.Mock;
 const mockDeleteSet = deleteSet as jest.Mock;
 const mockMoveSets = moveSets as jest.Mock;
 const mockFetchPrevious = fetchPreviousPerformance as jest.Mock;
+const mockReorderExercises = reorderExercises as jest.Mock;
 
 const mockGoBack = jest.fn();
 const mockReplace = jest.fn();
@@ -590,6 +593,49 @@ describe('EditWorkoutScreen -- saving changes', () => {
     expect(screen.getByTestId(`${EX}-set-1-weight`)).toHaveProp('value', '95');
     expect(screen.getByTestId(`${EX}-set-1-reps`)).toHaveProp('value', '6');
     mockFetchPrevious.mockReset().mockResolvedValue(null);
+  });
+
+  it('saves the exercises in the order they were moved to, a new one among them', async () => {
+    mockReorderExercises.mockClear();
+    mockFetchExercises.mockResolvedValue([
+      { id: 'ex-curl', name: 'Barbell Curl', muscleGroup: 'biceps' },
+    ]);
+    jest.mocked(fetchNextExerciseOrderIndex).mockResolvedValue(5);
+    jest.mocked(addExerciseToWorkout).mockResolvedValue('we-new');
+    renderScreen();
+    await screen.findByTestId(EX);
+
+    fireEvent.press(screen.getByTestId('edit-workout-add-exercise'));
+    fireEvent.press(await screen.findByTestId('exercise-item-ex-curl'));
+    const added = 'edit-workout-exercise-local-3';
+    fireEvent.changeText(await screen.findByTestId(`${added}-set-1-weight`), '30');
+    fireEvent.changeText(screen.getByTestId(`${added}-set-1-reps`), '10');
+    // The curl moved above the squat.
+    fireEvent(screen.getByTestId(`${added}-grip`), 'accessibilityAction', {
+      nativeEvent: { actionName: 'moveUp' },
+    });
+
+    fireEvent.press(screen.getByTestId('edit-workout-save'));
+
+    // Added at the next free index (5), then the two swap the indices they hold (1 and 5).
+    await waitFor(() =>
+      expect(mockReorderExercises).toHaveBeenCalledWith([
+        { id: 'we-new', workoutId: 'w1', exerciseId: 'ex-curl', orderIndex: 1 },
+        { id: 'we1', workoutId: 'w1', exerciseId: 'ex-squat', orderIndex: 5 },
+      ]),
+    );
+  });
+
+  it('writes no order when nothing moved', async () => {
+    mockReorderExercises.mockClear();
+    renderScreen();
+    await screen.findByTestId(EX);
+    fireEvent.changeText(screen.getByTestId('edit-workout-name'), 'Leg Day 2');
+
+    fireEvent.press(screen.getByTestId('edit-workout-save'));
+
+    await waitFor(() => expect(mockUpdateWorkout).toHaveBeenCalled());
+    expect(mockReorderExercises).not.toHaveBeenCalled();
   });
 
   it("saves its cardio's changes: one changed, one removed, one added", async () => {

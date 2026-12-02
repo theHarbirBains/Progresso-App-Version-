@@ -24,6 +24,7 @@ import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { SetRow } from './SetRow';
 import { formatSetValues } from './setValues';
 import { UnilateralSetRow, type UnilateralSideInput } from './UnilateralSetRow';
+import { sameHandle, type DragHandle } from './useDragReorder';
 import { WarmupHint } from './WarmupHint';
 import { formatShortDate } from './workoutFormat';
 
@@ -147,8 +148,15 @@ interface Props {
    */
   onAddDropSet?: () => void;
   onRemoveExercise: () => void;
+  /** Up and Down in its menu -- a group workout's; the live workout drags instead (`reorder`). */
   onMoveUp?: () => void;
   onMoveDown?: () => void;
+  /**
+   * Drag to reorder (useDragReorder): the grip at its right, or its name, held picks it up, and
+   * while one is dragged every card shrinks to its row. Left out where the order isn't changed by
+   * hand -- a guided split day (its plan's order) or a group workout.
+   */
+  reorder?: DragHandle;
   accentColor: string;
   onAccentColor: string;
   testID?: string;
@@ -227,8 +235,10 @@ function slideValue(set: PreviousSessionSet, type: MeasurementType): string {
 
 // One exercise in the live workout, as its own widget (a `Card`):
 // - its photo (tap for full size) or initial, name, muscle group, and -- only when it has one --
-//   its own rep range; a "more" glyph opens a row of actions inside the widget (Up, Down, Rep
-//   Range, Remove), so nothing opens over the workout;
+//   its own rep range; a "more" glyph opens a row of actions inside the widget (Rep Range,
+//   Remove -- and Up and Down in a group workout), so nothing opens over the workout; and a grip
+//   at its right that, held (or the name held), shrinks every card to its row to drag it
+//   (`reorder`, useDragReorder);
 // - its record, All-Time Best (the best set ever within the rep range, with its date, or
 //   "Today" in the accent once today's beats it) -- last session's top set isn't repeated beside
 //   it, since it's marked among Last Time's Sets just below;
@@ -272,11 +282,14 @@ function ExerciseCardComponent({
   onRemoveExercise,
   onMoveUp,
   onMoveDown,
+  reorder,
   accentColor,
   onAccentColor,
   testID,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Shrunk to its row while a card is dragged: its header stays (so the touch does), the rest goes.
+  const compact = reorder?.compact ?? false;
   // A built-in takes a photo of the person's own machine, shown in place of its drawing.
   const builtin = !!useBuiltinExtras(exerciseId);
   const ownPhoto = useOwnPhoto(builtin ? exerciseId : null);
@@ -307,8 +320,13 @@ function ExerciseCardComponent({
     };
   }
 
+  const setCount = isUnilateral ? unilateralSets.length : sets.length;
+
   return (
-    <Card testID={testID}>
+    <Card
+      testID={testID}
+      style={reorder?.dragged ? [styles.cardDragged, { borderColor: accentColor }] : undefined}
+    >
       <View style={styles.exerciseHeader}>
         <ExercisePhoto
           testID={id('photo')}
@@ -317,278 +335,310 @@ function ExerciseCardComponent({
           size={PHOTO_SIZE}
           exerciseId={exerciseId}
         />
-        <View style={styles.exerciseTitleBlock}>
+        {/* Held, the name picks the card up too (`reorder`). */}
+        <View testID={id('title')} style={styles.exerciseTitleBlock} {...reorder?.handlers}>
           <Text style={styles.exerciseName}>{exerciseName}</Text>
           <Text testID={id('muscle-group')} style={styles.exerciseMuscle}>
             {machineLine(
               { gym, grip, attachment, loadType, pulleyPosition, pulley },
               MUSCLE_GROUP_LABELS[muscleGroup],
             )}
+            {compact ? ` · ${setCount} ${setCount === 1 ? 'set' : 'sets'}` : ''}
           </Text>
-          {/* A built-in's guide -- how it's done, its technique and setup -- one tap away. */}
-          <HowToPill
-            testID={id('how-to')}
-            exerciseId={exerciseId}
-            name={exerciseName}
-            accentColor={accentColor}
-          />
-          {ownRangeText ? (
-            <Text testID={id('own-range')} style={[styles.ownRange, { color: accentColor }]}>
-              {ownRangeText}
-            </Text>
-          ) : null}
-          {isUnilateral ? (
-            <Text testID={id('per-side-note')} style={styles.perSideNote}>
-              {PER_SIDE_NOTE[measurementType]}
-            </Text>
-          ) : null}
+          {compact ? null : (
+            <>
+              {/* A built-in's guide -- how it's done, its technique and setup -- one tap away. */}
+              <HowToPill
+                testID={id('how-to')}
+                exerciseId={exerciseId}
+                name={exerciseName}
+                accentColor={accentColor}
+              />
+              {ownRangeText ? (
+                <Text testID={id('own-range')} style={[styles.ownRange, { color: accentColor }]}>
+                  {ownRangeText}
+                </Text>
+              ) : null}
+              {isUnilateral ? (
+                <Text testID={id('per-side-note')} style={styles.perSideNote}>
+                  {PER_SIDE_NOTE[measurementType]}
+                </Text>
+              ) : null}
+            </>
+          )}
         </View>
-        <TouchableOpacity
-          testID={id('menu')}
-          style={styles.exerciseAction}
-          onPress={() => setMenuOpen((open) => !open)}
-          accessibilityRole="button"
-          accessibilityLabel={`${exerciseName} options`}
-          accessibilityState={{ expanded: menuOpen }}
-        >
-          <Feather
-            name={menuOpen ? 'x' : 'more-horizontal'}
-            size={18}
-            color={colors.textSecondary}
-          />
-        </TouchableOpacity>
+        {compact ? null : (
+          <TouchableOpacity
+            testID={id('menu')}
+            style={styles.exerciseAction}
+            onPress={() => setMenuOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityLabel={`${exerciseName} options`}
+            accessibilityState={{ expanded: menuOpen }}
+          >
+            <Feather
+              name={menuOpen ? 'x' : 'more-horizontal'}
+              size={18}
+              color={colors.textSecondary}
+            />
+          </TouchableOpacity>
+        )}
+        {reorder ? (
+          <View
+            testID={id('grip')}
+            style={styles.exerciseGrip}
+            {...reorder.handlers}
+            accessible
+            accessibilityLabel={`Move ${exerciseName}`}
+            accessibilityHint="Hold and drag to move it"
+            accessibilityActions={reorder.accessibilityActions}
+            onAccessibilityAction={reorder.onAccessibilityAction}
+          >
+            <Feather
+              name="menu"
+              size={18}
+              color={reorder.dragged ? accentColor : colors.textMuted}
+            />
+          </View>
+        ) : null}
       </View>
 
-      {menuOpen ? (
-        <RiseIn>
-          <View testID={id('actions')} style={styles.menuRow}>
-            {onMoveUp ? (
-              <MenuAction
-                testID={id('move-up')}
-                icon="chevron-up"
-                label="Up"
-                accessibilityLabel="Move exercise up"
-                onPress={fromMenu(onMoveUp)}
-              />
-            ) : null}
-            {onMoveDown ? (
-              <MenuAction
-                testID={id('move-down')}
-                icon="chevron-down"
-                label="Down"
-                accessibilityLabel="Move exercise down"
-                onPress={fromMenu(onMoveDown)}
-              />
-            ) : null}
-            {onEditProgression ? (
-              <MenuAction
-                testID={id('range')}
-                icon="sliders"
-                label="Rep Range"
-                accessibilityLabel={`Change the rep range for ${exerciseName}`}
-                onPress={fromMenu(onEditProgression)}
-              />
-            ) : null}
-            {builtin && exerciseId && canKeepOwnPhotos() ? (
-              <MenuAction
-                testID={id('photo')}
-                icon="camera"
-                label={ownPhoto ? 'Photo' : 'Add Photo'}
-                accessibilityLabel={
-                  ownPhoto
-                    ? `Change your machine photo for ${exerciseName}`
-                    : `Add a photo of your machine for ${exerciseName}`
-                }
-                onPress={fromMenu(() => changeOwnPhoto({ exerciseId, hasPhoto: !!ownPhoto }))}
-              />
-            ) : null}
-            <MenuAction
-              testID={id('remove')}
-              icon="trash-2"
-              label="Remove"
-              accessibilityLabel="Remove exercise"
-              onPress={fromMenu(onRemoveExercise)}
-              destructive
-            />
-          </View>
-        </RiseIn>
-      ) : null}
+      {compact ? null : (
+        <>
+          {menuOpen ? (
+            <RiseIn>
+              <View testID={id('actions')} style={styles.menuRow}>
+                {onMoveUp ? (
+                  <MenuAction
+                    testID={id('move-up')}
+                    icon="chevron-up"
+                    label="Up"
+                    accessibilityLabel="Move exercise up"
+                    onPress={fromMenu(onMoveUp)}
+                  />
+                ) : null}
+                {onMoveDown ? (
+                  <MenuAction
+                    testID={id('move-down')}
+                    icon="chevron-down"
+                    label="Down"
+                    accessibilityLabel="Move exercise down"
+                    onPress={fromMenu(onMoveDown)}
+                  />
+                ) : null}
+                {onEditProgression ? (
+                  <MenuAction
+                    testID={id('range')}
+                    icon="sliders"
+                    label="Rep Range"
+                    accessibilityLabel={`Change the rep range for ${exerciseName}`}
+                    onPress={fromMenu(onEditProgression)}
+                  />
+                ) : null}
+                {builtin && exerciseId && canKeepOwnPhotos() ? (
+                  <MenuAction
+                    testID={id('photo')}
+                    icon="camera"
+                    label={ownPhoto ? 'Photo' : 'Add Photo'}
+                    accessibilityLabel={
+                      ownPhoto
+                        ? `Change your machine photo for ${exerciseName}`
+                        : `Add a photo of your machine for ${exerciseName}`
+                    }
+                    onPress={fromMenu(() => changeOwnPhoto({ exerciseId, hasPhoto: !!ownPhoto }))}
+                  />
+                ) : null}
+                <MenuAction
+                  testID={id('remove')}
+                  icon="trash-2"
+                  label="Remove"
+                  accessibilityLabel="Remove exercise"
+                  onPress={fromMenu(onRemoveExercise)}
+                  destructive
+                />
+              </View>
+            </RiseIn>
+          ) : null}
 
-      {allTimeBest ? (
-        <View style={styles.recordTiles}>
-          <RecordTile
-            testID={id('best')}
-            label="All-Time Best"
-            value={formatSetValues(allTimeBest, weightUnit)}
-            meta={allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'}
-            valueColor={allTimeBest.achievedAt ? undefined : accentColor}
-          />
-        </View>
-      ) : null}
-
-      {previousSets.length > 0 ? (
-        <View testID={id('previous-session')} style={styles.previousSession}>
-          <View style={styles.previousHeaderRow}>
-            <SectionHeader label={`Last Time's Sets · ${previousSession!.dateDisplay}`} />
-            {onViewHistory ? (
-              <TouchableOpacity
-                testID={id('view-history')}
-                onPress={onViewHistory}
-                accessibilityRole="button"
-                accessibilityLabel="View History"
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 0 }}
-              >
-                <View style={styles.viewHistory}>
-                  <Text style={[styles.viewHistoryText, { color: accentColor }]}>View History</Text>
-                  <Feather name="chevron-right" size={14} color={accentColor} />
-                </View>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-          <AutoCarousel
-            testID={id('previous')}
-            items={previousSets}
-            keyOf={(set) => String(set.setNumber)}
-            // It opens on the first set with something to do about it.
-            initialIndex={Math.max(
-              0,
-              previousSets.findIndex((set) => lastTimeFlags?.[set.setNumber]),
-            )}
-            renderSlide={(set) => {
-              const top = set.setNumber === previousSession?.topSetNumber;
-              const side = set.side ? ` · ${set.side === 'left' ? 'Left' : 'Right'}` : '';
-              const value = slideValue(set, measurementType);
-              const flag = lastTimeFlags?.[set.setNumber] ?? null;
-              return (
-                <View
-                  testID={id(`previous-set-${set.setNumber}`)}
-                  style={styles.slide}
-                  accessible
-                  accessibilityLabel={`Set ${set.setNumber} of ${previousSets.length}${side}: ${value}${top ? ', top set' : ''}${flag ? `. ${flag}` : ''}`}
-                >
-                  <Text style={styles.slideLabel}>
-                    Set {set.setNumber} of {previousSets.length}
-                    {side}
-                  </Text>
-                  <Text style={styles.slideValue}>{value}</Text>
-                  {top ? (
-                    <Text style={[styles.slideTag, { color: accentColor }]}>Top Set</Text>
-                  ) : null}
-                  {flag ? (
-                    <View
-                      testID={id(`previous-set-${set.setNumber}-flag`)}
-                      style={styles.slideFlag}
-                    >
-                      <Feather name="alert-circle" size={16} color={accentColor} />
-                      <Text style={[styles.slideFlagText, { color: accentColor }]}>{flag}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              );
-            }}
-          />
-        </View>
-      ) : null}
-
-      <View style={styles.today}>
-        <SectionHeader label="Today" />
-        {warmupHint && onToggleWarmup && hasRows ? (
-          <WarmupHint
-            testID={id('warmup-hint')}
-            accentColor={accentColor}
-            onDismiss={warmupHint.onDismiss}
-          />
-        ) : null}
-        {hasRows ? <SetColumnHeader measurementType={measurementType} /> : null}
-
-        {isUnilateral
-          ? unilateralSets.map((set, position) => (
-              <UnilateralSetRow
-                // Keyed by the set, not its place: a drop set slotted in moves the places after it.
-                key={set.left.id}
-                testID={id(`set-${set.setIndex}`)}
-                setIndex={labels[position].number}
-                drop={labels[position].drop}
-                left={set.left}
-                right={set.right}
-                completed={set.left.completed && set.right.completed}
-                canComplete={set.left.canComplete && set.right.canComplete}
-                measurementType={measurementType}
-                onChangeWeight={onChangeWeight}
-                onChangeReps={onChangeReps}
-                onChangeDuration={onChangeDuration}
-                onToggleComplete={onToggleComplete}
-                onRemove={onRemoveSet}
-                warmup={set.isWarmup}
-                // A drop set is part of the set above it, never a warm-up.
-                onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
-                timer={setTimers}
-                accentColor={accentColor}
-                onAccentColor={onAccentColor}
-              />
-            ))
-          : sets.map((set, position) => (
-              <SetRow
-                key={set.id}
-                testID={id(`set-${set.id}`)}
-                setIndex={labels[position].number}
-                drop={labels[position].drop}
-                weight={set.weight}
-                reps={set.reps}
-                duration={set.duration ?? ''}
-                measurementType={measurementType}
-                completed={set.completed}
-                canComplete={set.canComplete}
-                setId={set.id}
-                onChangeWeight={onChangeWeight}
-                onChangeReps={onChangeReps}
-                onChangeDuration={onChangeDuration}
-                onToggleComplete={onToggleComplete}
-                onRemove={onRemoveSet}
-                warmup={set.isWarmup}
-                onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
-                timer={setTimers}
-                accentColor={accentColor}
-                onAccentColor={onAccentColor}
-              />
-            ))}
-
-        {sessionCue ? (
-          <View
-            testID={id('session-cue')}
-            style={styles.sessionCue}
-            accessible
-            accessibilityLabel={sessionCue}
-          >
-            <Feather name="check-circle" size={16} color={accentColor} />
-            <Text style={styles.sessionCueText}>{sessionCue}</Text>
-          </View>
-        ) : null}
-
-        <View style={[styles.addSet, showDrop ? styles.addSetRow : null]}>
-          <View style={showDrop ? styles.addSetButton : undefined}>
-            <SecondaryButton
-              testID={id('add-set')}
-              size="md"
-              label="+ Add Set"
-              accessibilityLabel="Add Set"
-              onPress={onAddSet}
-            />
-          </View>
-          {showDrop ? (
-            <View style={styles.addSetButton}>
-              <SecondaryButton
-                testID={id('add-drop-set')}
-                size="md"
-                icon="corner-down-right"
-                label="Drop Set"
-                accessibilityLabel="Add a drop set under the last set"
-                onPress={onAddDropSet}
+          {allTimeBest ? (
+            <View style={styles.recordTiles}>
+              <RecordTile
+                testID={id('best')}
+                label="All-Time Best"
+                value={formatSetValues(allTimeBest, weightUnit)}
+                meta={allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'}
+                valueColor={allTimeBest.achievedAt ? undefined : accentColor}
               />
             </View>
           ) : null}
-        </View>
-      </View>
+
+          {previousSets.length > 0 ? (
+            <View testID={id('previous-session')} style={styles.previousSession}>
+              <View style={styles.previousHeaderRow}>
+                <SectionHeader label={`Last Time's Sets · ${previousSession!.dateDisplay}`} />
+                {onViewHistory ? (
+                  <TouchableOpacity
+                    testID={id('view-history')}
+                    onPress={onViewHistory}
+                    accessibilityRole="button"
+                    accessibilityLabel="View History"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 0 }}
+                  >
+                    <View style={styles.viewHistory}>
+                      <Text style={[styles.viewHistoryText, { color: accentColor }]}>
+                        View History
+                      </Text>
+                      <Feather name="chevron-right" size={14} color={accentColor} />
+                    </View>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              <AutoCarousel
+                testID={id('previous')}
+                items={previousSets}
+                keyOf={(set) => String(set.setNumber)}
+                // It opens on the first set with something to do about it.
+                initialIndex={Math.max(
+                  0,
+                  previousSets.findIndex((set) => lastTimeFlags?.[set.setNumber]),
+                )}
+                renderSlide={(set) => {
+                  const top = set.setNumber === previousSession?.topSetNumber;
+                  const side = set.side ? ` · ${set.side === 'left' ? 'Left' : 'Right'}` : '';
+                  const value = slideValue(set, measurementType);
+                  const flag = lastTimeFlags?.[set.setNumber] ?? null;
+                  return (
+                    <View
+                      testID={id(`previous-set-${set.setNumber}`)}
+                      style={styles.slide}
+                      accessible
+                      accessibilityLabel={`Set ${set.setNumber} of ${previousSets.length}${side}: ${value}${top ? ', top set' : ''}${flag ? `. ${flag}` : ''}`}
+                    >
+                      <Text style={styles.slideLabel}>
+                        Set {set.setNumber} of {previousSets.length}
+                        {side}
+                      </Text>
+                      <Text style={styles.slideValue}>{value}</Text>
+                      {top ? (
+                        <Text style={[styles.slideTag, { color: accentColor }]}>Top Set</Text>
+                      ) : null}
+                      {flag ? (
+                        <View
+                          testID={id(`previous-set-${set.setNumber}-flag`)}
+                          style={styles.slideFlag}
+                        >
+                          <Feather name="alert-circle" size={16} color={accentColor} />
+                          <Text style={[styles.slideFlagText, { color: accentColor }]}>{flag}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                }}
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.today}>
+            <SectionHeader label="Today" />
+            {warmupHint && onToggleWarmup && hasRows ? (
+              <WarmupHint
+                testID={id('warmup-hint')}
+                accentColor={accentColor}
+                onDismiss={warmupHint.onDismiss}
+              />
+            ) : null}
+            {hasRows ? <SetColumnHeader measurementType={measurementType} /> : null}
+
+            {isUnilateral
+              ? unilateralSets.map((set, position) => (
+                  <UnilateralSetRow
+                    // Keyed by the set, not its place: a drop set slotted in moves the places after it.
+                    key={set.left.id}
+                    testID={id(`set-${set.setIndex}`)}
+                    setIndex={labels[position].number}
+                    drop={labels[position].drop}
+                    left={set.left}
+                    right={set.right}
+                    completed={set.left.completed && set.right.completed}
+                    canComplete={set.left.canComplete && set.right.canComplete}
+                    measurementType={measurementType}
+                    onChangeWeight={onChangeWeight}
+                    onChangeReps={onChangeReps}
+                    onChangeDuration={onChangeDuration}
+                    onToggleComplete={onToggleComplete}
+                    onRemove={onRemoveSet}
+                    warmup={set.isWarmup}
+                    // A drop set is part of the set above it, never a warm-up.
+                    onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
+                    timer={setTimers}
+                    accentColor={accentColor}
+                    onAccentColor={onAccentColor}
+                  />
+                ))
+              : sets.map((set, position) => (
+                  <SetRow
+                    key={set.id}
+                    testID={id(`set-${set.id}`)}
+                    setIndex={labels[position].number}
+                    drop={labels[position].drop}
+                    weight={set.weight}
+                    reps={set.reps}
+                    duration={set.duration ?? ''}
+                    measurementType={measurementType}
+                    completed={set.completed}
+                    canComplete={set.canComplete}
+                    setId={set.id}
+                    onChangeWeight={onChangeWeight}
+                    onChangeReps={onChangeReps}
+                    onChangeDuration={onChangeDuration}
+                    onToggleComplete={onToggleComplete}
+                    onRemove={onRemoveSet}
+                    warmup={set.isWarmup}
+                    onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
+                    timer={setTimers}
+                    accentColor={accentColor}
+                    onAccentColor={onAccentColor}
+                  />
+                ))}
+
+            {sessionCue ? (
+              <View
+                testID={id('session-cue')}
+                style={styles.sessionCue}
+                accessible
+                accessibilityLabel={sessionCue}
+              >
+                <Feather name="check-circle" size={16} color={accentColor} />
+                <Text style={styles.sessionCueText}>{sessionCue}</Text>
+              </View>
+            ) : null}
+
+            <View style={[styles.addSet, showDrop ? styles.addSetRow : null]}>
+              <View style={showDrop ? styles.addSetButton : undefined}>
+                <SecondaryButton
+                  testID={id('add-set')}
+                  size="md"
+                  label="+ Add Set"
+                  accessibilityLabel="Add Set"
+                  onPress={onAddSet}
+                />
+              </View>
+              {showDrop ? (
+                <View style={styles.addSetButton}>
+                  <SecondaryButton
+                    testID={id('add-drop-set')}
+                    size="md"
+                    icon="corner-down-right"
+                    label="Drop Set"
+                    accessibilityLabel="Add a drop set under the last set"
+                    onPress={onAddDropSet}
+                  />
+                </View>
+              ) : null}
+            </View>
+          </View>
+        </>
+      )}
     </Card>
   );
 }
@@ -724,6 +774,7 @@ export function arePropsEqual(prev: Props, next: Props): boolean {
     prev.testID === next.testID &&
     prev.onMoveUp === next.onMoveUp &&
     prev.onMoveDown === next.onMoveDown &&
+    sameHandle(prev.reorder, next.reorder) &&
     (prev.onViewHistory === undefined) === (next.onViewHistory === undefined) &&
     allTimeBestEqual(prev.allTimeBest ?? null, next.allTimeBest ?? null) &&
     (prev.sessionCue ?? null) === (next.sessionCue ?? null) &&

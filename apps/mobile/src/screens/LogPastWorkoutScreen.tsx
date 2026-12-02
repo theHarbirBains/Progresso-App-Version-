@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Animated, ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
@@ -32,6 +32,7 @@ import {
   usePastWorkoutDraft,
 } from '../workouts/pastWorkoutDraft';
 import { fetchDayPlan } from '../workouts/splitPlanQueries';
+import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import { useLogSplitDays } from '../workouts/useLogSplitDays';
 import {
   addExerciseToWorkout,
@@ -103,6 +104,12 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
     exerciseIds: exercises.map((exercise) => exercise.exerciseId),
     before: startOfDayIso(date),
   });
+
+  // Drag to reorder the exercises: the order they're saved in.
+  const drag = useDragReorder(
+    exercises.map((exercise) => exercise.localId),
+    draft.reorderExercises,
+  );
 
   /** A split day picked (or Something Else): its name, and its plan in place of the last day's. */
   async function pickDay(day: WorkoutSplitDay | null) {
@@ -276,6 +283,8 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          // No scrolling while a card is dragged.
+          scrollEnabled={!drag.dragging}
         >
           <RiseInStack>
             {error ? (
@@ -303,17 +312,28 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
               onAccentColor={theme.onAccent}
             />
 
-            {exercises.map((exercise) => (
-              <PastExerciseCard
-                key={exercise.localId}
-                testID="log-past-workout"
-                exercise={exercise}
-                draft={draft}
-                accentColor={theme.accent}
-                lastTime={lastTimeFor(exercise.exerciseId)}
-                weightUnit={weightUnit}
-              />
-            ))}
+            {exercises.map((exercise) => {
+              // Each card draggable to reorder (useDragReorder).
+              const dragItem = drag.item(exercise.localId);
+              return (
+                <Animated.View
+                  key={exercise.localId}
+                  ref={dragItem.ref}
+                  onLayout={dragItem.onLayout}
+                  style={dragItem.style}
+                >
+                  <PastExerciseCard
+                    testID="log-past-workout"
+                    exercise={exercise}
+                    draft={draft}
+                    accentColor={theme.accent}
+                    lastTime={lastTimeFor(exercise.exerciseId)}
+                    weightUnit={weightUnit}
+                    reorder={dragHandle(dragItem)}
+                  />
+                </Animated.View>
+              );
+            })}
 
             {/* A trainer's log for a client has no cardio yet. */}
             {clientId ? null : (

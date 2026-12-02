@@ -1198,8 +1198,9 @@ describe('ActiveWorkoutScreen', () => {
       fireEvent.press(screen.getByTestId('active-workout-muscle-tabs-shoulders'));
 
       // On Shoulders, Lateral Raise's neighbour is Overhead Press, not the Bench Press between.
-      fireEvent.press(screen.getByTestId('exercise-card-we3-menu'));
-      fireEvent.press(screen.getByTestId('exercise-card-we3-move-up'));
+      fireEvent(screen.getByTestId('exercise-card-we3-grip'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'moveUp' },
+      });
 
       await waitFor(() =>
         expect(mockReorderExercises).toHaveBeenCalledWith([
@@ -1221,7 +1222,7 @@ describe('ActiveWorkoutScreen', () => {
     expect(await screen.findByTestId('exercise-form-name')).toBeTruthy();
   });
 
-  it('reorders exercises using the existing bulk reorder function', async () => {
+  it('reorders exercises in one bulk write -- VoiceOver moving one up, no menu item for it', async () => {
     mockFetchWorkoutDetail.mockResolvedValue({
       ...baseWorkout,
       exercises: [
@@ -1242,8 +1243,15 @@ describe('ActiveWorkoutScreen', () => {
     });
     await screen.findByTestId('exercise-card-we2');
 
+    // Move Up and Down went from the menu: dragging (or VoiceOver's actions) moves one.
     fireEvent.press(screen.getByTestId('exercise-card-we2-menu'));
-    fireEvent.press(screen.getByTestId('exercise-card-we2-move-up'));
+    expect(screen.queryByTestId('exercise-card-we2-move-up')).toBeNull();
+    const grip = screen.getByTestId('exercise-card-we2-grip');
+    expect(grip.props.accessibilityActions).toEqual([{ name: 'moveUp', label: 'Move up' }]);
+    expect(screen.getByTestId('exercise-card-we1-grip').props.accessibilityActions).toEqual([
+      { name: 'moveDown', label: 'Move down' },
+    ]);
+    fireEvent(grip, 'accessibilityAction', { nativeEvent: { actionName: 'moveUp' } });
 
     await waitFor(() =>
       expect(mockReorderExercises).toHaveBeenCalledWith([
@@ -1251,6 +1259,107 @@ describe('ActiveWorkoutScreen', () => {
         { id: 'we1', workoutId: 'w1', exerciseId: 'ex1', orderIndex: 2 },
       ]),
     );
+    // Shown in its new place at once.
+    const cards = screen.getAllByTestId(/^exercise-card-we\d$/);
+    expect(cards.map((card) => card.props.testID)).toEqual([
+      'exercise-card-we2',
+      'exercise-card-we1',
+    ]);
+  });
+
+  it('puts the order back when it does not save', async () => {
+    mockFetchWorkoutDetail.mockResolvedValue({
+      ...baseWorkout,
+      exercises: [
+        ...baseWorkout.exercises,
+        {
+          id: 'we2',
+          exerciseId: 'ex2',
+          exerciseName: 'Barbell Back Squat',
+          muscleGroup: 'quadriceps' as const,
+          orderIndex: 2,
+          sets: [],
+        },
+      ],
+    });
+    mockReorderExercises.mockRejectedValueOnce(new Error('No connection'));
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we2');
+
+    fireEvent(screen.getByTestId('exercise-card-we2-grip'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'moveUp' },
+    });
+
+    expect(await screen.findByTestId('active-workout-error')).toHaveTextContent('No connection');
+    const cards = screen.getAllByTestId(/^exercise-card-we\d$/);
+    expect(cards.map((card) => card.props.testID)).toEqual([
+      'exercise-card-we1',
+      'exercise-card-we2',
+    ]);
+  });
+
+  it('shrinks every card to its row while one is held, and opens them again when let go', async () => {
+    mockFetchWorkoutDetail.mockResolvedValue({
+      ...baseWorkout,
+      exercises: [
+        ...baseWorkout.exercises,
+        {
+          id: 'we2',
+          exerciseId: 'ex2',
+          exerciseName: 'Barbell Back Squat',
+          muscleGroup: 'quadriceps' as const,
+          orderIndex: 2,
+          sets: [],
+        },
+      ],
+    });
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we1-set-s1-weight');
+
+    // A finger down on Bench Press's name, held.
+    const touch = (pageY: number, timestamp: number) => {
+      const point = { identifier: 0, pageX: 100, pageY, locationX: 0, locationY: 0, timestamp };
+      return {
+        nativeEvent: { ...point, changedTouches: [point], touches: [point] },
+        touchHistory: {
+          numberActiveTouches: 1,
+          indexOfSingleActiveTouch: 0,
+          mostRecentTimeStamp: timestamp,
+          touchBank: [
+            {
+              touchActive: true,
+              startPageX: 100,
+              startPageY: 300,
+              startTimeStamp: 0,
+              currentPageX: 100,
+              currentPageY: pageY,
+              currentTimeStamp: timestamp,
+              previousPageX: 100,
+              previousPageY: pageY,
+              previousTimeStamp: timestamp,
+            },
+          ],
+        },
+      };
+    };
+    fireEvent(screen.getByTestId('exercise-card-we1-title'), 'responderGrant', touch(300, 1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+
+    // Every card is its row: the sets and the menu go, each says how many sets it has.
+    expect(screen.queryByTestId('exercise-card-we1-set-s1-weight')).toBeNull();
+    expect(screen.queryByTestId('exercise-card-we2-menu')).toBeNull();
+    expect(screen.getByTestId('exercise-card-we1-muscle-group')).toHaveTextContent(/· 2 sets/);
+    expect(screen.getByTestId('exercise-card-we2-muscle-group')).toHaveTextContent(/· 0 sets/);
+
+    fireEvent(screen.getByTestId('exercise-card-we1-title'), 'responderRelease', touch(300, 400));
+
+    expect(await screen.findByTestId('exercise-card-we1-set-s1-weight')).toBeTruthy();
+    // Let go where it was: nothing to save.
+    expect(mockReorderExercises).not.toHaveBeenCalled();
   });
 
   it("uses the theme's one accent, even if an old custom Workout color is saved on the account", async () => {
@@ -2997,6 +3106,8 @@ describe('ActiveWorkoutScreen -- a guided workout (a planned day)', () => {
 
     expect(await screen.findByTestId('active-workout-up-next-name')).toHaveTextContent('Squat');
     expect(screen.getByTestId('exercise-card-we1')).toBeTruthy();
+    // The plan sets the order: nothing to drag.
+    expect(screen.queryByTestId('exercise-card-we1-grip')).toBeNull();
     expect(fetchDayPlan).toHaveBeenCalledWith('day1');
     // The rest of the plan is a tap away, not laid out.
     expect(screen.queryByTestId('active-workout-up-next-other-p3')).toBeNull();

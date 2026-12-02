@@ -63,6 +63,8 @@ import {
   type SetInputDraft,
 } from '../workouts/setInputDrafts';
 import { dropSetSlot, rowsRemovedWith, setLabels, type DropSetRow } from '../workouts/dropSets';
+import { reassignOrder } from '../workouts/exerciseOrder';
+import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import {
   addExerciseToWorkout,
   fetchNextExerciseOrderIndex,
@@ -615,44 +617,62 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     }
   }
 
-  // Swaps the exercises at two places in the workout -- next to each other, or, on a muscle tab,
-  // the ones either side of each other there.
-  async function handleMoveExercise(index: number, target: number) {
+  /**
+   * The exercises shown (a muscle tab's, or all) in a new order -- a drag let go somewhere new, or
+   * VoiceOver's Move Up / Move Down: shown at once, saved in one write (the order indices they
+   * already hold, handed out again -- exerciseOrder.ts), and put back if it doesn't save.
+   */
+  async function handleReorder(orderedIds: string[]) {
     if (!workout) return;
-    if (target < 0 || target >= workout.exercises.length || target === index) return;
-    const a = workout.exercises[index];
-    const b = workout.exercises[target];
+    const byId = new Map(workout.exercises.map((exercise) => [exercise.id, exercise]));
+    const changes = reassignOrder(orderedIds.flatMap((id) => byId.get(id) ?? []));
+    if (changes.length === 0) return;
     setError(null);
+    const placeAt = (orderIndexes: Map<string, number>) =>
+      setWorkout((prev) =>
+        prev
+          ? {
+              ...prev,
+              exercises: prev.exercises
+                .map((exercise) =>
+                  orderIndexes.has(exercise.id)
+                    ? { ...exercise, orderIndex: orderIndexes.get(exercise.id)! }
+                    : exercise,
+                )
+                .sort((a, b) => a.orderIndex - b.orderIndex),
+            }
+          : prev,
+      );
+    placeAt(new Map(changes.map(({ item, orderIndex }) => [item.id, orderIndex])));
     try {
-      await reorderExercises([
-        { id: a.id, workoutId: workout.id, exerciseId: a.exerciseId, orderIndex: b.orderIndex },
-        { id: b.id, workoutId: workout.id, exerciseId: b.exerciseId, orderIndex: a.orderIndex },
-      ]);
-      setWorkout((prev) => {
-        if (!prev) return prev;
-        const exercises = [...prev.exercises];
-        exercises[index] = { ...b, orderIndex: a.orderIndex };
-        exercises[target] = { ...a, orderIndex: b.orderIndex };
-        return { ...prev, exercises };
-      });
+      await reorderExercises(
+        changes.map(({ item, orderIndex }) => ({
+          id: item.id,
+          workoutId: workout.id,
+          exerciseId: item.exerciseId,
+          orderIndex,
+        })),
+      );
     } catch (err) {
+      placeAt(new Map(changes.map(({ item }) => [item.id, item.orderIndex])));
       setError(err instanceof Error ? err.message : 'Failed to reorder exercises');
     }
   }
+  const handleReorderRef = useRef(handleReorder);
+  handleReorderRef.current = handleReorder;
 
-  // Keeps handleMoveExercise's latest closure (fresh `workout` etc. each
-  // render) reachable from the stable per-position handlers below, without
-  // those handlers themselves needing to change identity every render.
-  const handleMoveExerciseRef = useRef(handleMoveExercise);
-  handleMoveExerciseRef.current = handleMoveExercise;
-  // ExerciseCard is memoized on its own props (see that file's own
-  // comment) to stop a keystroke in one exercise from re-rendering every
-  // other exercise's card -- which only works if onMoveUp/onMoveDown are
-  // themselves stable across renders. They're position-based (move "whoever
-  // is currently at this index"), so caching one handler per index/direction
-  // pair is correct even across a reorder: the cached handler still means
-  // "move whatever is at position N right now" for whichever exercise ends
-  // up rendered there.
+  // Drag to reorder: the exercises shown, in order -- never a guided split day's, whose plan sets
+  // the order. Held, every card shrinks to its row; the page stops scrolling while one's dragged.
+  const dragKeys = useMemo(() => {
+    if (!workout || guidedPlan) return [];
+    const tabs = workoutMuscleTabs(workout.exercises);
+    const tab = muscleTab !== 'all' && tabs.includes(muscleTab) ? muscleTab : 'all';
+    return workout.exercises
+      .filter((exercise) => tab === 'all' || exercise.muscleGroup === tab)
+      .map((exercise) => exercise.id);
+  }, [workout, guidedPlan, muscleTab]);
+  const drag = useDragReorder(dragKeys, (ordered) => void handleReorderRef.current(ordered));
+
   // Weight/reps change handlers come from useSetInputDrafts, already stable (functional
   // updates only, so they never need fresh state). Completion/removal read the latest
   // workout and handler through refs below, so they can stay stable too. A stable
@@ -763,16 +783,6 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     },
     [dismissWarmupHint],
   );
-
-  const moveHandlersRef = useRef(new Map<string, () => void>());
-  function getMoveHandler(index: number, target: number): () => void {
-    const cacheKey = `${index}:${target}`;
-    const cached = moveHandlersRef.current.get(cacheKey);
-    if (cached) return cached;
-    const handler = () => handleMoveExerciseRef.current(index, target);
-    moveHandlersRef.current.set(cacheKey, handler);
-    return handler;
-  }
 
   async function handleSelectExercise(exercise: ExerciseRow) {
     if (!workout) return;
@@ -1051,72 +1061,76 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     ? (focused?.id ?? null)
     : (shownExercises[0]?.exercise.id ?? null);
   const totalSets = computeTotalSets(workout.exercises);
-  // One exercise's card -- every exercise in the usual live workout, the one being done in a
-  // guided one (no moving it up or down there: the plan sets the order).
-  const exerciseCard = (
-    exercise: WorkoutExerciseWithSets,
-    index: number,
-    moveUp?: () => void,
-    moveDown?: () => void,
-  ) => (
-    <ExerciseCard
-      {...progression.cardPropsFor(exercise, previousPerformance[exercise.exerciseId]?.sets)}
-      key={exercise.id}
-      exerciseId={exercise.exerciseId}
-      testID={`exercise-card-${exercise.id}`}
-      exerciseName={exercise.exerciseName}
-      muscleGroup={exercise.muscleGroup}
-      movementType={exercise.movementType}
-      measurementType={measurementTypeOf(exercise)}
-      photoUrl={exercise.photoUrl}
-      gym={exercise.gym}
-      grip={exercise.grip}
-      attachment={exercise.attachment}
-      loadType={exercise.loadType}
-      pulleyPosition={exercise.pulleyPosition}
-      pulley={exercise.pulley}
-      weightUnit={weightUnit}
-      previousSession={buildPreviousSessionDisplay(
-        previousPerformance[exercise.exerciseId],
-        weightUnit,
-        measurementTypeOf(exercise),
-      )}
-      // Exercise progress charts weights; a bodyweight or timed exercise has none to show.
-      onViewHistory={
-        previousPerformance[exercise.exerciseId] && measurementTypeOf(exercise) === 'weight_reps'
-          ? () =>
-              navigation.navigate('ProgressExerciseDetail', {
-                exerciseId: exercise.exerciseId,
-                exerciseName: exercise.exerciseName,
-              })
-          : undefined
-      }
-      sets={
-        exercise.movementType === 'unilateral'
-          ? []
-          : computeCardSets(exercise.sets, setInputs, measurementTypeOf(exercise))
-      }
-      unilateralSets={
-        exercise.movementType === 'unilateral'
-          ? computeUnilateralSets(exercise.sets, setInputs, measurementTypeOf(exercise))
-          : []
-      }
-      onChangeWeight={changeSetWeight}
-      onChangeReps={changeSetReps}
-      onChangeDuration={changeSetDuration}
-      setTimers
-      onAddSet={() => handleAddSet(exercise)}
-      onAddDropSet={() => handleAddDropSet(exercise)}
-      onRemoveSet={removeSet}
-      onToggleWarmup={toggleWarmup}
-      warmupHint={showWarmupHint && exercise.id === hintedExerciseId ? warmupHint : null}
-      onRemoveExercise={() => handleRemoveExercise(exercise.id)}
-      onMoveUp={moveUp}
-      onMoveDown={moveDown}
-      accentColor={theme.accent}
-      onAccentColor={theme.onAccent}
-    />
-  );
+  // One exercise's card -- every exercise in the usual live workout, each draggable to reorder; the
+  // one being done in a guided one (no moving it there: the plan sets the order).
+  const exerciseCard = (exercise: WorkoutExerciseWithSets) => {
+    const dragItem = guidedPlan ? null : drag.item(exercise.id);
+    return (
+      <Animated.View
+        key={exercise.id}
+        ref={dragItem?.ref}
+        onLayout={dragItem?.onLayout}
+        style={dragItem?.style}
+      >
+        <ExerciseCard
+          {...progression.cardPropsFor(exercise, previousPerformance[exercise.exerciseId]?.sets)}
+          exerciseId={exercise.exerciseId}
+          testID={`exercise-card-${exercise.id}`}
+          exerciseName={exercise.exerciseName}
+          muscleGroup={exercise.muscleGroup}
+          movementType={exercise.movementType}
+          measurementType={measurementTypeOf(exercise)}
+          photoUrl={exercise.photoUrl}
+          gym={exercise.gym}
+          grip={exercise.grip}
+          attachment={exercise.attachment}
+          loadType={exercise.loadType}
+          pulleyPosition={exercise.pulleyPosition}
+          pulley={exercise.pulley}
+          weightUnit={weightUnit}
+          previousSession={buildPreviousSessionDisplay(
+            previousPerformance[exercise.exerciseId],
+            weightUnit,
+            measurementTypeOf(exercise),
+          )}
+          // Exercise progress charts weights; a bodyweight or timed exercise has none to show.
+          onViewHistory={
+            previousPerformance[exercise.exerciseId] &&
+            measurementTypeOf(exercise) === 'weight_reps'
+              ? () =>
+                  navigation.navigate('ProgressExerciseDetail', {
+                    exerciseId: exercise.exerciseId,
+                    exerciseName: exercise.exerciseName,
+                  })
+              : undefined
+          }
+          sets={
+            exercise.movementType === 'unilateral'
+              ? []
+              : computeCardSets(exercise.sets, setInputs, measurementTypeOf(exercise))
+          }
+          unilateralSets={
+            exercise.movementType === 'unilateral'
+              ? computeUnilateralSets(exercise.sets, setInputs, measurementTypeOf(exercise))
+              : []
+          }
+          onChangeWeight={changeSetWeight}
+          onChangeReps={changeSetReps}
+          onChangeDuration={changeSetDuration}
+          setTimers
+          onAddSet={() => handleAddSet(exercise)}
+          onAddDropSet={() => handleAddDropSet(exercise)}
+          onRemoveSet={removeSet}
+          onToggleWarmup={toggleWarmup}
+          warmupHint={showWarmupHint && exercise.id === hintedExerciseId ? warmupHint : null}
+          onRemoveExercise={() => handleRemoveExercise(exercise.id)}
+          reorder={dragItem ? dragHandle(dragItem) : undefined}
+          accentColor={theme.accent}
+          onAccentColor={theme.onAccent}
+        />
+      </Animated.View>
+    );
+  };
   // Guided: the exercises done before and after the one being done, and what's left of the plan
   // -- on a muscle tab, just that muscle's (the one being done shows only when it's that muscle's;
   // a tap on another opens it).
@@ -1190,6 +1204,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           testID="active-workout-pager"
           horizontal
           pagingEnabled
+          scrollEnabled={!drag.dragging}
           bounces={false}
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -1229,6 +1244,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              scrollEnabled={!drag.dragging}
             >
               <RiseInStack>
                 {(error ?? planError) ? (
@@ -1254,9 +1270,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
                       exercises={before}
                       onOpen={(id) => void openExercise(id)}
                     />
-                    {focused && onTab(focused)
-                      ? exerciseCard(focused, workout.exercises.indexOf(focused))
-                      : null}
+                    {focused && onTab(focused) ? exerciseCard(focused) : null}
                     <FoldedExercises
                       testID="active-workout-later"
                       exercises={after}
@@ -1275,18 +1289,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
                     ) : null}
                   </>
                 ) : (
-                  shownExercises.map(({ exercise, index }, shownAt) =>
-                    exerciseCard(
-                      exercise,
-                      index,
-                      shownAt > 0
-                        ? getMoveHandler(index, shownExercises[shownAt - 1].index)
-                        : undefined,
-                      shownAt < shownExercises.length - 1
-                        ? getMoveHandler(index, shownExercises[shownAt + 1].index)
-                        : undefined,
-                    ),
-                  )
+                  shownExercises.map(({ exercise }) => exerciseCard(exercise))
                 )}
 
                 <View style={styles.endActions}>

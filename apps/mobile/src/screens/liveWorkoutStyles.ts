@@ -147,6 +147,21 @@ export const liveWorkoutStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // The grip at a card's right: held (or the name held), it picks the card up to drag.
+  exerciseGrip: {
+    width: 32,
+    height: minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // A card held for a drag: lifted, its edge in the accent (set inline).
+  cardDragged: {
+    borderWidth: 1.5,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
   // The exercise's actions, opened from its "more" glyph: a row of glyph-over-label targets.
   menuRow: {
     flexDirection: 'row',

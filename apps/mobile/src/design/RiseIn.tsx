@@ -121,7 +121,8 @@ export function RiseIn({
 
 // How a wrapped widget sits in its page, copied onto its rollout wrapper so
 // wrapping it never changes the layout -- e.g. a card or list that fills the
-// rest of the screen keeps filling it.
+// rest of the screen keeps filling it, and a card being dragged (useDragReorder)
+// stays above the cards it passes.
 const LAYOUT_KEYS = [
   'flex',
   'flexGrow',
@@ -129,6 +130,7 @@ const LAYOUT_KEYS = [
   'flexBasis',
   'alignSelf',
   'minHeight',
+  'zIndex',
 ] as const;
 // Scrolling lists fill the space they're given by default, without saying so
 // in their own style.
