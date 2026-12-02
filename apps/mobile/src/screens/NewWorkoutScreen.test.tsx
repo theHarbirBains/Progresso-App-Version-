@@ -194,11 +194,11 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Recovery', 'day-2');
   });
 
-  it('lists the days as chips by their names alone, in split order, with + Something Else last', async () => {
+  it('lists the days as chips by their names alone, in split order', async () => {
     renderScreen();
 
     const chips = await screen.findByTestId('start-workout-days');
-    expect(chips).toHaveTextContent(/^Full Body\s*Recovery\s*Conditioning\s*\+ Something Else$/);
+    expect(chips).toHaveTextContent(/^Full Body\s*Recovery\s*Conditioning$/);
     expect(screen.getByTestId('start-workout-days-day-1')).toHaveTextContent(/^Full Body$/);
   });
 
@@ -209,6 +209,7 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     const order = [
       'start-workout-gym-row',
       'start-workout-chosen',
+      'start-workout-custom',
       'start-workout-days',
       'start-workout-group',
     ];
@@ -285,13 +286,23 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     );
   });
 
-  it('names Something Else right in the card -- Start waits for a name -- and starts an untagged workout', async () => {
+  it('offers a Custom Workout as its own row under the card, named right in the card -- Start waits for a name -- and starts an untagged workout', async () => {
     renderScreen();
-    await screen.findByTestId('start-workout-days');
+    expect(await screen.findByTestId('start-workout-custom')).toHaveTextContent(
+      /Custom Workout.*Not part of your split/,
+    );
 
-    fireEvent.press(screen.getByTestId('start-workout-days-something-else'));
+    fireEvent.press(screen.getByTestId('start-workout-custom'));
 
-    expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Something Else');
+    expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Custom Workout');
+    expect(screen.getByTestId('start-workout-custom')).toHaveProp(
+      'accessibilityLabel',
+      'Custom Workout, not part of your split, chosen',
+    );
+    // No day chip is chosen while it is.
+    expect(screen.getByTestId('start-workout-days-day-1').props.accessibilityState).toMatchObject({
+      selected: false,
+    });
     expect(screen.getByTestId('start-workout-chosen')).toHaveTextContent(/Not part of your split/);
     expect(screen.queryByTestId('start-workout-day-count')).toBeNull();
     const start = screen.getByTestId('start-workout-start');
@@ -386,11 +397,13 @@ describe('NewWorkoutScreen without an active split', () => {
     mockFetchMyProfile.mockResolvedValue(baseProfile(null));
   });
 
-  it("makes Something Else today's workout, with Choose Your Workout Split below and no days", async () => {
+  it("makes a Custom Workout today's workout, with Choose Your Workout Split below and no days", async () => {
     renderScreen();
 
     expect(await screen.findByTestId('new-workout-no-split')).toBeTruthy();
-    expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Something Else');
+    expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Custom Workout');
+    // The card already is one: no row for it.
+    expect(screen.queryByTestId('start-workout-custom')).toBeNull();
     expect(screen.getByTestId('start-workout-chosen')).toHaveTextContent(/Name it and start/);
     expect(screen.getByTestId('start-workout-chosen')).not.toHaveTextContent(/your split/);
     expect(screen.queryByTestId('start-workout-days')).toBeNull();

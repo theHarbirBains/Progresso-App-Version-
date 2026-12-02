@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
@@ -5,6 +6,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { FilterChips } from '../design/FilterChips';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
@@ -34,8 +36,8 @@ import { startWorkoutStyles as styles } from './startWorkoutStyles';
 
 type Props = RootStackScreenProps<'NewWorkout'>;
 
-/** The day picker's choice for a workout that isn't one of the split's days. */
-const SOMETHING_ELSE = 'something-else';
+/** The choice of a Custom Workout: one that isn't one of the split's days. */
+const CUSTOM = 'custom';
 /** How many of a day's planned exercises its card lists before "+2 more". */
 const PLAN_SHOWN = 4;
 
@@ -46,10 +48,11 @@ function musclesLabel(day: WorkoutSplitDay): string {
 // Start Workout, the step before a live workout (Harbir's restructure, 2026-12-02 -- "Choose,
 // then start"): where you're training first (saved to the workout as it starts), then the one
 // card, Today's Workout -- the day chosen, the next one to start, with its planned exercises
-// (nothing when it has none) -- then the split's days as chips, in order, and + Something Else
+// (nothing when it has none) -- then Custom Workout, a row of its own (Harbir's call: in view, not
+// a chip after the days), then the split's days as chips, in order
 // (named in the card), Train With Friends, and one Start button pinned below. Nothing starts until
 // Start is tapped. Exercises are added in the live workout itself; Log a Past Workout lives in the
-// side menu, not here. With no split, the card is Something Else -- a split is never needed to
+// side menu, not here. With no split, the card is a Custom Workout -- a split is never needed to
 // train -- and Choose Your Workout Split is a row below it.
 export function NewWorkoutScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -69,7 +72,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
   // since a plan can be edited elsewhere.
   const [plans, setPlans] = useState<Record<string, PlannedExercise[]>>({});
 
-  // The day chosen (its id, or Something Else); null until one is tapped -- the next day.
+  // The day chosen (its id, or a Custom Workout); null until one is tapped -- the next day.
   const [choice, setChoice] = useState<string | null>(null);
   const [customName, setCustomName] = useState('');
   const [starting, setStarting] = useState(false);
@@ -134,8 +137,8 @@ export function NewWorkoutScreen({ navigation }: Props) {
   const orderedDays = activeSplit
     ? [...activeSplit.days].sort((a, b) => a.orderIndex - b.orderIndex)
     : [];
-  // The day chosen: the one tapped, else the next one up, else Something Else.
-  const chosenId = choice ?? nextPlan?.day.id ?? orderedDays[0]?.id ?? SOMETHING_ELSE;
+  // The day chosen: the one tapped, else the next one up, else a Custom Workout.
+  const chosenId = choice ?? nextPlan?.day.id ?? orderedDays[0]?.id ?? CUSTOM;
   const chosenDay = orderedDays.find((day) => day.id === chosenId) ?? null;
   const chosenDayId = chosenDay?.id ?? null;
   const plan = chosenDayId ? plans[chosenDayId] : undefined;
@@ -260,7 +263,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
             />
           </Section>
 
-          {/* Today's Workout: the day chosen, with what's planned for it -- or Something Else,
+          {/* Today's Workout: the day chosen, with what's planned for it -- or a Custom Workout,
               named here. */}
           <AppCard hero topAccent={theme.accent} testID="start-workout-chosen">
             <View style={styles.heroTopRow}>
@@ -312,7 +315,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
             ) : (
               <>
                 <Text testID="start-workout-day-name" style={styles.heroDayName}>
-                  Something Else
+                  Custom Workout
                 </Text>
                 <Text style={styles.heroMuscles}>
                   {hasActiveSplitId
@@ -334,16 +337,38 @@ export function NewWorkoutScreen({ navigation }: Props) {
             )}
           </AppCard>
 
+          {/* A Custom Workout, in view right under the card: one that isn't a split day. Without
+              a split the card already is one. */}
+          {orderedDays.length > 0 ? (
+            <Card testID="start-workout-custom-card">
+              <ListRow
+                testID="start-workout-custom"
+                icon="plus"
+                title="Custom Workout"
+                subtitle="Not part of your split. Name it and start."
+                onPress={() => {
+                  setError(null);
+                  setConflict(null);
+                  setChoice(CUSTOM);
+                }}
+                chevron={false}
+                trailing={
+                  chosenDay ? undefined : <Feather name="check" size={20} color={theme.accent} />
+                }
+                accessibilityLabel={`Custom Workout, not part of your split${
+                  chosenDay ? '' : ', chosen'
+                }`}
+              />
+            </Card>
+          ) : null}
+
           {orderedDays.length > 0 ? (
             <View testID="start-workout-day-picker">
               <SectionHeader label="Workout Days" />
               <FilterChips<string>
                 testID="start-workout-days"
                 // Each day by its name alone, in the split's order (Harbir's call, 2026-12-02).
-                options={[
-                  ...orderedDays.map((day) => ({ value: day.id, label: day.name })),
-                  { value: SOMETHING_ELSE, label: '+ Something Else' },
-                ]}
+                options={orderedDays.map((day) => ({ value: day.id, label: day.name }))}
                 value={chosenId}
                 onChange={(value) => {
                   setError(null);
@@ -382,7 +407,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
           </Section>
         </ScrollView>
 
-        {/* One way to start: the day chosen, or Something Else once it's named. */}
+        {/* One way to start: the day chosen, or a Custom Workout once it's named. */}
         <View style={liveWorkoutStyles.footer}>
           <PrimaryButton
             testID="start-workout-start"
