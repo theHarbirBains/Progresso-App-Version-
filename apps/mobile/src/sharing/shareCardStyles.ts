@@ -1,5 +1,4 @@
 import { StyleSheet } from 'react-native';
-import { HEADING_FONTS } from '../design/headingFont';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
 import { themeById } from '../theme/appThemes';
@@ -13,9 +12,10 @@ import { STORY_CANVAS, STORY_GUTTER } from './storyLayout';
 // with -- for headings, names and figures, and Plus Jakarta Sans for the rest.
 
 const LOOK = themeById('holiday-gym');
-/** The image's own colours. */
+/** The image's own colours: Holiday Gym's deep evergreen is the card's alone now that a theme is
+ * only an accent in the app. */
 export const STORY_PALETTE = {
-  background: LOOK.background,
+  background: '#0D1511',
   gold: LOOK.accent,
   text: colors.textPrimary,
   textSoft: colors.textSecondaryBright,
@@ -26,8 +26,9 @@ export const STORY_PALETTE = {
   well: withAlpha(LOOK.accent, 0.09),
 } as const;
 
-const SERIF = HEADING_FONTS.fraunces.display;
-const SERIF_HEAVY = HEADING_FONTS.fraunces.displayHeavy;
+// Fraunces is loaded for the card alone (App.tsx): the app itself heads in Barlow Condensed.
+const SERIF = 'Fraunces_700Bold';
+const SERIF_HEAVY = 'Fraunces_800ExtraBold';
 
 /** How roomy the card is: it starts as roomy as its workout allows and tightens to fit. */
 export type StoryDensity = 'roomy' | 'snug' | 'tight';

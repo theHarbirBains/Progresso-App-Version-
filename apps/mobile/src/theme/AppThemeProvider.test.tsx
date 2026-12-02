@@ -24,13 +24,13 @@ afterEach(() => {
 });
 
 describe('AppThemeProvider', () => {
-  it('starts on Holiday Gym, the default, and says when the saved choice has been read', async () => {
+  it('starts on Golden Hour Gym, the amber default, and says when the saved choice has been read', async () => {
     const { result } = renderHook(() => useAppTheme(), { wrapper });
 
     expect(result.current.loaded).toBe(false);
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    expect(result.current.theme.id).toBe('holiday-gym');
-    expect(result.current.accent.accent).toBe('#EBC27C');
+    expect(result.current.theme.id).toBe('golden-hour-gym');
+    expect(result.current.accent.accent).toBe('#D99A50');
   });
 
   it('applies a chosen theme at once and keeps it on the phone', async () => {
@@ -45,8 +45,8 @@ describe('AppThemeProvider', () => {
       expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toEqual({
         themeId: 'forest',
         followSeasons: false,
-        snowfall: true,
-        decorations: true,
+        snowfallOn: false,
+        decorationsOn: false,
       }),
     );
   });
@@ -66,7 +66,7 @@ describe('AppThemeProvider', () => {
     const { result } = renderHook(() => useAppTheme(), { wrapper });
 
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    expect(result.current.theme.id).toBe('holiday-gym');
+    expect(result.current.theme.id).toBe('golden-hour-gym');
     expect(result.current.followSeasons).toBe(false);
   });
 
@@ -132,75 +132,71 @@ describe('AppThemeProvider', () => {
       });
     }
 
-    it('snows through the holidays, with the switch on unless turned off', async () => {
+    it('never snows unless turned on -- opt-in, even through the holidays', async () => {
       on(new Date(2026, 11, 20));
       const { result } = renderHook(() => useAppTheme(), { wrapper });
       await waitFor(() => expect(result.current.loaded).toBe(true));
 
-      expect(result.current).toMatchObject({ snowSeason: true, snowfall: true, snowing: true });
+      expect(result.current).toMatchObject({ snowSeason: true, snowfall: false, snowing: false });
 
-      act(() => result.current.setSnowfall(false));
+      act(() => result.current.setSnowfall(true));
 
-      expect(result.current.snowing).toBe(false);
+      expect(result.current.snowing).toBe(true);
       await waitFor(async () =>
-        expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toMatchObject({ snowfall: false }),
+        expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toMatchObject({ snowfallOn: true }),
       );
       // The theme is left as it was.
-      expect(result.current.theme.id).toBe('holiday-gym');
+      expect(result.current.theme.id).toBe('golden-hour-gym');
     });
 
-    it('keeps it off once turned off', async () => {
+    it("ignores the old on-unless-turned-off keys, so nobody's holiday layer is on without choosing it", async () => {
       on(new Date(2026, 11, 20));
       await AsyncStorage.setItem(
         KEY,
-        JSON.stringify({ themeId: 'winter', followSeasons: false, snowfall: false }),
+        JSON.stringify({
+          themeId: 'winter',
+          followSeasons: false,
+          snowfall: true,
+          decorations: true,
+        }),
       );
       const { result } = renderHook(() => useAppTheme(), { wrapper });
       await waitFor(() => expect(result.current.loaded).toBe(true));
 
-      expect(result.current).toMatchObject({ snowfall: false, snowing: false });
+      expect(result.current).toMatchObject({ snowing: false, decorating: false });
       expect(result.current.theme.id).toBe('winter');
     });
 
-    it('never snows out of season', async () => {
+    it('never snows out of season, even turned on', async () => {
       on(new Date(2027, 6, 1));
+      await AsyncStorage.setItem(KEY, JSON.stringify({ themeId: 'winter', snowfallOn: true }));
       const { result } = renderHook(() => useAppTheme(), { wrapper });
       await waitFor(() => expect(result.current.loaded).toBe(true));
 
       expect(result.current).toMatchObject({ snowSeason: false, snowfall: true, snowing: false });
     });
 
-    it('decorates through the holidays, on unless turned off, apart from the snow', async () => {
+    it('decorates through the holidays only once turned on, apart from the snow', async () => {
       on(new Date(2026, 11, 20));
       const { result } = renderHook(() => useAppTheme(), { wrapper });
       await waitFor(() => expect(result.current.loaded).toBe(true));
 
-      expect(result.current).toMatchObject({ decorations: true, decorating: true });
+      expect(result.current).toMatchObject({ decorations: false, decorating: false });
 
-      act(() => result.current.setDecorations(false));
+      act(() => result.current.setDecorations(true));
 
-      expect(result.current).toMatchObject({ decorating: false, snowing: true });
+      expect(result.current).toMatchObject({ decorating: true, snowing: false });
       await waitFor(async () =>
         expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toMatchObject({
-          decorations: false,
-          snowfall: true,
+          decorationsOn: true,
+          snowfallOn: false,
         }),
       );
     });
 
-    it('keeps the decorations off once turned off, and never decorates out of season', async () => {
-      on(new Date(2027, 0, 3));
-      await AsyncStorage.setItem(
-        KEY,
-        JSON.stringify({ themeId: 'winter', followSeasons: false, decorations: false }),
-      );
-      const first = renderHook(() => useAppTheme(), { wrapper });
-      await waitFor(() => expect(first.result.current.loaded).toBe(true));
-      expect(first.result.current).toMatchObject({ decorations: false, decorating: false });
-      first.unmount();
-
+    it('never decorates out of season, even turned on', async () => {
       on(new Date(2027, 6, 1));
-      await AsyncStorage.clear();
+      await AsyncStorage.setItem(KEY, JSON.stringify({ themeId: 'winter', decorationsOn: true }));
       const { result } = renderHook(() => useAppTheme(), { wrapper });
       await waitFor(() => expect(result.current.loaded).toBe(true));
       expect(result.current).toMatchObject({ decorations: true, decorating: false });

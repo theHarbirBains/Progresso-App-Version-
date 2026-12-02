@@ -1,7 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { BackgroundPattern } from '../design/BackgroundPattern';
 import { ChoiceTile } from '../design/ChoiceTile';
-import { HEADING_FONTS } from '../design/headingFont';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import { buildAccentTheme } from './accentColor';
@@ -18,10 +16,10 @@ function ThemeTile({
   onPress: () => void;
   testID: string;
 }) {
-  // Each tile is a small screen of its theme: its background and design, a heading in its face,
-  // and its accent -- and, chosen, its own accent's edge and check, so a choice previews itself.
+  // Each tile is a small screen of its theme: the app's own ground with a sample, a bar and a dot
+  // in its accent -- and, chosen, its own accent's edge and check, so a choice previews itself. A
+  // theme is its accent: the ground and the faces are the same in every one.
   const accent = buildAccentTheme(theme.accent);
-  const font = HEADING_FONTS[theme.font];
   return (
     <ChoiceTile
       testID={testID}
@@ -29,21 +27,11 @@ function ThemeTile({
       onPress={onPress}
       accentColor={accent.accent}
       onAccentColor={accent.onAccent}
-      accessibilityLabel={`${theme.name} theme, ${font.name} headings`}
+      accessibilityLabel={`${theme.name} theme`}
       style={styles.tile}
     >
-      <View style={[styles.preview, { backgroundColor: theme.background }]}>
-        <BackgroundPattern
-          pattern={theme.pattern}
-          color={accent.accent}
-          background={theme.background}
-          fade={false}
-        />
-        {/* The theme's heading face, named in its own family so the current theme's never applies. */}
-        <Text
-          testID={`theme-sample-${theme.id}`}
-          style={[styles.sample, { fontFamily: font.displayHeavy }]}
-        >
+      <View style={styles.preview}>
+        <Text testID={`theme-sample-${theme.id}`} style={[styles.sample, { color: accent.accent }]}>
           Aa
         </Text>
         <View style={[styles.bar, { backgroundColor: accent.accent }]} />
@@ -59,8 +47,8 @@ function ThemeTile({
 }
 
 /**
- * The themes as a two-column grid of tiles -- each its background and design, "Aa" in its heading
- * face, a bar and a dot of its accent and its name -- for Settings > Appearance. A tile is
+ * The themes as a two-column grid of tiles -- each "Aa", a bar and a dot in its accent and its
+ * name, on the app's ground -- for Settings > Appearance. A tile is
  * `${testIDPrefix}-${theme id}`.
  */
 export function ThemeChoices({
@@ -110,6 +98,7 @@ const styles = StyleSheet.create({
   },
   preview: {
     aspectRatio: 4 / 5,
+    backgroundColor: colors.background,
     borderRadius: radii.lg,
     overflow: 'hidden',
     justifyContent: 'flex-end',

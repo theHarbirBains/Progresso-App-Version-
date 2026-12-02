@@ -41,33 +41,31 @@ beforeEach(async () => {
 });
 
 describe('SettingsAppearanceScreen', () => {
-  it('offers the nine themes, Golden Hour Gym first, Holiday Gym last and chosen to start', async () => {
+  it('offers the nine themes, Golden Hour Gym first and chosen to start, Holiday Gym last', async () => {
     await renderScreen();
 
     const tiles = screen.getAllByTestId(/^appearance-theme-/);
     expect(tiles).toHaveLength(9);
     expect(tiles[0]).toHaveTextContent(/Golden Hour Gym/);
     expect(tiles[8]).toHaveTextContent(/Holiday Gym/);
-    expect(screen.getByTestId('appearance-theme-holiday-gym').props.accessibilityState).toEqual(
+    expect(screen.getByTestId('appearance-theme-golden-hour-gym').props.accessibilityState).toEqual(
       expect.objectContaining({ selected: true }),
     );
-    expect(screen.getByTestId('shown-theme')).toHaveTextContent('holiday-gym');
+    expect(screen.getByTestId('shown-theme')).toHaveTextContent('golden-hour-gym');
   });
 
-  it('previews each theme in its own background, design, heading face and accent -- never a photo', async () => {
+  it("previews each theme as its accent on the app's own ground, in the app's own face -- never a photo", async () => {
     await renderScreen();
 
     expect(screen.getByTestId('appearance-themes-note')).toHaveTextContent(
-      /^Each theme has its own background, design and heading font\. Your widgets use its photo\.$/,
+      /^Each theme sets the app.s accent colour\. Your widgets use its photo\.$/,
     );
     const forest = screen.getByTestId('appearance-theme-forest');
-    expect(forest.props.accessibilityLabel).toBe('Forest theme, Fraunces headings');
-    expect(
-      StyleSheet.flatten(screen.getByTestId('theme-sample-forest').props.style).fontFamily,
-    ).toBe('Fraunces_800ExtraBold');
-    expect(
-      StyleSheet.flatten(screen.getByTestId('theme-sample-alpine').props.style).fontFamily,
-    ).toBe('Oswald_700Bold');
+    expect(forest.props.accessibilityLabel).toBe('Forest theme');
+    const forestSample = StyleSheet.flatten(screen.getByTestId('theme-sample-forest').props.style);
+    const alpineSample = StyleSheet.flatten(screen.getByTestId('theme-sample-alpine').props.style);
+    expect(forestSample.fontFamily).toBe(alpineSample.fontFamily);
+    expect(forestSample.color).toBe('#9DBF7A');
     expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);
   });
 
@@ -122,31 +120,31 @@ describe('SettingsAppearanceScreen', () => {
     expectNoBareText();
   });
 
-  it('turns the holiday snow off and on, through the holidays', async () => {
+  it('turns the holiday snow on -- off unless chosen -- through the holidays', async () => {
     await renderScreen();
 
     const snowfall = screen.getByTestId('appearance-snowfall');
-    expect(snowfall.props.value).toBe(true);
+    expect(snowfall.props.value).toBe(false);
     expect(screen.getByTestId('appearance-snowfall-row')).toHaveTextContent(/until early January/);
 
-    fireEvent(snowfall, 'valueChange', false);
+    fireEvent(snowfall, 'valueChange', true);
 
-    expect(screen.getByTestId('appearance-snowfall').props.value).toBe(false);
+    expect(screen.getByTestId('appearance-snowfall').props.value).toBe(true);
   });
 
-  it('turns the holiday decorations off and on, apart from the snow', async () => {
+  it('turns the holiday decorations on -- off unless chosen -- apart from the snow', async () => {
     await renderScreen();
 
     const decorations = screen.getByTestId('appearance-decorations');
-    expect(decorations.props.value).toBe(true);
+    expect(decorations.props.value).toBe(false);
     expect(screen.getByTestId('appearance-decorations-row')).toHaveTextContent(
       /Holiday Decorations.*Santa hat/,
     );
 
-    fireEvent(decorations, 'valueChange', false);
+    fireEvent(decorations, 'valueChange', true);
 
-    expect(screen.getByTestId('appearance-decorations').props.value).toBe(false);
-    expect(screen.getByTestId('appearance-snowfall').props.value).toBe(true);
+    expect(screen.getByTestId('appearance-decorations').props.value).toBe(true);
+    expect(screen.getByTestId('appearance-snowfall').props.value).toBe(false);
   });
 
   it('has no Snowfall or Decorations switch the rest of the year', async () => {

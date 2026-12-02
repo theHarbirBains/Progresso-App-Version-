@@ -2,15 +2,6 @@ import { NavigationContainer, useNavigationContainerRef } from '@react-navigatio
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Fraunces_700Bold, Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces';
 import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
-import { Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
-import { Oswald_600SemiBold, Oswald_700Bold } from '@expo-google-fonts/oswald';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -18,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { AppBackgroundLayer, ScreenBackdrop } from './src/design/AppBackgroundLayer';
+import { colors } from './src/design/theme';
 import { AppSideMenu } from './src/design/AppSideMenu';
 import { BottomNavBar } from './src/design/BottomNavBar';
 import { wrapApp } from './src/lib/sentry';
@@ -561,9 +553,8 @@ function Root() {
             </View>
 
             {showGlobalBottomNav ? (
-              // The strip behind the bar is the theme's plain background colour,
-              // as behind every screen.
-              <View style={{ backgroundColor: appTheme.background }}>
+              // The strip behind the bar is the plain ground, as behind every screen.
+              <View style={{ backgroundColor: colors.background }}>
                 <BottomNavBar
                   testID="app-bottom-nav"
                   active={routeToBottomNavTab(currentRouteName)}
@@ -678,21 +669,20 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
 }
 
 function App() {
+  // The app's faces (design/theme.ts `fonts`): Barlow and Barlow Condensed bundled (assets/fonts,
+  // SIL Open Font License), JetBrains Mono for figures.
   const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-    PlusJakartaSans_800ExtraBold,
+    Barlow_400Regular: require('./assets/fonts/Barlow-Regular.ttf'),
+    Barlow_500Medium: require('./assets/fonts/Barlow-Medium.ttf'),
+    Barlow_600SemiBold: require('./assets/fonts/Barlow-SemiBold.ttf'),
+    Barlow_700Bold: require('./assets/fonts/Barlow-Bold.ttf'),
+    BarlowCondensed_600SemiBold: require('./assets/fonts/BarlowCondensed-SemiBold.ttf'),
+    BarlowCondensed_700Bold: require('./assets/fonts/BarlowCondensed-Bold.ttf'),
     JetBrainsMono_500Medium,
     JetBrainsMono_700Bold,
-    // The themes' heading faces (design/headingFont.ts): only the two weights each one uses.
+    // The share card's own serif (sharing/shareCardStyles.ts), nowhere else.
     Fraunces_700Bold,
     Fraunces_800ExtraBold,
-    Oswald_600SemiBold,
-    Oswald_700Bold,
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
   });
 
   return (

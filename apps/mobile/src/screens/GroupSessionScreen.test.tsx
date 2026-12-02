@@ -200,7 +200,7 @@ describe('GroupSessionScreen', () => {
         title: 'Thursday legs',
         kind: 'Group workout',
         startedAt: Date.parse('2026-10-06T09:00:00.000Z'),
-        accent: '#EBC27C',
+        accent: '#D99A50',
       },
       'progresso://groups/g1',
     );

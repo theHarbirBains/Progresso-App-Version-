@@ -104,9 +104,9 @@ describe('buildAccentTheme', () => {
 });
 
 describe('default colors', () => {
-  it("are both the default theme's accent -- Holiday Gym's string-light gold", () => {
-    expect(DEFAULT_WORKOUT_COLOR).toBe('#EBC27C');
-    expect(DEFAULT_NUTRITION_COLOR).toBe('#EBC27C');
+  it("are both the default theme's accent -- Golden Hour Gym's amber", () => {
+    expect(DEFAULT_WORKOUT_COLOR).toBe('#D99A50');
+    expect(DEFAULT_NUTRITION_COLOR).toBe('#D99A50');
   });
 
   it('puts dark ink on the gold, never light', () => {

@@ -348,7 +348,7 @@ describe('ShareWorkoutScreen -- the card, after the reference', () => {
   it("paints its own palette whatever the app's theme: Holiday Gym's deep green", async () => {
     renderShare();
     const story = StyleSheet.flatten((await screen.findByTestId('share-story')).props.style);
-    expect(story.backgroundColor).toBe(themeById('holiday-gym').background);
+    expect(story.backgroundColor).toBe('#0D1511');
     expect(STORY_PALETTE.gold).toBe(themeById('holiday-gym').accent);
     await settle();
   });

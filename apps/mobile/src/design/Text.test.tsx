@@ -1,7 +1,6 @@
 import { createRef } from 'react';
 import { StyleSheet, Text as RNText } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
-import { HeadingFontContext, headingFamilyMap } from './headingFont';
 import { Text, resolveTextStyle } from './Text';
 import { fonts, typeScale } from './theme';
 
@@ -10,7 +9,7 @@ function styleOf(testID: string) {
 }
 
 describe('Text', () => {
-  it('renders body text in Plus Jakarta Sans Regular when no family or weight is given', () => {
+  it('renders body text in Barlow Regular when no family or weight is given', () => {
     render(<Text testID="t">Hello</Text>);
 
     expect(styleOf('t').fontFamily).toBe(fonts.body);
@@ -21,11 +20,11 @@ describe('Text', () => {
     ['normal', fonts.body],
     ['500', fonts.displayMedium],
     ['600', fonts.semibold],
-    ['700', fonts.display],
-    ['bold', fonts.display],
-    ['800', fonts.displayHeavy],
-    ['900', fonts.displayHeavy],
-  ] as const)('maps fontWeight %s to the matching Plus Jakarta Sans face', (weight, family) => {
+    ['700', fonts.bold],
+    ['bold', fonts.bold],
+    ['800', fonts.bold],
+    ['900', fonts.bold],
+  ] as const)('maps fontWeight %s to the matching Barlow face', (weight, family) => {
     render(
       <Text testID="t" style={{ fontWeight: weight, fontSize: 14 }}>
         Hello
@@ -76,7 +75,7 @@ describe('Text', () => {
       </Text>,
     );
 
-    expect(styleOf('parent').fontFamily).toBe(fonts.display);
+    expect(styleOf('parent').fontFamily).toBe(fonts.bold);
     // No family forced on the child: RN inherits the parent's face.
     expect(screen.getByTestId('child').props.style).toBeUndefined();
   });
@@ -91,7 +90,7 @@ describe('Text', () => {
       </Text>,
     );
 
-    expect(styleOf('child').fontFamily).toBe(fonts.display);
+    expect(styleOf('child').fontFamily).toBe(fonts.bold);
   });
 
   it('forwards props and the ref to the underlying react-native Text', () => {
@@ -126,62 +125,65 @@ describe('type scale', () => {
       .map(([name]) => name)
       .sort();
 
-    expect(mono).toEqual(['statLarge', 'statMedium', 'statSmall']);
+    expect(mono).toEqual([
+      'figureHero',
+      'figureL',
+      'figureM',
+      'figureS',
+      'statLarge',
+      'statMedium',
+      'statSmall',
+    ]);
+  });
+
+  it('gives every one of the new scale its line height, and sets titles and names in Barlow Condensed', () => {
+    for (const name of [
+      'largeTitle',
+      'title1',
+      'title2',
+      'title3',
+      'headline',
+      'reading',
+      'buttonLabel',
+      'subhead',
+      'footnote',
+      'figureHero',
+      'figureL',
+      'figureM',
+      'figureS',
+    ] as const) {
+      expect({ name, lineHeight: typeScale[name].lineHeight }).toEqual({
+        name,
+        lineHeight: expect.any(Number),
+      });
+    }
+    for (const name of ['largeTitle', 'title1', 'title2', 'title3', 'headline'] as const) {
+      expect(typeScale[name].fontFamily).toMatch(/^BarlowCondensed_/);
+    }
   });
 });
 
-describe("Text in a theme's heading face", () => {
-  function fontOf(testID: string) {
-    return StyleSheet.flatten(screen.getByTestId(testID).props.style).fontFamily;
-  }
-
-  it('sets titles and bold text in the heading face, and leaves body, labels and mono alone', () => {
+describe('Text in every theme', () => {
+  it('sets titles in Barlow Condensed and bold text in Barlow Bold, whatever the theme -- a theme is only an accent', () => {
     render(
-      <HeadingFontContext.Provider value={headingFamilyMap('fraunces')}>
+      <>
         <Text testID="title" style={typeScale.screenTitle}>
           Title
-        </Text>
-        <Text testID="card" style={typeScale.cardTitle}>
-          Card
         </Text>
         <Text testID="bold" style={{ fontWeight: '700' }}>
           Bold
         </Text>
-        <Text testID="body" style={typeScale.body}>
-          Body
-        </Text>
-        <Text testID="label" style={typeScale.label}>
-          Label
-        </Text>
-        <Text testID="mono" style={typeScale.statSmall}>
-          12
-        </Text>
-      </HeadingFontContext.Provider>,
+      </>,
     );
-
-    expect(fontOf('title')).toBe('Fraunces_800ExtraBold');
-    expect(fontOf('card')).toBe('Fraunces_700Bold');
-    expect(fontOf('bold')).toBe('Fraunces_700Bold');
-    expect(fontOf('body')).toBe(fonts.body);
-    expect(fontOf('label')).toBe(fonts.displayMedium);
-    expect(fontOf('mono')).toBe(fonts.monoBold);
-  });
-
-  it("keeps the app's own face for the classic theme, and without a theme", () => {
-    expect(headingFamilyMap('jakarta')).toBeNull();
-    render(
-      <Text testID="title" style={typeScale.screenTitle}>
-        Title
-      </Text>,
-    );
+    const fontOf = (testID: string) =>
+      StyleSheet.flatten(screen.getByTestId(testID).props.style).fontFamily;
     expect(fontOf('title')).toBe(fonts.displayHeavy);
+    expect(fontOf('bold')).toBe(fonts.bold);
   });
 
-  it("never changes a face named for itself (a theme tile's own sample)", () => {
+  it("never changes a face named for itself (the share card's own serif)", () => {
     expect(
-      StyleSheet.flatten(
-        resolveTextStyle({ fontFamily: 'Oswald_700Bold' }, false, headingFamilyMap('nunito')),
-      )?.fontFamily,
-    ).toBe('Oswald_700Bold');
+      StyleSheet.flatten(resolveTextStyle({ fontFamily: 'Fraunces_700Bold' }))?.fontFamily,
+    ).toBe('Fraunces_700Bold');
   });
 });

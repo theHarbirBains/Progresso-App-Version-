@@ -26,7 +26,8 @@ export const colors = {
   // Reach for this instead of a one-off hex wherever textSecondary tests
   // too dim in the same way.
   textSecondaryBright: '#D3CBBF',
-  textMuted: '#7E7569',
+  // Lifted from #7E7569 (4.2:1 on the background) so small muted text passes AA: 4.9:1.
+  textMuted: '#8A8174',
 
   // The single Progresso brand accent: soft amber. Used for: primary CTA,
   // active states, key performance numbers, chart line, and PR indicators.
@@ -68,6 +69,13 @@ export const colors = {
   // native splash uses the same, so opening the app goes from the splash to the launch screen
   // without a jump from near-black. (Named for the wood the launch once showed.)
   launchWood: '#2E1707',
+
+  // Meet Day (the design system Harbir approved, 2026-12-02): chalk is the judges' three lights --
+  // a set or workout that counted -- and magnitude bars in charts, never text; the hairlines are
+  // the system's one line, between rows and around attempt boxes.
+  chalk: '#ECE7DD',
+  hairline: 'rgba(245, 230, 210, 0.10)',
+  hairlineStrong: 'rgba(245, 230, 210, 0.16)',
 } as const;
 
 // Lifetime ranks (achievements/ranks.ts), Bronze to Legacy: the one place a
@@ -131,21 +139,21 @@ export const widgetGap = 6;
 // Don't lower it without re-measuring.
 export const widgetFillAlpha = 0.8;
 
-// Loaded via useFonts() in App.tsx before anything renders. Plus Jakarta
-// Sans carries ALL text (headings, body, labels) -- warmer and closer to
-// SF Pro's character than Inter, part of the app's visual redesign (see
-// FeedScreen, the first screen on the new system); JetBrains Mono is
-// reserved for numeric readouts only (the "readout" feel), never for prose.
-// There is deliberately no system-font text anywhere: body copy uses Plus
-// Jakarta Sans Regular, so the app has one typeface, not two competing
-// sans-serifs. The weights below are the only ones loaded -- see `Text` for
-// how a `fontWeight` written in a style resolves to one of them.
+// Loaded via useFonts() in App.tsx before anything renders (Meet Day, the design system Harbir
+// approved on 2026-12-02). Barlow carries text -- body, rows, buttons -- and Barlow Condensed the
+// display: titles and the names of workouts and exercises, scoreboard lettering that fits a long
+// exercise name. Both are bundled (assets/fonts, SIL Open Font License). JetBrains Mono is for
+// numeric readouts only, never prose. Every theme shares these: a theme is an accent, never a
+// face. The weights below are the only ones loaded -- see `Text` for how a `fontWeight` written
+// in a style resolves to one of them.
 export const fonts = {
-  body: 'PlusJakartaSans_400Regular',
-  displayMedium: 'PlusJakartaSans_500Medium',
-  semibold: 'PlusJakartaSans_600SemiBold',
-  display: 'PlusJakartaSans_700Bold',
-  displayHeavy: 'PlusJakartaSans_800ExtraBold',
+  body: 'Barlow_400Regular',
+  displayMedium: 'Barlow_500Medium',
+  semibold: 'Barlow_600SemiBold',
+  bold: 'Barlow_700Bold',
+  display: 'BarlowCondensed_700Bold',
+  displayHeavy: 'BarlowCondensed_700Bold',
+  displaySemibold: 'BarlowCondensed_600SemiBold',
   mono: 'JetBrainsMono_500Medium',
   monoBold: 'JetBrainsMono_700Bold',
 } as const;
@@ -182,6 +190,23 @@ export const typeScale = {
   // is uppercase/letter-spaced for section dividers, not per-field labels.
   label: { fontFamily: fonts.displayMedium, fontSize: 13 },
   caption: { fontFamily: fonts.displayMedium, fontSize: 11 },
+
+  // Meet Day's scale (DESIGN.md): each screen moves to these as it's redesigned, and the tokens
+  // above go once nothing uses them. Every one carries its line height; tracking tightens as the
+  // size grows. Sentence case throughout -- nothing here is uppercase.
+  largeTitle: { fontFamily: fonts.display, fontSize: 36, lineHeight: 38, letterSpacing: -0.36 },
+  title1: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30 },
+  title2: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26 },
+  title3: { fontFamily: fonts.displaySemibold, fontSize: 21, lineHeight: 24 },
+  headline: { fontFamily: fonts.displaySemibold, fontSize: 17, lineHeight: 20 },
+  reading: { fontFamily: fonts.body, fontSize: 17, lineHeight: 24 },
+  buttonLabel: { fontFamily: fonts.displayMedium, fontSize: 17, lineHeight: 22 },
+  subhead: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21 },
+  footnote: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
+  figureHero: { fontFamily: fonts.monoBold, fontSize: 34, lineHeight: 36, letterSpacing: -0.68 },
+  figureL: { fontFamily: fonts.monoBold, fontSize: 24, lineHeight: 28, letterSpacing: -0.48 },
+  figureM: { fontFamily: fonts.mono, fontSize: 17, lineHeight: 22, letterSpacing: -0.34 },
+  figureS: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 18, letterSpacing: -0.13 },
 } as const;
 
 // Minimum comfortable touch target (Apple HIG / WCAG 2.2 native guidance).

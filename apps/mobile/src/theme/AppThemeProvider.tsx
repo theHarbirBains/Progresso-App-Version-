@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
-import { HeadingFontContext, headingFamilyMap } from '../design/headingFont';
 import { useProfile } from '../profile/ProfileProvider';
 import { buildAccentTheme } from './accentColor';
 import { AppThemeContext, type AppThemeValue } from './appThemeContext';
@@ -30,8 +29,8 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
   const [saved, setSaved] = useState<Saved>({
     themeId: DEFAULT_THEME_ID,
     followSeasons: false,
-    snowfall: true,
-    decorations: true,
+    snowfall: false,
+    decorations: false,
   });
   const [loaded, setLoaded] = useState(false);
 
@@ -42,15 +41,18 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         const parsed: unknown = raw ? JSON.parse(raw) : null;
         if (!cancelled && parsed && typeof parsed === 'object') {
-          const { themeId, followSeasons, snowfall, decorations } = parsed as Record<
+          const { themeId, followSeasons, snowfallOn, decorationsOn } = parsed as Record<
             string,
             unknown
           >;
+          // The holiday layer is opt-in (Harbir's call, 2026-12-02): read from keys of its own, so
+          // the old on-unless-turned-off `snowfall`/`decorations` a save once wrote never turns it
+          // on for someone who didn't choose it.
           setSaved({
             themeId: isAppThemeId(themeId) ? themeId : DEFAULT_THEME_ID,
             followSeasons: followSeasons === true,
-            snowfall: snowfall !== false,
-            decorations: decorations !== false,
+            snowfall: snowfallOn === true,
+            decorations: decorationsOn === true,
           });
         }
       } catch {
@@ -68,7 +70,14 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
 
   const save = useCallback((next: Saved) => {
     setSaved(next);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => undefined);
+    // The holiday switches go under their opt-in keys (see the read above).
+    const stored = {
+      themeId: next.themeId,
+      followSeasons: next.followSeasons,
+      snowfallOn: next.snowfall,
+      decorationsOn: next.decorations,
+    };
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stored)).catch(() => undefined);
   }, []);
 
   const country = profile?.country ?? null;
@@ -96,11 +105,5 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
     };
   }, [saved, country, loaded, save]);
 
-  // The theme's heading face, for the shared Text (design/headingFont.ts).
-  const headings = useMemo(() => headingFamilyMap(value.theme.font), [value.theme.font]);
-  return (
-    <AppThemeContext.Provider value={value}>
-      <HeadingFontContext.Provider value={headings}>{children}</HeadingFontContext.Provider>
-    </AppThemeContext.Provider>
-  );
+  return <AppThemeContext.Provider value={value}>{children}</AppThemeContext.Provider>;
 }

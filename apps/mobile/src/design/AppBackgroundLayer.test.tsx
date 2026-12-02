@@ -4,6 +4,7 @@ import { AppThemeContext, type AppThemeValue } from '../theme/appThemeContext';
 import { buildAccentTheme } from '../theme/accentColor';
 import { themeById } from '../theme/appThemes';
 import { AppBackgroundLayer, ScreenBackdrop } from './AppBackgroundLayer';
+import { colors } from './theme';
 
 const hidden = { includeHiddenElements: true };
 
@@ -16,37 +17,26 @@ function wearing(id: string) {
 }
 
 describe('AppBackgroundLayer', () => {
-  it("is the theme's plain colour with its design over it -- never a photo", () => {
-    render(
-      <AppThemeContext.Provider value={wearing('forest')}>
-        <AppBackgroundLayer />
-      </AppThemeContext.Provider>,
-    );
+  it('is the plain ground in every theme -- no design, never a photo (a theme is only its accent)', () => {
+    for (const id of ['golden-hour-gym', 'forest', 'holiday-gym']) {
+      const { unmount } = render(
+        <AppThemeContext.Provider value={wearing(id)}>
+          <AppBackgroundLayer />
+        </AppThemeContext.Provider>,
+      );
 
-    const layer = screen.getByTestId('app-background-layer', hidden);
-    expect(StyleSheet.flatten(layer.props.style).backgroundColor).toBe('#0D1410');
-    expect(layer.props.pointerEvents).toBe('none');
-    expect(screen.getByTestId('app-background-pattern', hidden)).toBeTruthy();
-    expect(screen.queryByTestId('app-background-photo', hidden)).toBeNull();
-  });
-
-  it('is only the plain colour for a theme with no design (Golden Hour Gym)', () => {
-    render(
-      <AppThemeContext.Provider value={wearing('golden-hour-gym')}>
-        <AppBackgroundLayer />
-      </AppThemeContext.Provider>,
-    );
-
-    expect(
-      StyleSheet.flatten(screen.getByTestId('app-background-layer', hidden).props.style)
-        .backgroundColor,
-    ).toBe('#12110F');
-    expect(screen.queryByTestId('app-background-pattern', hidden)).toBeNull();
+      const layer = screen.getByTestId('app-background-layer', hidden);
+      expect(StyleSheet.flatten(layer.props.style).backgroundColor).toBe(colors.background);
+      expect(layer.props.pointerEvents).toBe('none');
+      expect(screen.queryByTestId('app-background-pattern', hidden)).toBeNull();
+      expect(screen.queryByTestId('app-background-photo', hidden)).toBeNull();
+      unmount();
+    }
   });
 });
 
 describe('ScreenBackdrop', () => {
-  it("paints the theme's background and design under a screen's own content, opaque", () => {
+  it("paints the plain ground under a screen's own content, opaque, whatever the theme", () => {
     render(
       <AppThemeContext.Provider value={wearing('holiday-gym')}>
         <ScreenBackdrop>
@@ -58,9 +48,9 @@ describe('ScreenBackdrop', () => {
     const backdrop = screen.getByTestId('screen-backdrop');
     expect(StyleSheet.flatten(backdrop.props.style)).toMatchObject({
       flex: 1,
-      backgroundColor: '#0D1511',
+      backgroundColor: colors.background,
     });
-    expect(screen.getByTestId('screen-backdrop-pattern', hidden)).toBeTruthy();
+    expect(screen.queryByTestId('screen-backdrop-pattern', hidden)).toBeNull();
     expect(screen.getByText('Page')).toBeTruthy();
   });
 });

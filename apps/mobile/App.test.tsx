@@ -756,12 +756,12 @@ describe('Train/Nutrition tab accents', () => {
     fireEvent.press(screen.getByTestId('bottom-nav-train'));
     await screen.findByTestId('workout-history-open-menu');
     let label = within(screen.getByTestId('bottom-nav-train')).getByText('Workouts');
-    expect(StyleSheet.flatten(label.props.style).color).toBe('#EBC27C');
+    expect(StyleSheet.flatten(label.props.style).color).toBe('#D99A50');
 
     fireEvent.press(screen.getByTestId('bottom-nav-nutrition'));
     await screen.findByTestId('nutrition-today-open-menu');
     label = within(screen.getByTestId('bottom-nav-nutrition')).getByText('Nutrition');
-    expect(StyleSheet.flatten(label.props.style).color).toBe('#EBC27C');
+    expect(StyleSheet.flatten(label.props.style).color).toBe('#D99A50');
   });
 });
 
@@ -776,7 +776,7 @@ describe('App background', () => {
     await screen.findByTestId('app-bottom-nav');
   }
 
-  // Every screen is the theme's plain colour with its design -- Holiday Gym's evergreen for anyone
+  // Every screen is the one plain ground, whatever the theme (a theme is only its accent) -- for anyone
   // who hasn't chosen -- and never a photo: the signed-out screens on AppBackgroundLayer, every
   // signed-in one on its own opaque ScreenBackdrop (see App.tsx's screenLayout).
   it("shows the theme's plain background before sign-in, with no photo", async () => {
@@ -785,7 +785,7 @@ describe('App background', () => {
 
     expect(
       StyleSheet.flatten(screen.getByTestId('app-background-layer').props.style).backgroundColor,
-    ).toBe('#0D1511');
+    ).toBe('#12110F');
     expect(screen.queryByTestId('app-background-photo')).toBeNull();
   });
 
@@ -795,7 +795,7 @@ describe('App background', () => {
     const backdrops = screen.getAllByTestId('screen-backdrop');
     expect(backdrops.length).toBeGreaterThan(0);
     for (const backdrop of backdrops) {
-      expect(StyleSheet.flatten(backdrop.props.style).backgroundColor).toBe('#0D1511');
+      expect(StyleSheet.flatten(backdrop.props.style).backgroundColor).toBe('#12110F');
     }
     expect(screen.queryByTestId('screen-backdrop-photo')).toBeNull();
 
@@ -803,7 +803,7 @@ describe('App background', () => {
     await screen.findByTestId('nutrition-today-open-menu');
     const nutrition = screen.getAllByTestId('screen-backdrop');
     expect(StyleSheet.flatten(nutrition[nutrition.length - 1].props.style).backgroundColor).toBe(
-      '#0D1511',
+      '#12110F',
     );
   });
 });

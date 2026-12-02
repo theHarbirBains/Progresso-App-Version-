@@ -1494,7 +1494,7 @@ describe('ActiveWorkoutScreen', () => {
         title: 'Push Day',
         kind: 'Your workout',
         startedAt: Date.parse('2026-01-01T00:00:00Z'),
-        accent: '#EBC27C',
+        accent: '#D99A50',
       },
       'progresso://workouts/w1/live',
     );

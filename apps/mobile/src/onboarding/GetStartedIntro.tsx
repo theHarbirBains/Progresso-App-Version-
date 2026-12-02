@@ -36,7 +36,7 @@ interface Props {
  * beneath. A tap anywhere opens it at once. Under Reduce Motion it simply shows, then fades.
  */
 export function GetStartedIntro({ returning, onReveal, onFinish }: Props) {
-  const { accent, theme } = useAppTheme();
+  const { accent } = useAppTheme();
   const reduceMotion = useReduceMotionPreference();
 
   // The preference is read a moment after it opens; whatever's moving then simply settles.
@@ -144,7 +144,7 @@ export function GetStartedIntro({ returning, onReveal, onFinish }: Props) {
   return (
     <Animated.View
       testID="onboarding-intro-screen"
-      style={[styles.root, { backgroundColor: theme.background, opacity: fade }]}
+      style={[styles.root, { backgroundColor: colors.background, opacity: fade }]}
     >
       <Pressable
         style={styles.fill}

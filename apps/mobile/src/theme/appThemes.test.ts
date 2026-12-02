@@ -17,9 +17,9 @@ function contrast(a: string, b: string): number {
 }
 
 describe('app themes', () => {
-  it('has Golden Hour Gym -- the original look -- first, and Holiday Gym as the default', () => {
+  it('has Golden Hour Gym -- the amber -- first, and as the default', () => {
     expect(APP_THEMES[0]).toMatchObject({ id: 'golden-hour-gym', name: 'Golden Hour Gym' });
-    expect(DEFAULT_THEME_ID).toBe('holiday-gym');
+    expect(DEFAULT_THEME_ID).toBe('golden-hour-gym');
     expect(APP_THEMES[0].accent).toBe(colors.accent);
   });
 
@@ -38,31 +38,21 @@ describe('app themes', () => {
     expect(new Set(APP_THEMES.map((t) => t.photo)).size).toBe(9);
   });
 
-  it('gives every theme a plain background, a design and a heading face -- no two alike', () => {
-    expect(new Set(APP_THEMES.map((t) => t.background)).size).toBe(9);
-    expect(APP_THEMES[0]).toMatchObject({
-      background: colors.background,
-      pattern: 'none',
-      font: 'jakarta',
-    });
-    expect(themeById('holiday-gym')).toMatchObject({ pattern: 'sparkles', font: 'fraunces' });
-    expect(new Set(APP_THEMES.map((t) => t.font))).toEqual(
-      new Set(['jakarta', 'fraunces', 'oswald', 'nunito']),
-    );
-  });
-
-  it("keeps the app's text as readable on every background as on the original fill", () => {
+  it('makes a theme only an accent: no background, design or face of its own (one signature look)', () => {
     for (const theme of APP_THEMES) {
-      expect(contrast(colors.textPrimary, theme.background)).toBeGreaterThanOrEqual(16);
-      expect(contrast(colors.textSecondary, theme.background)).toBeGreaterThanOrEqual(8);
-      // Muted text: within a hair of the original fill's 4.17.
-      expect(contrast(colors.textMuted, theme.background)).toBeGreaterThanOrEqual(4);
+      expect(Object.keys(theme).sort()).toEqual(['accent', 'id', 'name', 'photo']);
     }
   });
 
-  it('keeps every accent readable: as text on its own background, and with its ink on it', () => {
+  it("keeps the app's text readable on its one background -- muted text included, at AA", () => {
+    expect(contrast(colors.textPrimary, colors.background)).toBeGreaterThanOrEqual(16);
+    expect(contrast(colors.textSecondary, colors.background)).toBeGreaterThanOrEqual(8);
+    expect(contrast(colors.textMuted, colors.background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps every accent readable: as text on the background, and with its ink on it', () => {
     for (const theme of APP_THEMES) {
-      expect(contrast(theme.accent, theme.background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.accent, colors.background)).toBeGreaterThanOrEqual(4.5);
       const accent = buildAccentTheme(theme.accent);
       expect(contrast(accent.onAccent, theme.accent)).toBeGreaterThanOrEqual(4.5);
     }

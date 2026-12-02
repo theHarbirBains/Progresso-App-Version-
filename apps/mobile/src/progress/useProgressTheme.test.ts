@@ -63,8 +63,8 @@ describe('useProgressTheme', () => {
     expect(result.current.theme).toEqual(DEFAULT_WORKOUT_THEME);
     expect(result.current.nutritionTheme).toEqual(DEFAULT_NUTRITION_THEME);
     // Holiday Gym's gold, the default theme's.
-    expect(result.current.theme.accent).toBe('#EBC27C');
-    expect(result.current.nutritionTheme.accent).toBe('#EBC27C');
+    expect(result.current.theme.accent).toBe('#D99A50');
+    expect(result.current.nutritionTheme.accent).toBe('#D99A50');
   });
 
   it('falls back to safe defaults, without throwing, while the shared cache has no profile yet', () => {
