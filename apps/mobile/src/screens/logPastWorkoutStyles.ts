@@ -26,4 +26,22 @@ export const logPastWorkoutStyles = StyleSheet.create({
     ...typeScale.cardTitle,
     color: colors.textMuted,
   },
+  // "Last time · Nov 28, 2026": when the session its LAST column compares with was.
+  lastDone: {
+    ...typeScale.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  // A split day's place in the split, in the mode accent (set inline), where a row's icon goes --
+  // as Start Workout numbers them.
+  dayNumber: {
+    ...typeScale.statSmall,
+    width: 28,
+    textAlign: 'center',
+  },
+  // Something Else's glyph, in the numbers' place.
+  dayGlyph: {
+    width: 28,
+    textAlign: 'center',
+  },
 });

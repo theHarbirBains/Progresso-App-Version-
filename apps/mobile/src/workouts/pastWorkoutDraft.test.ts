@@ -5,6 +5,7 @@ import {
   dateKeyToLocalDate,
   detailsProblem,
   setsToSave,
+  untouched,
   usePastWorkoutDate,
   usePastWorkoutDraft,
   type PastDraftExercise,
@@ -120,6 +121,58 @@ describe('usePastWorkoutDraft', () => {
 
     act(() => result.current.removeExercise('local-1'));
     expect(result.current.exercises).toEqual([]);
+  });
+
+  it("fills in a split day's plan, each exercise with its planned sets, and swaps it for another day's", () => {
+    const planned = (exerciseId: string, targetSets: number) => ({
+      id: `plan-${exerciseId}`,
+      exerciseId,
+      exerciseName: exerciseId,
+      muscleGroup: 'back' as const,
+      movementType: 'bilateral' as const,
+      measurementType: 'weight_reps' as const,
+      position: 1,
+      targetSets,
+    });
+    const { result } = renderHook(() => usePastWorkoutDraft());
+
+    act(() => result.current.addExercise(bench));
+    act(() => result.current.applyDayPlan('pull', [planned('row', 3), planned('bench', 2)]));
+    // Bench was on the page already; the row comes in with three blank sets.
+    expect(result.current.exercises.map((ex) => [ex.exerciseId, ex.fromDayId])).toEqual([
+      ['bench', undefined],
+      ['row', 'pull'],
+    ]);
+    expect(result.current.exercises[1].sets.map((s) => s.setIndex)).toEqual([1, 2, 3]);
+
+    // A typed-in exercise of the day stays when another day is picked; an untouched one goes.
+    act(() => result.current.applyDayPlan('legs', [planned('squat', 0)]));
+    expect(result.current.exercises.map((ex) => ex.exerciseId)).toEqual(['bench', 'squat']);
+    // At least one set, whatever the plan says.
+    expect(result.current.exercises[1].sets).toHaveLength(1);
+    const squat = result.current.exercises[1];
+    act(() =>
+      result.current.fillSet(squat.localId, squat.sets[0].localId, { weight: '100', reps: '5' }),
+    );
+    expect(result.current.exercises[1].sets[0]).toMatchObject({ weight: '100', reps: '5' });
+    act(() => result.current.applyDayPlan(null, []));
+    expect(result.current.exercises.map((ex) => ex.exerciseId)).toEqual(['bench', 'squat']);
+  });
+
+  it('treats an exercise as untouched only while nothing is typed or marked', () => {
+    const exercise = (sets: PastDraftSet[]): PastDraftExercise => ({
+      localId: 'e',
+      id: null,
+      exerciseId: 'x',
+      exerciseName: 'X',
+      muscleGroup: 'back',
+      movementType: 'bilateral',
+      measurementType: 'weight_reps',
+      sets,
+    });
+    expect(untouched(exercise([draftSet(1), draftSet(2)]))).toBe(true);
+    expect(untouched(exercise([draftSet(1, { reps: '8' })]))).toBe(false);
+    expect(untouched(exercise([draftSet(1, { isWarmup: true })]))).toBe(false);
   });
 
   it('gives a unilateral exercise a left and a right side per set, removed together', () => {

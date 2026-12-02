@@ -20,6 +20,7 @@ import {
   updateSet,
   updateWorkout,
   fetchNextExerciseOrderIndex,
+  fetchPreviousPerformance,
 } from '../workouts/workoutQueries';
 import { addCardio, deleteCardio, updateCardio } from '../cardio/cardioQueries';
 import { EditWorkoutScreen } from './EditWorkoutScreen';
@@ -103,6 +104,7 @@ jest.mock('../workouts/workoutQueries', () => ({
   deleteSet: jest.fn(),
   deleteWorkout: jest.fn(),
   moveSets: jest.fn(),
+  fetchPreviousPerformance: jest.fn(async () => null),
 }));
 
 const mockUseAuth = useAuth as jest.Mock;
@@ -121,6 +123,7 @@ const mockCreateCompletedSets = createCompletedSets as jest.Mock;
 const mockUpdateSet = updateSet as jest.Mock;
 const mockDeleteSet = deleteSet as jest.Mock;
 const mockMoveSets = moveSets as jest.Mock;
+const mockFetchPrevious = fetchPreviousPerformance as jest.Mock;
 
 const mockGoBack = jest.fn();
 const mockReplace = jest.fn();
@@ -567,6 +570,26 @@ describe('EditWorkoutScreen -- saving changes', () => {
     );
     // Set 2 only moved: its figures are as they were.
     expect(mockUpdateSet).not.toHaveBeenCalled();
+  });
+
+  it('shows each set beside the session before this workout, and copies one in', async () => {
+    mockFetchPrevious.mockResolvedValue({
+      performedAt: '2026-01-01T12:00:00.000Z',
+      sets: [{ id: 'p1', setIndex: 1, side: null, weightKg: 95, reps: 6, completedAt: 'x' }],
+    });
+    renderScreen();
+    await screen.findByTestId(EX);
+
+    expect(await screen.findByTestId(`${EX}-set-1-last`)).toHaveTextContent('95×6');
+    // Before this workout, never the workout itself.
+    expect(mockFetchPrevious).toHaveBeenCalledWith('user-1', 'ex-squat', 'w1', {
+      before: FIXTURE_PERFORMED_AT,
+    });
+
+    fireEvent.press(screen.getByTestId(`${EX}-set-1-last`));
+    expect(screen.getByTestId(`${EX}-set-1-weight`)).toHaveProp('value', '95');
+    expect(screen.getByTestId(`${EX}-set-1-reps`)).toHaveProp('value', '6');
+    mockFetchPrevious.mockReset().mockResolvedValue(null);
   });
 
   it("saves its cardio's changes: one changed, one removed, one added", async () => {

@@ -268,6 +268,31 @@ export const liveWorkoutStyles = StyleSheet.create({
   setHeaderComplete: {
     width: minTouchTarget,
   },
+  // Log a Past Workout's and Edit Workout's LAST column: what the set was last time, tapped to
+  // copy it in (LastCell). A unilateral exercise's heading leaves room for its rows' L/R tag.
+  setHeaderLast: {
+    width: 64,
+    ...typeScale.caption,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  setHeaderSide: {
+    width: 24 + spacing.xs,
+  },
+  setLastCell: {
+    width: 64,
+    minHeight: minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setLastText: {
+    ...typeScale.label,
+    color: colors.textSecondaryBright,
+  },
+  setLastNone: {
+    ...typeScale.label,
+    color: colors.textMuted,
+  },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',

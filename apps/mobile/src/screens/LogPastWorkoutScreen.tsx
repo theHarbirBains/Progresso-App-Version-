@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
@@ -15,12 +15,14 @@ import { addCardio } from '../cardio/cardioQueries';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
+import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
+import { startOfDayIso, usePastLastTimes } from '../workouts/pastLastTime';
 import {
   PastExerciseCard,
   PastWorkoutAddCard,
   PastWorkoutCardio,
   PastWorkoutDateSheet,
-  PastWorkoutDetailsCard,
+  PastWorkoutSetupCard,
 } from '../workouts/PastWorkoutForm';
 import {
   completedAtFor,
@@ -29,11 +31,14 @@ import {
   usePastWorkoutDate,
   usePastWorkoutDraft,
 } from '../workouts/pastWorkoutDraft';
+import { fetchDayPlan } from '../workouts/splitPlanQueries';
+import { useLogSplitDays } from '../workouts/useLogSplitDays';
 import {
   addExerciseToWorkout,
   createLoggedWorkout,
   createCompletedSets,
 } from '../workouts/workoutQueries';
+import type { WorkoutSplitDay } from '../workouts/workoutSplitQueries';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
 import { liveWorkoutStyles } from './liveWorkoutStyles';
 import { logPastWorkoutStyles as styles } from './logPastWorkoutStyles';
@@ -41,8 +46,10 @@ import { logPastWorkoutStyles as styles } from './logPastWorkoutStyles';
 type Props = RootStackScreenProps<'LogPastWorkout' | 'TrainerLogWorkout'>;
 
 /**
- * A workout that already happened, logged after the fact: pick a date, name
- * it, add exercises and their sets directly -- no live timer, no in-progress
+ * A workout that already happened, logged after the fact: when (Today, Yesterday or a date), which
+ * of the split's days it was -- its plan filled in, and saved as that day -- or Something Else,
+ * its name, then each exercise's sets beside what they were last time (Harbir's redesign,
+ * 2026-12-02) -- no live timer, no in-progress
  * state, nothing persisted until "Save Workout". This is deliberately a
  * different data model from ActiveWorkoutScreen's live tracking (which
  * persists every add/complete immediately against a real in-progress
@@ -65,7 +72,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
   const trainerParams = route?.params as { clientId: string; clientName?: string } | undefined;
   const clientId = trainerParams?.clientId;
   const clientName = trainerParams?.clientName;
-  const { theme, weightUnit } = useProgressTheme();
+  const { theme, weightUnit, activeWorkoutSplitId } = useProgressTheme();
   const { refetch: refetchAllTimeStats } = useAllTimeStats();
 
   const when = usePastWorkoutDate();
@@ -80,6 +87,53 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Which Workout?: the active split's days (a trainer's log for a client has none to offer), the
+  // day picked -- its id, 'none' for Something Else, or null before either -- and the name a day
+  // gave the workout, so picking another day renames it only while the name is still that.
+  const split = useLogSplitDays(clientId ? null : userId, clientId ? null : activeWorkoutSplitId);
+  const [dayChoice, setDayChoice] = useState<string | null>(null);
+  const [dayName, setDayName] = useState('');
+  const [loadingDayId, setLoadingDayId] = useState<string | null>(null);
+  const dayRequest = useRef(0);
+
+  // Last Time: the session before the day picked, the person's own (or the client's).
+  const lastTimeFor = usePastLastTimes({
+    ownerId: clientId ?? (userId || null),
+    exerciseIds: exercises.map((exercise) => exercise.exerciseId),
+    before: startOfDayIso(date),
+  });
+
+  /** A split day picked (or Something Else): its name, and its plan in place of the last day's. */
+  async function pickDay(day: WorkoutSplitDay | null) {
+    setError(null);
+    setDayChoice(day ? day.id : 'none');
+    if (!name.trim() || name === dayName) {
+      setName(day?.name ?? '');
+      setDayName(day?.name ?? '');
+    }
+    const request = ++dayRequest.current;
+    if (!day) {
+      setLoadingDayId(null);
+      draft.applyDayPlan(null, []);
+      return;
+    }
+    setLoadingDayId(day.id);
+    try {
+      const plan = await fetchDayPlan(day.id);
+      if (request === dayRequest.current) draft.applyDayPlan(day.id, plan);
+    } catch (err) {
+      if (request !== dayRequest.current) return;
+      draft.applyDayPlan(day.id, []);
+      setError(
+        `Couldn't load ${day.name}'s exercises (${
+          err instanceof Error ? err.message : 'unknown error'
+        }). Add them with Add Exercise.`,
+      );
+    } finally {
+      if (request === dayRequest.current) setLoadingDayId(null);
+    }
+  }
 
   function handleSelectExercise(exercise: ExerciseRow) {
     setPickerOpen(false);
@@ -138,11 +192,14 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
         return;
       }
 
+      // Saved as the split day picked, it counts as doing that day (createLoggedWorkout).
+      const dayId = dayChoice && split?.days.some((day) => day.id === dayChoice) ? dayChoice : null;
       const workout = await createLoggedWorkout(
         userId,
         trimmedName,
         performedAtIso,
         completedAtIso,
+        dayId,
       );
 
       let orderIndex = 1;
@@ -163,6 +220,8 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
       }
       for (const entry of cardio) await addCardio(workout.id, entry);
 
+      // As finishing a live workout does: the split's next day may have moved on.
+      if (dayId) void refreshNextWorkout(userId, activeWorkoutSplitId);
       void refetchAllTimeStats();
       navigation.replace('WorkoutDetail', { workoutId: workout.id });
     } catch (err) {
@@ -225,7 +284,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
               </Text>
             ) : null}
 
-            <PastWorkoutDetailsCard
+            <PastWorkoutSetupCard
               testID="log-past-workout"
               when={when}
               name={name}
@@ -236,6 +295,12 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
                 onChangeHours: setDurationHours,
                 onChangeMinutes: setDurationMinutes,
               }}
+              split={split}
+              dayChoice={dayChoice}
+              loadingDayId={loadingDayId}
+              onPickDay={(day) => void pickDay(day)}
+              accentColor={theme.accent}
+              onAccentColor={theme.onAccent}
             />
 
             {exercises.map((exercise) => (
@@ -245,6 +310,8 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
                 exercise={exercise}
                 draft={draft}
                 accentColor={theme.accent}
+                lastTime={lastTimeFor(exercise.exerciseId)}
+                weightUnit={weightUnit}
               />
             ))}
 
@@ -264,7 +331,9 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
               onCreateCustom={() => setCustomExerciseOpen(true)}
               emptyHint={
                 exercises.length === 0
-                  ? 'Add the exercises you did, then fill in their sets.'
+                  ? split && split.days.length > 0
+                    ? 'Pick the workout above, or add the exercises you did.'
+                    : 'Add the exercises you did, then fill in their sets.'
                   : undefined
               }
             />

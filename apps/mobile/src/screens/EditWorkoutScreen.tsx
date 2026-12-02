@@ -16,6 +16,7 @@ import { sameCardio } from '../cardio/cardioActivities';
 import { addCardio, deleteCardio, updateCardio } from '../cardio/cardioQueries';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { usePastLastTimes } from '../workouts/pastLastTime';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import {
   PastExerciseCard,
@@ -93,6 +94,15 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Last Time: each exercise's session before this workout (as saved, not as being edited -- the
+  // workout itself left out), the person's own or the client's.
+  const lastTimeFor = usePastLastTimes({
+    ownerId: original ? (clientId ?? (userId || null)) : null,
+    exerciseIds: exercises.map((exercise) => exercise.exerciseId),
+    before: original?.performedAt ?? null,
+    excludeWorkoutId: workoutId,
+  });
 
   useEffect(() => {
     // Wait for the weight unit to be known before seeding the editable text --
@@ -446,6 +456,8 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
                 exercise={exercise}
                 draft={draft}
                 accentColor={theme.accent}
+                lastTime={lastTimeFor(exercise.exerciseId)}
+                weightUnit={weightUnit}
               />
             ))}
 

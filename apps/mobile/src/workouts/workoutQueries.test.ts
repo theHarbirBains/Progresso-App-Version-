@@ -897,7 +897,60 @@ describe('createSet/updateSet/deleteSet', () => {
   });
 });
 
+describe('createLoggedWorkout as a split day', () => {
+  it('saves the split day it was, so it counts as doing that day', async () => {
+    const tables = mockTables({
+      workouts: {
+        data: {
+          id: 'w1',
+          name: 'Pull',
+          performed_at: '2026-01-01T12:00:00.000Z',
+          completed_at: '2026-01-01T12:00:00.000Z',
+          workout_split_day_id: 'd-pull',
+        },
+        error: null,
+      },
+    });
+
+    const result = await createLoggedWorkout(
+      'user-1',
+      'Pull',
+      '2026-01-01T12:00:00.000Z',
+      undefined,
+      'd-pull',
+    );
+
+    expect(tables.workouts.calls.insert[0][0]).toEqual({
+      user_id: 'user-1',
+      name: 'Pull',
+      performed_at: '2026-01-01T12:00:00.000Z',
+      completed_at: '2026-01-01T12:00:00.000Z',
+      workout_split_day_id: 'd-pull',
+    });
+    expect(result.workoutSplitDayId).toBe('d-pull');
+  });
+});
+
 describe('fetchPreviousPerformance', () => {
+  it("reads only sessions before a past workout's day, with no workout of its own to leave out", async () => {
+    const tables = mockTables({
+      workout_exercises: { data: [], error: null },
+      sets: { data: [], error: null },
+    });
+
+    expect(
+      await fetchPreviousPerformance('user-1', 'ex1', null, {
+        before: '2026-01-05T05:00:00.000Z',
+      }),
+    ).toBeNull();
+
+    expect(String(tables.workout_exercises.calls.select[0][0])).toMatch(/workouts!inner/);
+    expect(tables.workout_exercises.calls.lt).toEqual([
+      ['workouts.performed_at', '2026-01-05T05:00:00.000Z'],
+    ]);
+    expect(tables.workout_exercises.calls.neq).toEqual([]);
+  });
+
   it('returns the most recent qualifying workout_exercise sets', async () => {
     mockTables({
       workout_exercises: {

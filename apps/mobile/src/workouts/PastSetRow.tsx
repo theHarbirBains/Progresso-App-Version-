@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { View } from 'react-native';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
+import { LastCell } from './LastCell';
 import { SetNumber } from './SetNumber';
 import { PastSetRemoveButton } from './SetRowActions';
 import { SetValueFields } from './SetValueFields';
@@ -23,6 +24,12 @@ interface Props {
   onToggleWarmup?: () => void;
   /** A drop set under set `setIndex`: shown as an arrow under it, with no number of its own. */
   drop?: boolean;
+  /** Whether the row has a LAST column -- the exercise was done before. */
+  showLast?: boolean;
+  /** What this set was last time ("100×8"), or null for nothing to compare. */
+  last?: string | null;
+  /** Copies last time's set into this one. */
+  onCopyLast?: () => void;
   accentColor: string;
   testID?: string;
 }
@@ -48,6 +55,9 @@ function PastSetRowComponent({
   warmup = false,
   onToggleWarmup,
   drop = false,
+  showLast = false,
+  last = null,
+  onCopyLast,
   accentColor,
   testID,
 }: Props) {
@@ -61,6 +71,14 @@ function PastSetRowComponent({
         accentColor={accentColor}
         testID={testID}
       />
+      {showLast ? (
+        <LastCell
+          value={last}
+          onCopy={onCopyLast}
+          label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
+          testID={testID}
+        />
+      ) : null}
       <SetValueFields
         setId=""
         label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
@@ -97,6 +115,8 @@ export function arePropsEqual(prev: Props, next: Props): boolean {
     prev.measurementType === next.measurementType &&
     prev.warmup === next.warmup &&
     prev.drop === next.drop &&
+    (prev.showLast ?? false) === (next.showLast ?? false) &&
+    (prev.last ?? null) === (next.last ?? null) &&
     (prev.onToggleWarmup === undefined) === (next.onToggleWarmup === undefined) &&
     prev.accentColor === next.accentColor &&
     prev.testID === next.testID

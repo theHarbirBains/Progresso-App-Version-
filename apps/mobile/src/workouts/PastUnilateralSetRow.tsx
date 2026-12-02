@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { Text } from '../design/Text';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
+import { LastCell } from './LastCell';
 import { SetNumber } from './SetNumber';
 import { PastSetRemoveButton, SIDES } from './SetRowActions';
 import { SetValueFields } from './SetValueFields';
@@ -30,6 +31,12 @@ interface Props {
   onToggleWarmup?: () => void;
   /** A drop set (both sides) under set `setIndex`: shown as an arrow under it. */
   drop?: boolean;
+  /** Whether each side has a LAST column -- the exercise was done before. */
+  showLast?: boolean;
+  /** What each side of this set was last time ("20×10"), or null for nothing to compare. */
+  last?: { left: string | null; right: string | null } | null;
+  /** Copies last time's side into this side. */
+  onCopyLast?: (side: 'left' | 'right') => void;
   accentColor: string;
   testID?: string;
 }
@@ -47,6 +54,9 @@ function PastUnilateralSetRowComponent({
   warmup = false,
   onToggleWarmup,
   drop = false,
+  showLast = false,
+  last = null,
+  onCopyLast,
   accentColor,
   testID,
 }: Props) {
@@ -67,6 +77,14 @@ function PastUnilateralSetRowComponent({
         {SIDES.map(({ key, tag, name }) => (
           <View key={key} style={styles.unilateralSideRow}>
             <Text style={styles.unilateralSideLabel}>{tag}</Text>
+            {showLast ? (
+              <LastCell
+                value={last?.[key] ?? null}
+                onCopy={() => onCopyLast?.(key)}
+                label={drop ? `Set ${setIndex} drop ${name}` : `Set ${setIndex} ${name}`}
+                testID={testID ? `${testID}-${key}` : undefined}
+              />
+            ) : null}
             <SetValueFields
               setId=""
               label={drop ? `Set ${setIndex} drop ${name}` : `Set ${setIndex} ${name}`}
@@ -104,6 +122,9 @@ export function arePropsEqual(prev: Props, next: Props): boolean {
     prev.measurementType === next.measurementType &&
     prev.warmup === next.warmup &&
     prev.drop === next.drop &&
+    (prev.showLast ?? false) === (next.showLast ?? false) &&
+    (prev.last?.left ?? null) === (next.last?.left ?? null) &&
+    (prev.last?.right ?? null) === (next.last?.right ?? null) &&
     (prev.onToggleWarmup === undefined) === (next.onToggleWarmup === undefined) &&
     prev.accentColor === next.accentColor &&
     prev.testID === next.testID &&

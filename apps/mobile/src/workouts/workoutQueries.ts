@@ -388,6 +388,11 @@ export async function createWorkout(
  * performed_at ends up in this row, so a backdated set still recomputes
  * correctly against the real historical order of things.
  *
+ * Logged as one of the split's days (`workoutSplitDayId`, Harbir's call, 2026-12-02), it counts
+ * as doing that day exactly as a started one does: the next day is worked out from the latest
+ * workout by date (fetchLastWorkoutSplitDayId), so it moves the split on only when it's the
+ * newest.
+ *
  * `completedAt` defaults to `performedAt` (the same instant) when omitted,
  * which is how every existing duration readout (`computeDurationMinutes`,
  * `computeCompletedDurationMinutes`) already shows "--" for a manually
@@ -401,10 +406,17 @@ export async function createLoggedWorkout(
   name: string,
   performedAt: string,
   completedAt: string = performedAt,
+  workoutSplitDayId: string | null = null,
 ): Promise<WorkoutSummary> {
   const { data, error } = await supabase
     .from('workouts')
-    .insert({ user_id: userId, name, performed_at: performedAt, completed_at: completedAt })
+    .insert({
+      user_id: userId,
+      name,
+      performed_at: performedAt,
+      completed_at: completedAt,
+      ...(workoutSplitDayId ? { workout_split_day_id: workoutSplitDayId } : {}),
+    })
     .select('id, name, performed_at, completed_at, workout_split_day_id')
     .single();
 
@@ -682,7 +694,8 @@ export async function deleteSet(setId: string): Promise<void> {
 
 /**
  * The most recent past occurrence of this exercise that has any completed sets
- * (excluding the workout currently being logged), with those sets -- the Phase 3 foundation for
+ * (excluding the workout currently being logged, where there is one -- Log a Past Workout's has
+ * no row yet), with those sets -- the Phase 3 foundation for
  * "previous performance". Deliberately raw sets only, never rep_prs/
  * one_rep_maxes: those tables already exist and are already correctly
  * maintained, but surfacing them is explicitly deferred to the Phase 4 PR
@@ -691,15 +704,23 @@ export async function deleteSet(setId: string): Promise<void> {
 export async function fetchPreviousPerformance(
   userId: string,
   exerciseId: string,
-  excludeWorkoutId: string,
+  excludeWorkoutId: string | null,
+  /** Only sessions before this instant -- a past workout's Last Time is the one before it. */
+  options: { before?: string } = {},
 ): Promise<{ performedAt: string; sets: SetRecord[] } | null> {
-  const { data: candidates, error: candidatesError } = await supabase
+  let query = supabase
     .from('workout_exercises')
-    .select('id, workout_id, workouts(performed_at, deleted_at)')
+    .select(
+      options.before
+        ? 'id, workout_id, workouts!inner(performed_at, deleted_at)'
+        : 'id, workout_id, workouts(performed_at, deleted_at)',
+    )
     .eq('exercise_id', exerciseId)
     .eq('user_id', userId)
-    .is('deleted_at', null)
-    .neq('workout_id', excludeWorkoutId)
+    .is('deleted_at', null);
+  if (excludeWorkoutId) query = query.neq('workout_id', excludeWorkoutId);
+  if (options.before) query = query.lt('workouts.performed_at', options.before);
+  const { data: candidates, error: candidatesError } = await query
     .order('created_at', { ascending: false })
     .limit(50);
   if (candidatesError) throw new Error(candidatesError.message);

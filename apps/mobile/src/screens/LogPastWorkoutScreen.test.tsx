@@ -15,7 +15,14 @@ import {
   addExerciseToWorkout,
   createLoggedWorkout,
   createCompletedSets,
+  fetchPreviousPerformance,
 } from '../workouts/workoutQueries';
+import {
+  fetchLastWorkoutSplitDayId,
+  fetchWorkoutSplitDetail,
+} from '../workouts/workoutSplitQueries';
+import { fetchDayPlan } from '../workouts/splitPlanQueries';
+import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
 import { addCardio } from '../cardio/cardioQueries';
 import { LogPastWorkoutScreen } from './LogPastWorkoutScreen';
 import { AppMenuContext } from '../navigation/AppMenuContext';
@@ -27,8 +34,15 @@ import { fetchMyProfile } from '../profile/profileQueries';
 const today = new Date();
 const CURRENT_YEAR = today.getFullYear();
 const CURRENT_MONTH = today.getMonth() + 1;
-const fixtureDate = new Date(CURRENT_YEAR, CURRENT_MONTH - 1, 5);
-const FIXTURE_DATE_KEY = toLocalDateKey(fixtureDate);
+// A day that's neither today nor yesterday: the 5th of this month, or the 15th of last month
+// early in a month -- and whether the calendar has to go back a month for it.
+const PAST_DAY_IN_LAST_MONTH = today.getDate() < 8;
+const pastDay = PAST_DAY_IN_LAST_MONTH
+  ? new Date(CURRENT_YEAR, CURRENT_MONTH - 2, 15)
+  : new Date(CURRENT_YEAR, CURRENT_MONTH - 1, 5);
+const yesterday = new Date(CURRENT_YEAR, CURRENT_MONTH - 1, today.getDate() - 1);
+const startOfDay = (day: Date) =>
+  new Date(day.getFullYear(), day.getMonth(), day.getDate()).toISOString();
 
 function TestProviders({ children }: PropsWithChildren) {
   return (
@@ -95,6 +109,19 @@ jest.mock('../workouts/workoutQueries', () => ({
   createLoggedWorkout: jest.fn(),
   addExerciseToWorkout: jest.fn(),
   createCompletedSets: jest.fn(),
+  fetchPreviousPerformance: jest.fn(async () => null),
+}));
+
+// The active split and its plans, for Which Workout?.
+jest.mock('../workouts/workoutSplitQueries', () => ({
+  fetchWorkoutSplitDetail: jest.fn(),
+  fetchLastWorkoutSplitDayId: jest.fn(async () => null),
+}));
+jest.mock('../workouts/splitPlanQueries', () => ({
+  fetchDayPlan: jest.fn(async () => []),
+}));
+jest.mock('../widgets/nextWorkoutRefresh', () => ({
+  refreshNextWorkout: jest.fn(async () => undefined),
 }));
 
 const mockUseAuth = useAuth as jest.Mock;
@@ -107,6 +134,11 @@ const mockFetchAllOneRepMaxes = fetchAllOneRepMaxes as jest.Mock;
 const mockCreateLoggedWorkout = createLoggedWorkout as jest.Mock;
 const mockAddExerciseToWorkout = addExerciseToWorkout as jest.Mock;
 const mockCreateCompletedSets = createCompletedSets as jest.Mock;
+const mockFetchPrevious = fetchPreviousPerformance as jest.Mock;
+const mockFetchSplit = fetchWorkoutSplitDetail as jest.Mock;
+const mockFetchLastDay = fetchLastWorkoutSplitDayId as jest.Mock;
+const mockFetchDayPlan = fetchDayPlan as jest.Mock;
+const mockRefreshNextWorkout = refreshNextWorkout as jest.Mock;
 
 const mockGoBack = jest.fn();
 const mockReplace = jest.fn();
@@ -150,6 +182,11 @@ beforeEach(() => {
   });
   mockAddExerciseToWorkout.mockReset().mockResolvedValue('we1');
   mockCreateCompletedSets.mockReset().mockResolvedValue(undefined);
+  mockFetchPrevious.mockReset().mockResolvedValue(null);
+  mockFetchSplit.mockReset();
+  mockFetchLastDay.mockReset().mockResolvedValue(null);
+  mockFetchDayPlan.mockReset().mockResolvedValue([]);
+  mockRefreshNextWorkout.mockClear();
   mockGoBack.mockClear();
   mockReplace.mockClear();
 });
@@ -174,25 +211,46 @@ async function addExerciseViaPicker(exercise: { id: string; name: string }) {
 }
 
 describe('LogPastWorkoutScreen -- date picker', () => {
-  it('opens the calendar and updates the date row when a day is picked', async () => {
+  it('opens on Today, and Pick a Date opens the calendar -- the day picked showing in its place', async () => {
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
+    expect(
+      screen.getByTestId('log-past-workout-when-today').props.accessibilityState,
+    ).toMatchObject({ selected: true });
 
-    fireEvent.press(screen.getByTestId('log-past-workout-date'));
-    fireEvent.press(await screen.findByTestId(`calendar-day-${FIXTURE_DATE_KEY}`));
+    fireEvent.press(screen.getByTestId('log-past-workout-when-other'));
+    if (PAST_DAY_IN_LAST_MONTH) fireEvent.press(await screen.findByTestId('calendar-prev-month'));
+    fireEvent.press(await screen.findByTestId(`calendar-day-${toLocalDateKey(pastDay)}`));
 
-    const expected = fixtureDate.toLocaleDateString(undefined, {
-      weekday: 'short',
+    const expected = pastDay.toLocaleDateString(undefined, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
     });
     await waitFor(() =>
-      expect(screen.getByTestId('log-past-workout-date')).toHaveTextContent(expected, {
-        exact: false,
-      }),
+      expect(screen.getByTestId('log-past-workout-when-other')).toHaveTextContent(expected),
     );
+    expect(
+      screen.getByTestId('log-past-workout-when-other').props.accessibilityState,
+    ).toMatchObject({ selected: true });
     expect(screen.queryByTestId('log-past-workout-calendar')).toBeNull();
+  });
+
+  it('logs it on yesterday with one tap', async () => {
+    mockFetchExercises.mockResolvedValue([squat]);
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+    fireEvent.press(screen.getByTestId('log-past-workout-when-yesterday'));
+    fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
+    await addExerciseViaPicker(squat);
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-weight`), '100');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '5');
+
+    fireEvent.press(screen.getByTestId('log-past-workout-save'));
+
+    await waitFor(() => expect(mockCreateLoggedWorkout).toHaveBeenCalled());
+    const performedAt = new Date(mockCreateLoggedWorkout.mock.calls[0][2]);
+    expect(toLocalDateKey(performedAt)).toBe(toLocalDateKey(yesterday));
   });
 });
 
@@ -200,7 +258,7 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
   it('adding an exercise starts it with exactly one blank bilateral set', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
 
     await addExerciseViaPicker(squat);
 
@@ -214,7 +272,7 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
   it('Add Set appends another row; its remove button takes it back out', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     await addExerciseViaPicker(squat);
 
     fireEvent.press(screen.getByTestId(`${EX}-add-set`));
@@ -230,7 +288,7 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
   it('removing an exercise removes its whole block', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     await addExerciseViaPicker(squat);
     await screen.findByTestId(EX);
 
@@ -243,7 +301,7 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
   it('adds a unilateral exercise with a Left and Right row for its first set', async () => {
     mockFetchExercises.mockResolvedValue([splitSquat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
 
     await addExerciseViaPicker(splitSquat);
 
@@ -259,7 +317,7 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
 describe('LogPastWorkoutScreen -- validation and save', () => {
   it('blocks saving with no name', async () => {
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
 
     fireEvent.press(screen.getByTestId('log-past-workout-save'));
 
@@ -272,7 +330,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
   it('blocks saving a named workout with no valid sets', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
     await addExerciseViaPicker(squat);
 
@@ -287,7 +345,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
   it('saves a fully-filled set, drops a second blank one left untouched, then navigates to Workout Detail', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
     await addExerciseViaPicker(squat);
 
@@ -305,6 +363,8 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
       'Leg Day',
       expect.any(String),
       undefined,
+      // Not one of the split's days.
+      null,
     );
     expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'ex-squat', 1);
     // The one set filled in, saved in one write with the exercise's others.
@@ -331,7 +391,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
 
   it('logs a workout of cardio alone, its run with its distance', async () => {
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Morning Run');
 
     fireEvent.press(screen.getByTestId('log-past-workout-cardio-add'));
@@ -366,7 +426,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
   it('logs a warm-up, a set and a drop set under it, each with its mark', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
     await addExerciseViaPicker(squat);
 
@@ -415,7 +475,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
     };
     mockFetchExercises.mockResolvedValue([ownRow]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Back Day');
     await addExerciseViaPicker(ownRow);
 
@@ -479,7 +539,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
   it('computes a real completedAt from the entered duration, instead of leaving it equal to the date', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
     fireEvent.changeText(screen.getByTestId('log-past-workout-duration-hours'), '1');
     fireEvent.changeText(screen.getByTestId('log-past-workout-duration-minutes'), '26');
@@ -499,13 +559,13 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
   it('rejects a future date with an inline error instead of saving', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
     await addExerciseViaPicker(squat);
     fireEvent.changeText(screen.getByTestId(`${EX}-set-1-weight`), '100');
     fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '5');
 
-    fireEvent.press(screen.getByTestId('log-past-workout-date'));
+    fireEvent.press(screen.getByTestId('log-past-workout-when-other'));
     const nextMonthDate = new Date(CURRENT_YEAR, CURRENT_MONTH, 15);
     fireEvent.press(await screen.findByTestId('calendar-next-month'));
     fireEvent.press(await screen.findByTestId(`calendar-day-${toLocalDateKey(nextMonthDate)}`));
@@ -531,7 +591,7 @@ describe('LogPastWorkoutScreen -- layout', () => {
     render(withMenu(<LogPastWorkoutScreen navigation={navigation} route={route} />), {
       wrapper: TestProviders,
     });
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
 
     expect(screen.queryByTestId('app-header-back')).toBeNull();
     fireEvent.press(screen.getByTestId('log-past-workout-open-menu'));
@@ -548,7 +608,7 @@ describe('LogPastWorkoutScreen -- layout', () => {
       ),
       { wrapper: TestProviders },
     );
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
 
     expect(screen.queryByTestId('log-past-workout-open-menu')).toBeNull();
     fireEvent.press(screen.getByTestId('app-header-back'));
@@ -568,7 +628,7 @@ describe('LogPastWorkoutScreen -- layout', () => {
   it('gives each exercise its own card, and drops the hint once there is one', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
 
     await addExerciseViaPicker(squat);
 
@@ -589,7 +649,7 @@ describe('LogPastWorkoutScreen -- trainer mode', () => {
       />,
       { wrapper: TestProviders },
     );
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     expect(screen.getByText('Log for Sam')).toBeTruthy();
 
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
@@ -624,7 +684,7 @@ describe('LogPastWorkoutScreen -- trainer mode', () => {
 describe('LogPastWorkoutScreen -- misc', () => {
   it('goes back via the header', async () => {
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
 
     fireEvent.press(screen.getByTestId('app-header-back'));
 
@@ -634,10 +694,275 @@ describe('LogPastWorkoutScreen -- misc', () => {
   it('renders no bare text outside <Text>', async () => {
     mockFetchExercises.mockResolvedValue([splitSquat]);
     renderScreen();
-    await screen.findByTestId('log-past-workout-date');
+    await screen.findByTestId('log-past-workout-when');
     await addExerciseViaPicker(splitSquat);
     await screen.findByTestId(`${EX}-set-1-left-weight`);
 
     expectNoBareText();
+  });
+});
+
+describe('LogPastWorkoutScreen -- which workout', () => {
+  const push = { id: 'd-push', name: 'Push', orderIndex: 1, muscleGroups: ['chest' as const] };
+  const pull = { id: 'd-pull', name: 'Pull', orderIndex: 2, muscleGroups: ['back' as const] };
+  const planned = (
+    exerciseId: string,
+    exerciseName: string,
+    targetSets: number,
+    movementType: 'bilateral' | 'unilateral' = 'bilateral',
+  ) => ({
+    id: `plan-${exerciseId}`,
+    exerciseId,
+    exerciseName,
+    muscleGroup: 'back' as const,
+    movementType,
+    measurementType: 'weight_reps' as const,
+    position: 1,
+    targetSets,
+  });
+
+  beforeEach(() => {
+    mockFetchMyProfile.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@example.com',
+      role: 'user',
+      displayName: null,
+      username: null,
+      weightUnit: 'kg',
+      workoutAccentColor: null,
+      nutritionAccentColor: null,
+      activeWorkoutSplitId: 'split-1',
+    });
+    mockFetchSplit.mockResolvedValue({ id: 'split-1', name: 'Push Pull', days: [pull, push] });
+    // Push was done last, so Pull is next.
+    mockFetchLastDay.mockResolvedValue('d-push');
+    mockFetchDayPlan.mockImplementation(async (dayId: string) =>
+      dayId === 'd-pull'
+        ? [
+            planned('ex-row', 'Barbell Row', 3),
+            planned('ex-db-row', 'Dumbbell Row', 2, 'unilateral'),
+          ]
+        : [planned('ex-bench', 'Bench Press', 1)],
+    );
+  });
+
+  it("lists the split's days in order, the next one marked, and Something Else", async () => {
+    renderScreen();
+
+    const days = await screen.findByTestId('log-past-workout-days');
+    expect(days).toHaveTextContent(/Which Workout\?.*01.*Push.*02.*Pull.*Something Else/);
+    expect(screen.getByTestId('log-past-workout-day-d-pull-next')).toHaveTextContent('Next');
+    expect(screen.queryByTestId('log-past-workout-day-d-push-next')).toBeNull();
+    expectNoBareText();
+  });
+
+  it('names the workout after the day picked and fills in its plan, each exercise with its planned sets', async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByTestId('log-past-workout-day-d-pull'));
+
+    expect(await screen.findByTestId('log-past-workout-exercise-local-1')).toHaveTextContent(
+      /Barbell Row/,
+    );
+    expect(mockFetchDayPlan).toHaveBeenCalledWith('d-pull');
+    expect(screen.getByTestId('log-past-workout-name')).toHaveProp('value', 'Pull');
+    // Three blank sets of the row, two of the unilateral row (each a left and a right).
+    expect(screen.getByTestId('log-past-workout-exercise-local-1-set-3-weight')).toHaveProp(
+      'value',
+      '',
+    );
+    expect(screen.queryByTestId('log-past-workout-exercise-local-1-set-4-weight')).toBeNull();
+    expect(screen.getByTestId('log-past-workout-exercise-local-5')).toHaveTextContent(
+      /Dumbbell Row/,
+    );
+    expect(screen.getByTestId('log-past-workout-exercise-local-5-set-2-right-weight')).toBeTruthy();
+    expect(screen.getByTestId('log-past-workout-day-d-pull')).toHaveProp(
+      'accessibilityLabel',
+      'Pull, Back, up next, chosen',
+    );
+  });
+
+  it('saves it as that day, and moves Next Workout on', async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByTestId('log-past-workout-day-d-pull'));
+    fireEvent.changeText(
+      await screen.findByTestId('log-past-workout-exercise-local-1-set-1-weight'),
+      '80',
+    );
+    fireEvent.changeText(screen.getByTestId('log-past-workout-exercise-local-1-set-1-reps'), '8');
+
+    fireEvent.press(screen.getByTestId('log-past-workout-save'));
+
+    await waitFor(() => expect(mockCreateLoggedWorkout).toHaveBeenCalled());
+    expect(mockCreateLoggedWorkout).toHaveBeenCalledWith(
+      'user-1',
+      'Pull',
+      expect.any(String),
+      undefined,
+      'd-pull',
+    );
+    // Only the exercise with sets filled in is saved.
+    expect(mockAddExerciseToWorkout).toHaveBeenCalledTimes(1);
+    expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'ex-row', 1);
+    await waitFor(() => expect(mockRefreshNextWorkout).toHaveBeenCalledWith('user-1', 'split-1'));
+  });
+
+  it("swaps one day's untouched plan for another's, keeping what was typed and the name typed", async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByTestId('log-past-workout-day-d-pull'));
+    fireEvent.changeText(
+      await screen.findByTestId('log-past-workout-exercise-local-1-set-1-weight'),
+      '80',
+    );
+
+    fireEvent.press(screen.getByTestId('log-past-workout-day-d-push'));
+
+    // The row typed into stays; the untouched dumbbell row goes; Push's bench comes in.
+    expect(await screen.findByText('Bench Press')).toBeTruthy();
+    expect(screen.getByText('Barbell Row')).toBeTruthy();
+    expect(screen.queryByText('Dumbbell Row')).toBeNull();
+    expect(screen.getByTestId('log-past-workout-name')).toHaveProp('value', 'Push');
+
+    // A name of their own is never replaced; Something Else takes the untouched plan away.
+    fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Upper Body');
+    fireEvent.press(screen.getByTestId('log-past-workout-day-none'));
+    await waitFor(() => expect(screen.queryByText('Bench Press')).toBeNull());
+    expect(screen.getByText('Barbell Row')).toBeTruthy();
+    expect(screen.getByTestId('log-past-workout-name')).toHaveProp('value', 'Upper Body');
+
+    fireEvent.changeText(screen.getByTestId('log-past-workout-exercise-local-1-set-1-reps'), '8');
+    fireEvent.press(screen.getByTestId('log-past-workout-save'));
+    await waitFor(() => expect(mockCreateLoggedWorkout).toHaveBeenCalled());
+    // Something Else: not saved as a day, so Next Workout is left alone.
+    expect(mockCreateLoggedWorkout.mock.calls[0][4]).toBeNull();
+    expect(mockRefreshNextWorkout).not.toHaveBeenCalled();
+  });
+
+  it("says so when a day's plan can't be read, and keeps the day picked", async () => {
+    mockFetchDayPlan.mockRejectedValue(new Error('No connection'));
+    renderScreen();
+    fireEvent.press(await screen.findByTestId('log-past-workout-day-d-pull'));
+
+    expect(await screen.findByTestId('log-past-workout-error')).toHaveTextContent(
+      "Couldn't load Pull's exercises (No connection). Add them with Add Exercise.",
+    );
+    expect(screen.getByTestId('log-past-workout-name')).toHaveProp('value', 'Pull');
+  });
+
+  it('offers no days without an active split', async () => {
+    mockFetchMyProfile.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@example.com',
+      role: 'user',
+      displayName: null,
+      username: null,
+      weightUnit: 'kg',
+      workoutAccentColor: null,
+      nutritionAccentColor: null,
+      activeWorkoutSplitId: null,
+    });
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+
+    expect(screen.queryByTestId('log-past-workout-days')).toBeNull();
+    expect(screen.getByTestId('log-past-workout-empty')).toHaveTextContent(
+      'Add the exercises you did, then fill in their sets.',
+    );
+    expect(mockFetchSplit).not.toHaveBeenCalled();
+  });
+});
+
+describe('LogPastWorkoutScreen -- last time', () => {
+  const lastSquat = {
+    performedAt: '2026-11-20T12:00:00.000Z',
+    sets: [
+      { id: 'p1', setIndex: 1, side: null, weightKg: 100, reps: 8, completedAt: 'x' },
+      { id: 'p2', setIndex: 2, side: null, weightKg: 102.5, reps: 7, completedAt: 'x' },
+    ],
+  };
+
+  it('shows each set beside the same set last time, and a tap copies it in', async () => {
+    mockFetchExercises.mockResolvedValue([squat]);
+    mockFetchPrevious.mockResolvedValue(lastSquat);
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+    await addExerciseViaPicker(squat);
+    fireEvent.press(screen.getByTestId(`${EX}-add-set`));
+    fireEvent.press(screen.getByTestId(`${EX}-add-set`));
+
+    expect(await screen.findByTestId(`${EX}-set-1-last`)).toHaveTextContent('100×8');
+    expect(screen.getByTestId(`${EX}-set-2-last`)).toHaveTextContent('102.5×7');
+    // Last time had two: the third has nothing to compare with.
+    expect(screen.queryByTestId(`${EX}-set-3-last`)).toBeNull();
+    expect(screen.getByTestId(`${EX}-last-done`)).toHaveTextContent(/Last time · Nov 20, 2026/);
+    // The session before the day being logged -- today, to start with.
+    expect(mockFetchPrevious).toHaveBeenCalledWith('user-1', 'ex-squat', null, {
+      before: startOfDay(today),
+    });
+
+    fireEvent.press(screen.getByTestId(`${EX}-set-2-last`));
+    expect(screen.getByTestId(`${EX}-set-2-weight`)).toHaveProp('value', '102.5');
+    expect(screen.getByTestId(`${EX}-set-2-reps`)).toHaveProp('value', '7');
+    expect(screen.getByTestId(`${EX}-set-1-weight`)).toHaveProp('value', '');
+    expect(screen.getByTestId(`${EX}-set-2-last`)).toHaveProp(
+      'accessibilityLabel',
+      'Set 2, last time 102.5×7',
+    );
+    expectNoBareText();
+  });
+
+  it('compares working sets only: a warm-up has none, and the sets after it move up', async () => {
+    mockFetchExercises.mockResolvedValue([squat]);
+    mockFetchPrevious.mockResolvedValue(lastSquat);
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+    await addExerciseViaPicker(squat);
+    fireEvent.press(screen.getByTestId(`${EX}-add-set`));
+    await screen.findByTestId(`${EX}-set-2-last`);
+
+    fireEvent.press(screen.getByTestId(`${EX}-set-1-number`));
+
+    expect(screen.queryByTestId(`${EX}-set-1-last`)).toBeNull();
+    expect(screen.getByTestId(`${EX}-set-2-last`)).toHaveTextContent('100×8');
+  });
+
+  it('reads last time again for another day: the session before that day', async () => {
+    mockFetchExercises.mockResolvedValue([squat]);
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+    await addExerciseViaPicker(squat);
+    await waitFor(() => expect(mockFetchPrevious).toHaveBeenCalledTimes(1));
+
+    fireEvent.press(screen.getByTestId('log-past-workout-when-yesterday'));
+
+    await waitFor(() =>
+      expect(mockFetchPrevious).toHaveBeenCalledWith('user-1', 'ex-squat', null, {
+        before: startOfDay(yesterday),
+      }),
+    );
+    // Nothing done before: no LAST column at all.
+    expect(screen.queryByTestId(`${EX}-last-done`)).toBeNull();
+    expect(screen.queryByText('Last')).toBeNull();
+  });
+
+  it("shows each side's last time on a unilateral exercise, and copies one side", async () => {
+    mockFetchExercises.mockResolvedValue([splitSquat]);
+    mockFetchPrevious.mockResolvedValue({
+      performedAt: '2026-11-20T12:00:00.000Z',
+      sets: [
+        { id: 'l1', setIndex: 1, side: 'left', weightKg: 20, reps: 10, completedAt: 'x' },
+        { id: 'r1', setIndex: 1, side: 'right', weightKg: 22.5, reps: 9, completedAt: 'x' },
+      ],
+    });
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+    await addExerciseViaPicker(splitSquat);
+
+    expect(await screen.findByTestId(`${EX}-set-1-left-last`)).toHaveTextContent('20×10');
+    expect(screen.getByTestId(`${EX}-set-1-right-last`)).toHaveTextContent('22.5×9');
+
+    fireEvent.press(screen.getByTestId(`${EX}-set-1-right-last`));
+    expect(screen.getByTestId(`${EX}-set-1-right-weight`)).toHaveProp('value', '22.5');
+    expect(screen.getByTestId(`${EX}-set-1-right-reps`)).toHaveProp('value', '9');
+    expect(screen.getByTestId(`${EX}-set-1-left-weight`)).toHaveProp('value', '');
   });
 });

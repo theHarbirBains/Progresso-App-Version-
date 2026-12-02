@@ -10,6 +10,7 @@ import {
 } from '../exercises/movementTypes';
 import { dropSetSlot, rowsRemovedWith, type DropSetRow } from './dropSets';
 import { groupUnilateralSets, isValidDraft } from './setInputDrafts';
+import type { PlannedExercise } from './splitPlanQueries';
 
 // What Log a Past Workout and Edit Workout type in: a workout's exercises and
 // sets as text, and the day it happened. Nothing here saves -- each screen
@@ -43,7 +44,21 @@ export interface PastDraftExercise {
   movementType: MovementType;
   /** What the exercise is logged as: weight and reps, reps only, or a time. */
   measurementType: MeasurementType;
+  /** The split day whose plan put it here (Log a Past Workout), while nothing's typed in it. */
+  fromDayId?: string;
   sets: PastDraftSet[];
+}
+
+/** Whether nothing's been typed into an exercise yet: every set blank, none marked. */
+export function untouched(exercise: PastDraftExercise): boolean {
+  return exercise.sets.every(
+    (set) =>
+      !set.weight.trim() &&
+      !set.reps.trim() &&
+      !set.duration.trim() &&
+      !set.isWarmup &&
+      !set.isDrop,
+  );
 }
 
 export type PastSetField = 'weight' | 'reps' | 'duration';
@@ -185,6 +200,37 @@ export function usePastWorkoutDraft() {
         },
       ]);
     },
+    /**
+     * A split day picked on Log a Past Workout (or Something Else, `dayId` null): the exercises a
+     * day picked before put here and nothing's been typed into go, and the day's plan comes in --
+     * each exercise not already on the page, with its planned number of sets, blank. Anything
+     * added or typed in stays.
+     */
+    applyDayPlan(dayId: string | null, plan: PlannedExercise[]) {
+      setExercises((prev) => {
+        const kept = prev.filter((ex) => !(ex.fromDayId && untouched(ex)));
+        const onPage = new Set(kept.map((ex) => ex.exerciseId));
+        const added: PastDraftExercise[] = [];
+        for (const planned of dayId ? plan : []) {
+          if (onPage.has(planned.exerciseId)) continue;
+          onPage.add(planned.exerciseId);
+          added.push({
+            localId: newLocalId(),
+            id: null,
+            exerciseId: planned.exerciseId,
+            exerciseName: planned.exerciseName,
+            muscleGroup: planned.muscleGroup,
+            movementType: planned.movementType,
+            measurementType: planned.measurementType,
+            fromDayId: dayId ?? undefined,
+            sets: Array.from({ length: Math.max(1, planned.targetSets) }, (_, index) =>
+              blankSets(planned.movementType, index + 1),
+            ).flat(),
+          });
+        }
+        return [...kept, ...added];
+      });
+    },
     removeExercise(localId: string) {
       setExercises((prev) => prev.filter((ex) => ex.localId !== localId));
     },
@@ -238,6 +284,17 @@ export function usePastWorkoutDraft() {
           ),
           ...drops,
         ].sort((a, b) => a.setIndex - b.setIndex),
+      }));
+    },
+    /** Fills a set with values at once -- last time's, tapped in its LAST cell. */
+    fillSet(
+      exerciseLocalId: string,
+      setLocalId: string,
+      values: Partial<Record<PastSetField, string>>,
+    ) {
+      changeExercise(exerciseLocalId, (ex) => ({
+        ...ex,
+        sets: ex.sets.map((s) => (s.localId === setLocalId ? { ...s, ...values } : s)),
       }));
     },
     changeSet(exerciseLocalId: string, setLocalId: string, field: PastSetField, text: string) {
