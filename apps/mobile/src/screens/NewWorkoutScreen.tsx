@@ -46,7 +46,7 @@ function musclesLabel(day: WorkoutSplitDay): string {
 // Start Workout, the step before a live workout (Harbir's restructure, 2026-12-02 -- "Choose,
 // then start"): where you're training first (saved to the workout as it starts), then the one
 // card, Today's Workout -- the day chosen, the next one to start, with its planned exercises
-// (nothing when it has none) -- then the split's days as numbered chips and + Something Else
+// (nothing when it has none) -- then the split's days as chips, in order, and + Something Else
 // (named in the card), Train With Friends, and one Start button pinned below. Nothing starts until
 // Start is tapped. Exercises are added in the live workout itself; Log a Past Workout lives in the
 // side menu, not here. With no split, the card is Something Else -- a split is never needed to
@@ -339,11 +339,9 @@ export function NewWorkoutScreen({ navigation }: Props) {
               <SectionHeader label="Workout Days" />
               <FilterChips<string>
                 testID="start-workout-days"
+                // Each day by its name alone, in the split's order (Harbir's call, 2026-12-02).
                 options={[
-                  ...orderedDays.map((day, index) => ({
-                    value: day.id,
-                    label: `${String(index + 1).padStart(2, '0')} ${day.name}`,
-                  })),
+                  ...orderedDays.map((day) => ({ value: day.id, label: day.name })),
                   { value: SOMETHING_ELSE, label: '+ Something Else' },
                 ]}
                 value={chosenId}

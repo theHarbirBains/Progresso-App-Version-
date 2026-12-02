@@ -194,13 +194,12 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Recovery', 'day-2');
   });
 
-  it('numbers the days as chips, in split order, with + Something Else last', async () => {
+  it('lists the days as chips by their names alone, in split order, with + Something Else last', async () => {
     renderScreen();
 
     const chips = await screen.findByTestId('start-workout-days');
-    expect(chips).toHaveTextContent(
-      /01 Full Body.*02 Recovery.*03 Conditioning.*\+ Something Else/,
-    );
+    expect(chips).toHaveTextContent(/^Full Body\s*Recovery\s*Conditioning\s*\+ Something Else$/);
+    expect(screen.getByTestId('start-workout-days-day-1')).toHaveTextContent(/^Full Body$/);
   });
 
   it('puts where you are training first, then the day, the days, and other ways to train', async () => {
