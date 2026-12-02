@@ -1,4 +1,4 @@
-import { fetchRecentGyms, setWorkoutGym } from '../gyms/workoutGyms';
+import { setWorkoutGym } from '../gyms/workoutGyms';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { applyPlanToWorkout, fetchDayPlan } from '../workouts/splitPlanQueries';
 import { isGuided } from '../workouts/guidedWorkout';
@@ -202,12 +202,11 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     expect(screen.getByTestId('start-workout-days-day-1')).toHaveTextContent(/^Full Body$/);
   });
 
-  it('puts where you are training first, then the day, the days, and other ways to train', async () => {
+  it('puts the day first, then Custom Workout, the days, and other ways to train', async () => {
     renderScreen();
     await screen.findByTestId('start-workout-days');
 
     const order = [
-      'start-workout-gym-row',
       'start-workout-chosen',
       'start-workout-custom',
       'start-workout-days',
@@ -222,35 +221,19 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     expect(seen).toEqual(order);
   });
 
-  it('saves the gym chosen to the workout it starts -- none chosen, none saved', async () => {
-    const recent = jest.mocked(fetchRecentGyms);
-    const place = {
-      name: 'Fit4Less Downtown',
-      address: '123 Main St, Vancouver, BC',
-      latitude: 49.28,
-      longitude: -123.12,
-    };
-    recent.mockResolvedValue([place]);
-    jest
-      .mocked(setWorkoutGym)
-      .mockReset()
-      .mockResolvedValue({ workoutId: 'w1', ...place });
+  it("doesn't ask where you're training -- the gym is added on the workout's own page", async () => {
+    jest.mocked(setWorkoutGym).mockClear();
     renderScreen();
+    await screen.findByTestId('start-workout-days');
 
-    expect(await screen.findByTestId('start-workout-gym-row')).toHaveTextContent(
-      /Add Your Gym.*Optional/,
-    );
-    fireEvent.press(screen.getByTestId('start-workout-gym-row'));
-    fireEvent.press(await screen.findByTestId('gym-picker-recent-0'));
-    fireEvent.press(screen.getByTestId('gym-picker-confirm'));
-    expect(screen.getByTestId('start-workout-gym-row')).toHaveTextContent(/Fit4Less Downtown/);
+    expect(screen.queryByTestId('start-workout-gym-row')).toBeNull();
+    expect(screen.queryByText("Where You're Training")).toBeNull();
 
     fireEvent.press(screen.getByTestId('start-workout-start'));
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', { workoutId: 'w1' }),
     );
-    expect(setWorkoutGym).toHaveBeenCalledWith('user-1', 'w1', place);
-    recent.mockResolvedValue([]);
+    expect(setWorkoutGym).not.toHaveBeenCalled();
   });
 
   it("puts the day's planned exercises into the workout it starts", async () => {
