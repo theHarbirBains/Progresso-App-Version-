@@ -90,7 +90,7 @@ describe('SettingsNotificationsScreen', () => {
     expect(mockGoBack).toHaveBeenCalled();
   });
 
-  it('reflects the real saved push/email preferences', async () => {
+  it('reflects the real saved push preference', async () => {
     mockFetchMyProfile.mockResolvedValue({
       ...baseProfile,
       pushNotificationsOptIn: true,
@@ -99,7 +99,16 @@ describe('SettingsNotificationsScreen', () => {
     renderScreen();
 
     expect(await screen.findByTestId('notif-push-toggle')).toHaveProp('value', true);
-    expect(screen.getByTestId('notif-email-toggle')).toHaveProp('value', false);
+  });
+
+  it('shows Email Notifications as Coming Soon -- no switch, since no email it would control is sent yet', async () => {
+    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, emailOptIn: true });
+    renderScreen();
+
+    expect(await screen.findByTestId('notif-email-coming-soon')).toHaveTextContent(
+      /Email Notifications.*Coming Soon/,
+    );
+    expect(screen.queryByTestId('notif-email-toggle')).toBeNull();
   });
 
   it('persists a push-notification toggle immediately via the existing profile API', async () => {
@@ -168,9 +177,9 @@ describe('SettingsNotificationsScreen', () => {
     renderScreen();
     await screen.findByTestId('notif-push-toggle');
 
-    fireEvent(screen.getByTestId('notif-email-toggle'), 'valueChange', true);
+    fireEvent(screen.getByTestId('notif-push-toggle'), 'valueChange', true);
 
-    expect(await screen.findByTestId('notif-email-toggle')).toHaveProp('value', false);
+    expect(await screen.findByTestId('notif-push-toggle')).toHaveProp('value', false);
   });
 
   it('switches each kind of social push on and off: follow requests, likes, comments', async () => {

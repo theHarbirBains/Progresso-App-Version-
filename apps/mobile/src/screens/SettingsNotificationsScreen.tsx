@@ -14,6 +14,7 @@ import type { RootStackScreenProps } from '../navigation/types';
 import { useAuth } from '../auth/AuthProvider';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { ComingSoonRow } from '../settings/ComingSoonRow';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 import { useMembership } from '../membership/useMembership';
 import { useReminders } from '../notifications/remindersContext';
@@ -48,7 +49,6 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
   const [choosingTime, setChoosingTime] = useState<TimedReminder | null>(null);
 
   const [pushNotificationsOptIn, setPushNotificationsOptIn] = useState(false);
-  const [emailOptIn, setEmailOptIn] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Seeds the toggles from the shared profile cache exactly once, the first
@@ -59,7 +59,6 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
     if (!profile || hasSeededRef.current) return;
     hasSeededRef.current = true;
     setPushNotificationsOptIn(profile.pushNotificationsOptIn ?? false);
-    setEmailOptIn(profile.emailOptIn ?? false);
   }, [profile]);
 
   async function handleTogglePush(value: boolean) {
@@ -163,19 +162,6 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
     }
   }
 
-  async function handleToggleEmail(value: boolean) {
-    const previous = emailOptIn;
-    setEmailOptIn(value);
-    setSaving(true);
-    try {
-      await updateProfile({ emailOptIn: value });
-    } catch {
-      setEmailOptIn(previous);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   if (loading) {
     return <LoadingState testID="settings-notifications-loading" />;
   }
@@ -209,21 +195,13 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        {/* No email is sent that this would turn on or off yet (the welcome email goes to
+            everyone), so it's a Coming Soon row, never a switch that does nothing. */}
+        <ComingSoonRow
+          testID="notif-email-coming-soon"
           icon="mail"
           title="Email Notifications"
-          subtitle="Emails from Progresso."
-          divider
-          trailing={
-            <Toggle
-              testID="notif-email-toggle"
-              value={emailOptIn}
-              onValueChange={handleToggleEmail}
-              disabled={saving}
-              accentColor={theme.accent}
-              accessibilityLabel="Email Notifications"
-            />
-          }
+          showDivider
         />
       </Section>
 
