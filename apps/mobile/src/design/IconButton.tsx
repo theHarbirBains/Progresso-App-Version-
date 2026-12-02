@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Press } from './Press';
 import { Feather } from '@expo/vector-icons';
 import { GlassBackground } from './GlassBackground';
 import { colors, minTouchTarget, radii, typeScale } from './theme';
@@ -53,7 +54,7 @@ export function IconButton({
   const themeAccent = useAppTheme().accent;
   return (
     <View style={styles.wrap}>
-      <TouchableOpacity
+      <Press
         testID={testID}
         style={[
           styles.button,
@@ -62,7 +63,6 @@ export function IconButton({
         ]}
         onPress={onPress}
         disabled={disabled || loading}
-        activeOpacity={0.8}
         // The 36pt circle is the visible size; the touch area is extended to
         // the 44pt minimum (see theme.minTouchTarget) without changing it.
         hitSlop={ICON_BUTTON_HIT_SLOP}
@@ -76,7 +76,7 @@ export function IconButton({
         ) : (
           <Feather name={icon} size={18} color={color} />
         )}
-      </TouchableOpacity>
+      </Press>
 
       {badgeCount ? (
         <View

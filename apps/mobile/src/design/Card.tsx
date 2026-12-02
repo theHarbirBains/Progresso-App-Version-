@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import {
   StyleSheet,
-  TouchableOpacity,
   View,
   type AccessibilityRole,
   type AccessibilityState,
@@ -9,6 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { withAlpha } from '../theme/accentColor';
+import { Press } from './Press';
 import { colors, radii, spacing, widgetFillAlpha } from './theme';
 import { InsideCardContext } from './insideCard';
 
@@ -69,18 +69,17 @@ export function Card({
 
   if (onPress) {
     return (
-      <TouchableOpacity
+      <Press
         testID={testID}
         style={cardStyle}
         onPress={onPress}
-        activeOpacity={0.85}
         accessible={accessible}
         accessibilityRole={accessibilityRole ?? 'button'}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
       >
         {content}
-      </TouchableOpacity>
+      </Press>
     );
   }
 

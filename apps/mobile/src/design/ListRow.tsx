@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
+  Pressable,
   StyleSheet,
-  TouchableOpacity,
   View,
   type AccessibilityActionEvent,
   type AccessibilityActionInfo,
@@ -122,12 +122,13 @@ export function ListRow({
   }
 
   return (
-    <TouchableOpacity
+    <Pressable
       testID={testID}
-      style={frameStyle}
+      // Pressed, the row lights to the raised surface the moment the finger lands -- the iOS
+      // list's own response, never a fade of its text.
+      style={({ pressed }) => [frameStyle, pressed && styles.pressed]}
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)}
       accessibilityState={{ disabled: Boolean(disabled) }}
@@ -135,11 +136,14 @@ export function ListRow({
       onAccessibilityAction={onAccessibilityAction}
     >
       {body}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  pressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

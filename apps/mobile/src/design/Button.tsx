@@ -1,11 +1,6 @@
-import {
-  ActivityIndicator,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-  type TextStyle,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type TextStyle } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { Press } from './Press';
 import { Text } from './Text';
 import { colors, fonts, minTouchTarget, radii, spacing } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -70,11 +65,10 @@ function Frame({
 }) {
   const blocked = Boolean(disabled || loading);
   return (
-    <TouchableOpacity
+    <Press
       testID={testID}
       onPress={onPress}
       disabled={blocked}
-      activeOpacity={0.85}
       hitSlop={size === 'sm' ? SM_HIT_SLOP : undefined}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -91,7 +85,7 @@ function Frame({
       ) : (
         <Text style={[{ fontSize: LABEL_SIZE[size] }, labelStyle]}>{label}</Text>
       )}
-    </TouchableOpacity>
+    </Press>
   );
 }
 
@@ -156,11 +150,10 @@ export function TextButton({
 }) {
   const blocked = Boolean(disabled || loading);
   return (
-    <TouchableOpacity
+    <Press
       testID={testID}
       onPress={onPress}
       disabled={blocked}
-      activeOpacity={0.7}
       style={styles.textButtonFrame}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -179,7 +172,7 @@ export function TextButton({
           {label}
         </Text>
       )}
-    </TouchableOpacity>
+    </Press>
   );
 }
 

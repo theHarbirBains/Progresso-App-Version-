@@ -20,6 +20,16 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 // screen that renders an icon, not just App.tsx's own useFonts() call --
 // applied globally rather than repeated per test file. Fonts always report
 // as "loaded" in tests; nothing here exercises real font loading.
+// expo-haptics (design/haptics.ts): the phone's haptics. Each call resolves, and a test reads which
+// kind of moment was played from these.
+jest.mock('expo-haptics', () => ({
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
 jest.mock('expo-font', () => ({
   useFonts: () => [true],
   loadAsync: jest.fn().mockResolvedValue(undefined),
