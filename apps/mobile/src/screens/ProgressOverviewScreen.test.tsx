@@ -679,10 +679,17 @@ describe('ProgressOverviewScreen -- steps', () => {
     route = { params: { section: 'Health' } } as never;
     renderScreen();
 
-    // A development build: the Health prototype, its steps from Apple Health.
-    expect(await screen.findByTestId('health-overview')).toBeTruthy();
-    expect(await screen.findByTestId('health-activity-source')).toHaveTextContent(
-      'Connect Apple Health',
+    // A development build: the Health prototype, its steps from Apple Health. The page holds its
+    // sections until everything's in (up to 3 s, useShowAllAtOnce).
+    await waitFor(() => expect(screen.getByTestId('health-overview')).toBeTruthy(), {
+      timeout: 5000,
+    });
+    await waitFor(
+      () =>
+        expect(screen.getByTestId('health-activity-source')).toHaveTextContent(
+          'Connect Apple Health',
+        ),
+      { timeout: 5000 },
     );
     expect(screen.getByTestId('progress-tabs-Health').props.accessibilityState).toMatchObject({
       selected: true,

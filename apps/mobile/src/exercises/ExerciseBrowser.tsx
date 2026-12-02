@@ -20,7 +20,6 @@ import { Feather } from '@expo/vector-icons';
 import { AppCard } from '../design/AppCard';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
-import { IconButton } from '../design/IconButton';
 import { ListRow } from '../design/ListRow';
 import { SectionHeader } from '../design/SectionHeader';
 import { SwipeToDelete } from '../design/SwipeToDelete';
@@ -37,6 +36,8 @@ import {
   type ExerciseFilterKey,
   type ExerciseFilterValues,
 } from './ExerciseFilters';
+import { ExerciseGuideSheet } from './ExerciseGuideSheet';
+import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { ExercisePhoto } from './ExercisePhoto';
 import type { ExerciseRow, ExerciseSource, ExerciseSourceCounts } from './exerciseQueries';
 import { FriendPicker } from './FriendPicker';
@@ -129,8 +130,11 @@ interface Props {
  * a browse card (search; Equipment, Grip, Handle and Movement filter pills, each opening its choices
  * with their counts; and All / Built-in / Mine with real counts), then a list card with the count
  * and the exercises A-Z under letter headings -- Browse by Muscle's tiles first --
- * each with its photo, name, and muscle, equipment, grip and attachment, and a Built-in or Mine
- * marker. In Friends the count gives way to a choice of friend (FriendPicker).
+ * each with its photo, name, and muscle, equipment, grip and attachment and whose it is (Built-in,
+ * Mine) under it, and an (i) on its right (Harbir's library redesign, 2026-12-02): a built-in's
+ * opens its How to Do It guide, anyone else's its facts (ExerciseInfoSheet) -- in the library and
+ * every picker alike, so an exercise can be checked without opening or adding it. In Friends the
+ * count gives way to a choice of friend (FriendPicker).
  */
 export function ExerciseBrowser({
   searchInput,
@@ -168,6 +172,18 @@ export function ExerciseBrowser({
   const [handle, setHandle] = useState<HandleType | null>(null);
   // In Friends, the one friend whose exercises show, or null for everyone's.
   const [friendId, setFriendId] = useState<string | null>(null);
+  // The (i): a built-in's guide (kept once made, so it can slide away), or anyone else's facts.
+  const [guideFor, setGuideFor] = useState<{ id: string; name: string } | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [infoFor, setInfoFor] = useState<ExerciseRow | null>(null);
+  const openInfo = useCallback((exercise: ExerciseRow) => {
+    if (exercise.createdBy === null) {
+      setGuideFor({ id: exercise.id, name: exercise.name });
+      setGuideOpen(true);
+    } else {
+      setInfoFor(exercise);
+    }
+  }, []);
   // A friend who no longer shares anything (unfollowed, say) stops being the filter.
   useEffect(() => {
     if (friendId !== null && !friends.some((friend) => friend.id === friendId)) setFriendId(null);
@@ -309,9 +325,6 @@ export function ExerciseBrowser({
           : isMine && onOpenMine
             ? () => onOpenMine(item)
             : undefined;
-      // With the row opening the exercise's page, one of their own is edited from its pencil.
-      const editButton = !onSelectRow && onOpenExercise && isMine && onOpenMine;
-      const showsChevron = !onSelectRow && !shared && (onOpenExercise || (isMine && onOpenMine));
       const marker = shared
         ? shared.source === 'friend'
           ? null
@@ -348,14 +361,17 @@ export function ExerciseBrowser({
               leading={photo}
               title={`${item.name}${rowSuffix?.(item) ?? ''}`}
               // Its gym, handle, loading and pulley after the muscle, so two machines of the same
-              // name read apart.
-              subtitle={
+              // name read apart -- then whose it is (Built-in, Mine, Trainer...).
+              subtitle={[
                 machineLine(
                   item,
                   MUSCLE_GROUP_LABELS[item.muscleGroup],
                   sidesLabel(item.movementType),
-                ) ?? ''
-              }
+                ),
+                marker,
+              ]
+                .filter((part): part is string => Boolean(part))
+                .join(' · ')}
               detail={shared ? `From ${shared.ownerName}` : undefined}
               onPress={disabled ? undefined : onRowPress}
               disabled={disabled}
@@ -363,35 +379,21 @@ export function ExerciseBrowser({
               onAccessibilityAction={(event) => {
                 if (deletable && event.nativeEvent.actionName === 'delete') requestDelete(item);
               }}
+              chevron={false}
               trailing={
-                <>
-                  {marker ? (
-                    <Text
-                      testID={`exercise-item-${item.id}-marker`}
-                      style={[
-                        styles.sourceLabel,
-                        { color: isMine || shared ? accent.color : colors.textMuted },
-                      ]}
-                    >
-                      {marker}
-                    </Text>
-                  ) : null}
-                  {showsChevron ? (
-                    <Feather name="chevron-right" size={18} color={colors.textMuted} />
-                  ) : null}
-                </>
+                <TouchableOpacity
+                  testID={`exercise-info-${item.id}`}
+                  onPress={() => openInfo(item)}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`About ${item.name}`}
+                  style={styles.infoButton}
+                >
+                  <Feather name="info" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
               }
             />
           </View>
-          {editButton ? (
-            <IconButton
-              testID={`exercise-edit-${item.id}`}
-              icon="edit-2"
-              onPress={() => onOpenMine(item)}
-              accessibilityLabel={`Edit ${item.name}`}
-              color={colors.textSecondary}
-            />
-          ) : null}
         </View>
       );
       if (!deletable) return row;
@@ -410,7 +412,7 @@ export function ExerciseBrowser({
       );
     },
     [
-      accent.color,
+      openInfo,
       isRowDisabled,
       onDeleteMine,
       onOpenExercise,
@@ -588,6 +590,28 @@ export function ExerciseBrowser({
           </Animated.View>
         )}
       </AppCard>
+      {guideFor ? (
+        <ExerciseGuideSheet
+          testID={`${testID}-guide`}
+          visible={guideOpen}
+          onClose={() => setGuideOpen(false)}
+          exerciseId={guideFor.id}
+          exerciseName={guideFor.name}
+        />
+      ) : null}
+      <ExerciseInfoSheet
+        testID={`${testID}-info`}
+        exercise={infoFor}
+        onClose={() => setInfoFor(null)}
+        onEdit={
+          onOpenMine
+            ? (exercise) => {
+                setInfoFor(null);
+                onOpenMine(exercise);
+              }
+            : undefined
+        }
+      />
     </RiseInStack>
   );
 }

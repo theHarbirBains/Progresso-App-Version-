@@ -84,9 +84,11 @@ export const exerciseLibraryStyles = StyleSheet.create({
 
   // Ownership marker on the right of a row: a quiet uppercase caption, the
   // user's own exercises in the mode accent. (Colour supplied per render.)
-  sourceLabel: {
-    ...typeScale.caption,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+  // The (i) on a row's right: 44pt to tap, the glyph centred in it.
+  infoButton: {
+    width: 36,
+    height: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
 });

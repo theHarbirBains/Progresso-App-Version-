@@ -298,12 +298,13 @@ describe('ExerciseLibraryScreen', () => {
     await settle();
   });
 
-  it("opens the edit form for the user's own exercise from its pencil", async () => {
+  it("opens the edit form for the user's own exercise from its (i)", async () => {
     renderScreen();
     await screen.findByTestId('exercise-item-ex-builtin');
 
-    expect(screen.queryByTestId('exercise-edit-ex-builtin')).toBeNull();
-    fireEvent.press(screen.getByTestId('exercise-edit-ex-mine'));
+    fireEvent.press(screen.getByTestId('exercise-info-ex-mine'));
+    expect(screen.getByTestId('exercise-library-info-name')).toHaveTextContent('My Curl Variation');
+    fireEvent.press(screen.getByTestId('exercise-library-info-edit'));
 
     expect(await screen.findByTestId('mock-exercise-form-mode')).toHaveTextContent('edit');
     expect(screen.getByTestId('mock-exercise-form-name')).toHaveTextContent('My Curl Variation');
@@ -455,31 +456,35 @@ describe('ExerciseLibraryScreen -- two widgets, source blocks, New Exercise in t
     await settle();
   });
 
-  it("marks the user's own exercises in the mode accent and built-ins in muted text, as plain words", async () => {
+  it('says whose each exercise is under its name, in plain words', async () => {
     renderScreen();
     await screen.findByTestId('exercise-item-ex-builtin');
 
-    const mine = StyleSheet.flatten(
-      within(screen.getByTestId('exercise-item-ex-mine')).getByText('Mine').props.style,
-    );
-    expect(mine.color).toBe(DEFAULT_WORKOUT_THEME.accent);
-    expect(mine.backgroundColor).toBeUndefined();
-    expect(mine.borderWidth).toBeUndefined();
-    const builtin = StyleSheet.flatten(
-      within(screen.getByTestId('exercise-item-ex-builtin')).getByText('Built-in').props.style,
-    );
-    expect(builtin.color).toBe(colors.textMuted);
+    expect(screen.getByTestId('exercise-item-ex-mine')).toHaveTextContent(/· Mine/);
+    expect(screen.getByTestId('exercise-item-ex-builtin')).toHaveTextContent(/· Built-in/);
     await settle();
   });
 
-  it('shows a chevron on every row, since every exercise opens its page', async () => {
+  it('gives every row an (i) on its right instead of a chevron', async () => {
     renderScreen();
     await screen.findByTestId('exercise-item-ex-builtin');
 
+    expect(screen.getByTestId('exercise-info-ex-builtin')).toBeTruthy();
+    expect(screen.getByTestId('exercise-info-ex-mine')).toBeTruthy();
     const chevrons = screen
       .UNSAFE_queryAllByType(Feather)
       .filter((icon) => icon.props.name === 'chevron-right');
-    expect(chevrons).toHaveLength(2);
+    expect(chevrons).toHaveLength(0);
+    await settle();
+  });
+
+  it('opens a built-in’s How to Do It from its (i), without opening its page', async () => {
+    renderScreen();
+    await screen.findByTestId('exercise-item-ex-builtin');
+
+    fireEvent.press(screen.getByTestId('exercise-info-ex-builtin'));
+    expect(screen.getByTestId('exercise-library-guide')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
     await settle();
   });
 
@@ -653,7 +658,7 @@ describe('ExerciseLibraryScreen -- shared libraries', () => {
     renderScreen();
 
     const row = await screen.findByTestId('exercise-item-ex-coach');
-    expect(screen.getByTestId('exercise-item-ex-coach-marker')).toHaveTextContent('Trainer');
+    expect(row).toHaveTextContent(/· Trainer/);
     expect(row).toHaveTextContent(/From Coach/);
     expect(screen.queryByTestId('exercise-edit-ex-coach')).toBeNull();
     expect(screen.queryByTestId('exercise-swipe-ex-coach')).toBeNull();
