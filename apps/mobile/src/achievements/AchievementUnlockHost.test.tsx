@@ -135,6 +135,16 @@ describe('AchievementUnlockHost', () => {
     expect(screen.getByTestId('achievement-unlock')).toBeTruthy();
   });
 
+  it('lets VoiceOver reach each button -- neither view is one element that folds them in', () => {
+    renderHost([batch([['veteran', 'Veteran', 1000]], 1000)]);
+
+    expect(screen.getByTestId('achievement-unlock-rank').props.accessible).toBeFalsy();
+    expect(screen.getByTestId('achievement-unlock-continue').props.accessible).not.toBe(false);
+
+    fireEvent.press(screen.getByTestId('achievement-unlock-continue'));
+    expect(screen.getByTestId('achievement-unlock-awards').props.accessible).toBeFalsy();
+  });
+
   it('shows a new rank on its own first, then the achievements', () => {
     renderHost([batch([['veteran', 'Veteran', 1000]], 1000)]);
 

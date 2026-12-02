@@ -129,11 +129,13 @@ export function AchievementUnlockHost({
       <View style={styles.scrim}>
         <Animated.View testID="achievement-unlock" style={[styles.card, motion]}>
           <GlassBackground />
+          {/* Neither view is one accessible element: that would fold its Continue (and See
+              Achievements) into a single element VoiceOver can't press. Each text and button is
+              its own. */}
           {step === 'rank' ? (
             <View
               testID="achievement-unlock-rank"
               style={styles.rankUp}
-              accessible
               accessibilityLiveRegion="polite"
             >
               <Text style={styles.eyebrow}>New Rank</Text>
@@ -162,7 +164,7 @@ export function AchievementUnlockHost({
               </View>
             </View>
           ) : (
-            <View testID="achievement-unlock-awards" accessible accessibilityLiveRegion="polite">
+            <View testID="achievement-unlock-awards" accessibilityLiveRegion="polite">
               <Text style={styles.eyebrow}>
                 {single
                   ? single.definition.kind === 'single' || single.from === 0
