@@ -182,7 +182,14 @@ describe('ConsistencyBlock', () => {
   it('counts the weeks that reached the weekly goal over the last 12', () => {
     render(
       <ConsistencyBlock
-        workouts={[{ performedAt: ago(0) }, { performedAt: ago(0) }, { performedAt: ago(21) }]}
+        // The first workout long ago, so all twelve weeks count (weeks before an account's first
+        // workout don't -- see ConsistencyBlock.test.tsx).
+        workouts={[
+          { performedAt: ago(0) },
+          { performedAt: ago(0) },
+          { performedAt: ago(21) },
+          { performedAt: ago(200) },
+        ]}
         weeklyGoal={2}
         accentColor="#E8A33D"
         onOpenHistory={jest.fn()}
