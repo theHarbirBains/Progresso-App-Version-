@@ -16,6 +16,7 @@ import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { BottomSheet } from '../design/BottomSheet';
+import { ErrorState } from '../design/ErrorState';
 import { RiseIn, RiseInStack } from '../design/RiseIn';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
@@ -126,6 +127,19 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
   const logsError = isToday ? todayLog.error : pastLog.error;
   const updateQuantity = isToday ? todayLog.updateQuantity : pastLog.updateQuantity;
   const removeLog = isToday ? todayLog.removeLog : pastLog.removeLog;
+  const refetchLogs = isToday ? todayLog.refetch : pastLog.refetch;
+  // The day's foods failed to load: nothing on the day can be counted -- not 0 eaten, and not its
+  // whole target remaining -- until they do, so the day's figures give way to a retry.
+  const dayFailed = !logsLoading && logsError !== null;
+  const [retryingLogs, setRetryingLogs] = useState(false);
+  async function retryDayLogs() {
+    setRetryingLogs(true);
+    try {
+      await refetchLogs();
+    } finally {
+      setRetryingLogs(false);
+    }
+  }
   // Each way to log logs to the day shown: nothing for today, the day for any other.
   const logParams = isToday ? undefined : { day };
 
@@ -294,7 +308,8 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
   // The page shows all at once: the first time, the week's budget comes with the day's foods (or
   // soon after, if its read is slow), never a moment later.
   const showPage = useShowAllAtOnce(weekLogs !== null || weekFailed);
-  const displayError = error ?? goalsError ?? logsError;
+  // The day's foods failing has its own retry in place of the day's figures (dayFailed).
+  const displayError = error ?? goalsError;
   const accent = nutritionTheme.accent;
 
   // A log's amount is edited the way it was typed -- "2" cookies, "150" g -- and turned into
@@ -531,43 +546,55 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
       ) : (
         <>
           <Animated.View style={dayTurn.widgetStyle(0)}>
-            <AppCard hero testID="nutrition-today-macros" style={styles.heroCard}>
-              <View style={styles.summary}>
-                <View style={styles.ringColumn}>
-                  <CalorieRing
-                    testID="nutrition-today-calorie-ring"
-                    consumed={consumed.calories}
-                    goal={goals.calories}
-                    accentColor={accent}
-                    size={RING_SIZE}
-                    strokeWidth={10}
-                    goalJoin="/"
-                    glyph={<MaterialCommunityIcons name="fire" size={18} color={accent} />}
-                  />
-                  {remaining.calories !== null ? (
-                    <View style={styles.remainingPill}>
-                      <Text
-                        testID="calories-remaining"
-                        style={[styles.ringRemaining, { color: accent }]}
-                        numberOfLines={1}
-                      >
-                        {remaining.calories >= 0
-                          ? `${wholeFigure(remaining.calories)} cal remaining`
-                          : `${wholeFigure(-remaining.calories)} cal over`}
-                      </Text>
-                    </View>
-                  ) : null}
+            {dayFailed ? (
+              <AppCard testID="nutrition-today-day-error" style={styles.heroCard}>
+                <ErrorState
+                  title={isToday ? "Today's foods didn't load" : "This day's foods didn't load"}
+                  message="Nothing is counted until they do. Check your connection and try again."
+                  onRetry={() => void retryDayLogs()}
+                  retrying={retryingLogs}
+                  testID="nutrition-today-day-error-message"
+                />
+              </AppCard>
+            ) : (
+              <AppCard hero testID="nutrition-today-macros" style={styles.heroCard}>
+                <View style={styles.summary}>
+                  <View style={styles.ringColumn}>
+                    <CalorieRing
+                      testID="nutrition-today-calorie-ring"
+                      consumed={consumed.calories}
+                      goal={goals.calories}
+                      accentColor={accent}
+                      size={RING_SIZE}
+                      strokeWidth={10}
+                      goalJoin="/"
+                      glyph={<MaterialCommunityIcons name="fire" size={18} color={accent} />}
+                    />
+                    {remaining.calories !== null ? (
+                      <View style={styles.remainingPill}>
+                        <Text
+                          testID="calories-remaining"
+                          style={[styles.ringRemaining, { color: accent }]}
+                          numberOfLines={1}
+                        >
+                          {remaining.calories >= 0
+                            ? `${wholeFigure(remaining.calories)} cal remaining`
+                            : `${wholeFigure(-remaining.calories)} cal over`}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <View style={styles.heroRule} />
+                  <View style={styles.macroColumn}>
+                    <MacroRows macros={macros} accentColor={accent} compact />
+                    <MicronutrientsWidget
+                      accentColor={accent}
+                      onPress={() => navigation.navigate('Micronutrients', { day })}
+                    />
+                  </View>
                 </View>
-                <View style={styles.heroRule} />
-                <View style={styles.macroColumn}>
-                  <MacroRows macros={macros} accentColor={accent} compact />
-                  <MicronutrientsWidget
-                    accentColor={accent}
-                    onPress={() => navigation.navigate('Micronutrients', { day })}
-                  />
-                </View>
-              </View>
-            </AppCard>
+              </AppCard>
+            )}
           </Animated.View>
 
           <Animated.View style={dayTurn.widgetStyle(1)}>
@@ -602,72 +629,74 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
             </AppCard>
           </Animated.View>
 
-          <Animated.View style={[dayTurn.widgetStyle(2), styles.foodsWrap]}>
-            <AppCard testID="nutrition-today-foods" style={styles.foodsCard}>
-              {cardHead(
-                <MaterialCommunityIcons name="bowl-mix-outline" size={19} color={accent} />,
-                isToday ? "Today's Foods" : 'Foods',
-                {
-                  label: 'View All',
-                  onPress: () => navigation.navigate('NutritionHistory'),
-                  testID: 'nutrition-today-view-all',
-                },
-              )}
-              {logs.length === 0 ? (
-                <ScrollView
-                  keyboardDismissMode="on-drag"
-                  testID="nutrition-today-foods-empty"
-                  style={styles.foodsList}
-                  contentContainerStyle={styles.foodsEmptyContent}
-                  nestedScrollEnabled
-                  showsVerticalScrollIndicator={false}
-                >
-                  <View style={styles.foodsEmpty}>
-                    <View style={styles.emptyLine}>
-                      <MaterialCommunityIcons
-                        name="bowl-outline"
-                        size={20}
-                        color={colors.textSecondary}
-                      />
-                      <Text testID="food-log-empty" style={styles.emptyTitle}>
-                        {isToday ? 'No foods logged today' : 'No foods logged this day'}
-                      </Text>
-                    </View>
-                    <PrimaryButton
-                      testID="food-log-empty-log"
-                      label={isToday ? 'Log Your First Meal' : 'Log a Food'}
-                      icon="plus"
-                      size="md"
-                      onPress={() => logVia('FoodLibrary')}
-                      accentColor={accent}
-                      onAccentColor={nutritionTheme.onAccent}
-                    />
-                  </View>
-                  {canCopyYesterday ? (
-                    <View style={styles.foodShortcuts}>
-                      <TextButton
-                        testID="nutrition-today-copy-yesterday"
-                        label="Copy Yesterday"
-                        onPress={() => setCopyOpen(true)}
+          {dayFailed ? null : (
+            <Animated.View style={[dayTurn.widgetStyle(2), styles.foodsWrap]}>
+              <AppCard testID="nutrition-today-foods" style={styles.foodsCard}>
+                {cardHead(
+                  <MaterialCommunityIcons name="bowl-mix-outline" size={19} color={accent} />,
+                  isToday ? "Today's Foods" : 'Foods',
+                  {
+                    label: 'View All',
+                    onPress: () => navigation.navigate('NutritionHistory'),
+                    testID: 'nutrition-today-view-all',
+                  },
+                )}
+                {logs.length === 0 ? (
+                  <ScrollView
+                    keyboardDismissMode="on-drag"
+                    testID="nutrition-today-foods-empty"
+                    style={styles.foodsList}
+                    contentContainerStyle={styles.foodsEmptyContent}
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator={false}
+                  >
+                    <View style={styles.foodsEmpty}>
+                      <View style={styles.emptyLine}>
+                        <MaterialCommunityIcons
+                          name="bowl-outline"
+                          size={20}
+                          color={colors.textSecondary}
+                        />
+                        <Text testID="food-log-empty" style={styles.emptyTitle}>
+                          {isToday ? 'No foods logged today' : 'No foods logged this day'}
+                        </Text>
+                      </View>
+                      <PrimaryButton
+                        testID="food-log-empty-log"
+                        label={isToday ? 'Log Your First Meal' : 'Log a Food'}
+                        icon="plus"
+                        size="md"
+                        onPress={() => logVia('FoodLibrary')}
+                        accentColor={accent}
+                        onAccentColor={nutritionTheme.onAccent}
                       />
                     </View>
-                  ) : null}
-                </ScrollView>
-              ) : (
-                <FoodCarousel
-                  key={day}
-                  logs={logs}
-                  accentColor={accent}
-                  onOpen={(log) => setOpenLogId(log.id)}
-                  onDelete={(log) => void handleDelete(log.id)}
-                  shortcuts={carouselShortcuts}
-                  bleed={spacing.lg}
-                  swipeZone={dayTurn.rowSwipeZone}
-                  reduceMotion={reduceMotion}
-                />
-              )}
-            </AppCard>
-          </Animated.View>
+                    {canCopyYesterday ? (
+                      <View style={styles.foodShortcuts}>
+                        <TextButton
+                          testID="nutrition-today-copy-yesterday"
+                          label="Copy Yesterday"
+                          onPress={() => setCopyOpen(true)}
+                        />
+                      </View>
+                    ) : null}
+                  </ScrollView>
+                ) : (
+                  <FoodCarousel
+                    key={day}
+                    logs={logs}
+                    accentColor={accent}
+                    onOpen={(log) => setOpenLogId(log.id)}
+                    onDelete={(log) => void handleDelete(log.id)}
+                    shortcuts={carouselShortcuts}
+                    bleed={spacing.lg}
+                    swipeZone={dayTurn.rowSwipeZone}
+                    reduceMotion={reduceMotion}
+                  />
+                )}
+              </AppCard>
+            </Animated.View>
+          )}
 
           <Animated.View style={dayTurn.widgetStyle(3)}>
             <WeeklyCalorieBudget
@@ -679,7 +708,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
               dailyTarget={goals.calories}
               daysLeft={week.daysLeft}
               goal={calorieGoal}
-              failed={weekFailed}
+              failed={weekFailed || dayFailed}
               rangeText={week.rangeText}
               logging={week.logging}
               accentColor={accent}
@@ -765,7 +794,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
             dailyTarget={goals.calories}
             daysLeft={week.daysLeft}
             goal={calorieGoal}
-            failed={weekFailed}
+            failed={weekFailed || dayFailed}
             rangeText={week.rangeText}
             logging={week.logging}
             accentColor={accent}

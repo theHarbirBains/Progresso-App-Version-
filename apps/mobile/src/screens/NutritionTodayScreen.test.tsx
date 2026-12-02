@@ -181,12 +181,26 @@ describe('NutritionTodayScreen', () => {
     await screen.findByTestId('food-log-empty');
   });
 
-  it('shows an error message when loading fails', async () => {
-    mockFetchTodaysFoodLogs.mockRejectedValue(new Error('network error'));
+  it("counts nothing when the day's foods fail to load -- no 0 eaten, no target remaining, no empty day -- and retries", async () => {
+    mockFetchTodaysFoodLogs.mockRejectedValueOnce(new Error('network error'));
 
     renderScreen();
 
-    expect(await screen.findByTestId('nutrition-today-error')).toHaveTextContent('network error');
+    expect(await screen.findByTestId('nutrition-today-day-error')).toHaveTextContent(
+      /Today's foods didn't load.*Nothing is counted until they do/,
+    );
+    expect(screen.queryByTestId('nutrition-today-macros')).toBeNull();
+    expect(screen.queryByTestId('calories-remaining')).toBeNull();
+    expect(screen.queryByTestId('food-log-empty')).toBeNull();
+    expect(screen.queryByTestId('nutrition-today-foods')).toBeNull();
+    // The day's own line isn't repeated above it.
+    expect(screen.queryByTestId('nutrition-today-error')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('nutrition-today-day-error-message-retry'));
+
+    expect(await screen.findByTestId('nutrition-today-macros')).toBeTruthy();
+    expect(screen.queryByTestId('nutrition-today-day-error')).toBeNull();
+    expect(screen.getByTestId('food-log-empty')).toBeTruthy();
   });
 
   it('shows an empty state when no foods are logged today', async () => {
