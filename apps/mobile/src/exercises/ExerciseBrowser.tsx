@@ -375,9 +375,20 @@ export function ExerciseBrowser({
               detail={shared ? `From ${shared.ownerName}` : undefined}
               onPress={disabled ? undefined : onRowPress}
               disabled={disabled}
-              accessibilityActions={deletable ? [{ name: 'delete', label: 'Delete' }] : undefined}
+              // The row is one accessible element, so the (i) and the photo inside it are out of
+              // VoiceOver's reach: each is an action of the row instead, with a swipe's Delete.
+              accessibilityActions={[
+                { name: 'info', label: `About ${item.name}` },
+                ...(onPhotoPress !== undefined && item.photoUrl
+                  ? [{ name: 'photo', label: `View ${item.name} photo` }]
+                  : []),
+                ...(deletable ? [{ name: 'delete', label: 'Delete' }] : []),
+              ]}
               onAccessibilityAction={(event) => {
-                if (deletable && event.nativeEvent.actionName === 'delete') requestDelete(item);
+                const action = event.nativeEvent.actionName;
+                if (action === 'info') openInfo(item);
+                else if (action === 'photo' && item.photoUrl) onPhotoPress?.(item);
+                else if (action === 'delete' && deletable) requestDelete(item);
               }}
               chevron={false}
               trailing={

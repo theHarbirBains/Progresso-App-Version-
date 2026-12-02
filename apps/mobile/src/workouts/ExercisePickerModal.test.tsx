@@ -389,7 +389,10 @@ describe('ExercisePickerModal -- deleting your own exercises', () => {
     const mine = await screen.findByTestId('exercise-item-ex-mine');
     // Its gym after the muscle, so look-alike machines read apart.
     expect(within(mine).getByText('Quadriceps · Downtown · Mine')).toBeTruthy();
-    expect(screen.getByTestId('exercise-item-ex1').props.accessibilityActions).toBeUndefined();
+    // A built-in can't be deleted: its only action is its (i).
+    expect(screen.getByTestId('exercise-item-ex1').props.accessibilityActions).toEqual([
+      { name: 'info', label: expect.stringMatching(/^About /) },
+    ]);
 
     fireEvent(mine, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
 

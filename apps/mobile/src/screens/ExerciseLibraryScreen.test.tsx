@@ -478,6 +478,21 @@ describe('ExerciseLibraryScreen -- two widgets, source blocks, New Exercise in t
     await settle();
   });
 
+  it("opens How to Do It from the row's About action, for VoiceOver, which can't reach the (i) inside the row", async () => {
+    renderScreen();
+    const row = await screen.findByTestId('exercise-item-ex-builtin');
+
+    expect(row.props.accessibilityActions).toContainEqual({
+      name: 'info',
+      label: expect.stringMatching(/^About /),
+    });
+    fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'info' } });
+
+    expect(screen.getByTestId('exercise-library-guide')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await settle();
+  });
+
   it('opens a built-in’s How to Do It from its (i), without opening its page', async () => {
     renderScreen();
     await screen.findByTestId('exercise-item-ex-builtin');
@@ -553,13 +568,16 @@ describe('ExerciseLibraryScreen -- deleting your own exercises', () => {
     await screen.findByTestId('exercise-item-ex-mine');
 
     expect(screen.getByTestId('exercise-swipe-ex-mine')).toBeTruthy();
-    expect(screen.getByTestId('exercise-item-ex-mine').props.accessibilityActions).toEqual([
-      { name: 'delete', label: 'Delete' },
-    ]);
+    expect(screen.getByTestId('exercise-item-ex-mine').props.accessibilityActions).toContainEqual({
+      name: 'delete',
+      label: 'Delete',
+    });
     expect(screen.queryByTestId('exercise-swipe-ex-builtin')).toBeNull();
     expect(
-      screen.getByTestId('exercise-item-ex-builtin').props.accessibilityActions,
-    ).toBeUndefined();
+      screen
+        .getByTestId('exercise-item-ex-builtin')
+        .props.accessibilityActions.map((action: { name: string }) => action.name),
+    ).not.toContain('delete');
     await settle();
   });
 
