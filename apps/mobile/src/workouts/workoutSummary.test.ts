@@ -49,6 +49,24 @@ describe('computeTotalSets', () => {
   it('returns 0 for no exercises', () => {
     expect(computeTotalSets([])).toBe(0);
   });
+
+  it('never counts a warm-up -- it counts toward nothing', () => {
+    const exercises = [
+      exercise([
+        {
+          id: 's1',
+          setIndex: 1,
+          weightKg: 60,
+          reps: 10,
+          completedAt: '2026-01-01T00:00:00Z',
+          isWarmup: true,
+        },
+        { id: 's2', setIndex: 2, weightKg: 100, reps: 5, completedAt: '2026-01-01T00:01:00Z' },
+        { id: 's3', setIndex: 3, weightKg: null, reps: null, completedAt: null },
+      ]),
+    ];
+    expect(computeTotalSets(exercises)).toBe(2);
+  });
 });
 
 describe('computeTotalVolumeKg', () => {

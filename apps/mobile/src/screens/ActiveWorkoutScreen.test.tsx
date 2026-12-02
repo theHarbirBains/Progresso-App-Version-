@@ -458,14 +458,18 @@ describe('ActiveWorkoutScreen', () => {
 
     const number = screen.getByTestId('exercise-card-we1-set-s1-number');
     expect(number).toHaveTextContent('1');
+    expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
     fireEvent.press(number);
 
     expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent('W');
     await waitFor(() => expect(mockUpdateSet).toHaveBeenCalledWith('s1', { isWarmup: true }));
+    // A warm-up counts toward nothing, Total Sets included.
+    expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('1');
 
     fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-number'));
     expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent('1');
     await waitFor(() => expect(mockUpdateSet).toHaveBeenCalledWith('s1', { isWarmup: false }));
+    expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
   });
 
   it('adds a drop set under the set just done -- the empty set waiting below moves down one', async () => {

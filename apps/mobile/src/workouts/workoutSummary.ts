@@ -11,9 +11,10 @@ import type { WorkoutExerciseWithSets } from './workoutQueries';
 // ChartPointDetail/exerciseProgress.ts.
 
 export function computeTotalSets(exercises: WorkoutExerciseWithSets[]): number {
-  // A drop set is part of the set before it, never one of its own.
+  // A drop set is part of the set before it, never one of its own; a warm-up counts toward
+  // nothing, a set count included (Harbir's call).
   return exercises.reduce(
-    (sum, exercise) => sum + exercise.sets.filter((set) => !set.isDrop).length,
+    (sum, exercise) => sum + exercise.sets.filter((set) => !set.isDrop && !set.isWarmup).length,
     0,
   );
 }
