@@ -53,10 +53,11 @@ interface Props {
 // seconds from the start (HOLIDAY_LAUNCH_MS) -- the app opens behind it meanwhile, so it's ready
 // the moment it fades.
 //
-// Stays mounted for the app's whole lifetime rather than unmounting after its exit fade: once
-// `ready` is true it settles at opacity 0 with pointerEvents "none", so it's invisible and
-// inert -- cheaper and simpler than tearing it down, and avoids a state update racing the
-// animation's completion callback.
+// Until `ready` it takes every touch: through the holidays the app is already open behind it, and
+// a tap meant for nothing must never reach a hidden Start Workout. Stays mounted for the app's
+// whole lifetime rather than unmounting after its exit fade: once `ready` is true it lets touches
+// through and settles at opacity 0, so it's invisible and inert -- cheaper and simpler than
+// tearing it down, and avoids a state update racing the animation's completion callback.
 export function LaunchScreen({ ready, theme, holiday = false }: Props) {
   const reduceMotion = useReduceMotionPreference();
   const opacity = useRef(new Animated.Value(1)).current;
@@ -97,7 +98,7 @@ export function LaunchScreen({ ready, theme, holiday = false }: Props) {
   return (
     <Animated.View
       testID="launch-screen"
-      pointerEvents="none"
+      pointerEvents={ready ? 'none' : 'auto'}
       style={[styles.container, { opacity }]}
     >
       {theme ? (

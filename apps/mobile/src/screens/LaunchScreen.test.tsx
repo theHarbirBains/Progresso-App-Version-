@@ -90,6 +90,14 @@ describe('LaunchScreen', () => {
     expect(opacityOf('launch-logo')).toBe(1);
   });
 
+  it('takes every touch while it shows, so nothing reaches the app opening behind it, and lets them through once ready', () => {
+    const { rerender } = render(<LaunchScreen ready={false} theme={forest} holiday />);
+    expect(screen.getByTestId('launch-screen')).toHaveProp('pointerEvents', 'auto');
+
+    rerender(<LaunchScreen ready theme={forest} holiday />);
+    expect(screen.getByTestId('launch-screen')).toHaveProp('pointerEvents', 'none');
+  });
+
   it('still renders once ready (stays mounted through its own exit fade)', () => {
     const { rerender } = render(<LaunchScreen ready={false} theme={forest} />);
 
