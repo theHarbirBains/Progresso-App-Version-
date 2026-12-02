@@ -1,8 +1,10 @@
-import { StyleSheet, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '../theme/appThemeContext';
 import { GlassBackground } from './GlassBackground';
+import { haptic } from './haptics';
 import { HolidayLights } from './HolidayDecorations';
+import { TabGlyph, type TabGlyphName } from './TabGlyph';
 import { Text } from './Text';
 import { colors, minTouchTarget, spacing, typeScale } from './theme';
 
@@ -28,7 +30,8 @@ interface NavItem {
   destination: BottomNavDestination;
   testID: string;
   label: string;
-  icon: keyof typeof Feather.glyphMap;
+  /** One glyph per concept (Meet Day): a Feather glyph, or one Progresso draws on Feather's grid. */
+  icon: keyof typeof Feather.glyphMap | { glyph: TabGlyphName };
   onPress: () => void;
   /** This tab's own accent when it's the active one -- Train and Nutrition each carry their mode's accent (the same neutral white by default since the black-and-white redesign, or the user's own custom choice per mode). Omit for a neutral tab (Feed/Progress/You), which uses `neutralAccentColor` instead. */
   accentColor?: string;
@@ -127,14 +130,14 @@ export function BottomNavBar({
       destination: 'feed',
       testID: 'bottom-nav-feed',
       label: 'Feed',
-      icon: 'zap',
+      icon: 'home',
       onPress: onNavigateFeed,
     },
     {
       destination: 'train',
       testID: 'bottom-nav-train',
       label: 'Workouts',
-      icon: 'activity',
+      icon: { glyph: 'dumbbell' },
       onPress: onNavigateTrain,
       accentColor: workoutAccentColor,
     },
@@ -142,7 +145,7 @@ export function BottomNavBar({
       destination: 'nutrition',
       testID: 'bottom-nav-nutrition',
       label: 'Nutrition',
-      icon: 'pie-chart',
+      icon: { glyph: 'fork-knife' },
       onPress: onNavigateNutrition,
       accentColor: nutritionAccentColor,
     },
@@ -150,7 +153,7 @@ export function BottomNavBar({
       destination: 'progress',
       testID: 'bottom-nav-progress',
       label: 'Progress',
-      icon: 'trending-up',
+      icon: 'bar-chart-2',
       onPress: onNavigateProgress,
     },
     {
@@ -179,21 +182,28 @@ export function BottomNavBar({
       {decorating ? <HolidayLights /> : null}
       {items.map((item) => {
         const selected = item.destination === active;
-        const color = selected ? (item.accentColor ?? neutralAccentColor) : colors.textSecondary;
+        const color = selected ? (item.accentColor ?? neutralAccentColor) : colors.textMuted;
         return (
-          <TouchableOpacity
+          <Pressable
             key={item.destination}
             testID={item.testID}
             style={styles.item}
-            onPress={item.onPress}
-            activeOpacity={0.7}
+            onPress={() => {
+              // Moving to another tab is a selection, felt as one; the tab you're on stays quiet.
+              if (!selected) haptic('selection');
+              item.onPress();
+            }}
             accessibilityRole="tab"
             accessibilityLabel={item.label}
             accessibilityState={{ selected }}
           >
-            <Feather name={item.icon} size={22} color={color} />
+            {typeof item.icon === 'string' ? (
+              <Feather name={item.icon} size={24} color={color} />
+            ) : (
+              <TabGlyph name={item.icon.glyph} color={color} />
+            )}
             <Text style={[styles.label, { color }]}>{item.label}</Text>
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </View>

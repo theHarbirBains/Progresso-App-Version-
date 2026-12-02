@@ -86,3 +86,16 @@ export function routeToBottomNavTab(routeName: string | undefined): BottomNavDes
   }
   return 'feed';
 }
+
+// The live workouts -- yours, a group's, a trainer's session with a client: the tab bar steps aside
+// for them, so the screen is the sets and nothing else (Meet Day).
+const LIVE_WORKOUT_ROUTES: ReadonlySet<string> = new Set([
+  'ActiveWorkout',
+  'GroupSession',
+  'TrainerLiveWorkout',
+]);
+
+/** Whether the tab bar shows on this page: on every page in the navigator but a live workout. */
+export function showsTabBar(routeName: string | undefined): boolean {
+  return routeName !== undefined && !LIVE_WORKOUT_ROUTES.has(routeName);
+}

@@ -19,7 +19,7 @@ import {
   TRAINER_MENU_SECTIONS,
   type AppMenuRoute,
 } from './src/navigation/appMenuSections';
-import { routeToBottomNavTab } from './src/navigation/bottomNavRouting';
+import { routeToBottomNavTab, showsTabBar } from './src/navigation/bottomNavRouting';
 import { useAppLinking } from './src/navigation/linking';
 import {
   getScreenTransitionOptions,
@@ -394,7 +394,8 @@ function Root() {
     if (!profileLoading && profile?.onboardingCompletedAt && !profile.phoneNumber) {
       return <AddPhoneNumberScreen />;
     }
-    const showGlobalBottomNav = currentRouteName !== undefined;
+    // Never during a live workout (navigation/bottomNavRouting.ts).
+    const showGlobalBottomNav = showsTabBar(currentRouteName);
 
     return (
       <AppMenuContext.Provider value={appMenu}>

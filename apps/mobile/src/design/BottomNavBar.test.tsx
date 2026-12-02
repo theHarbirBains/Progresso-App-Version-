@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Decorated } from '../testUtils/decorated';
@@ -16,6 +17,30 @@ const baseProps = {
 };
 
 describe('BottomNavBar', () => {
+  it('gives each tab one glyph of its own: a home, a dumbbell, a fork and knife, three bars, a person', () => {
+    render(<BottomNavBar {...baseProps} active="feed" />);
+
+    expect(
+      within(screen.getByTestId('bottom-nav-train')).getByTestId('tab-glyph-dumbbell'),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId('bottom-nav-nutrition')).getByTestId('tab-glyph-fork-knife'),
+    ).toBeTruthy();
+  });
+
+  it('plays a selection haptic moving to another tab, and none on the tab already open', () => {
+    jest.mocked(Haptics.selectionAsync).mockClear();
+    render(<BottomNavBar {...baseProps} active="feed" />);
+
+    fireEvent.press(screen.getByTestId('bottom-nav-feed'));
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+    expect(baseProps.onNavigateFeed).toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('bottom-nav-progress'));
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(baseProps.onNavigateProgress).toHaveBeenCalled();
+  });
+
   it('renders all 5 destinations', () => {
     render(<BottomNavBar {...baseProps} active="feed" />);
 

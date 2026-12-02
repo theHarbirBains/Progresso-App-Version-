@@ -95,6 +95,7 @@ import { useSetInputDrafts } from '../workouts/useSetInputDrafts';
 import { computeTotalSets } from '../workouts/workoutSummary';
 import { WorkoutStats } from '../workouts/WorkoutStats';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
+import { useLiveFooterInset } from '../workouts/useLiveFooterInset';
 import { liveWorkoutStyles as styles } from './liveWorkoutStyles';
 
 type Props = RootStackScreenProps<'ActiveWorkout'>;
@@ -130,6 +131,7 @@ const SWIPE_HINT_DISTANCE = 72;
 // endpoint.
 export function ActiveWorkoutScreen({ route, navigation }: Props) {
   const { workoutId, planned } = route.params;
+  const footerInset = useLiveFooterInset();
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const { theme, weightUnit, themeLoading, activeWorkoutSplitId } = useProgressTheme();
@@ -1363,7 +1365,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
 
         {/* A group is only started before a workout begins (New Workout > Start a Group), never
             from one already going. */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, footerInset]}>
           <PrimaryButton
             testID="complete-workout"
             label={completing ? 'Completing…' : 'Finish Workout'}

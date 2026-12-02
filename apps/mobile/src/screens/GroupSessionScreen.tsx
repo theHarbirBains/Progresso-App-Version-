@@ -13,6 +13,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { cancelGroupWorkout, finishGroup, getGroup, type GroupDetail } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { useLiveFooterInset } from '../workouts/useLiveFooterInset';
 import { liveWorkoutStyles as styles } from './liveWorkoutStyles';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { hasLoggedSets } from '../workouts/groupWorkoutHistory';
@@ -38,6 +39,7 @@ type Props = RootStackScreenProps<'GroupSession'>;
  */
 export function GroupSessionScreen({ navigation, route }: Props) {
   const { groupId } = route.params;
+  const footerInset = useLiveFooterInset();
   const { session, user } = useAuth();
   const accessToken = session?.access_token;
   const userId = user?.id ?? '';
@@ -274,7 +276,7 @@ export function GroupSessionScreen({ navigation, route }: Props) {
       </ScrollView>
 
       {isLive ? (
-        <View style={styles.footer}>
+        <View style={[styles.footer, footerInset]}>
           <PrimaryButton
             testID="group-finish"
             label={busy ? 'Finishing…' : 'Finish Group Workout'}

@@ -1,4 +1,4 @@
-import { routeToBottomNavTab } from './bottomNavRouting';
+import { routeToBottomNavTab, showsTabBar } from './bottomNavRouting';
 
 describe('routeToBottomNavTab', () => {
   it("maps each of the 5 tabs' own primary route to itself", () => {
@@ -46,5 +46,19 @@ describe('routeToBottomNavTab -- the Trainer Workspace', () => {
     expect(routeToBottomNavTab('TrainerSessions')).toBe('sessions');
     expect(routeToBottomNavTab('TrainerLogWorkout')).toBe('sessions');
     expect(routeToBottomNavTab('TrainerLiveWorkout')).toBe('sessions');
+  });
+});
+
+describe('showsTabBar', () => {
+  it("steps the tab bar aside for every live workout -- yours, a group's, a trainer's session", () => {
+    expect(showsTabBar('ActiveWorkout')).toBe(false);
+    expect(showsTabBar('GroupSession')).toBe(false);
+    expect(showsTabBar('TrainerLiveWorkout')).toBe(false);
+  });
+
+  it('shows it on every other page in the navigator, and none outside it', () => {
+    expect(showsTabBar('Feed')).toBe(true);
+    expect(showsTabBar('WorkoutDetail')).toBe(true);
+    expect(showsTabBar(undefined)).toBe(false);
   });
 });

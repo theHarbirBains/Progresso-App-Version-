@@ -8,6 +8,7 @@ import { useProgressTheme } from '../progress/useProgressTheme';
 import { cancelLiveWorkout, finishLiveWorkout, resolveClientExercise } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { GroupWorkoutEditor, type LiveWorkoutFinish } from '../workouts/GroupWorkoutEditor';
+import { useLiveFooterInset } from '../workouts/useLiveFooterInset';
 import { liveWorkoutStyles as styles } from './liveWorkoutStyles';
 
 type Props = RootStackScreenProps<'TrainerLiveWorkout'>;
@@ -21,6 +22,7 @@ type Props = RootStackScreenProps<'TrainerLiveWorkout'>;
  */
 export function TrainerLiveWorkoutScreen({ navigation, route }: Props) {
   const { workoutId, clientId, clientName, startedAt } = route.params;
+  const footerInset = useLiveFooterInset();
   const { session, user } = useAuth();
   const { theme } = useProgressTheme();
   const accessToken = session?.access_token;
@@ -125,7 +127,7 @@ export function TrainerLiveWorkoutScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, footerInset]}>
         <PrimaryButton
           testID="trainer-live-finish"
           label="Finish Session"
