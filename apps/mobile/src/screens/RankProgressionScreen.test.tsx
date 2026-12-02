@@ -71,5 +71,11 @@ describe('RankProgressionScreen', () => {
 
     expect(screen.getByTestId('rank-tier-vanguard')).toHaveTextContent(/Sam is here/);
     expect(screen.getByTestId('rank-intro')).toHaveTextContent(/Sam is Vanguard V with 11,500 AP/);
+    // AP follows what's logged (a level no longer reached is taken back), so a rank isn't
+    // promised never to drop -- the explainer below says how it works.
+    expect(screen.getByTestId('rank-intro')).not.toHaveTextContent(/never lost/);
+    expect(screen.getByTestId('rank-intro')).toHaveTextContent(
+      /follows what.s logged: nothing wears off/,
+    );
   });
 });

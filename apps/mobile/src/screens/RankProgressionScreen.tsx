@@ -35,7 +35,8 @@ export function RankProgressionScreen({ route, navigation }: Props) {
       <Text testID="rank-intro" style={styles.intro}>
         {whose ? `${whose} is ` : "You're "}
         <Text style={{ color: rank.tier.palette.primary }}>{rank.label}</Text> with{' '}
-        {points.toLocaleString('en-US')} AP. Every achievement adds to it, and a rank is never lost.
+        {points.toLocaleString('en-US')} AP. Every achievement adds to it, and it follows
+        what&apos;s logged: nothing wears off.
       </Text>
       <AppCard testID="rank-how">
         <SectionHeader label="How Ranks Work" />
