@@ -36,16 +36,36 @@ Micronutrients (explicitly requested -- `supabase/nutrients`, `20261214100000_mi
 
 [DESIGN.md](DESIGN.md) is the visual/design source of truth for Progresso. Read it before making any UI/UX change. Follow its documented colors, typography, spacing, radii, components, navigation, states, and accessibility rules exactly — do not invent colors, typography, spacing, radii, or component styling that conflicts with it. Do not introduce a new visual pattern that conflicts with DESIGN.md without first explaining the conflict and getting explicit approval.
 
+### Design skills
+
+Use the installed design skills where they help, never every one for every task:
+
+- **Impeccable** (`.claude/skills/impeccable`): overall UI/UX quality -- visual hierarchy and layout, typography and spacing, accessibility and responsiveness, consistency, critiques and refinement, and removing visual complexity that isn't needed.
+- **Apple Design** (Emil Kowalski's): native-feeling iOS interaction -- transitions, spring animations and physics, gestures and swipes, bottom sheets and interactive components, animation timing and motion design. Not installed yet (2026-12-02): install it before relying on it.
+
+Use the two together where a task needs both. Never apply their advice blindly: DESIGN.md wins. Keep Progresso's branding, design system, typography, spacing and its dark-only look (there is no light mode -- DESIGN.md §2); advice that conflicts with DESIGN.md is a new visual pattern, which needs the conflict explained and approval first (above). Working on one feature never means redesigning unrelated screens.
+
+### Design principles
+
+- A premium, modern fitness app: clean and uncluttered, with a clear visual hierarchy and consistent spacing.
+- No information or text that isn't needed. Advanced features stay within reach without overwhelming a beginner.
+- Reuse the existing components and patterns, so the dashboard, workout screens, exercise library, analytics, profile and social feed stay consistent.
+- Animation serves a purpose, never decoration alone, and respects Reduce Motion.
+- Every interface that can load, be empty, fail or succeed shows each of those states, and every one is accessible.
+
 ## Working Process (required for every non-trivial change)
 
-1. Inspect the existing project state before proposing changes.
-2. Explain the plan: what will change and why.
+1. Inspect the existing project state before proposing changes: the smallest reasonable scope, and the files, components, database relationships and dependencies it touches.
+2. Explain the plan briefly: what will change and why, and any risks or breaking changes.
 3. Identify the files that will be created/modified.
-4. Implement the change.
+4. Implement the change -- only the requested scope, reusing existing functionality wherever possible, with no unrelated improvements.
 5. Run tests, type checking, and linting.
 6. Review the implementation critically.
 7. Fix issues found.
 8. Commit meaningful milestones to Git with clear messages.
+9. Report the result (Communication & Reporting below).
+
+Divide a large feature into logical phases. Where a task needs approval phase by phase (Health & Wearables does), never start the next phase without it.
 
 ## Hard Rules
 
@@ -54,11 +74,74 @@ Micronutrients (explicitly requested -- `supabase/nutrients`, `20261214100000_mi
 - **No unnecessary dependencies.** Justify any new package before adding it.
 - **Don't rewrite working code** unless the task requires it.
 - **Never hide errors or suppress warnings** just to make builds/tests pass.
-- **Never commit secrets.** All credentials/keys live in environment variables, excluded via `.gitignore`.
+- **Never commit secrets.** All credentials/keys live in environment variables, excluded via `.gitignore`. Never put the Supabase service-role key or any other private credential in the mobile app.
 - **Never modify the database schema outside of version-controlled migrations.**
 - **Never make major architectural decisions silently.** If the architecture needs to change, explain the reasoning and tradeoffs first and get approval.
 - **Ask when a requirement is ambiguous** rather than inventing a product decision.
 - User data isolation (workouts, sets, nutrition, goals, custom exercises/foods, performance data) must be enforced at the database/security level (RLS + backend authorization), never only hidden in the UI.
+
+## Development Standards
+
+- Reuse the existing components, hooks, utilities and patterns; never build a second version of something that exists.
+- Keep components modular, maintainable and reusable, and follow the existing naming conventions and coding patterns.
+- Stay on the project's Expo SDK (58, `apps/mobile/package.json`): never upgrade Expo or a major dependency without approval.
+
+## Database & Data Integrity
+
+Data integrity comes first throughout Progresso.
+
+- Read the existing schema and relationships (`supabase/migrations`) before changing them, and never make a breaking change without understanding its impact.
+- Migrations are safe and backward compatible.
+- Keep existing exercise IDs and historical workout references wherever possible, along with user-generated content and the relationships between people.
+- Never create duplicate records, and never delete a record without understanding what depends on it.
+- After a schema change, workout history, progression, personal records and analytics must still be accurate.
+- Never invent missing historical data.
+
+## Testing & Quality Assurance
+
+- Verify changes rather than assuming they work: run the relevant tests (the database's with `npm run db:test`) and check related functionality for regressions.
+- Test loading, error and empty states, and verify database operations and data integrity.
+- Consider iOS and Android: iPhone is what's built and tested; Android is on hold, so don't break it needlessly.
+- Use Playwright for anything that runs in a browser, checking for console errors and failed network requests.
+- Never call a feature complete until it's been tested appropriately; say plainly what's implemented, what's tested and what's unverified.
+
+## Token Efficiency & Context Management
+
+Use tokens efficiently, never at the cost of quality, accuracy or the standards above: testing, debugging and reading the files a task needs are never skipped to save tokens.
+
+- Before starting, find the smallest reasonable scope and the files it touches. Read only those, and don't read a file again once it's been read.
+- Search for what's needed rather than dumping large files or directories; scan the whole repository only when there's no other way.
+- Keep terminal output short: no needless logs, repeated explanations or summaries.
+- Hand large, independent investigations to subagents where that fits.
+- No MCP or tool call, skill or documentation the task doesn't need.
+- Use `/compact` at logical milestones once the context is large, keeping the architectural decisions and implementation context; suggest `/clear` before an unrelated task.
+
+## Skills, Tools & MCP
+
+Choose skills and tools by the task -- never every installed skill for every task, and no overlapping workflows.
+
+- **Impeccable** and **Apple Design** for design and motion (Design System above).
+- **Playwright MCP** (configured for this project) where driving a browser materially helps: navigating a web app, using its UI, screenshots, testing a flow, reading browser errors, checking responsive layouts. Skip it when a targeted read of the code or an automated test is enough.
+- Other installed skills and MCP tools only when they add real value to the task at hand.
+
+## Communication & Reporting
+
+Keep responses short and about the work. On finishing a task, report what was implemented, the files changed, the testing done, and anything outstanding or limited -- accuracy and transparency over claiming completion. Ask when an important requirement is ambiguous, and never make a major architectural or product decision silently (Hard Rules above).
+
+## Core Development Principles
+
+Always prioritize:
+
+1. Accuracy over speed.
+2. Simplicity over unnecessary complexity.
+3. Reuse over duplication.
+4. Consistency over isolated design decisions.
+5. Data integrity over convenience.
+6. Maintainability over quick fixes.
+7. Efficient context usage over unnecessary token consumption.
+8. Proper testing over assumptions.
+
+The objective is to build Progresso as a polished, reliable and scalable fitness platform without introducing unnecessary complexity.
 
 ## Architecture Summary (see master spec for full detail)
 
