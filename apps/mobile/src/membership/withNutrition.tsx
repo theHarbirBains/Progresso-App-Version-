@@ -1,28 +1,15 @@
 import type { ComponentType } from 'react';
 import { AppHeader } from '../design/AppHeader';
 import { Screen } from '../design/Screen';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import { MembershipLocked } from './MembershipLocked';
 import { useMembership } from './useMembership';
 
 /** The page a Nutrition screen shows in its place when the person's membership leaves it out. */
 function NutritionLockedScreen() {
-  const { openMenu } = useAppMenu();
   return (
     <Screen
       testID="nutrition-locked-screen"
-      header={
-        <AppHeader
-          testID="nutrition-locked-header"
-          title="Nutrition"
-          leftAction={{
-            icon: 'menu',
-            onPress: () => openMenu(),
-            accessibilityLabel: 'Open menu',
-            testID: 'nutrition-locked-open-menu',
-          }}
-        />
-      }
+      header={<AppHeader testID="nutrition-locked-header" title="Nutrition" />}
     >
       <MembershipLocked
         testID="nutrition-locked"

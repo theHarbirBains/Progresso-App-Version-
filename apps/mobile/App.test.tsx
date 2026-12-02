@@ -599,7 +599,7 @@ describe('OAuth sign-in', () => {
   });
 });
 
-describe('App-level side menu', () => {
+describe('No side menu', () => {
   async function signIn() {
     render(<App />);
     await screen.findByTestId('sign-in-email');
@@ -610,126 +610,14 @@ describe('App-level side menu', () => {
     await screen.findByTestId('app-bottom-nav');
   }
 
-  it('renders as a sibling of the screen stack, not clipped inside Feed', async () => {
+  it("has no menu button on the tabs' own pages -- the tab bar is the one way around", async () => {
     await signIn();
+    expect(screen.queryByTestId('feed-open-menu')).toBeNull();
 
-    // The panel is always mounted (only its position animates), so it must
-    // be findable even before it's opened -- and, critically, it must NOT
-    // be a descendant of feed-screen, so that it can render above Feed's own
-    // header/content/bottom nav rather than being clipped and z-index-fought
-    // by them.
-    const feedScreen = screen.getByTestId('feed-screen');
-    expect(within(feedScreen).queryByTestId('app-menu-panel')).toBeNull();
-    expect(screen.getByTestId('app-menu-panel')).toBeTruthy();
-  });
-
-  it('opens over the whole screen when the Feed hamburger button is pressed', async () => {
-    await signIn();
-
-    fireEvent.press(screen.getByTestId('feed-open-menu'));
-
-    expect(screen.getByTestId('app-menu-backdrop')).toBeTruthy();
-    // No Feed entry -- Feed is already one tap away via the bottom nav.
-    expect(screen.queryByTestId('app-menu-item-Feed')).toBeNull();
-    expect(screen.getByTestId('app-menu-item-WorkoutHistory')).toBeTruthy();
-  });
-
-  it('navigates to the pressed destination and closes the menu', async () => {
-    await signIn();
-    fireEvent.press(screen.getByTestId('feed-open-menu'));
-
-    fireEvent.press(screen.getByTestId('app-menu-item-WorkoutHistory'));
-
-    expect(await screen.findByTestId('workout-history-open-menu')).toBeTruthy();
-    expect(screen.queryByTestId('app-menu-backdrop')).toBeNull();
-  });
-
-  it('closes when the overlay/backdrop is pressed', async () => {
-    await signIn();
-    fireEvent.press(screen.getByTestId('feed-open-menu'));
-    expect(screen.getByTestId('app-menu-backdrop')).toBeTruthy();
-
-    fireEvent.press(screen.getByTestId('app-menu-backdrop'));
-
-    expect(screen.queryByTestId('app-menu-backdrop')).toBeNull();
-    expect(screen.getByTestId('feed-screen')).toBeTruthy();
-  });
-});
-
-// Regression coverage: the side menu previously showed one of two different
-// section lists (Workout-branded vs. "Progresso · Nutrition"-branded),
-// switched by whichever mode the current screen belonged to -- a leftover
-// from the removed Workout/Nutrition toggle. There is no more toggle, so
-// the menu is one universal list now (APP_MENU_SECTIONS), the same
-// regardless of which screen opens it.
-describe('Universal side menu', () => {
-  async function signIn() {
-    render(<App />);
-    await screen.findByTestId('sign-in-email');
-    fireEvent.changeText(screen.getByTestId('sign-in-email'), 'athlete@example.com');
-    fireEvent.changeText(screen.getByTestId('sign-in-password'), 'correct-password');
-    fireEvent.press(screen.getByTestId('sign-in-submit'));
-    await screen.findByTestId('feed-screen');
-    await screen.findByTestId('app-bottom-nav');
-  }
-
-  it('shows the same universal menu -- both Workout and Nutrition destinations -- from a Train screen', async () => {
-    await signIn();
     fireEvent.press(screen.getByTestId('bottom-nav-train'));
-    await screen.findByTestId('workout-history-open-menu');
-
-    fireEvent.press(screen.getByTestId('workout-history-open-menu'));
-
-    expect(screen.getByText('Progresso')).toBeTruthy();
-    expect(screen.getByTestId('app-menu-item-WorkoutHistory')).toBeTruthy();
-    expect(screen.getByTestId('app-menu-item-NutritionGoals')).toBeTruthy();
-  });
-
-  it('shows the exact same universal menu from the Nutrition tab', async () => {
-    await signIn();
-    fireEvent.press(screen.getByTestId('bottom-nav-nutrition'));
-    await screen.findByTestId('nutrition-today-open-menu');
-
-    fireEvent.press(screen.getByTestId('nutrition-today-open-menu'));
-
-    expect(screen.getByText('Progresso')).toBeTruthy();
-    // No Nutrition (Home) entry -- it's already one tap away via the bottom nav.
-    expect(screen.queryByTestId('app-menu-item-Nutrition')).toBeNull();
-    expect(screen.getByTestId('app-menu-item-FoodLibrary')).toHaveTextContent(/Food/);
-    expect(screen.getByTestId('app-menu-item-NutritionGoals')).toHaveTextContent(/Nutrition Goals/);
-    expect(screen.getByTestId('app-menu-item-NutritionHistory')).toHaveTextContent(
-      /Nutrition History/,
-    );
-    expect(screen.queryByTestId('app-menu-item-Phases')).toBeNull();
-    expect(screen.getByTestId('app-menu-item-AccountSettings')).toHaveTextContent(/Settings/);
-    // The Workout destinations are still there too -- one universal list.
-    expect(screen.getByTestId('app-menu-item-WorkoutHistory')).toBeTruthy();
-    expect(screen.getByTestId('app-menu-item-ExerciseLibrary')).toBeTruthy();
-  });
-
-  it("navigates to the Nutrition Goals page via the Nutrition menu's Nutrition Goals item", async () => {
-    await signIn();
-    fireEvent.press(screen.getByTestId('bottom-nav-nutrition'));
-    await screen.findByTestId('nutrition-today-open-menu');
-    fireEvent.press(screen.getByTestId('nutrition-today-open-menu'));
-
-    fireEvent.press(screen.getByTestId('app-menu-item-NutritionGoals'));
-
-    expect(await screen.findByTestId('nutrition-goals-scroll')).toBeTruthy();
-    expect(screen.getByTestId('nutrition-goals-header')).toBeTruthy();
-    expect(screen.queryByTestId('app-menu-backdrop')).toBeNull();
-  });
-
-  it("navigates to the Nutrition History page via the Nutrition menu's Nutrition History item", async () => {
-    await signIn();
-    fireEvent.press(screen.getByTestId('bottom-nav-nutrition'));
-    await screen.findByTestId('nutrition-today-open-menu');
-    fireEvent.press(screen.getByTestId('nutrition-today-open-menu'));
-
-    fireEvent.press(screen.getByTestId('app-menu-item-NutritionHistory'));
-
-    expect(await screen.findByTestId('nutrition-history-header')).toBeTruthy();
-    expect(screen.queryByTestId('app-menu-backdrop')).toBeNull();
+    await screen.findByTestId('workout-history-header');
+    expect(screen.queryByTestId('workout-history-open-menu')).toBeNull();
+    expect(screen.queryByTestId('app-menu-panel')).toBeNull();
   });
 });
 
@@ -746,20 +634,20 @@ describe('Train/Nutrition tab accents', () => {
 
   // There is no Workout/Nutrition toggle any more -- Train and Nutrition are
   // just two of the five fixed bottom-nav tabs. Since the Warm Minimal
-  // redesign, both modes share the same accent -- the default theme's (Holiday
-  // Gym's string-light gold) -- when active -- they're told apart by label and
+  // redesign, both modes share the same accent -- the default theme's (Golden
+  // Hour Gym's amber) -- when active -- they're told apart by label and
   // icon, not by color -- rather than the earlier fixed blue/green or neutral white.
   it("colors the active Train and Nutrition tabs in the same accent, the default theme's", async () => {
     await signIn();
     expect(screen.getByTestId('bottom-nav-train')).toHaveTextContent(/Workouts/);
 
     fireEvent.press(screen.getByTestId('bottom-nav-train'));
-    await screen.findByTestId('workout-history-open-menu');
+    await screen.findByTestId('workout-history-header');
     let label = within(screen.getByTestId('bottom-nav-train')).getByText('Workouts');
     expect(StyleSheet.flatten(label.props.style).color).toBe('#D99A50');
 
     fireEvent.press(screen.getByTestId('bottom-nav-nutrition'));
-    await screen.findByTestId('nutrition-today-open-menu');
+    await screen.findByTestId('nutrition-today-header');
     label = within(screen.getByTestId('bottom-nav-nutrition')).getByText('Nutrition');
     expect(StyleSheet.flatten(label.props.style).color).toBe('#D99A50');
   });
@@ -800,7 +688,7 @@ describe('App background', () => {
     expect(screen.queryByTestId('screen-backdrop-photo')).toBeNull();
 
     fireEvent.press(screen.getByTestId('bottom-nav-nutrition'));
-    await screen.findByTestId('nutrition-today-open-menu');
+    await screen.findByTestId('nutrition-today-header');
     const nutrition = screen.getAllByTestId('screen-backdrop');
     expect(StyleSheet.flatten(nutrition[nutrition.length - 1].props.style).backgroundColor).toBe(
       '#12110F',
@@ -840,11 +728,11 @@ describe('Persistent bottom navigation', () => {
   it('navigates to Train/Nutrition directly from the shared bar, no toggle involved', async () => {
     await signIn();
     fireEvent.press(screen.getByTestId('bottom-nav-train'));
-    expect(await screen.findByTestId('workout-history-open-menu')).toBeTruthy();
+    expect(await screen.findByTestId('workout-history-header')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('bottom-nav-nutrition'));
 
-    expect(await screen.findByTestId('nutrition-today-open-menu')).toBeTruthy();
+    expect(await screen.findByTestId('nutrition-today-header')).toBeTruthy();
   });
 
   // The whole point of this architecture: navigating off Feed must not make
@@ -915,7 +803,7 @@ describe('Bottom navigation backdrop', () => {
     expect(stripBackground()).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('bottom-nav-train'));
-    await screen.findByTestId('workout-history-open-menu');
+    await screen.findByTestId('workout-history-header');
     expect(stripBackground()).toBeTruthy();
   });
 });

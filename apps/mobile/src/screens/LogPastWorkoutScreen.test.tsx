@@ -26,7 +26,6 @@ import { fetchDayPlan } from '../workouts/splitPlanQueries';
 import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
 import { addCardio } from '../cardio/cardioQueries';
 import { LogPastWorkoutScreen } from './LogPastWorkoutScreen';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { fetchMyProfile } from '../profile/profileQueries';
 
 // Same fixture-date convention as WorkoutHistoryScreen.test.tsx: derived from
@@ -614,32 +613,18 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
 });
 
 describe('LogPastWorkoutScreen -- layout', () => {
-  const openMenu = jest.fn();
-  const withMenu = (ui: React.ReactElement) => (
-    <AppMenuContext.Provider value={{ openMenu, currentMode: 'workout' }}>
-      {ui}
-    </AppMenuContext.Provider>
-  );
-
-  it('opens the side menu from the top left -- it is a menu page, not a step back', async () => {
-    render(withMenu(<LogPastWorkoutScreen navigation={navigation} route={route} />), {
-      wrapper: TestProviders,
-    });
-    await screen.findByTestId('log-past-workout-when');
-
-    expect(screen.queryByTestId('app-header-back')).toBeNull();
-    fireEvent.press(screen.getByTestId('log-past-workout-open-menu'));
-    expect(openMenu).toHaveBeenCalled();
+  it('has no menu button: the side menu went, and its pages go back the way they came', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('app-header-back')).toBeTruthy();
+    expect(screen.queryByTestId('log-past-workout-open-menu')).toBeNull();
   });
 
   it("keeps a back arrow when a trainer logs for a client -- that's a step inside the client's page", async () => {
     render(
-      withMenu(
-        <LogPastWorkoutScreen
-          navigation={navigation}
-          route={{ params: { clientId: 'client-1', clientName: 'Sam' } } as never}
-        />,
-      ),
+      <LogPastWorkoutScreen
+        navigation={navigation}
+        route={{ params: { clientId: 'client-1', clientName: 'Sam' } } as never}
+      />,
       { wrapper: TestProviders },
     );
     await screen.findByTestId('log-past-workout-when');

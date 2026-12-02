@@ -7,7 +7,6 @@ import { SkeletonCards } from '../design/Skeleton';
 import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { UnderlineTabs } from '../design/UnderlineTabs';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { RiseIn, RiseInGroup } from '../design/RiseIn';
 import { AllTimeSection } from '../progress/AllTimeSection';
@@ -75,7 +74,6 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   // (see DESIGN.md §11; a dedicated Nutrition-side analytics screen, if
   // ever built, would be its own destination reachable from the app menu,
   // not a conditional variant of this one).
-  const { openMenu } = useAppMenu();
   // The user's whole workout/set/PR history, shared with ProfileScreen via
   // AllTimeStatsProvider -- fetched once (refreshed only after a workout is
   // completed, not on every visit to this tab), same pattern as
@@ -151,7 +149,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
       testID="progress-screen"
       header={
         <ProgressHeader
-          onOpenMenu={() => openMenu()}
+          onOpenAchievements={() => navigation.navigate('Achievements')}
           accentColor={theme.accent}
           // "Track Your Growth" + the supporting sentence are hidden on
           // every Progress tab now (Overview already shows its own "Your

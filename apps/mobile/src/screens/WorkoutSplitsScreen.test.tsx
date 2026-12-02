@@ -3,7 +3,6 @@ import { Alert, StyleSheet } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { updateMyProfile } from '../lib/api';
 import { AppCard } from '../design/AppCard';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { DEFAULT_WORKOUT_THEME } from '../theme/accentColor';
 import {
@@ -73,17 +72,10 @@ const navigation: any = {
 };
 let route = {} as never;
 
-const mockOpenMenu = jest.fn();
-
-// WorkoutSplitsScreen now opens the app-level side menu (via
-// AppMenuContext) from its own header, same as Dashboard -- this stands in
-// for that root-level provider.
 function renderScreen() {
   return render(
     <ProfileProvider>
-      <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'workout' }}>
-        <WorkoutSplitsScreen navigation={navigation} route={route} />
-      </AppMenuContext.Provider>
+      <WorkoutSplitsScreen navigation={navigation} route={route} />
     </ProfileProvider>,
   );
 }
@@ -116,7 +108,6 @@ beforeEach(() => {
   mockDeleteWorkoutSplit.mockReset().mockResolvedValue(undefined);
   mockNavigate.mockClear();
   mockGoBack.mockClear();
-  mockOpenMenu.mockClear();
   mockPrograms = [];
   route = {} as never;
 });
@@ -255,18 +246,17 @@ describe('WorkoutSplitsScreen', () => {
     );
   });
 
-  it('opens the app-level side menu when the header button is pressed', async () => {
-    renderScreen();
-    fireEvent.press(await screen.findByTestId('workout-splits-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
+  it('has no menu button: the side menu went, and its pages go back the way they came', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('app-header-back')).toBeTruthy();
+    expect(screen.queryByTestId('workout-splits-open-menu')).toBeNull();
   });
 
-  it('renders the hamburger and the "Workout Splits" title on the shared AppHeader row', async () => {
+  it('renders the back arrow and the "Workout Splits" title on the shared AppHeader row', async () => {
     renderScreen();
 
     expect(await screen.findByTestId('workout-splits-header')).toBeTruthy();
-    expect(screen.getByTestId('workout-splits-open-menu')).toBeTruthy();
+    expect(screen.getByTestId('app-header-back')).toBeTruthy();
     expect(screen.getByText('Workout Splits')).toBeTruthy();
   });
 

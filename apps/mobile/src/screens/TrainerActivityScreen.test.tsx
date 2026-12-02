@@ -1,8 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { listTrainerClients } from '../lib/api';
 import { forgetShown } from '../lib/lastShown';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { fetchClientsActivity } from '../trainer/clientQueries';
 import { WorkspaceContext } from '../workspace/WorkspaceContext';
 import { TrainerActivityScreen } from './TrainerActivityScreen';
@@ -156,23 +155,8 @@ describe('TrainerActivityScreen', () => {
     expect(await screen.findByTestId('trainer-activity-empty')).toBeTruthy();
   });
 
-  it('has the menu button and the workspace switcher, as a Trainer Workspace tab', async () => {
-    mockListTrainerClients.mockResolvedValue([]);
-    mockFetchClientsActivity.mockResolvedValue([]);
-    const openMenu = jest.fn();
-    render(
-      <AppMenuContext.Provider value={{ openMenu, currentMode: 'workout' }}>
-        <WorkspaceContext.Provider
-          value={{ workspace: 'trainer', isTrainer: true, switchTo: jest.fn() }}
-        >
-          <TrainerActivityScreen navigation={navigation} route={{} as never} />
-        </WorkspaceContext.Provider>
-      </AppMenuContext.Provider>,
-    );
-
-    await screen.findByTestId('trainer-activity-empty');
-    expect(screen.getByTestId('workspace-switcher')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('trainer-activity-open-menu'));
-    expect(openMenu).toHaveBeenCalled();
+  it('has no menu button: the side menu went (its pages are in the tabs)', async () => {
+    await renderScreen();
+    await waitFor(() => expect(screen.queryByTestId('trainer-activity-open-menu')).toBeNull());
   });
 });

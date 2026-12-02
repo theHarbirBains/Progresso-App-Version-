@@ -19,7 +19,6 @@ import {
   respondToTrainerRequest,
   type TrainerRequest,
 } from '../lib/api';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { formatCardDate } from '../workouts/workoutFormat';
@@ -44,8 +43,7 @@ export function TrainerAccessScreen({ navigation }: Props) {
   const accessToken = session?.access_token;
   const { theme } = useProgressTheme();
 
-  // The side menu, for the menu button, and the workspace (both absent outside the app shell, e.g. in a test).
-  const menu = useContext(AppMenuContext);
+  // The workspace (absent outside the app shell, e.g. in a test).
   const workspace = useWorkspace();
   const [data, setData] = useState<AccessData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -132,16 +130,7 @@ export function TrainerAccessScreen({ navigation }: Props) {
         <AppHeader
           title="Trainer Access"
           testID="trainer-access-header"
-          leftAction={
-            menu
-              ? {
-                  icon: 'menu',
-                  onPress: () => menu.openMenu(),
-                  accessibilityLabel: 'Open menu',
-                  testID: 'trainer-access-open-menu',
-                }
-              : undefined
-          }
+          onBack={() => navigation.goBack()}
         />
       }
     >

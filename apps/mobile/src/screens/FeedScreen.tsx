@@ -26,7 +26,6 @@ import { fetchMyOpenLiveSessions, type TrainerOpenSession } from '../trainer/cli
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { WorkspaceSwitcher } from '../workspace/WorkspaceSwitcher';
 import { isStale } from '../lib/focusFreshness';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useMembership } from '../membership/useMembership';
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
@@ -142,7 +141,6 @@ export function FeedScreen({ navigation }: Props) {
   const { user, session } = useAuth();
   const userId = user?.id ?? '';
   const accessToken = session?.access_token;
-  const { openMenu } = useAppMenu();
   const workspace = useWorkspace();
   const { weightUnit, displayName, username, avatarUrl, activeWorkoutSplitId, themeLoading } =
     useProgressTheme();
@@ -657,12 +655,6 @@ export function FeedScreen({ navigation }: Props) {
             title="Progresso"
             titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
             leftAction={{
-              icon: 'menu',
-              onPress: () => openMenu(),
-              accessibilityLabel: 'Open menu',
-              testID: 'feed-open-menu',
-            }}
-            leftAction2={{
               icon: 'search',
               onPress: () => navigation.navigate('FindPeople'),
               accessibilityLabel: 'Find people',

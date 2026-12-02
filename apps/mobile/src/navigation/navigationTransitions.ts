@@ -42,16 +42,8 @@ const SECTION_ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
   'Nutrition',
   'ProgressOverview',
   'Profile',
-  // The side menu's section pages (menu button, no back arrow).
-  'ExerciseLibrary',
-  'WorkoutSplits',
-  'FoodLibrary',
-  'NutritionGoals',
-  'NutritionHistory',
-  'CalorieEstimation',
-  'LogPastWorkout',
-  'TrainerAccess',
-  // The Trainer Workspace's three tabs.
+  // The side menu went (Harbir's call, 2026-12-02): its pages are deeper pages now, pushed from
+  // their tab's hub with a back arrow.  // The Trainer Workspace's three tabs.
   'TrainerClients',
   'TrainerActivity',
   'TrainerSessions',

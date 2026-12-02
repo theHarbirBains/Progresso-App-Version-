@@ -111,6 +111,16 @@ export function AccountSettingsScreen({ navigation }: Props) {
           divider
           onPress={() => navigation.navigate('TrainerClaim')}
         />
+        {/* Your trainer, and any trainer asking to track your workouts -- in the side menu until
+            it went. */}
+        <ListRow
+          testID="settings-category-trainer-access"
+          icon="user-check"
+          title="Trainer Access"
+          subtitle="Your trainer, and requests from trainers"
+          divider
+          onPress={() => navigation.navigate('TrainerAccess')}
+        />
         {/* Nutrition's settings only with a membership that includes it. */}
         {nutrition ? (
           <ListRow

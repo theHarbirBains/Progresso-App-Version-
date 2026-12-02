@@ -6,7 +6,6 @@ import { fonts } from '../design/theme';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
 import { updateMyProfile } from '../lib/api';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { CalorieEstimationScreen } from './CalorieEstimationScreen';
 import { fetchMyProfile } from '../profile/profileQueries';
@@ -28,7 +27,6 @@ const mockFetchMyProfile = fetchMyProfile as jest.Mock;
 const mockUpdateMyProfile = updateMyProfile as jest.Mock;
 
 const mockGoBack = jest.fn();
-const mockOpenMenu = jest.fn();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const navigation: any = { goBack: mockGoBack, navigate: jest.fn() };
 const route = {} as never;
@@ -70,9 +68,7 @@ async function flush() {
 async function renderScreen() {
   render(
     <ProfileProvider>
-      <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'nutrition' }}>
-        <CalorieEstimationScreen navigation={navigation} route={route} />
-      </AppMenuContext.Provider>
+      <CalorieEstimationScreen navigation={navigation} route={route} />
     </ProfileProvider>,
   );
   await screen.findByTestId('calorie-estimation-scroll');
@@ -86,7 +82,6 @@ beforeEach(() => {
   mockFetchMyProfile.mockReset().mockResolvedValue(baseProfile);
   mockUpdateMyProfile.mockReset().mockResolvedValue(baseProfile);
   mockGoBack.mockClear();
-  mockOpenMenu.mockClear();
 });
 
 describe('CalorieEstimationScreen', () => {
@@ -337,14 +332,10 @@ describe('CalorieEstimationScreen', () => {
     ).toBe(false);
   });
 
-  it('has no back button -- the header opens the app-level side menu instead', async () => {
+  it('has no menu button: the side menu went, and its pages go back the way they came', async () => {
     await renderScreen();
-
-    expect(screen.queryByTestId('app-header-back')).toBeNull();
-
-    fireEvent.press(screen.getByTestId('calorie-estimation-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
+    expect(await screen.findByTestId('app-header-back')).toBeTruthy();
+    expect(screen.queryByTestId('calorie-estimation-open-menu')).toBeNull();
   });
 
   it('degrades to the default nutrition theme when the profile fetch fails', async () => {

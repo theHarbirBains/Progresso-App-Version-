@@ -11,7 +11,6 @@ import {
 } from '../lib/api';
 import { TrainerAccessScreen } from './TrainerAccessScreen';
 import { WorkspaceContext } from '../workspace/WorkspaceContext';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -157,23 +156,10 @@ describe('TrainerAccessScreen', () => {
     alert.mockRestore();
   });
 
-  it('has no back arrow', async () => {
-    renderScreen();
-
-    await screen.findByTestId('trainer-access-trainers');
-    expect(screen.queryByLabelText('Back')).toBeNull();
-  });
-
-  it('opens the side menu from the top left -- it is a menu page', async () => {
-    const openMenu = jest.fn();
-    render(
-      <AppMenuContext.Provider value={{ openMenu, currentMode: 'workout' }}>
-        <TrainerAccessScreen navigation={navigation} route={{} as never} />
-      </AppMenuContext.Provider>,
-    );
-
-    fireEvent.press(await screen.findByTestId('trainer-access-open-menu'));
-    expect(openMenu).toHaveBeenCalled();
+  it('has no menu button: the side menu went, and its pages go back the way they came', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('app-header-back')).toBeTruthy();
+    expect(screen.queryByTestId('trainer-access-open-menu')).toBeNull();
   });
 
   it('opens with an overview: who can log for you, and requests waiting', async () => {

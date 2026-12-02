@@ -18,7 +18,6 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
 jest.mock('../profile/ProfileProvider', () => ({ useProfile: jest.fn() }));
-jest.mock('../navigation/AppMenuContext', () => ({ useAppMenu: () => ({ openMenu: jest.fn() }) }));
 
 function withTier(tier: MembershipTier, element: React.ReactElement) {
   return <MembershipContext.Provider value={tier}>{element}</MembershipContext.Provider>;

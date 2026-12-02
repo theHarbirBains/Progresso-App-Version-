@@ -10,7 +10,6 @@ import { widgetGap } from '../design/theme';
 import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
 import { listTrainerClients } from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { clientName, pickableClients } from '../trainer/clientPicker';
@@ -31,8 +30,7 @@ export function TrainerActivityScreen({ navigation }: Props) {
   const accessToken = session?.access_token;
   const userId = user?.id;
   const { weightUnit } = useProgressTheme();
-  // The side menu and the workspace switcher (both absent outside the app shell, e.g. in a test).
-  const menu = useContext(AppMenuContext);
+  // The workspace switcher (absent outside the app shell, e.g. in a test).
   const workspace = useWorkspace();
 
   // What this page showed last time (lib/lastShown.ts): reopening the tab starts from it.
@@ -73,16 +71,6 @@ export function TrainerActivityScreen({ navigation }: Props) {
           testID="trainer-activity-header"
           title="Activity"
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
-          leftAction={
-            menu
-              ? {
-                  icon: 'menu',
-                  onPress: () => menu.openMenu(),
-                  accessibilityLabel: 'Open menu',
-                  testID: 'trainer-activity-open-menu',
-                }
-              : undefined
-          }
         />
       }
     >

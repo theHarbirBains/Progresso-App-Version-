@@ -6,7 +6,8 @@ import { progressStyles as styles } from './progressStyles';
 
 interface Props {
   /** Opens the app-level side menu, in whichever mode is currently active. */
-  onOpenMenu: () => void;
+  /** Achievements, from the header's award: they lived in the side menu, which went. */
+  onOpenAchievements: () => void;
   /** The "PROGRESS" eyebrow's color -- the active mode's accent (Workout blue today; Progress is Workout-only). */
   accentColor: string;
   /** Optional content placed between the chrome row and the heading -- unused since the Workout/Nutrition toggle was replaced by dedicated bottom-nav tabs; kept for any future caller that wants a similar slot. */
@@ -29,7 +30,7 @@ interface Props {
  * unrelated concerns.
  */
 export function ProgressHeader({
-  onOpenMenu,
+  onOpenAchievements,
   accentColor,
   modeToggle,
   showHeading = true,
@@ -39,11 +40,11 @@ export function ProgressHeader({
     <View testID={testID}>
       <AppHeader
         title="Progress"
-        leftAction={{
-          icon: 'menu',
-          onPress: onOpenMenu,
-          accessibilityLabel: 'Open menu',
-          testID: 'progress-open-menu',
+        rightAction={{
+          icon: 'award',
+          onPress: onOpenAchievements,
+          accessibilityLabel: 'Achievements',
+          testID: 'progress-open-achievements',
         }}
       />
 

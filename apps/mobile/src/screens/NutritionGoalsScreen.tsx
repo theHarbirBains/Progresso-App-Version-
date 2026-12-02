@@ -12,7 +12,6 @@ import { Section } from '../design/Section';
 import { StatBlock } from '../design/StatBlock';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { ACTIVITY_LEVELS, ageFromBirthday } from '../nutrition/calorieEstimationInput';
 import {
@@ -125,7 +124,6 @@ function StepHeader({
 // following the recommendation (a new weight or calorie target moves it) until the person types
 // their own. A target is never changed by itself: nothing is saved until Save.
 export function NutritionGoalsScreen({ navigation }: Props) {
-  const { openMenu } = useAppMenu();
   const { nutritionTheme: theme } = useProgressTheme();
   const { profile, loading: profileLoading, error: profileError } = useProfile();
   const { goals, loading: goalsLoading, error: goalsError, saveGoals } = useNutritionGoals();
@@ -218,12 +216,7 @@ export function NutritionGoalsScreen({ navigation }: Props) {
         <AppHeader
           title="Nutrition Goals"
           subtitle="Choose your calories; your macros follow from your weight."
-          leftAction={{
-            icon: 'menu',
-            onPress: () => openMenu(),
-            accessibilityLabel: 'Open menu',
-            testID: 'nutrition-goals-open-menu',
-          }}
+          onBack={() => navigation.goBack()}
           testID="nutrition-goals-header"
         />
       }

@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { addMonths, MONTH_LABELS, toLocalDateKey } from '../design/calendarGrid';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { fetchFoodLogsForMonth } from '../nutrition/foodLogQueries';
 import { NutritionHistoryScreen } from './NutritionHistoryScreen';
@@ -33,17 +32,10 @@ const navigation = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as any;
 
-const mockOpenMenu = jest.fn();
-
-// NutritionHistoryScreen opens the app-level side menu (via AppMenuContext)
-// from its own header, same as every other tab-root/menu-destination screen
-// -- this stands in for that root-level provider.
 function renderScreen(params?: { date?: string }) {
   return render(
     <ProfileProvider>
-      <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'nutrition' }}>
-        <NutritionHistoryScreen navigation={navigation} route={{ params } as never} />
-      </AppMenuContext.Provider>
+      <NutritionHistoryScreen navigation={navigation} route={{ params } as never} />
     </ProfileProvider>,
   );
 }
@@ -81,7 +73,6 @@ function log(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   mockUseAuth.mockReturnValue({ user: { id: 'user-1' } });
   mockFetchFoodLogsForMonth.mockReset().mockResolvedValue([]);
-  mockOpenMenu.mockClear();
 });
 
 async function settle() {
@@ -99,14 +90,10 @@ describe('NutritionHistoryScreen', () => {
     await settle();
   });
 
-  it('opens the app-level side menu when the header button is pressed', async () => {
-    renderScreen();
-    await screen.findByText(CURRENT_MONTH_LABEL);
-
-    fireEvent.press(screen.getByTestId('nutrition-history-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
-    await settle();
+  it('has no menu button: the side menu went, and its pages go back the way they came', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('app-header-back')).toBeTruthy();
+    expect(screen.queryByTestId('nutrition-history-open-menu')).toBeNull();
   });
 
   it('renders the hamburger and the "Nutrition History" title on the shared AppHeader row', async () => {
@@ -114,7 +101,7 @@ describe('NutritionHistoryScreen', () => {
     await screen.findByText(CURRENT_MONTH_LABEL);
 
     const header = screen.getByTestId('nutrition-history-header');
-    expect(within(header).getByTestId('nutrition-history-open-menu')).toBeTruthy();
+    expect(within(header).getByTestId('app-header-back')).toBeTruthy();
     expect(within(header).getByText('Nutrition History')).toBeTruthy();
     await settle();
   });

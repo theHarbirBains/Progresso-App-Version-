@@ -18,7 +18,6 @@ import { Screen } from '../design/Screen';
 import { SectionHeader } from '../design/SectionHeader';
 import { StatBlock } from '../design/StatBlock';
 import { colors, radii } from '../design/theme';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { Skeleton, SkeletonRows } from '../design/Skeleton';
 import { recallShown, rememberShown } from '../lib/lastShown';
@@ -108,7 +107,6 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const { theme, activeWorkoutSplitId, themeLoading } = useProgressTheme();
-  const { openMenu } = useAppMenu();
   // The shared history: its first workout is where rest days start.
   const { allWorkouts, refetch: refetchAllTimeStats } = useAllTimeStats();
 
@@ -371,18 +369,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   return (
     <Screen
       contentContainerStyle={styles.content}
-      header={
-        <AppHeader
-          testID="workout-history-header"
-          title="Workouts"
-          leftAction={{
-            icon: 'menu',
-            onPress: () => openMenu(),
-            accessibilityLabel: 'Open menu',
-            testID: 'workout-history-open-menu',
-          }}
-        />
-      }
+      header={<AppHeader testID="workout-history-header" title="Workouts" />}
     >
       {/* One widget: what's next -- the workout to resume, the next day, or a start -- over the
           month's calendar. */}
@@ -522,6 +509,31 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
             />
           </View>
         )}
+      </Card>
+
+      {/* The Workouts tab's hub: its other pages a tap away. They lived in the side menu, which
+          went (Harbir's call, 2026-12-02). */}
+      <Card testID="workout-history-hub">
+        <ListRow
+          testID="workout-history-hub-splits"
+          icon="layers"
+          title="Workout Splits"
+          onPress={() => navigation.navigate('WorkoutSplits')}
+        />
+        <ListRow
+          testID="workout-history-hub-library"
+          icon="list"
+          title="Exercise Library"
+          onPress={() => navigation.navigate('ExerciseLibrary')}
+          divider
+        />
+        <ListRow
+          testID="workout-history-hub-log-past"
+          icon="edit-3"
+          title="Log a Past Workout"
+          onPress={() => navigation.navigate('LogPastWorkout')}
+          divider
+        />
       </Card>
 
       {selectedDateKey ? (

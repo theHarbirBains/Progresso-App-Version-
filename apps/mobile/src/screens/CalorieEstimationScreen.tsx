@@ -13,7 +13,6 @@ import { Section } from '../design/Section';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { colors } from '../design/theme';
 import type { Gender, HeightUnit } from '../lib/api';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import {
   ACTIVITY_LEVELS,
@@ -122,7 +121,6 @@ function MeasureContent({
 // one filled Save. Every tile is a `ChoiceTile`: the chosen sex eases into
 // the accent with a check, and a pressed tile gives a little.
 export function CalorieEstimationScreen({ navigation }: Props) {
-  const { openMenu } = useAppMenu();
   const { nutritionTheme: theme } = useProgressTheme();
   const { profile, loading, updateProfile } = useProfile();
 
@@ -218,12 +216,7 @@ export function CalorieEstimationScreen({ navigation }: Props) {
           <AppHeader
             title="Personal Information"
             subtitle="Used to calculate your personalized calorie targets on Nutrition Goals."
-            leftAction={{
-              icon: 'menu',
-              onPress: () => openMenu(),
-              accessibilityLabel: 'Open menu',
-              testID: 'calorie-estimation-open-menu',
-            }}
+            onBack={() => navigation.goBack()}
             testID="calorie-estimation-header"
           />
         }

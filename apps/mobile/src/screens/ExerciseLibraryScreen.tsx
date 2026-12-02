@@ -17,7 +17,6 @@ import type { Equipment } from '../exercises/equipment';
 import { type MuscleGroup } from '../exercises/muscleGroups';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 import { updateExercise } from '../lib/api';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
@@ -51,7 +50,6 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
   const { user, session } = useAuth();
   const userId = user?.id ?? '';
   const accessToken = session?.access_token;
-  const { openMenu } = useAppMenu();
   // "Progress" in the hook's own name is a holdover from its first caller --
   // it's really just "the user's Workout accent theme", already reused the
   // same way by WorkoutSplitsScreen for a non-Progress Workout-mode screen.
@@ -193,12 +191,7 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
         <AppHeader
           testID="exercise-library-header"
           title="Exercise Library"
-          leftAction={{
-            icon: 'menu',
-            onPress: () => openMenu(),
-            accessibilityLabel: 'Open menu',
-            testID: 'exercise-library-open-menu',
-          }}
+          onBack={() => navigation.goBack()}
           rightAction={{
             icon: 'plus',
             onPress: () => setMode({ type: 'create' }),

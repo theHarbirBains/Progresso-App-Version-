@@ -16,7 +16,7 @@ describe('screenTransitionFor', () => {
     }
   });
 
-  it("treats the side menu's section pages (menu button, no back arrow) as sections", () => {
+  it('pushes the pages the side menu used to hold, with a back arrow -- the side menu went', () => {
     for (const route of [
       'ExerciseLibrary',
       'WorkoutSplits',
@@ -27,7 +27,7 @@ describe('screenTransitionFor', () => {
       'LogPastWorkout',
       'TrainerAccess',
     ]) {
-      expect(screenTransitionFor(route)).toBe('section');
+      expect(screenTransitionFor(route)).toBe('deeper');
     }
   });
 

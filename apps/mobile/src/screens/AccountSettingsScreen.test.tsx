@@ -51,6 +51,8 @@ describe('AccountSettingsScreen', () => {
     ['settings-category-workout-preferences', 'SettingsWorkoutPreferences'],
     // A trainer's code, also offered (to do later) in onboarding.
     ['settings-category-trainer-code', 'TrainerClaim'],
+    // Your trainer and trainers' requests -- in the side menu until it went.
+    ['settings-category-trainer-access', 'TrainerAccess'],
     ['settings-category-nutrition', 'SettingsNutrition'],
     ['settings-category-notifications', 'SettingsNotifications'],
     ['settings-category-account-security', 'SettingsAccountSecurity'],

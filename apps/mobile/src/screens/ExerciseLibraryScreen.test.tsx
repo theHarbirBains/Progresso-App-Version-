@@ -10,7 +10,6 @@ import { updateExercise } from '../lib/api';
 import { Feather } from '@expo/vector-icons';
 import { AppCard } from '../design/AppCard';
 import { colors } from '../design/theme';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { DEFAULT_WORKOUT_THEME } from '../theme/accentColor';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
@@ -89,17 +88,10 @@ const mockNavigate = jest.fn();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const navigation = { goBack: mockGoBack, navigate: mockNavigate } as any;
 
-const mockOpenMenu = jest.fn();
-
-// ExerciseLibraryScreen now opens the app-level side menu (via
-// AppMenuContext) from its own header, same as Dashboard -- this stands in
-// for that root-level provider.
 function renderScreen() {
   return render(
     <ProfileProvider>
-      <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'workout' }}>
-        <ExerciseLibraryScreen navigation={navigation} route={{} as never} />
-      </AppMenuContext.Provider>
+      <ExerciseLibraryScreen navigation={navigation} route={{} as never} />
     </ProfileProvider>,
   );
 }
@@ -140,7 +132,6 @@ beforeEach(() => {
   mockFetchExerciseSourceCounts.mockResolvedValue({ all: 328, builtin: 245, mine: 12 });
   mockGoBack.mockClear();
   mockNavigate.mockClear();
-  mockOpenMenu.mockClear();
 });
 
 // SectionList/VirtualizedList schedules a deferred internal setState (cell
@@ -182,19 +173,15 @@ describe('ExerciseLibraryScreen', () => {
     await screen.findByTestId('exercise-item-ex-builtin');
 
     expect(screen.getByTestId('exercise-library-header')).toBeTruthy();
-    expect(screen.getByTestId('exercise-library-open-menu')).toBeTruthy();
+    expect(screen.getByTestId('app-header-back')).toBeTruthy();
     expect(screen.getByText('Exercise Library')).toBeTruthy();
     await settle();
   });
 
-  it('opens the app-level side menu when the header button is pressed', async () => {
-    renderScreen();
-    await screen.findByTestId('exercise-item-ex-builtin');
-
-    fireEvent.press(screen.getByTestId('exercise-library-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
-    await settle();
+  it('has no menu button: the side menu went, and its pages go back the way they came', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('app-header-back')).toBeTruthy();
+    expect(screen.queryByTestId('exercise-library-open-menu')).toBeNull();
   });
 
   it('debounces search input before querying', async () => {
@@ -440,9 +427,6 @@ describe('ExerciseLibraryScreen -- two widgets, source blocks, New Exercise in t
 
     expect(screen.getByTestId('exercise-create-button').props.accessibilityLabel).toBe(
       'New Exercise',
-    );
-    expect(screen.getByTestId('exercise-library-open-menu').props.accessibilityLabel).toBe(
-      'Open menu',
     );
     await settle();
   });

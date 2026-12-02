@@ -7,7 +7,6 @@ import { PrimaryButton } from '../design/Button';
 import { colors, fonts } from '../design/theme';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { fetchMyProfile } from '../profile/profileQueries';
 import { addMonths, MONTH_LABELS, toLocalDateKey } from '../design/calendarGrid';
@@ -85,17 +84,10 @@ const navigation: any = {
   }),
 };
 
-const mockOpenMenu = jest.fn();
-
-// WorkoutHistoryScreen now opens the app-level side menu (via
-// AppMenuContext) from its own header, same as Dashboard -- this stands in
-// for that root-level provider.
 function renderScreen(currentMode: 'workout' | 'nutrition' = 'workout') {
   return render(
     <ProfileProvider>
-      <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode }}>
-        <WorkoutHistoryScreen navigation={navigation} route={{} as never} />
-      </AppMenuContext.Provider>
+      <WorkoutHistoryScreen navigation={navigation} route={{} as never} />
     </ProfileProvider>,
   );
 }
@@ -152,7 +144,6 @@ beforeEach(() => {
   mockFetchWorkoutHistory.mockReset().mockResolvedValue({ rows: [], hasMore: false });
   mockEnrichWorkoutSummaries.mockReset().mockImplementation(async (rows: unknown[]) => rows);
   mockNavigate.mockClear();
-  mockOpenMenu.mockClear();
 });
 
 // FlatList/VirtualizedList schedules a deferred internal setState (cell
@@ -173,14 +164,9 @@ describe('WorkoutHistoryScreen', () => {
     await settle();
   });
 
-  it('opens the app-level side menu when the header button is pressed', async () => {
-    renderScreen();
-    await screen.findByText(CURRENT_MONTH_LABEL);
-
-    fireEvent.press(screen.getByTestId('workout-history-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
-    await settle();
+  it('has no menu button: the side menu went (its pages are in the tabs)', async () => {
+    await renderScreen();
+    await waitFor(() => expect(screen.queryByTestId('workout-history-open-menu')).toBeNull());
   });
 
   // The hamburger and the page title used to be stacked in separate rows
@@ -191,8 +177,21 @@ describe('WorkoutHistoryScreen', () => {
     await screen.findByText(CURRENT_MONTH_LABEL);
 
     const header = screen.getByTestId('workout-history-header');
-    expect(within(header).getByTestId('workout-history-open-menu')).toBeTruthy();
+    expect(within(header).queryByTestId('workout-history-open-menu')).toBeNull();
     expect(within(header).getByText('Workouts')).toBeTruthy();
+    await settle();
+  });
+
+  it("is the Workouts tab's hub: Workout Splits, the Exercise Library and Log a Past Workout a tap away", async () => {
+    renderScreen();
+    await screen.findByText(CURRENT_MONTH_LABEL);
+
+    fireEvent.press(screen.getByTestId('workout-history-hub-splits'));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplits');
+    fireEvent.press(screen.getByTestId('workout-history-hub-library'));
+    expect(mockNavigate).toHaveBeenCalledWith('ExerciseLibrary');
+    fireEvent.press(screen.getByTestId('workout-history-hub-log-past'));
+    expect(mockNavigate).toHaveBeenCalledWith('LogPastWorkout');
     await settle();
   });
 
@@ -383,15 +382,6 @@ describe('WorkoutHistoryScreen', () => {
     await settle();
   });
 
-  it("has no Log a Past Workout of its own -- it's on Start Workout's page", async () => {
-    renderScreen();
-    await screen.findByTestId('start-new-workout');
-
-    expect(screen.queryByText('Log a Past Workout')).toBeNull();
-    expect(screen.queryByTestId('workout-history-log-past')).toBeNull();
-    await settle();
-  });
-
   it('loads more recent history on press and appends results', async () => {
     mockFetchWorkoutHistory
       .mockResolvedValueOnce({ rows: [enrichedFixture({ id: 'w1' })], hasMore: true })
@@ -579,7 +569,8 @@ describe('WorkoutHistoryScreen -- a stack of widgets', () => {
     renderScreen();
     await screen.findByTestId('workout-item-w1');
 
-    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(2);
+    // What's next with the calendar, the tab's hub, and recent workouts.
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(3);
     const calendarCard = screen.getByTestId('workout-history-calendar-card');
     expect(within(calendarCard).getByTestId('workout-history-start')).toBeTruthy();
     expect(within(calendarCard).getByTestId('workout-calendar')).toBeTruthy();
@@ -613,8 +604,8 @@ describe('WorkoutHistoryScreen -- a stack of widgets', () => {
     fireEvent.press(await screen.findByTestId(`calendar-day-${FIXTURE_DATE_KEY}`));
     await screen.findByTestId('selected-day-section');
 
-    // resume and calendar + selected day + recent
-    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(3);
+    // resume and calendar + the hub + selected day + recent
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(4);
     expect(
       within(screen.getByTestId('workout-history-calendar-card')).getByTestId(
         'active-workout-banner',

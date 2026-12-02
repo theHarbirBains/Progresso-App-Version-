@@ -4,7 +4,6 @@ import { Platform } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { fetchFoodLogsForRange } from '../nutrition/foodLogQueries';
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { NutritionGoalsProvider } from '../nutrition/NutritionGoalsProvider';
@@ -113,19 +112,12 @@ const navigation: any = {
 const OVERVIEW = { params: { section: 'Overview' } } as never;
 let route = OVERVIEW;
 
-const mockOpenMenu = jest.fn();
-
-// ProgressOverviewScreen now opens the app-level side menu (via
-// AppMenuContext) from its own header, same as Dashboard -- this stands in
-// for that root-level provider.
 function renderScreen(currentMode: 'workout' | 'nutrition' = 'workout') {
   return render(
     <ProfileProvider>
       <NutritionGoalsProvider>
         <AllTimeStatsProvider>
-          <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode }}>
-            <ProgressOverviewScreen navigation={navigation} route={route} />
-          </AppMenuContext.Provider>
+          <ProgressOverviewScreen navigation={navigation} route={route} />
         </AllTimeStatsProvider>
       </NutritionGoalsProvider>
     </ProfileProvider>,
@@ -245,7 +237,6 @@ beforeEach(() => {
   mockFetchAllOneRepMaxes.mockReset().mockResolvedValue([]);
   mockFetchAllCompletedWorkouts.mockReset().mockResolvedValue([]);
   mockNavigate.mockClear();
-  mockOpenMenu.mockClear();
 });
 
 describe('ProgressOverviewScreen shell', () => {
@@ -280,13 +271,9 @@ describe('ProgressOverviewScreen shell', () => {
     expect(screen.queryByTestId('progress-header-subtitle')).toBeNull();
   });
 
-  it('opens the app-level side menu when the header button is pressed', async () => {
-    renderScreen();
-    await screen.findByText('Progress');
-
-    fireEvent.press(screen.getByTestId('progress-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
+  it('has no menu button: the side menu went (its pages are in the tabs)', async () => {
+    await renderScreen();
+    await waitFor(() => expect(screen.queryByTestId('progress-open-menu')).toBeNull());
   });
 
   // Regression coverage: Progress previously showed a "Nutrition progress is
@@ -506,9 +493,7 @@ describe('ProgressOverviewScreen background refresh from the shared cache', () =
         <NutritionGoalsProvider>
           <AllTimeStatsProvider>
             <CaptureRefetch />
-            <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'workout' }}>
-              <ProgressOverviewScreen navigation={navigation} route={route} />
-            </AppMenuContext.Provider>
+            <ProgressOverviewScreen navigation={navigation} route={route} />
           </AllTimeStatsProvider>
         </NutritionGoalsProvider>
       </ProfileProvider>,
@@ -561,11 +546,14 @@ describe('ProgressOverviewScreen -- one widget for the active section', () => {
     }
   });
 
-  it('uses the shared header with a named menu button', async () => {
+  it('uses the shared header, with Achievements a tap away from it (the side menu went)', async () => {
     await ready();
 
-    expect(screen.getByTestId('progress-open-menu').props.accessibilityLabel).toBe('Open menu');
+    const achievements = screen.getByTestId('progress-open-achievements');
+    expect(achievements.props.accessibilityLabel).toBe('Achievements');
     expect(screen.getByText('Progress')).toBeTruthy();
+    fireEvent.press(achievements);
+    expect(mockNavigate).toHaveBeenCalledWith('Achievements');
   });
 
   it('renders no bare text outside <Text> on any tab', async () => {

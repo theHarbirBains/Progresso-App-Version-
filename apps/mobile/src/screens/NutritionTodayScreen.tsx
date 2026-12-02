@@ -21,7 +21,6 @@ import { RiseIn, RiseInStack } from '../design/RiseIn';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
@@ -101,7 +100,6 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const userId = user?.id;
   const { nutritionTheme } = useProgressTheme();
-  const { openMenu } = useAppMenu();
   // Goals rarely change and are shared with ProfileScreen/NutritionGoalsScreen
   // via the same cache; today's logs are shared too (FoodLogProvider), write-
   // through from here, LogFoodStep (Food Library/Search/Barcode Scanner) and
@@ -382,18 +380,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
     setOpenLogId(null);
   }
 
-  const header = (
-    <AppHeader
-      testID="nutrition-today-header"
-      title="Nutrition"
-      leftAction={{
-        icon: 'menu',
-        onPress: () => openMenu(),
-        accessibilityLabel: 'Open menu',
-        testID: 'nutrition-today-open-menu',
-      }}
-    />
-  );
+  const header = <AppHeader testID="nutrition-today-header" title="Nutrition" />;
 
   const dayBar = (
     <View {...dayTurn.panHandlers}>

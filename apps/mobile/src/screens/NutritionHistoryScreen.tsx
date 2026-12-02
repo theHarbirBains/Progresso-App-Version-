@@ -15,7 +15,6 @@ import { SectionHeader } from '../design/SectionHeader';
 import { StatBlock } from '../design/StatBlock';
 import { colors } from '../design/theme';
 import { dayFromKey } from '../lib/dayKey';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { FoodImage } from '../nutrition/FoodImage';
 import { fetchFoodLogsForMonth, type FoodLogRow } from '../nutrition/foodLogQueries';
@@ -37,7 +36,6 @@ export function NutritionHistoryScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const { nutritionTheme } = useProgressTheme();
-  const { openMenu } = useAppMenu();
 
   const now = new Date();
   // Opened on a day from Progress: that day's month, with the day chosen.
@@ -101,12 +99,7 @@ export function NutritionHistoryScreen({ navigation, route }: Props) {
         <AppHeader
           testID="nutrition-history-header"
           title="Nutrition History"
-          leftAction={{
-            icon: 'menu',
-            onPress: () => openMenu(),
-            accessibilityLabel: 'Open menu',
-            testID: 'nutrition-history-open-menu',
-          }}
+          onBack={() => navigation.goBack()}
         />
       }
     >

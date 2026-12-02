@@ -9,7 +9,6 @@ import { Screen } from '../design/Screen';
 import type { ExerciseRow } from '../exercises/exerciseQueries';
 import { logWorkoutForClient } from '../lib/api';
 import { draftValues } from '../workouts/setInputDrafts';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { addCardio } from '../cardio/cardioQueries';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
@@ -69,8 +68,6 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
   // The save then goes through the trainer API, never the trainer's own data.
   // Only TrainerLogWorkout carries these; the route type is shared with the plain
   // LogPastWorkout entry, which has no params, so they are read through a cast.
-  // The side menu, for the menu button (absent outside the app shell, e.g. in a test).
-  const menu = useContext(AppMenuContext);
   const trainerParams = route?.params as { clientId: string; clientName?: string } | undefined;
   const clientId = trainerParams?.clientId;
   const clientName = trainerParams?.clientName;
@@ -279,16 +276,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
           <AppHeader
             testID="log-past-workout-header"
             title={clientName ? `Log for ${clientName}` : 'Log a Past Workout'}
-            {...(menu && !clientId
-              ? {
-                  leftAction: {
-                    icon: 'menu' as const,
-                    onPress: () => menu.openMenu(),
-                    accessibilityLabel: 'Open menu',
-                    testID: 'log-past-workout-open-menu',
-                  },
-                }
-              : { onBack: () => navigation.goBack() })}
+            onBack={() => navigation.goBack()}
           />
         }
       >

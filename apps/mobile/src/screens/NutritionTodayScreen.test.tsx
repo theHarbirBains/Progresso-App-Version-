@@ -8,7 +8,6 @@ import { fakeTouch } from '../testUtils/fakeTouch';
 import { useAuth } from '../auth/AuthProvider';
 import { dayKey } from '../lib/dayKey';
 import * as navigationTransitions from '../navigation/navigationTransitions';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import {
   copyFoodLogs,
   deleteFoodLog,
@@ -78,7 +77,6 @@ const navigation: any = {
   }),
 };
 const route = {} as never;
-const mockOpenMenu = jest.fn();
 
 // A navigation whose focus and blur are the test's to send, as leaving the page and coming back.
 function navigationWithEvents() {
@@ -95,17 +93,12 @@ function navigationWithEvents() {
   };
 }
 
-// NutritionTodayScreen opens the app-level side menu (via AppMenuContext)
-// from its own header, same as every other tab-root screen -- this stands in
-// for that root-level provider.
 function renderScreen(screenRoute: never = route, screenNavigation: unknown = navigation) {
   return render(
     <ProfileProvider>
       <NutritionGoalsProvider>
         <FoodLogProvider>
-          <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'nutrition' }}>
-            <NutritionTodayScreen navigation={screenNavigation as never} route={screenRoute} />
-          </AppMenuContext.Provider>
+          <NutritionTodayScreen navigation={screenNavigation as never} route={screenRoute} />
         </FoodLogProvider>
       </NutritionGoalsProvider>
     </ProfileProvider>,
@@ -524,13 +517,9 @@ describe('NutritionTodayScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('FoodSearch', undefined);
   });
 
-  it('opens the app-level side menu when the header button is pressed', async () => {
-    renderScreen();
-    await screen.findByTestId('food-log-empty');
-
-    fireEvent.press(screen.getByTestId('nutrition-today-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
+  it('has no menu button: the side menu went (its pages are in the tabs)', async () => {
+    await renderScreen();
+    await waitFor(() => expect(screen.queryByTestId('nutrition-today-open-menu')).toBeNull());
   });
 });
 
@@ -556,9 +545,7 @@ describe('NutritionTodayScreen background refresh from the shared cache', () => 
         <NutritionGoalsProvider>
           <FoodLogProvider>
             <CaptureLogFoodEntry />
-            <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'nutrition' }}>
-              <NutritionTodayScreen navigation={navigation} route={route} />
-            </AppMenuContext.Provider>
+            <NutritionTodayScreen navigation={navigation} route={route} />
           </FoodLogProvider>
         </NutritionGoalsProvider>
       </ProfileProvider>,
@@ -654,15 +641,6 @@ describe('NutritionTodayScreen -- widgets, one primary action', () => {
     expect(screen.getByTestId('log-food-button')).toHaveTextContent(/Food Library/);
     fireEvent.press(screen.getByTestId('log-food-button'));
     expect(mockNavigate).toHaveBeenCalledWith('FoodLibrary', undefined);
-  });
-
-  it('names the menu control for assistive tech', async () => {
-    renderScreen();
-    await screen.findByTestId('log-food-button');
-
-    expect(screen.getByTestId('nutrition-today-open-menu').props.accessibilityLabel).toBe(
-      'Open menu',
-    );
   });
 
   it('shows the foods as cards in a row that scrolls sideways, in the order they were logged', async () => {

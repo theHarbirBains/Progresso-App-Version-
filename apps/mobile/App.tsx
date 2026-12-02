@@ -10,15 +10,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { AppBackgroundLayer, ScreenBackdrop } from './src/design/AppBackgroundLayer';
 import { colors } from './src/design/theme';
-import { AppSideMenu } from './src/design/AppSideMenu';
 import { BottomNavBar } from './src/design/BottomNavBar';
 import { wrapApp } from './src/lib/sentry';
-import { AppMenuContext } from './src/navigation/AppMenuContext';
-import {
-  appMenuSectionsFor,
-  TRAINER_MENU_SECTIONS,
-  type AppMenuRoute,
-} from './src/navigation/appMenuSections';
 import { routeToBottomNavTab, showsTabBar } from './src/navigation/bottomNavRouting';
 import { useAppLinking } from './src/navigation/linking';
 import {
@@ -194,15 +187,6 @@ function Root() {
   // so the fallback always reflects "wherever you were a moment ago" rather
   // than a fixed default.
   const [sharedMode, setSharedMode] = useState<'workout' | 'nutrition'>('workout');
-  // The app-level side menu (AppSideMenu) is mounted here, as a sibling of
-  // the navigator, rather than inside any individual screen -- that's what
-  // lets it render above the ENTIRE app (header, content, bottom nav) on
-  // every screen, instead of being clipped to whatever z-index games one
-  // screen's own fixed header happens to play. navigationRef is how it
-  // navigates/highlights the current route without being inside the
-  // navigator itself; AppMenuContext is how a screen (Feed, Workouts, etc.) asks
-  // it to open.
-  const [menuOpen, setMenuOpen] = useState(false);
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   // Every page's transition comes from its route (see navigationTransitions.ts);
   // with Reduce Motion on, every page switches instantly instead.
@@ -309,12 +293,6 @@ function Root() {
       forgetSearches();
     }
   }, [status]);
-  // The same object until the mode actually changes, so the screens that read
-  // it (every page with a menu button) don't all redraw on every navigation.
-  const appMenu = useMemo(
-    () => ({ openMenu: () => setMenuOpen(true), currentMode: backgroundMode }),
-    [backgroundMode],
-  );
   const screenOptions = useCallback(
     ({ route }: { route: { name: string } }) => ({
       headerShown: false,
@@ -398,218 +376,166 @@ function Root() {
     const showGlobalBottomNav = showsTabBar(currentRouteName);
 
     return (
-      <AppMenuContext.Provider value={appMenu}>
-        <WorkspaceContext.Provider value={workspaceValue}>
-          <View style={styles.navigatorShell}>
-            <View style={styles.navigatorContent}>
-              <NavigationContainer
-                ref={navigationRef}
-                linking={linking}
-                onReady={() => {
-                  setCurrentRouteName(navigationRef.current?.getCurrentRoute()?.name);
-                  // A new account that chose Build My Own Split in onboarding builds it now.
-                  if (takeCustomSplitBuilder()) {
-                    navigationRef.current?.navigate('WorkoutSplitForm', { activateOnCreate: true });
-                  }
-                }}
-                onStateChange={() =>
-                  setCurrentRouteName(navigationRef.current?.getCurrentRoute()?.name)
+      <WorkspaceContext.Provider value={workspaceValue}>
+        <View style={styles.navigatorShell}>
+          <View style={styles.navigatorContent}>
+            <NavigationContainer
+              ref={navigationRef}
+              linking={linking}
+              onReady={() => {
+                setCurrentRouteName(navigationRef.current?.getCurrentRoute()?.name);
+                // A new account that chose Build My Own Split in onboarding builds it now.
+                if (takeCustomSplitBuilder()) {
+                  navigationRef.current?.navigate('WorkoutSplitForm', { activateOnCreate: true });
                 }
-              >
-                <Stack.Navigator
-                  initialRouteName="Feed"
-                  screenOptions={screenOptions}
-                  screenLayout={renderScreenLayout}
-                >
-                  <Stack.Screen name="Feed" component={FeedScreen} />
-                  <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
-                  <Stack.Screen
-                    name="SettingsPersonalInfo"
-                    component={SettingsPersonalInfoScreen}
-                  />
-                  <Stack.Screen name="ProfileMontage" component={ProfileMontageScreen} />
-                  <Stack.Screen name="ProfileMontageFrame" component={ProfileMontageFrameScreen} />
-                  <Stack.Screen
-                    name="SettingsWorkoutPreferences"
-                    component={SettingsWorkoutPreferencesScreen}
-                  />
-                  <Stack.Screen name="RepRangeExceptions" component={RepRangeExceptionsScreen} />
-                  <Stack.Screen name="SettingsNutrition" component={SettingsNutritionScreen} />
-                  <Stack.Screen
-                    name="SettingsNotifications"
-                    component={SettingsNotificationsScreen}
-                  />
-                  <Stack.Screen name="SettingsAppearance" component={SettingsAppearanceScreen} />
-                  <Stack.Screen name="SettingsMembership" component={SettingsMembershipScreen} />
-                  <Stack.Screen
-                    name="SettingsAccountSecurity"
-                    component={SettingsAccountSecurityScreen}
-                  />
-                  <Stack.Screen
-                    name="SettingsChangePassword"
-                    component={SettingsChangePasswordScreen}
-                  />
-                  <Stack.Screen
-                    name="SettingsBlockedPeople"
-                    component={SettingsBlockedPeopleScreen}
-                  />
-                  <Stack.Screen name="SettingsSupport" component={SettingsSupportScreen} />
-                  <Stack.Screen name="Feedback" component={FeedbackScreen} />
-                  <Stack.Screen name="FeedbackForm" component={FeedbackFormScreen} />
-                  <Stack.Screen name="FeedbackDetail" component={FeedbackDetailScreen} />
-                  <Stack.Screen name="AdminFeedbackInbox" component={AdminFeedbackInboxScreen} />
-                  <Stack.Screen name="AdminFeedbackReview" component={AdminFeedbackReviewScreen} />
-                  <Stack.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} />
-                  <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} />
-                  <Stack.Screen name="WorkoutDetail" component={WorkoutDetailScreen} />
-                  <Stack.Screen name="EditWorkout" component={EditWorkoutScreen} />
-                  <Stack.Screen name="ShareWorkout" component={ShareWorkoutScreen} />
-                  <Stack.Screen name="NewWorkout" component={NewWorkoutScreen} />
-                  <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} />
-                  <Stack.Screen name="LogPastWorkout" component={LogPastWorkoutScreen} />
-                  <Stack.Screen name="TrainerLogWorkout" component={LogPastWorkoutScreen} />
-                  <Stack.Screen name="PRHistory" component={PRHistoryScreen} />
-                  <Stack.Screen name="ExerciseProgress" component={ExerciseProgressScreen} />
-                  <Stack.Screen name="Nutrition" component={NUTRITION_SCREENS.Nutrition} />
-                  <Stack.Screen name="FoodLibrary" component={NUTRITION_SCREENS.FoodLibrary} />
-                  <Stack.Screen name="FoodSearch" component={NUTRITION_SCREENS.FoodSearch} />
-                  <Stack.Screen name="AiFoodSearch" component={NUTRITION_SCREENS.AiFoodSearch} />
-                  <Stack.Screen
-                    name="QuickFoodEntry"
-                    component={NUTRITION_SCREENS.QuickFoodEntry}
-                  />
-                  <Stack.Screen
-                    name="BarcodeScanner"
-                    component={NUTRITION_SCREENS.BarcodeScanner}
-                  />
-                  <Stack.Screen
-                    name="NutritionGoals"
-                    component={NUTRITION_SCREENS.NutritionGoals}
-                  />
-                  <Stack.Screen
-                    name="NutritionHistory"
-                    component={NUTRITION_SCREENS.NutritionHistory}
-                  />
-                  <Stack.Screen
-                    name="CalorieEstimation"
-                    component={NUTRITION_SCREENS.CalorieEstimation}
-                  />
-                  <Stack.Screen
-                    name="Micronutrients"
-                    component={NUTRITION_SCREENS.Micronutrients}
-                  />
-                  <Stack.Screen
-                    name="NutrientDetail"
-                    component={NUTRITION_SCREENS.NutrientDetail}
-                  />
-                  <Stack.Screen name="ProgressOverview" component={ProgressOverviewScreen} />
-                  <Stack.Screen
-                    name="ProgressExerciseDetail"
-                    component={ProgressExerciseDetailScreen}
-                  />
-                  {/* Health's pages: a Phase 1 prototype, opened only from development builds. */}
-                  <Stack.Screen name="HealthPreview" component={HealthPreviewScreen} />
-                  {/* Apple Health sync (Phase 3): development builds only for now. */}
-                  <Stack.Screen name="AppleHealthConnect" component={AppleHealthConnectScreen} />
-                  <Stack.Screen name="WorkoutSplits" component={WorkoutSplitsScreen} />
-                  {/* Workout Programs (programs/programScreens.ts) -- onboarding's sheet has them too. */}
-                  {PROGRAM_SCREENS.map((screen) => (
-                    <Stack.Screen
-                      key={screen.name}
-                      name={screen.name}
-                      component={screen.component}
-                    />
-                  ))}
-                  <Stack.Screen name="WorkoutSplitView" component={WorkoutSplitViewScreen} />
-                  <Stack.Screen name="SplitDayPlan" component={SplitDayPlanScreen} />
-                  <Stack.Screen name="WorkoutSplitForm" component={WorkoutSplitFormScreen} />
-                  <Stack.Screen name="ChooseWorkoutSplit" component={ChooseWorkoutSplitScreen} />
-                  <Stack.Screen name="Profile" component={ProfileScreen} />
-                  <Stack.Screen name="TrainerAccess" component={TrainerAccessScreen} />
-                  <Stack.Screen name="TrainerClaim" component={TrainerClaimScreen} />
-                  <Stack.Screen name="Groups" component={GroupsScreen} />
-                  <Stack.Screen name="GroupSession" component={GroupSessionScreen} />
-                  <Stack.Screen name="GroupStart" component={GroupStartScreen} />
-                  <Stack.Screen name="TrainerLiveWorkout" component={TrainerLiveWorkoutScreen} />
-                  <Stack.Screen name="TrainerClaimCode" component={TrainerClaimCodeScreen} />
-                  <Stack.Screen name="TrainerClients" component={TrainerClientsScreen} />
-                  <Stack.Screen name="TrainerClientForm" component={TrainerClientFormScreen} />
-                  <Stack.Screen name="TrainerEditClient" component={TrainerClientFormScreen} />
-                  <Stack.Screen name="TrainerClientDetail" component={TrainerClientDetailScreen} />
-                  <Stack.Screen
-                    name="TrainerClientRepRanges"
-                    component={TrainerClientRepRangesScreen}
-                  />
-                  <Stack.Screen name="TrainerActivity" component={TrainerActivityScreen} />
-                  <Stack.Screen name="TrainerSessions" component={TrainerSessionsScreen} />
-                  <Stack.Screen name="FindPeople" component={FindPeopleScreen} />
-                  <Stack.Screen name="Notifications" component={NotificationsScreen} />
-                  <Stack.Screen name="PersonProfile" component={PersonProfileScreen} />
-                  <Stack.Screen name="PersonExercise" component={PersonExerciseScreen} />
-                  <Stack.Screen name="Achievements" component={AchievementsScreen} />
-                  <Stack.Screen name="RankProgression" component={RankProgressionScreen} />
-                  <Stack.Screen name="FollowList" component={FollowListScreen} />
-                </Stack.Navigator>
-              </NavigationContainer>
-            </View>
-
-            {showGlobalBottomNav ? (
-              // The strip behind the bar is the plain ground, as behind every screen.
-              <View style={{ backgroundColor: colors.background }}>
-                <BottomNavBar
-                  testID="app-bottom-nav"
-                  active={routeToBottomNavTab(currentRouteName)}
-                  workoutAccentColor={menuTheme.accent}
-                  nutritionAccentColor={nutritionMenuTheme.accent}
-                  neutralAccentColor={
-                    backgroundMode === 'nutrition' ? nutritionMenuTheme.accent : menuTheme.accent
-                  }
-                  paddingBottom={Math.max(insets.bottom, 8)}
-                  onNavigateFeed={() => openTab('Feed')}
-                  onNavigateTrain={() => openTab('WorkoutHistory')}
-                  onNavigateNutrition={() => openTab('Nutrition')}
-                  onNavigateProgress={() => openTab('ProgressOverview')}
-                  onNavigateYou={() => openTab('Profile')}
-                  trainerTabs={workspace === 'trainer' ? trainerTabs : undefined}
-                />
-              </View>
-            ) : null}
-
-            <AppSideMenu
-              visible={menuOpen}
-              sections={
-                workspace === 'trainer'
-                  ? TRAINER_MENU_SECTIONS
-                  : appMenuSectionsFor(isTrainer, membership.nutrition)
-              }
-              activeRoute={
-                (navigationRef.current?.getCurrentRoute()?.name as AppMenuRoute | undefined) ??
-                'Feed'
-              }
-              onNavigate={(route) => {
-                setMenuOpen(false);
-                if (screenTransitionFor(route) === 'section') {
-                  openSection(route);
-                  return;
-                }
-                // Menu routes take no params, which the navigator's typed overloads cannot accept as one union.
-                const navigateByName = navigationRef.current?.navigate as
-                  ((name: AppMenuRoute) => void) | undefined;
-                navigateByName?.call(navigationRef.current, route);
               }}
-              onClose={() => setMenuOpen(false)}
-              accentColor={
-                backgroundMode === 'nutrition' ? nutritionMenuTheme.accent : menuTheme.accent
+              onStateChange={() =>
+                setCurrentRouteName(navigationRef.current?.getCurrentRoute()?.name)
               }
-            />
-
-            <AchievementUnlockHost
-              currentRouteName={currentRouteName}
-              onOpenAchievements={() => navigationRef.current?.navigate('Achievements')}
-            />
+            >
+              <Stack.Navigator
+                initialRouteName="Feed"
+                screenOptions={screenOptions}
+                screenLayout={renderScreenLayout}
+              >
+                <Stack.Screen name="Feed" component={FeedScreen} />
+                <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
+                <Stack.Screen name="SettingsPersonalInfo" component={SettingsPersonalInfoScreen} />
+                <Stack.Screen name="ProfileMontage" component={ProfileMontageScreen} />
+                <Stack.Screen name="ProfileMontageFrame" component={ProfileMontageFrameScreen} />
+                <Stack.Screen
+                  name="SettingsWorkoutPreferences"
+                  component={SettingsWorkoutPreferencesScreen}
+                />
+                <Stack.Screen name="RepRangeExceptions" component={RepRangeExceptionsScreen} />
+                <Stack.Screen name="SettingsNutrition" component={SettingsNutritionScreen} />
+                <Stack.Screen
+                  name="SettingsNotifications"
+                  component={SettingsNotificationsScreen}
+                />
+                <Stack.Screen name="SettingsAppearance" component={SettingsAppearanceScreen} />
+                <Stack.Screen name="SettingsMembership" component={SettingsMembershipScreen} />
+                <Stack.Screen
+                  name="SettingsAccountSecurity"
+                  component={SettingsAccountSecurityScreen}
+                />
+                <Stack.Screen
+                  name="SettingsChangePassword"
+                  component={SettingsChangePasswordScreen}
+                />
+                <Stack.Screen
+                  name="SettingsBlockedPeople"
+                  component={SettingsBlockedPeopleScreen}
+                />
+                <Stack.Screen name="SettingsSupport" component={SettingsSupportScreen} />
+                <Stack.Screen name="Feedback" component={FeedbackScreen} />
+                <Stack.Screen name="FeedbackForm" component={FeedbackFormScreen} />
+                <Stack.Screen name="FeedbackDetail" component={FeedbackDetailScreen} />
+                <Stack.Screen name="AdminFeedbackInbox" component={AdminFeedbackInboxScreen} />
+                <Stack.Screen name="AdminFeedbackReview" component={AdminFeedbackReviewScreen} />
+                <Stack.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} />
+                <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} />
+                <Stack.Screen name="WorkoutDetail" component={WorkoutDetailScreen} />
+                <Stack.Screen name="EditWorkout" component={EditWorkoutScreen} />
+                <Stack.Screen name="ShareWorkout" component={ShareWorkoutScreen} />
+                <Stack.Screen name="NewWorkout" component={NewWorkoutScreen} />
+                <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} />
+                <Stack.Screen name="LogPastWorkout" component={LogPastWorkoutScreen} />
+                <Stack.Screen name="TrainerLogWorkout" component={LogPastWorkoutScreen} />
+                <Stack.Screen name="PRHistory" component={PRHistoryScreen} />
+                <Stack.Screen name="ExerciseProgress" component={ExerciseProgressScreen} />
+                <Stack.Screen name="Nutrition" component={NUTRITION_SCREENS.Nutrition} />
+                <Stack.Screen name="FoodLibrary" component={NUTRITION_SCREENS.FoodLibrary} />
+                <Stack.Screen name="FoodSearch" component={NUTRITION_SCREENS.FoodSearch} />
+                <Stack.Screen name="AiFoodSearch" component={NUTRITION_SCREENS.AiFoodSearch} />
+                <Stack.Screen name="QuickFoodEntry" component={NUTRITION_SCREENS.QuickFoodEntry} />
+                <Stack.Screen name="BarcodeScanner" component={NUTRITION_SCREENS.BarcodeScanner} />
+                <Stack.Screen name="NutritionGoals" component={NUTRITION_SCREENS.NutritionGoals} />
+                <Stack.Screen
+                  name="NutritionHistory"
+                  component={NUTRITION_SCREENS.NutritionHistory}
+                />
+                <Stack.Screen
+                  name="CalorieEstimation"
+                  component={NUTRITION_SCREENS.CalorieEstimation}
+                />
+                <Stack.Screen name="Micronutrients" component={NUTRITION_SCREENS.Micronutrients} />
+                <Stack.Screen name="NutrientDetail" component={NUTRITION_SCREENS.NutrientDetail} />
+                <Stack.Screen name="ProgressOverview" component={ProgressOverviewScreen} />
+                <Stack.Screen
+                  name="ProgressExerciseDetail"
+                  component={ProgressExerciseDetailScreen}
+                />
+                {/* Health's pages: a Phase 1 prototype, opened only from development builds. */}
+                <Stack.Screen name="HealthPreview" component={HealthPreviewScreen} />
+                {/* Apple Health sync (Phase 3): development builds only for now. */}
+                <Stack.Screen name="AppleHealthConnect" component={AppleHealthConnectScreen} />
+                <Stack.Screen name="WorkoutSplits" component={WorkoutSplitsScreen} />
+                {/* Workout Programs (programs/programScreens.ts) -- onboarding's sheet has them too. */}
+                {PROGRAM_SCREENS.map((screen) => (
+                  <Stack.Screen key={screen.name} name={screen.name} component={screen.component} />
+                ))}
+                <Stack.Screen name="WorkoutSplitView" component={WorkoutSplitViewScreen} />
+                <Stack.Screen name="SplitDayPlan" component={SplitDayPlanScreen} />
+                <Stack.Screen name="WorkoutSplitForm" component={WorkoutSplitFormScreen} />
+                <Stack.Screen name="ChooseWorkoutSplit" component={ChooseWorkoutSplitScreen} />
+                <Stack.Screen name="Profile" component={ProfileScreen} />
+                <Stack.Screen name="TrainerAccess" component={TrainerAccessScreen} />
+                <Stack.Screen name="TrainerClaim" component={TrainerClaimScreen} />
+                <Stack.Screen name="Groups" component={GroupsScreen} />
+                <Stack.Screen name="GroupSession" component={GroupSessionScreen} />
+                <Stack.Screen name="GroupStart" component={GroupStartScreen} />
+                <Stack.Screen name="TrainerLiveWorkout" component={TrainerLiveWorkoutScreen} />
+                <Stack.Screen name="TrainerClaimCode" component={TrainerClaimCodeScreen} />
+                <Stack.Screen name="TrainerClients" component={TrainerClientsScreen} />
+                <Stack.Screen name="TrainerClientForm" component={TrainerClientFormScreen} />
+                <Stack.Screen name="TrainerEditClient" component={TrainerClientFormScreen} />
+                <Stack.Screen name="TrainerClientDetail" component={TrainerClientDetailScreen} />
+                <Stack.Screen
+                  name="TrainerClientRepRanges"
+                  component={TrainerClientRepRangesScreen}
+                />
+                <Stack.Screen name="TrainerActivity" component={TrainerActivityScreen} />
+                <Stack.Screen name="TrainerSessions" component={TrainerSessionsScreen} />
+                <Stack.Screen name="FindPeople" component={FindPeopleScreen} />
+                <Stack.Screen name="Notifications" component={NotificationsScreen} />
+                <Stack.Screen name="PersonProfile" component={PersonProfileScreen} />
+                <Stack.Screen name="PersonExercise" component={PersonExerciseScreen} />
+                <Stack.Screen name="Achievements" component={AchievementsScreen} />
+                <Stack.Screen name="RankProgression" component={RankProgressionScreen} />
+                <Stack.Screen name="FollowList" component={FollowListScreen} />
+              </Stack.Navigator>
+            </NavigationContainer>
           </View>
-        </WorkspaceContext.Provider>
-      </AppMenuContext.Provider>
+
+          {showGlobalBottomNav ? (
+            // The strip behind the bar is the plain ground, as behind every screen.
+            <View style={{ backgroundColor: colors.background }}>
+              <BottomNavBar
+                testID="app-bottom-nav"
+                active={routeToBottomNavTab(currentRouteName)}
+                workoutAccentColor={menuTheme.accent}
+                nutritionAccentColor={nutritionMenuTheme.accent}
+                neutralAccentColor={
+                  backgroundMode === 'nutrition' ? nutritionMenuTheme.accent : menuTheme.accent
+                }
+                paddingBottom={Math.max(insets.bottom, 8)}
+                onNavigateFeed={() => openTab('Feed')}
+                onNavigateTrain={() => openTab('WorkoutHistory')}
+                onNavigateNutrition={() => openTab('Nutrition')}
+                onNavigateProgress={() => openTab('ProgressOverview')}
+                onNavigateYou={() => openTab('Profile')}
+                trainerTabs={workspace === 'trainer' ? trainerTabs : undefined}
+              />
+            </View>
+          ) : null}
+
+          <AchievementUnlockHost
+            currentRouteName={currentRouteName}
+            onOpenAchievements={() => navigationRef.current?.navigate('Achievements')}
+          />
+        </View>
+      </WorkspaceContext.Provider>
     );
   }
 

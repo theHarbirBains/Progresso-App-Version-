@@ -9,7 +9,6 @@ import { fetchFeedItems } from '../feed/feedQueries';
 import { fetchFriendsFeed, fetchUnreadNotificationCount, type MembershipTier } from '../lib/api';
 import { MembershipContext } from '../membership/useMembership';
 import { blockUser } from '../lib/safetyApi';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { PrimaryButton } from '../design/Button';
@@ -94,7 +93,6 @@ function feedPage(items: unknown[], hasMore = false) {
 }
 
 const mockNavigate = jest.fn();
-const mockOpenMenu = jest.fn();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const navigation: any = {
   navigate: mockNavigate,
@@ -153,16 +151,11 @@ const olderWorkoutItem = {
   },
 };
 
-// FeedScreen opens the app-level side menu (via AppMenuContext) from its own
-// header, same as every other tab-root screen -- this stands in for that
-// root-level provider.
 function renderScreen(membership: MembershipTier = 'everything') {
   return render(
     <MembershipContext.Provider value={membership}>
       <ProfileProvider>
-        <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'workout' }}>
-          <FeedScreen navigation={navigation} route={route} />
-        </AppMenuContext.Provider>
+        <FeedScreen navigation={navigation} route={route} />
       </ProfileProvider>
     </MembershipContext.Provider>,
   );
@@ -207,7 +200,6 @@ beforeEach(() => {
   mockFetchWorkoutSplitDetail.mockReset().mockRejectedValue(new Error('not set up in this test'));
   mockFetchLastWorkoutSplitDayId.mockReset().mockResolvedValue(null);
   mockNavigate.mockClear();
-  mockOpenMenu.mockClear();
 });
 
 describe('FeedScreen', () => {
@@ -428,13 +420,9 @@ describe('FeedScreen', () => {
     expect(await screen.findByTestId('feed-notifications-badge')).toHaveTextContent('3');
   });
 
-  it('opens the app-level side menu when the header button is pressed', async () => {
-    renderScreen();
-    await screen.findByTestId('feed-empty');
-
-    fireEvent.press(screen.getByTestId('feed-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
+  it('has no menu button: the side menu went (its pages are in the tabs)', async () => {
+    await renderScreen();
+    await waitFor(() => expect(screen.queryByTestId('feed-open-menu')).toBeNull());
   });
 
   it('opens a quick-actions sheet from the header "+", offering Start Workout and Log Food', async () => {

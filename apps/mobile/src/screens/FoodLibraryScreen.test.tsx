@@ -6,7 +6,6 @@ import { AppCard } from '../design/AppCard';
 import { PrimaryButton } from '../design/Button';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { uploadFoodPhoto } from '../lib/foodPhotoUpload';
 import { searchFoods } from '../lib/foodsApi';
 import { fetchTodaysFoodLogs, logFood } from '../nutrition/foodLogQueries';
@@ -98,7 +97,6 @@ const mockUploadFoodPhoto = uploadFoodPhoto as jest.Mock;
 
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
-const mockOpenMenu = jest.fn();
 const mockDispatch = jest.fn();
 // Opened from Nutrition, so Done goes back to that Nutrition page (sectionNavigation.ts).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -155,9 +153,7 @@ function renderScreen(
   return render(
     <ProfileProvider>
       <FoodLogProvider>
-        <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode }}>
-          <FoodLibraryScreen navigation={navigation} route={{ params } as never} />
-        </AppMenuContext.Provider>
+        <FoodLibraryScreen navigation={navigation} route={{ params } as never} />
       </FoodLogProvider>
     </ProfileProvider>,
   );
@@ -185,7 +181,6 @@ beforeEach(() => {
   mockGoBack.mockClear();
   mockNavigate.mockClear();
   mockDispatch.mockClear();
-  mockOpenMenu.mockClear();
 });
 
 describe('FoodLibraryScreen', () => {
@@ -291,15 +286,10 @@ describe('FoodLibraryScreen', () => {
     expect(screen.getByTestId('food-library-list').props.stickyHeaderIndices ?? []).toEqual([]);
   });
 
-  it('opens the app-level side menu from the hamburger button, not a back arrow', async () => {
-    renderScreen();
-    await screen.findByTestId('food-item-food-apple');
-
-    expect(screen.queryByTestId('app-header-back')).toBeNull();
-
-    fireEvent.press(screen.getByTestId('food-library-open-menu'));
-
-    expect(mockOpenMenu).toHaveBeenCalledWith();
+  it('has no menu button: the side menu went, and its pages go back the way they came', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('app-header-back')).toBeTruthy();
+    expect(screen.queryByTestId('food-library-open-menu')).toBeNull();
   });
 
   it('navigates to AI Food Search from the header, next to the create action', async () => {

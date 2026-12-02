@@ -10,7 +10,6 @@ import { EmptyState } from '../design/EmptyState';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
@@ -50,7 +49,6 @@ export function WorkoutSplitsScreen({ navigation, route }: Props) {
   const userId = user?.id ?? '';
   const { theme, activeWorkoutSplitId, themeLoading } = useProgressTheme();
   const { profile, updateProfile } = useProfile();
-  const { openMenu } = useAppMenu();
   const preferences = useMemo(() => preferencesFromProfile(profile), [profile]);
   const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'splits');
   // Explore More Programs comes back here on Programs.
@@ -222,12 +220,7 @@ export function WorkoutSplitsScreen({ navigation, route }: Props) {
           testID="workout-splits-header"
           title="Workout Splits"
           subtitle="Manage your workout plans or discover new splits."
-          leftAction={{
-            icon: 'menu',
-            onPress: () => openMenu(),
-            accessibilityLabel: 'Open menu',
-            testID: 'workout-splits-open-menu',
-          }}
+          onBack={() => navigation.goBack()}
         />
       }
     >

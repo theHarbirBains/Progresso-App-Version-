@@ -14,7 +14,6 @@ import { StatBlock } from '../design/StatBlock';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale, widgetGap } from '../design/theme';
 import { getTrainerStatus, listTrainerClients, type TrainerClient } from '../lib/api';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { clientName } from '../trainer/clientPicker';
@@ -68,8 +67,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
   const { session } = useAuth();
   const accessToken = session?.access_token;
   const { theme } = useProgressTheme();
-  // The side menu and the workspace switcher (both absent outside the app shell, e.g. in a test).
-  const menu = useContext(AppMenuContext);
+  // The workspace switcher (absent outside the app shell, e.g. in a test).
   const workspace = useWorkspace();
   const [state, setState] = useState<State>({ status: 'loading' });
 
@@ -110,16 +108,6 @@ export function TrainerClientsScreen({ navigation }: Props) {
           title="Clients"
           subtitle="Track workouts for the people you train"
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
-          {...(menu
-            ? {
-                leftAction: {
-                  icon: 'menu' as const,
-                  onPress: () => menu.openMenu(),
-                  accessibilityLabel: 'Open menu',
-                  testID: 'trainer-clients-open-menu',
-                },
-              }
-            : { onBack: () => navigation.goBack() })}
           rightAction={
             isTrainer
               ? {

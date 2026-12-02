@@ -17,7 +17,6 @@ import { SectionHeader } from '../design/SectionHeader';
 import { SwipeToDelete } from '../design/SwipeToDelete';
 import { TextInput } from '../design/TextInput';
 import { colors } from '../design/theme';
-import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
 import { goToSection } from '../navigation/sectionNavigation';
 import { FoodImage } from '../nutrition/FoodImage';
@@ -117,7 +116,6 @@ function foodSubtitle(food: FoodRow): string {
 export function FoodLibraryScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
-  const { openMenu } = useAppMenu();
   const { logFoodEntries } = useFoodLog();
 
   const { nutritionTheme: theme } = useProgressTheme();
@@ -515,12 +513,7 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
         <AppHeader
           testID="food-library-header"
           title="Food Library"
-          leftAction={{
-            icon: 'menu',
-            onPress: () => openMenu(),
-            accessibilityLabel: 'Open menu',
-            testID: 'food-library-open-menu',
-          }}
+          onBack={() => navigation.goBack()}
           rightAction={{
             icon: 'plus',
             onPress: () => setAddMenuOpen(true),

@@ -6,7 +6,7 @@ describe('ProgressHeader', () => {
   it('renders the eyebrow, heading, and supporting text', () => {
     render(
       <ProgressHeader
-        onOpenMenu={jest.fn()}
+        onOpenAchievements={jest.fn()}
         accentColor="#2F80FF"
         modeToggle={<Text>toggle</Text>}
       />,
@@ -19,25 +19,26 @@ describe('ProgressHeader', () => {
     );
   });
 
-  it('calls onOpenMenu when the hamburger is pressed', () => {
-    const onOpenMenu = jest.fn();
+  it('opens Achievements from its award -- there is no menu any more', () => {
+    const onOpenAchievements = jest.fn();
     render(
       <ProgressHeader
-        onOpenMenu={onOpenMenu}
+        onOpenAchievements={onOpenAchievements}
         accentColor="#2F80FF"
         modeToggle={<Text>toggle</Text>}
       />,
     );
 
-    fireEvent.press(screen.getByTestId('progress-open-menu'));
+    expect(screen.queryByTestId('progress-open-menu')).toBeNull();
+    fireEvent.press(screen.getByTestId('progress-open-achievements'));
 
-    expect(onOpenMenu).toHaveBeenCalled();
+    expect(onOpenAchievements).toHaveBeenCalled();
   });
 
   it('renders the given modeToggle between the chrome row and the heading', () => {
     render(
       <ProgressHeader
-        onOpenMenu={jest.fn()}
+        onOpenAchievements={jest.fn()}
         accentColor="#2F80FF"
         modeToggle={<Text testID="fake-toggle">toggle</Text>}
       />,
@@ -49,7 +50,7 @@ describe('ProgressHeader', () => {
   it('shows a centered "Progress" title on the chrome row', () => {
     render(
       <ProgressHeader
-        onOpenMenu={jest.fn()}
+        onOpenAchievements={jest.fn()}
         accentColor="#2F80FF"
         modeToggle={<Text>toggle</Text>}
       />,
@@ -61,7 +62,7 @@ describe('ProgressHeader', () => {
   it('hides the eyebrow/heading/supporting text when showHeading is false, but keeps the title and toggle', () => {
     render(
       <ProgressHeader
-        onOpenMenu={jest.fn()}
+        onOpenAchievements={jest.fn()}
         accentColor="#2F80FF"
         modeToggle={<Text testID="fake-toggle">toggle</Text>}
         showHeading={false}

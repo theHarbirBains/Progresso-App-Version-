@@ -6,7 +6,6 @@ import { fonts } from '../design/theme';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
 import { updateMyProfile } from '../lib/api';
-import { AppMenuContext } from '../navigation/AppMenuContext';
 import { fetchNutritionGoals, saveNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { NutritionGoalsProvider } from '../nutrition/NutritionGoalsProvider';
 import { computeCalorieTargets } from '../nutrition/calorieTargets';
@@ -39,7 +38,6 @@ const mockSaveNutritionGoals = saveNutritionGoals as jest.Mock;
 
 const mockNavigate = jest.fn();
 const mockAddListener = jest.fn(() => () => {});
-const mockOpenMenu = jest.fn();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const navigation: any = { navigate: mockNavigate, addListener: mockAddListener };
 const route = {} as never;
@@ -78,9 +76,7 @@ function renderScreen() {
   return render(
     <ProfileProvider>
       <NutritionGoalsProvider>
-        <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'nutrition' }}>
-          <NutritionGoalsScreen navigation={navigation} route={route} />
-        </AppMenuContext.Provider>
+        <NutritionGoalsScreen navigation={navigation} route={route} />
       </NutritionGoalsProvider>
     </ProfileProvider>,
   );
@@ -409,9 +405,7 @@ describe('NutritionGoalsScreen', () => {
       <ProfileProvider>
         <NutritionGoalsProvider>
           <CaptureUpdateProfile />
-          <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'nutrition' }}>
-            <NutritionGoalsScreen navigation={navigation} route={route} />
-          </AppMenuContext.Provider>
+          <NutritionGoalsScreen navigation={navigation} route={route} />
         </NutritionGoalsProvider>
       </ProfileProvider>,
     );
