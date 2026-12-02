@@ -77,8 +77,15 @@ export function WorkoutFeedCard({
   const cardio = workout.cardio ?? [];
   const cardioOnly = cardio.length > 0 && workout.completedSetCount === 0;
   const accent = useAppTheme().accent.accent;
+  // The author, More, like and comment are buttons of their own, so the card isn't one accessible
+  // element folding them in: VoiceOver reaches each, and the workout's name opens it.
+  const ownButtons = Boolean(onAuthorPress || onMore || social || actions);
   return (
-    <Card testID={`${idPrefix}-${workout.id}`} onPress={onPress}>
+    <Card
+      testID={`${idPrefix}-${workout.id}`}
+      onPress={onPress}
+      accessible={onPress && ownButtons ? false : undefined}
+    >
       <View style={styles.metaRow}>
         <TouchableOpacity
           testID={`${idPrefix}-${workout.id}-author`}
@@ -121,7 +128,13 @@ export function WorkoutFeedCard({
         ) : null}
       </View>
 
-      <Text style={styles.itemTitle} numberOfLines={1}>
+      <Text
+        testID={`${idPrefix}-${workout.id}-name`}
+        style={styles.itemTitle}
+        numberOfLines={1}
+        accessibilityRole={onPress && ownButtons ? 'button' : undefined}
+        accessibilityHint={onPress && ownButtons ? 'Opens the workout' : undefined}
+      >
         {workout.name}
       </Text>
       {workout.muscleGroups.length > 0 ? (

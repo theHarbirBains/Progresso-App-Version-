@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { CardioValues } from '../cardio/cardioActivities';
 import { WorkoutFeedCard, type WorkoutCardData } from './WorkoutFeedCard';
 
@@ -43,6 +43,50 @@ function renderCard(data: WorkoutCardData) {
 }
 
 describe('WorkoutFeedCard', () => {
+  it("lets VoiceOver reach its own buttons -- the card isn't one element folding them in -- and opens from its name", () => {
+    const onPress = jest.fn();
+    const onMore = jest.fn();
+    render(
+      <WorkoutFeedCard
+        idPrefix="card"
+        workout={workout()}
+        authorName="Sam"
+        timestamp="2026-11-20T10:00:00Z"
+        weightUnit="kg"
+        onPress={onPress}
+        onMore={onMore}
+        onAuthorPress={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('card-w1')).toHaveProp('accessible', false);
+    expect(screen.getByTestId('card-w1-more')).toHaveProp('accessibilityRole', 'button');
+    expect(screen.getByTestId('card-w1-name')).toHaveProp('accessibilityRole', 'button');
+    expect(screen.getByTestId('card-w1-name')).toHaveProp('accessibilityHint', 'Opens the workout');
+
+    fireEvent.press(screen.getByTestId('card-w1-name'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByTestId('card-w1-more'));
+    expect(onMore).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays one element when it has no buttons of its own', () => {
+    render(
+      <WorkoutFeedCard
+        idPrefix="card"
+        workout={workout()}
+        authorName="Sam"
+        timestamp="2026-11-20T10:00:00Z"
+        weightUnit="kg"
+        onPress={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('card-w1').props.accessible).not.toBe(false);
+    expect(screen.getByTestId('card-w1-name').props.accessibilityRole).toBeUndefined();
+  });
+
   it('shows a strength workout as it always has: its duration, exercises and sets', () => {
     renderCard(workout());
     expect(screen.getByTestId('card-w1-duration')).toHaveTextContent(/1h 15m/);

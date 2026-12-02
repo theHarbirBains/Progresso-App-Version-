@@ -29,6 +29,11 @@ interface Props {
   accessibilityRole?: AccessibilityRole;
   accessibilityLabel?: string;
   accessibilityState?: AccessibilityState;
+  /**
+   * False for a tappable card holding buttons of its own: as one accessible element it would fold
+   * them in, out of VoiceOver's reach. Its content then opens it (a tap on any of it still does).
+   */
+  accessible?: boolean;
 }
 
 // The redesign's card: a flat surface -- no blur, no glow -- raised above
@@ -47,6 +52,7 @@ export function Card({
   accessibilityRole,
   accessibilityLabel,
   accessibilityState,
+  accessible,
 }: Props) {
   const cardStyle = [styles.card, hero ? styles.heroSurface : styles.surface, style];
   const content = (
@@ -68,6 +74,7 @@ export function Card({
         style={cardStyle}
         onPress={onPress}
         activeOpacity={0.85}
+        accessible={accessible}
         accessibilityRole={accessibilityRole ?? 'button'}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
