@@ -18,6 +18,7 @@ import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { reassignOrder } from '../workouts/exerciseOrder';
 import { usePastLastTimes } from '../workouts/pastLastTime';
+import { useDiscardDraftGuard } from '../workouts/useDiscardDraftGuard';
 import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import {
@@ -105,6 +106,25 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
     exerciseIds: exercises.map((exercise) => exercise.exerciseId),
     before: original?.performedAt ?? null,
     excludeWorkoutId: workoutId,
+  });
+
+  // What the page holds against what it held once loaded: any difference is an edit not yet saved,
+  // so leaving asks first.
+  const shown = JSON.stringify({
+    name,
+    durationHours,
+    durationMinutes,
+    date,
+    exercises,
+    cardio: draft.cardio,
+  });
+  const [loadedAs, setLoadedAs] = useState<string | null>(null);
+  useEffect(() => {
+    if (!loading && original && loadedAs === null) setLoadedAs(shown);
+  }, [loading, original, loadedAs, shown]);
+  useDiscardDraftGuard(navigation, !saving && loadedAs !== null && shown !== loadedAs, {
+    title: 'Discard your changes?',
+    message: "Your edits to this workout haven't been saved.",
   });
 
   // Drag to reorder the exercises: saved as the page's order on Save.

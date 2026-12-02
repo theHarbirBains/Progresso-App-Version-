@@ -8,6 +8,7 @@ import { ProfileProvider } from '../profile/ProfileProvider';
 import { AllTimeStatsProvider } from '../progress/AllTimeStatsProvider';
 import { fetchAllCompletedWorkouts } from '../progress/progressStatsQueries';
 import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';
+import { useDiscardDraftGuard } from '../workouts/useDiscardDraftGuard';
 import { fetchAllOneRepMaxes, fetchAllRepPRs } from '../workouts/prSummaryQueries';
 import {
   addExerciseToWorkout,
@@ -45,6 +46,10 @@ function TestProviders({ children }: PropsWithChildren) {
     </ProfileProvider>
   );
 }
+
+jest.mock('../workouts/useDiscardDraftGuard', () => ({
+  useDiscardDraftGuard: jest.fn(),
+}));
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -118,6 +123,12 @@ const mockFetchAllRepPRs = fetchAllRepPRs as jest.Mock;
 const mockFetchAllOneRepMaxes = fetchAllOneRepMaxes as jest.Mock;
 const mockFetchWorkoutDetail = fetchWorkoutDetail as jest.Mock;
 const mockUpdateWorkout = updateWorkout as jest.Mock;
+
+/** Whether the page asks before it's left, as of its last render (useDiscardDraftGuard). */
+function asksBeforeLeaving(): boolean {
+  return jest.mocked(useDiscardDraftGuard).mock.calls.at(-1)![1];
+}
+
 const mockAddExerciseToWorkout = addExerciseToWorkout as jest.Mock;
 const mockFetchNextExerciseOrderIndex = fetchNextExerciseOrderIndex as jest.Mock;
 const mockRemoveExerciseFromWorkout = removeExerciseFromWorkout as jest.Mock;
@@ -214,6 +225,29 @@ beforeEach(() => {
 const EX = 'edit-workout-exercise-local-1';
 
 describe('EditWorkoutScreen -- loading existing data', () => {
+  it('asks before it is left only once something has been changed, and never while saving', async () => {
+    renderScreen();
+    await screen.findByTestId(EX);
+    expect(asksBeforeLeaving()).toBe(false);
+
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '6');
+    expect(asksBeforeLeaving()).toBe(true);
+    expect(jest.mocked(useDiscardDraftGuard).mock.calls.at(-1)![2]).toEqual({
+      title: 'Discard your changes?',
+      message: "Your edits to this workout haven't been saved.",
+    });
+
+    // Put back as it was, there's nothing to lose.
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '5');
+    expect(asksBeforeLeaving()).toBe(false);
+
+    fireEvent.changeText(screen.getByTestId('edit-workout-name'), 'Leg Day 2');
+    mockUpdateWorkout.mockReturnValue(new Promise(() => undefined));
+    fireEvent.press(screen.getByTestId('edit-workout-save'));
+    await waitFor(() => expect(mockUpdateWorkout).toHaveBeenCalled());
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
   it('seeds the name, date and existing sets from the real workout', async () => {
     renderScreen();
 

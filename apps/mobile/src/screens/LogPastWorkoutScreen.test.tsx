@@ -10,6 +10,7 @@ import { AllTimeStatsProvider } from '../progress/AllTimeStatsProvider';
 import { fetchAllCompletedWorkouts } from '../progress/progressStatsQueries';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';
+import { useDiscardDraftGuard } from '../workouts/useDiscardDraftGuard';
 import { fetchAllOneRepMaxes, fetchAllRepPRs } from '../workouts/prSummaryQueries';
 import {
   addExerciseToWorkout,
@@ -53,6 +54,10 @@ function TestProviders({ children }: PropsWithChildren) {
 }
 
 // Nothing shared with this person: their own library only (see useSharedExercises' own tests).
+jest.mock('../workouts/useDiscardDraftGuard', () => ({
+  useDiscardDraftGuard: jest.fn(),
+}));
+
 jest.mock('../exercises/useSharedExercises', () => {
   const none = { rows: [], error: null, reload: () => {}, makeOwn: async (e: unknown) => e };
   return { useSharedExercises: () => none };
@@ -132,6 +137,12 @@ const mockFetchAllExerciseHistory = fetchAllExerciseHistory as jest.Mock;
 const mockFetchAllRepPRs = fetchAllRepPRs as jest.Mock;
 const mockFetchAllOneRepMaxes = fetchAllOneRepMaxes as jest.Mock;
 const mockCreateLoggedWorkout = createLoggedWorkout as jest.Mock;
+
+/** Whether the page asks before it's left, as of its last render (useDiscardDraftGuard). */
+function asksBeforeLeaving(): boolean {
+  return jest.mocked(useDiscardDraftGuard).mock.calls.at(-1)![1];
+}
+
 const mockAddExerciseToWorkout = addExerciseToWorkout as jest.Mock;
 const mockCreateCompletedSets = createCompletedSets as jest.Mock;
 const mockFetchPrevious = fetchPreviousPerformance as jest.Mock;
@@ -234,6 +245,29 @@ describe('LogPastWorkoutScreen -- date picker', () => {
       screen.getByTestId('log-past-workout-when-other').props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(screen.queryByTestId('log-past-workout-calendar')).toBeNull();
+  });
+
+  it('asks before it is left once something is typed in, and never while saving', async () => {
+    mockFetchExercises.mockResolvedValue([squat]);
+    renderScreen();
+    await screen.findByTestId('log-past-workout-when');
+    expect(asksBeforeLeaving()).toBe(false);
+
+    fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
+    expect(asksBeforeLeaving()).toBe(true);
+    expect(jest.mocked(useDiscardDraftGuard).mock.calls.at(-1)![2]).toEqual({
+      title: 'Discard this workout?',
+      message: "What you've entered here hasn't been saved.",
+    });
+
+    await addExerciseViaPicker(squat);
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-weight`), '100');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '5');
+    mockCreateLoggedWorkout.mockReturnValue(new Promise(() => undefined));
+    fireEvent.press(screen.getByTestId('log-past-workout-save'));
+
+    await waitFor(() => expect(mockCreateLoggedWorkout).toHaveBeenCalled());
+    expect(asksBeforeLeaving()).toBe(false);
   });
 
   it('logs it on yesterday with one tap', async () => {

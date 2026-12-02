@@ -32,6 +32,7 @@ import {
   usePastWorkoutDraft,
 } from '../workouts/pastWorkoutDraft';
 import { fetchDayPlan } from '../workouts/splitPlanQueries';
+import { useDiscardDraftGuard } from '../workouts/useDiscardDraftGuard';
 import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import { useLogSplitDays } from '../workouts/useLogSplitDays';
 import {
@@ -97,6 +98,20 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
   const [dayName, setDayName] = useState('');
   const [loadingDayId, setLoadingDayId] = useState<string | null>(null);
   const dayRequest = useRef(0);
+
+  // Something typed in and not yet saved -- what leaving would lose, so leaving asks first. A name
+  // a picked day gave the workout isn't something typed.
+  const unsaved =
+    !saving &&
+    (exercises.length > 0 ||
+      draft.cardio.length > 0 ||
+      (name.trim() !== '' && name !== dayName) ||
+      durationHours !== '' ||
+      durationMinutes !== '');
+  useDiscardDraftGuard(navigation, unsaved, {
+    title: 'Discard this workout?',
+    message: "What you've entered here hasn't been saved.",
+  });
 
   // Last Time: the session before the day picked, the person's own (or the client's).
   const lastTimeFor = usePastLastTimes({
