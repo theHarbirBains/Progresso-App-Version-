@@ -41,7 +41,7 @@ Micronutrients (explicitly requested -- `supabase/nutrients`, `20261214100000_mi
 Use the installed design skills where they help, never every one for every task:
 
 - **Impeccable** (`.claude/skills/impeccable`): overall UI/UX quality -- visual hierarchy and layout, typography and spacing, accessibility and responsiveness, consistency, critiques and refinement, and removing visual complexity that isn't needed.
-- **Apple Design** (Emil Kowalski's): native-feeling iOS interaction -- transitions, spring animations and physics, gestures and swipes, bottom sheets and interactive components, animation timing and motion design. Not installed yet (2026-12-02): install it before relying on it.
+- **Apple Design** (`.claude/skills/apple-design`, Emil Kowalski's): native-feeling iOS interaction -- transitions, spring animations and physics, gestures and swipes, bottom sheets and interactive components, animation timing and motion design. It's written for the web: carry its principles over to React Native (`Animated`, `PanResponder`, Reduce Motion) rather than its CSS.
 
 Use the two together where a task needs both. Never apply their advice blindly: DESIGN.md wins. Keep Progresso's branding, design system, typography, spacing and its dark-only look (there is no light mode -- DESIGN.md §2); advice that conflicts with DESIGN.md is a new visual pattern, which needs the conflict explained and approval first (above). Working on one feature never means redesigning unrelated screens.
 
