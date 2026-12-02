@@ -1,7 +1,5 @@
-import { ActivityIndicator, StyleSheet } from 'react-native';
 import { fetchRecentGyms, setWorkoutGym } from '../gyms/workoutGyms';
-import { Feather } from '@expo/vector-icons';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { applyPlanToWorkout, fetchDayPlan } from '../workouts/splitPlanQueries';
 import { isGuided } from '../workouts/guidedWorkout';
 import { useAuth } from '../auth/AuthProvider';
@@ -113,56 +111,131 @@ beforeEach(() => {
   mockReplace.mockClear();
 });
 
-describe('NewWorkoutScreen -- day selection only, no exercise UI', () => {
-  it('shows the real next workout day (order 1, since nothing has been completed yet), not a hardcoded name', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+function renderScreen() {
+  return render(<NewWorkoutScreen navigation={navigation} route={route} />, {
+    wrapper: ProfileProvider,
+  });
+}
 
-    const hero = await screen.findByTestId('start-workout-next');
-    expect(hero).toBeTruthy();
-    expect(await screen.findByText('Full Body')).toBeTruthy();
-    expect(await screen.findByText(/Chest.*Back/)).toBeTruthy();
+const planned = (id: string, exerciseName: string, targetSets: number) => ({
+  id,
+  exerciseId: `ex-${id}`,
+  exerciseName,
+  muscleGroup: 'chest' as const,
+  movementType: 'bilateral' as const,
+  measurementType: 'weight_reps' as const,
+  position: 1,
+  targetSets,
+});
+
+describe('NewWorkoutScreen -- choose, then start', () => {
+  beforeEach(() => {
+    (fetchDayPlan as jest.Mock).mockReset().mockResolvedValue([]);
   });
 
-  it('lists every other split day under All Workout Days, excluding the day already shown as next', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-    await screen.findByTestId('start-workout-next');
+  it("shows the next day as Today's Workout, from the split's own data", async () => {
+    renderScreen();
 
-    expect(screen.queryByTestId('start-workout-day-day-1')).toBeNull();
-    expect(await screen.findByTestId('start-workout-day-day-2')).toBeTruthy();
-    expect(await screen.findByTestId('start-workout-day-day-3')).toBeTruthy();
-    expect(screen.getByText('Recovery')).toBeTruthy();
-    expect(screen.getByText('Conditioning')).toBeTruthy();
+    expect(await screen.findByTestId('start-workout-day-name')).toHaveTextContent('Full Body');
+    expect(screen.getByTestId('start-workout-day-count')).toHaveTextContent('Day 1 of 3');
+    expect(screen.getByTestId('start-workout-chosen')).toHaveTextContent(/Chest • Back/);
+    expect(screen.getByTestId('start-workout-up-next')).toHaveTextContent("Let's get started");
+    expect(screen.getByTestId('start-workout-start')).toHaveTextContent('Start Full Body');
+  });
+
+  it("lists the day's planned exercises -- the first four, then how many more -- and nothing when none are planned", async () => {
+    (fetchDayPlan as jest.Mock).mockImplementation(async (dayId: string) =>
+      dayId === 'day-1'
+        ? [
+            planned('p1', 'Bench Press', 4),
+            planned('p2', 'Barbell Row', 3),
+            planned('p3', 'Squat', 1),
+            planned('p4', 'Overhead Press', 3),
+            planned('p5', 'Curl', 2),
+            planned('p6', 'Plank', 2),
+          ]
+        : [],
+    );
+    renderScreen();
+
+    const list = await screen.findByTestId('start-workout-plan');
+    expect(list).toHaveTextContent(
+      /Bench Press.*4 sets.*Barbell Row.*3 sets.*Squat.*1 set.*Overhead Press/,
+    );
+    expect(list).not.toHaveTextContent(/Curl/);
+    expect(screen.getByTestId('start-workout-plan-more')).toHaveTextContent('+2 more');
+
+    fireEvent.press(screen.getByTestId('start-workout-days-day-3'));
+    await waitFor(() => expect(fetchDayPlan).toHaveBeenCalledWith('day-3'));
+    expect(screen.queryByTestId('start-workout-plan')).toBeNull();
+    expect(screen.getByTestId('start-workout-chosen')).not.toHaveTextContent(/planned/i);
+  });
+
+  it('starts nothing until Start: a chip chooses the day, and Start starts THAT day, tagged with it', async () => {
+    renderScreen();
+    await screen.findByTestId('start-workout-days');
+
+    fireEvent.press(screen.getByTestId('start-workout-days-day-2'));
+
+    expect(mockCreateWorkout).not.toHaveBeenCalled();
+    expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Recovery');
+    expect(screen.getByTestId('start-workout-day-count')).toHaveTextContent('Day 2 of 3');
+    // Not the day up next, so no "up next" line.
+    expect(screen.queryByTestId('start-workout-up-next')).toBeNull();
+    expect(screen.getByTestId('start-workout-days-day-2').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+
+    fireEvent.press(screen.getByTestId('start-workout-start'));
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', { workoutId: 'w1' }),
+    );
+    expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Recovery', 'day-2');
+  });
+
+  it('numbers the days as chips, in split order, with + Something Else last', async () => {
+    renderScreen();
+
+    const chips = await screen.findByTestId('start-workout-days');
+    expect(chips).toHaveTextContent(
+      /01 Full Body.*02 Recovery.*03 Conditioning.*\+ Something Else/,
+    );
+  });
+
+  it('puts where you are training first, then the day, the days, and other ways to train', async () => {
+    renderScreen();
+    await screen.findByTestId('start-workout-days');
+
+    const order = [
+      'start-workout-gym-row',
+      'start-workout-chosen',
+      'start-workout-days',
+      'start-workout-group',
+    ];
+    const seen: string[] = [];
+    for (const node of screen.UNSAFE_root.findAll((n: { props: { testID?: string } }) =>
+      order.includes(n.props.testID ?? ''),
+    )) {
+      if (seen[seen.length - 1] !== node.props.testID) seen.push(node.props.testID);
+    }
+    expect(seen).toEqual(order);
   });
 
   it('saves the gym chosen to the workout it starts -- none chosen, none saved', async () => {
     const recent = jest.mocked(fetchRecentGyms);
-    recent.mockResolvedValue([
-      {
-        name: 'Fit4Less Downtown',
-        address: '123 Main St, Vancouver, BC',
-        latitude: 49.28,
-        longitude: -123.12,
-      },
-    ]);
+    const place = {
+      name: 'Fit4Less Downtown',
+      address: '123 Main St, Vancouver, BC',
+      latitude: 49.28,
+      longitude: -123.12,
+    };
+    recent.mockResolvedValue([place]);
     jest
       .mocked(setWorkoutGym)
       .mockReset()
-      .mockResolvedValue({
-        workoutId: 'w1',
-        ...{
-          name: 'Fit4Less Downtown',
-          address: '123 Main St, Vancouver, BC',
-          latitude: 49.28,
-          longitude: -123.12,
-        },
-      });
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+      .mockResolvedValue({ workoutId: 'w1', ...place });
+    renderScreen();
 
     expect(await screen.findByTestId('start-workout-gym-row')).toHaveTextContent(
       /Add Your Gym.*Optional/,
@@ -172,60 +245,21 @@ describe('NewWorkoutScreen -- day selection only, no exercise UI', () => {
     fireEvent.press(screen.getByTestId('gym-picker-confirm'));
     expect(screen.getByTestId('start-workout-gym-row')).toHaveTextContent(/Fit4Less Downtown/);
 
-    fireEvent.press(screen.getByTestId('start-workout-next'));
+    fireEvent.press(screen.getByTestId('start-workout-start'));
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', { workoutId: 'w1' }),
     );
-    expect(setWorkoutGym).toHaveBeenCalledWith('user-1', 'w1', {
-      name: 'Fit4Less Downtown',
-      address: '123 Main St, Vancouver, BC',
-      latitude: 49.28,
-      longitude: -123.12,
-    });
+    expect(setWorkoutGym).toHaveBeenCalledWith('user-1', 'w1', place);
     recent.mockResolvedValue([]);
-  });
-
-  it('starting the next workout creates it tagged with that day and enters ActiveWorkout', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-
-    fireEvent.press(await screen.findByTestId('start-workout-next'));
-
-    await waitFor(() =>
-      expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', { workoutId: 'w1' }),
-    );
-    expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Full Body', 'day-1');
-  });
-
-  it('starting a different (non-recommended) split day tags the workout with THAT day, not the recommended one', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-
-    fireEvent.press(await screen.findByTestId('start-workout-day-day-2'));
-
-    await waitFor(() => expect(mockCreateWorkout).toHaveBeenCalled());
-    expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Recovery', 'day-2');
-  });
-
-  it('offers starting a group workout from the Start Workout page', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-
-    fireEvent.press(await screen.findByTestId('start-workout-group'));
-    expect(mockNavigate).toHaveBeenCalledWith('GroupStart');
   });
 
   it("puts the day's planned exercises into the workout it starts", async () => {
     const plan = [{ id: 'p1', exerciseId: 'bench', targetSets: 3, movementType: 'bilateral' }];
-    (fetchDayPlan as jest.Mock).mockResolvedValueOnce(plan);
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+    (fetchDayPlan as jest.Mock).mockResolvedValue(plan);
+    renderScreen();
+    await screen.findByTestId('start-workout-plan');
 
-    fireEvent.press(await screen.findByTestId('start-workout-next'));
+    fireEvent.press(screen.getByTestId('start-workout-start'));
 
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', { workoutId: 'w1', planned: true }),
@@ -236,13 +270,12 @@ describe('NewWorkoutScreen -- day selection only, no exercise UI', () => {
   });
 
   it('still starts the workout when part of the plan could not be added, and says so', async () => {
-    (fetchDayPlan as jest.Mock).mockResolvedValueOnce([{ id: 'p1', exerciseId: 'bench' }]);
+    (fetchDayPlan as jest.Mock).mockResolvedValue([{ id: 'p1', exerciseId: 'bench' }]);
     (applyPlanToWorkout as jest.Mock).mockRejectedValueOnce(new Error('network down'));
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+    renderScreen();
+    await screen.findByTestId('start-workout-day-name');
 
-    fireEvent.press(await screen.findByTestId('start-workout-next'));
+    fireEvent.press(screen.getByTestId('start-workout-start'));
 
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', {
@@ -253,45 +286,25 @@ describe('NewWorkoutScreen -- day selection only, no exercise UI', () => {
     );
   });
 
-  it('Do a Different Workout opens a naming sheet; confirming starts an untagged workout with the given name', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+  it('names Something Else right in the card -- Start waits for a name -- and starts an untagged workout', async () => {
+    renderScreen();
+    await screen.findByTestId('start-workout-days');
 
-    fireEvent.press(await screen.findByTestId('start-workout-custom'));
-    fireEvent.changeText(await screen.findByTestId('start-workout-custom-name'), 'Arms + Abs');
-    fireEvent.press(screen.getByTestId('start-workout-custom-confirm'));
+    fireEvent.press(screen.getByTestId('start-workout-days-something-else'));
 
-    await waitFor(() => expect(mockCreateWorkout).toHaveBeenCalled());
-    expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Arms + Abs', undefined);
+    expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Something Else');
+    expect(screen.getByTestId('start-workout-chosen')).toHaveTextContent(/Not part of your split/);
+    expect(screen.queryByTestId('start-workout-day-count')).toBeNull();
+    const start = screen.getByTestId('start-workout-start');
+    expect(start).toHaveTextContent('Start Workout');
+    expect(start.props.accessibilityState).toMatchObject({ disabled: true });
+
+    fireEvent.changeText(screen.getByTestId('start-workout-custom-name'), '  Arms + Abs ');
+    fireEvent.press(screen.getByTestId('start-workout-start'));
+
     await waitFor(() =>
-      expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', { workoutId: 'w1' }),
+      expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Arms + Abs', undefined),
     );
-  });
-
-  it('disables the custom-workout confirm button until a name is entered', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-    fireEvent.press(await screen.findByTestId('start-workout-custom'));
-
-    const confirmButton = await screen.findByTestId('start-workout-custom-confirm');
-    expect(confirmButton.props.accessibilityState.disabled).toBe(true);
-
-    fireEvent.changeText(screen.getByTestId('start-workout-custom-name'), 'Arms + Abs');
-    expect(
-      screen.getByTestId('start-workout-custom-confirm').props.accessibilityState.disabled,
-    ).toBe(false);
-  });
-
-  it('navigates to Log a Past Workout', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-
-    fireEvent.press(await screen.findByTestId('start-workout-log-past'));
-
-    expect(mockNavigate).toHaveBeenCalledWith('LogPastWorkout');
   });
 
   it('shows a resume option instead of creating a duplicate workout on conflict', async () => {
@@ -304,21 +317,55 @@ describe('NewWorkoutScreen -- day selection only, no exercise UI', () => {
         completedAt: null,
       },
     });
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+    renderScreen();
+    await screen.findByTestId('start-workout-day-name');
 
-    fireEvent.press(await screen.findByTestId('start-workout-next'));
+    fireEvent.press(screen.getByTestId('start-workout-start'));
     fireEvent.press(await screen.findByTestId('resume-instead'));
 
     expect(mockReplace).toHaveBeenCalledWith('ActiveWorkout', { workoutId: 'active-1' });
   });
 
-  it('never renders exercise selection, Add Exercise, or Create Custom Exercise on this screen', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
+  it('chooses the day after whichever split day was actually last completed', async () => {
+    mockFetchLastWorkoutSplitDayId.mockResolvedValue('day-1');
+    renderScreen();
+
+    expect(await screen.findByTestId('start-workout-day-name')).toHaveTextContent('Recovery');
+    expect(screen.getByTestId('start-workout-up-next')).toHaveTextContent(
+      'Up next after Full Body',
+    );
+    expect(screen.getByTestId('start-workout-days-day-2').props.accessibilityState).toMatchObject({
+      selected: true,
     });
-    await screen.findByTestId('start-workout-next');
+  });
+
+  it('offers training with friends', async () => {
+    renderScreen();
+
+    fireEvent.press(await screen.findByTestId('start-workout-group'));
+    expect(mockNavigate).toHaveBeenCalledWith('GroupStart');
+  });
+
+  it('has no Log a Past Workout -- it is in the side menu, not part of getting ready', async () => {
+    renderScreen();
+    await screen.findByTestId('start-workout-days');
+
+    expect(screen.queryByTestId('start-workout-log-past')).toBeNull();
+    expect(screen.queryByText(/Log a Past Workout/)).toBeNull();
+  });
+
+  it("has one hero card, Today's Workout", async () => {
+    renderScreen();
+    await screen.findByTestId('start-workout-chosen');
+
+    const heroes = screen.UNSAFE_queryAllByType(AppCard).filter((card) => card.props.hero);
+    expect(heroes).toHaveLength(1);
+    expect(heroes[0].props.testID).toBe('start-workout-chosen');
+  });
+
+  it('never renders exercise selection, Add Exercise, or Create Custom Exercise on this screen', async () => {
+    renderScreen();
+    await screen.findByTestId('start-workout-chosen');
 
     expect(screen.queryByTestId('new-workout-add-exercise')).toBeNull();
     expect(screen.queryByTestId('new-workout-create-custom')).toBeNull();
@@ -327,56 +374,35 @@ describe('NewWorkoutScreen -- day selection only, no exercise UI', () => {
   });
 
   it('has no back arrow in the header', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-    await screen.findByTestId('start-workout-next');
+    renderScreen();
+    await screen.findByTestId('start-workout-chosen');
 
     expect(screen.queryByTestId('app-header-back')).toBeNull();
     expect(screen.queryByTestId('workout-header-back')).toBeNull();
   });
-
-  it('recommends the day after whichever split day was actually last completed', async () => {
-    mockFetchLastWorkoutSplitDayId.mockResolvedValue('day-1');
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-
-    expect(await screen.findByText('Recovery')).toBeTruthy();
-    const hero = screen.getByTestId('start-workout-next');
-    expect(hero).toBeTruthy();
-    expect(screen.queryByTestId('start-workout-day-day-1')).toBeTruthy();
-    expect(screen.queryByTestId('start-workout-day-day-2')).toBeNull();
-  });
 });
 
 describe('NewWorkoutScreen without an active split', () => {
-  it("offers to choose a split in the hero's place, with no day rows, and still every other way to train", async () => {
+  beforeEach(() => {
     mockFetchMyProfile.mockResolvedValue(baseProfile(null));
+  });
 
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+  it("makes Something Else today's workout, with Choose Your Workout Split below and no days", async () => {
+    renderScreen();
 
     expect(await screen.findByTestId('new-workout-no-split')).toBeTruthy();
-    expect(screen.queryByTestId('start-workout-next')).toBeNull();
-    expect(screen.queryByText('All Workout Days')).toBeNull();
+    expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Something Else');
+    expect(screen.getByTestId('start-workout-chosen')).toHaveTextContent(/Name it and start/);
+    expect(screen.getByTestId('start-workout-chosen')).not.toHaveTextContent(/your split/);
+    expect(screen.queryByTestId('start-workout-days')).toBeNull();
     expect(screen.getByTestId('start-workout-group')).toBeTruthy();
-    expect(screen.getByTestId('start-workout-log-past')).toBeTruthy();
-    expect(screen.getByTestId('start-workout-custom')).toHaveTextContent(/Name it and start/);
   });
 
   it('starts a different workout without a split', async () => {
-    mockFetchMyProfile.mockResolvedValue(baseProfile(null));
+    renderScreen();
 
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-
-    fireEvent.press(await screen.findByTestId('start-workout-custom'));
-    expect(screen.getByTestId('start-workout-custom-sheet')).not.toHaveTextContent(/your split/);
-    fireEvent.changeText(screen.getByTestId('start-workout-custom-name'), 'Arms + Abs');
-    fireEvent.press(screen.getByTestId('start-workout-custom-confirm'));
+    fireEvent.changeText(await screen.findByTestId('start-workout-custom-name'), 'Arms + Abs');
+    fireEvent.press(screen.getByTestId('start-workout-start'));
 
     await waitFor(() =>
       expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Arms + Abs', undefined),
@@ -387,12 +413,8 @@ describe('NewWorkoutScreen without an active split', () => {
     expect(mockFetchWorkoutSplitDetail).not.toHaveBeenCalled();
   });
 
-  it('navigates to ChooseWorkoutSplit when the button is pressed', async () => {
-    mockFetchMyProfile.mockResolvedValue(baseProfile(null));
-
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
+  it('navigates to ChooseWorkoutSplit from its row', async () => {
+    renderScreen();
     fireEvent.press(await screen.findByTestId('new-workout-choose-split'));
 
     expect(mockNavigate).toHaveBeenCalledWith('ChooseWorkoutSplit');
@@ -414,10 +436,8 @@ describe('NewWorkoutScreen background refresh on focus', () => {
   }
 
   it('does not show the full-screen loading indicator on a focus-triggered refresh', async () => {
-    render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
-    });
-    await screen.findByTestId('start-workout-next');
+    renderScreen();
+    await screen.findByTestId('start-workout-chosen');
 
     const refresh = deferred<ReturnType<typeof baseProfile>>();
     mockFetchMyProfile.mockReturnValue(refresh.promise);
@@ -429,118 +449,25 @@ describe('NewWorkoutScreen background refresh on focus', () => {
     });
 
     expect(screen.queryByTestId('new-workout-loading')).toBeNull();
-    expect(screen.getByTestId('start-workout-next')).toBeTruthy();
+    expect(screen.getByTestId('start-workout-chosen')).toBeTruthy();
 
     await act(async () => {
       refresh.resolve(baseProfile('split-1'));
       await refresh.promise;
     });
   });
-});
 
-describe('NewWorkoutScreen -- one primary action, everything else plain rows', () => {
-  function renderScreen() {
-    return render(<NewWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: ProfileProvider,
+  it("reads the chosen day's plan again when the page comes back into view", async () => {
+    (fetchDayPlan as jest.Mock).mockReset().mockResolvedValue([]);
+    renderScreen();
+    await waitFor(() => expect(fetchDayPlan).toHaveBeenCalledTimes(1));
+
+    const calls = navigation.addListener.mock.calls;
+    const [, focusCallback] = calls[calls.length - 1];
+    await act(async () => {
+      focusCallback();
     });
-  }
 
-  it('has exactly one card -- the Next Workout hero -- and no card per day or per option', async () => {
-    renderScreen();
-    await screen.findByTestId('start-workout-next');
-
-    expect(screen.UNSAFE_getAllByType(AppCard)).toHaveLength(1);
-  });
-
-  it('shows the primary "Start Workout" action inside the hero, as a real button that the card itself triggers', async () => {
-    renderScreen();
-    const hero = await screen.findByTestId('start-workout-next');
-
-    // The button is decorative inside the card (the card is the tap target and
-    // announces itself), so it is hidden from assistive tech -- look it up anyway.
-    expect(within(hero).getByText('Start Workout', { includeHiddenElements: true })).toBeTruthy();
-    // The card is the one tap target, and it is announced as one button.
-    expect(hero.props.accessibilityRole).toBe('button');
-    expect(hero.props.accessibilityLabel).toBe('Start Full Body workout, Chest • Back');
-
-    fireEvent.press(hero);
-    await waitFor(() =>
-      expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Full Body', 'day-1'),
-    );
-  });
-
-  it('shows the hero button as loading, and the card as disabled, while the workout is being created', async () => {
-    mockCreateWorkout.mockReturnValue(new Promise(() => undefined));
-    renderScreen();
-    const hero = await screen.findByTestId('start-workout-next');
-
-    fireEvent.press(hero);
-
-    await waitFor(() => expect(hero.props.accessibilityState.disabled).toBe(true));
-    expect(within(hero).UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(1);
-    expect(within(hero).queryByText('Start Workout')).toBeNull();
-  });
-
-  it('lists the other days as plain rows: one tap starts that day, described by its muscles', async () => {
-    renderScreen();
-    const row = await screen.findByTestId('start-workout-day-day-2');
-
-    expect(row.props.accessibilityRole).toBe('button');
-    expect(row.props.accessibilityLabel).toBe('Start Recovery workout, Abs');
-    expect(within(row).getByText('Recovery')).toBeTruthy();
-    const conditioning = screen.getByTestId('start-workout-day-day-3');
-    expect(conditioning.props.accessibilityLabel).toBe('Start Conditioning workout');
-  });
-
-  it('separates the day rows with hairlines, and never draws one above the first', async () => {
-    renderScreen();
-    const first = await screen.findByTestId('start-workout-day-day-2');
-    const second = screen.getByTestId('start-workout-day-day-3');
-
-    expect(StyleSheet.flatten(first.props.style).borderTopWidth).toBeUndefined();
-    expect(StyleSheet.flatten(second.props.style).borderTopWidth).toBe(StyleSheet.hairlineWidth);
-  });
-
-  it("draws no decorative icons -- the only glyph is each row's chevron", async () => {
-    renderScreen();
-    await screen.findByTestId('start-workout-next');
-
-    const names = screen.UNSAFE_getAllByType(Feather).map((icon) => icon.props.name);
-    expect(names.length).toBeGreaterThan(0);
-    expect(new Set(names)).toEqual(new Set(['chevron-right']));
-  });
-
-  it('keeps "Do a Different Workout" as one quiet row, not a card', async () => {
-    renderScreen();
-    const row = await screen.findByTestId('start-workout-custom');
-
-    expect(row.props.accessibilityRole).toBe('button');
-    expect(within(row).getByText('Not part of your split')).toBeTruthy();
-  });
-
-  it('gives every row at least a 44pt target', async () => {
-    renderScreen();
-    for (const id of [
-      'start-workout-day-day-2',
-      'start-workout-custom',
-      'start-workout-log-past',
-    ]) {
-      const row = await screen.findByTestId(id);
-      expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(44);
-    }
-  });
-
-  // Regression guard: the screen's own content (the hero card and the plain
-  // rows below it) had no horizontal padding, so everything sat flush
-  // against the screen's left/right edges instead of the gutter every other
-  // list screen (LogPastWorkout, onboarding, etc.) gives its content.
-  it('gives the screen content breathing room from the screen edges', async () => {
-    renderScreen();
-    await screen.findByTestId('start-workout-next');
-
-    expect(
-      StyleSheet.flatten(screen.getByTestId('new-workout-scroll').props.contentContainerStyle)
-        .paddingHorizontal,
-    ).toBeGreaterThan(0);
+    await waitFor(() => expect(fetchDayPlan).toHaveBeenCalledTimes(2));
   });
 });

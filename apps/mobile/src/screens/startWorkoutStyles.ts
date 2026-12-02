@@ -5,12 +5,13 @@ import { colors, spacing, typeScale } from '../design/theme';
 // NewWorkoutScreen.tsx). The frame (safe area, scroll, horizontal padding) is
 // the shared `Screen`; only what is unique to this screen lives here.
 export const startWorkoutStyles = StyleSheet.create({
-  // Vertical rhythm between the screen's groups (next workout, day list,
-  // "do a different workout") -- larger than the 6px dashboard widget gap,
-  // since these are sections of a list screen, not adjacent widgets.
+  // Vertical rhythm between the screen's groups (where you're training, today's workout, the
+  // days, other ways to train), above the Start button pinned below.
   content: {
     gap: spacing.xxl,
     paddingHorizontal: spacing.xxl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
   },
   errorText: {
     ...typeScale.callout,
@@ -21,7 +22,7 @@ export const startWorkoutStyles = StyleSheet.create({
     gap: spacing.sm,
   },
 
-  // Next Workout: the one card on this screen -- the actionable hero.
+  // Today's Workout: the one card on this screen -- the day chosen.
   heroEyebrow: {
     ...typeScale.sectionHeading,
     color: colors.textSecondary,
@@ -35,13 +36,6 @@ export const startWorkoutStyles = StyleSheet.create({
   },
   heroDayCount: {
     ...typeScale.statSmall,
-  },
-  // The day's position in the split, in the mode accent (set inline), shown where a
-  // list row's icon would be.
-  dayNumber: {
-    ...typeScale.statSmall,
-    width: 28,
-    textAlign: 'center',
   },
   heroDayName: {
     ...typeScale.screenTitle,
@@ -57,35 +51,34 @@ export const startWorkoutStyles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.sm,
   },
-  // The visible "Start Workout" button. The whole card is the tap target (it
-  // has to stay one tappable element carrying the day's text), so this wrapper
-  // turns the real PrimaryButton's own touches off and lets the card take the
-  // press -- the button is what the eye reads as the primary action, and it
-  // shows the loading state.
-  heroAction: {
+  // The day's planned exercises, under a hairline: each name with its sets, then "+2 more".
+  planList: {
     marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+    gap: spacing.sm,
   },
-
-  // "Do a Different Workout" naming sheet
-  sheetTitle: {
-    ...typeScale.cardTitle,
+  planRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  planName: {
+    ...typeScale.callout,
     color: colors.textPrimary,
-    marginBottom: spacing.xs,
+    flex: 1,
   },
-  sheetSubtitle: {
-    ...typeScale.secondary,
+  planSets: {
+    ...typeScale.label,
     color: colors.textSecondary,
-    marginBottom: spacing.lg,
   },
-  sheetButtonRow: {
+  planMore: {
+    ...typeScale.caption,
+    color: colors.textSecondary,
+  },
+  // Something Else's name, in the card.
+  customName: {
     marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-
-  // No split: Choose Your Workout Split in the hero's place, above More Ways to Train (the
-  // content's own gap separates them).
-  emptyWrap: {
-    paddingTop: spacing.lg,
-    gap: spacing.lg,
   },
 });
