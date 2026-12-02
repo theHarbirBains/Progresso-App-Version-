@@ -555,6 +555,58 @@ describe('ActiveWorkoutScreen', () => {
     alert.mockRestore();
   });
 
+  it("adds a drop set on the person's own exercise, exactly as on a built-in", async () => {
+    mockFetchWorkoutDetail.mockResolvedValue({
+      ...baseWorkout,
+      exercises: [
+        {
+          ...baseWorkout.exercises[0],
+          id: 'we-own',
+          exerciseId: 'own-press',
+          exerciseName: 'Chest Press',
+          gym: 'Downtown',
+          photoUrl: 'https://example.com/press.jpg',
+          measurementType: 'weight_reps' as const,
+          sets: [
+            { id: 'o1', setIndex: 1, weightKg: 90, reps: 8, completedAt: '2026-01-01T00:05:00Z' },
+          ],
+        },
+      ],
+    });
+    (moveSets as jest.Mock).mockReset().mockResolvedValue(undefined);
+    mockCreateSet.mockReset().mockResolvedValue({
+      id: 'od1',
+      setIndex: 2,
+      side: null,
+      weightKg: null,
+      reps: null,
+      completedAt: null,
+      isDrop: true,
+    });
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we-own');
+
+    fireEvent.press(screen.getByTestId('exercise-card-we-own-add-drop-set'));
+
+    await waitFor(() =>
+      expect(mockCreateSet).toHaveBeenCalledWith('we-own', 2, undefined, { isDrop: true }),
+    );
+    expect(await screen.findByTestId('exercise-card-we-own-set-od1-drop')).toHaveProp(
+      'accessibilityLabel',
+      'Drop set, set 1',
+    );
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-own-set-od1-weight'), '70');
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-own-set-od1-reps'), '10');
+    await waitFor(() =>
+      expect(mockUpdateSet).toHaveBeenCalledWith(
+        'od1',
+        expect.objectContaining({ weightKg: 70, reps: 10, completedAt: expect.any(String) }),
+      ),
+    );
+  });
+
   it('adds cardio on its own page, a swipe (or a tab) from the lifting -- an activity tile, then its figures -- and changes it', async () => {
     (fetchRecentCardio as jest.Mock).mockResolvedValue([
       {
@@ -1539,6 +1591,146 @@ describe('ActiveWorkoutScreen unilateral exercises', () => {
       expect.any(String),
       expect.objectContaining({ weightKg: 82.5 }),
     );
+  });
+
+  // One side of a set, logged or waiting empty.
+  const side = (
+    id: string,
+    sideName: 'left' | 'right',
+    setIndex: number,
+    values: { weightKg: number; reps: number; isDrop?: boolean } | null,
+  ) => ({
+    id,
+    setIndex,
+    side: sideName,
+    weightKg: values?.weightKg ?? null,
+    reps: values?.reps ?? null,
+    completedAt: values ? '2026-01-01T00:05:00Z' : null,
+    ...(values?.isDrop ? { isDrop: true } : {}),
+  });
+  const withSets = (sets: ReturnType<typeof side>[]) => ({
+    ...unilateralWorkout,
+    exercises: [{ ...unilateralWorkout.exercises[0], sets }],
+  });
+
+  it('adds a drop set under a unilateral set -- both sides, the set waiting below moving down -- and saves each side', async () => {
+    mockFetchWorkoutDetail.mockResolvedValue(
+      withSets([
+        side('s-left', 'left', 1, { weightKg: 20, reps: 10 }),
+        side('s-right', 'right', 1, { weightKg: 20, reps: 10 }),
+        side('s-left-2', 'left', 2, null),
+        side('s-right-2', 'right', 2, null),
+      ]),
+    );
+    (moveSets as jest.Mock).mockReset().mockResolvedValue(undefined);
+    mockCreateSet
+      .mockReset()
+      .mockImplementation(
+        async (
+          _weId: string,
+          setIndex: number,
+          sideName?: string,
+          options?: { isDrop?: boolean },
+        ) => ({
+          id: sideName === 'left' ? 'd-left' : 'd-right',
+          setIndex,
+          side: sideName ?? null,
+          weightKg: null,
+          reps: null,
+          completedAt: null,
+          isDrop: options?.isDrop === true,
+        }),
+      );
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we-bss');
+
+    fireEvent.press(screen.getByTestId('exercise-card-we-bss-add-drop-set'));
+
+    await waitFor(() =>
+      expect(mockCreateSet).toHaveBeenCalledWith('we-bss', 2, 'left', { isDrop: true }),
+    );
+    expect(mockCreateSet).toHaveBeenCalledWith('we-bss', 2, 'right', { isDrop: true });
+    // The set waiting below moves down with both its sides, before the drop takes its place.
+    expect(moveSets).toHaveBeenCalledWith([
+      { id: 's-left-2', setIndex: 3 },
+      { id: 's-right-2', setIndex: 3 },
+    ]);
+    expect((moveSets as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+      mockCreateSet.mock.invocationCallOrder[0],
+    );
+    // Under set 1 with no number of its own; the waiting set is still set 2.
+    expect(await screen.findByTestId('exercise-card-we-bss-set-2-drop')).toHaveProp(
+      'accessibilityLabel',
+      'Drop set, set 1',
+    );
+    expect(screen.getByTestId('exercise-card-we-bss-set-3-number')).toHaveTextContent('2');
+
+    // Each side of the drop is typed in and saved as its own set.
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-2-left-weight'), '15');
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-2-left-reps'), '8');
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-2-right-weight'), '12.5');
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-2-right-reps'), '9');
+    await waitFor(() =>
+      expect(mockUpdateSet).toHaveBeenCalledWith(
+        'd-left',
+        expect.objectContaining({ weightKg: 15, reps: 8, completedAt: expect.any(String) }),
+      ),
+    );
+    await waitFor(() =>
+      expect(mockUpdateSet).toHaveBeenCalledWith(
+        'd-right',
+        expect.objectContaining({ weightKg: 12.5, reps: 9, completedAt: expect.any(String) }),
+      ),
+    );
+  });
+
+  it('offers Drop Set on a unilateral exercise only once both sides of a set are filled in', async () => {
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we-bss');
+
+    expect(screen.queryByTestId('exercise-card-we-bss-add-drop-set')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-1-left-weight'), '20');
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-1-left-reps'), '10');
+    expect(screen.queryByTestId('exercise-card-we-bss-add-drop-set')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-1-right-weight'), '20');
+    fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-1-right-reps'), '10');
+    expect(screen.getByTestId('exercise-card-we-bss-add-drop-set')).toBeTruthy();
+  });
+
+  it('removes a unilateral set with the drop set under it -- every side -- asking first', async () => {
+    mockFetchWorkoutDetail.mockResolvedValue(
+      withSets([
+        side('s-left', 'left', 1, { weightKg: 20, reps: 10 }),
+        side('s-right', 'right', 1, { weightKg: 20, reps: 10 }),
+        side('d-left', 'left', 2, { weightKg: 15, reps: 8, isDrop: true }),
+        side('d-right', 'right', 2, { weightKg: 15, reps: 8, isDrop: true }),
+      ]),
+    );
+    // Only this set's question is answered: an alert left over from another test is let be.
+    const question = 'Remove set 1 and its drop sets?';
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons) => {
+      if (title === question) {
+        buttons?.find((button) => button.style === 'destructive')?.onPress?.();
+      }
+    });
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('exercise-card-we-bss-set-2-drop');
+
+    fireEvent.press(screen.getByTestId('exercise-card-we-bss-set-1-remove'));
+
+    expect(alert).toHaveBeenCalledWith(question, expect.any(String), expect.any(Array));
+    await waitFor(() => expect(mockDeleteSet).toHaveBeenCalledTimes(4));
+    for (const id of ['s-left', 's-right', 'd-left', 'd-right']) {
+      expect(mockDeleteSet).toHaveBeenCalledWith(id);
+    }
+    await waitFor(() => expect(screen.queryByTestId('exercise-card-we-bss-set-2-drop')).toBeNull());
+    alert.mockRestore();
   });
 
   it('removes both sides of a unilateral set together, by the left side id', async () => {

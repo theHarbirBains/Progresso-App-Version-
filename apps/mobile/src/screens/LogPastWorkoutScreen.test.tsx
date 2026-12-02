@@ -403,6 +403,79 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
     );
   });
 
+  it("logs a drop set on the person's own unilateral exercise -- both sides, each marked", async () => {
+    const ownRow = {
+      id: 'own-row',
+      name: 'Single-Arm Cable Row',
+      muscleGroup: 'back' as const,
+      movementType: 'unilateral' as const,
+      measurementType: 'weight_reps' as const,
+      gym: 'Downtown',
+      createdBy: 'user-1',
+    };
+    mockFetchExercises.mockResolvedValue([ownRow]);
+    renderScreen();
+    await screen.findByTestId('log-past-workout-date');
+    fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Back Day');
+    await addExerciseViaPicker(ownRow);
+
+    // Both sides of a set, filled in, before there's a set to drop from.
+    expect(screen.queryByTestId(`${EX}-add-drop-set`)).toBeNull();
+    fireEvent.changeText(await screen.findByTestId(`${EX}-set-1-left-weight`), '30');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-left-reps`), '10');
+    expect(screen.queryByTestId(`${EX}-add-drop-set`)).toBeNull();
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-right-weight`), '30');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-1-right-reps`), '10');
+    fireEvent.press(screen.getByTestId(`${EX}-add-drop-set`));
+
+    expect(await screen.findByTestId(`${EX}-set-2-drop`)).toHaveProp(
+      'accessibilityLabel',
+      'Drop set, set 1',
+    );
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-left-weight`), '20');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-left-reps`), '12');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-right-weight`), '20');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-right-reps`), '11');
+
+    fireEvent.press(screen.getByTestId('log-past-workout-save'));
+
+    await waitFor(() => expect(mockCreateCompletedSets).toHaveBeenCalled());
+    expect(mockCreateCompletedSets).toHaveBeenCalledWith(
+      'we1',
+      [
+        expect.objectContaining({
+          setIndex: 1,
+          side: 'left',
+          weightKg: 30,
+          reps: 10,
+          isDrop: false,
+        }),
+        expect.objectContaining({
+          setIndex: 1,
+          side: 'right',
+          weightKg: 30,
+          reps: 10,
+          isDrop: false,
+        }),
+        expect.objectContaining({
+          setIndex: 2,
+          side: 'left',
+          weightKg: 20,
+          reps: 12,
+          isDrop: true,
+        }),
+        expect.objectContaining({
+          setIndex: 2,
+          side: 'right',
+          weightKg: 20,
+          reps: 11,
+          isDrop: true,
+        }),
+      ],
+      expect.any(String),
+    );
+  });
+
   it('computes a real completedAt from the entered duration, instead of leaving it equal to the date', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();

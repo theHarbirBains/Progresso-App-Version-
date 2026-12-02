@@ -491,6 +491,84 @@ describe('EditWorkoutScreen -- saving changes', () => {
     expect(mockUpdateSet).not.toHaveBeenCalled();
   });
 
+  it('slots a drop set in under a saved unilateral set -- both sides, the set after it moving down', async () => {
+    const saved = (id: string, side: 'left' | 'right', setIndex: number) => ({
+      id,
+      setIndex,
+      side,
+      weightKg: 30,
+      reps: 10,
+      completedAt: FIXTURE_PERFORMED_AT,
+    });
+    mockFetchWorkoutDetail.mockResolvedValue({
+      ...baseWorkout,
+      exercises: [
+        {
+          ...baseWorkout.exercises[0],
+          exerciseId: 'own-row',
+          exerciseName: 'Single-Arm Cable Row',
+          muscleGroup: 'back' as const,
+          movementType: 'unilateral' as const,
+          sets: [
+            saved('s1-left', 'left', 1),
+            saved('s1-right', 'right', 1),
+            saved('s2-left', 'left', 2),
+            saved('s2-right', 'right', 2),
+          ],
+        },
+      ],
+    });
+    renderScreen();
+    await screen.findByTestId(EX);
+
+    // Empty set 2 for a moment, so the drop goes under set 1; then fill it in again.
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-left-weight`), '');
+    fireEvent.press(screen.getByTestId(`${EX}-add-drop-set`));
+    expect(screen.getByTestId(`${EX}-set-2-drop`)).toHaveProp(
+      'accessibilityLabel',
+      'Drop set, set 1',
+    );
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-left-weight`), '20');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-left-reps`), '12');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-right-weight`), '20');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-2-right-reps`), '12');
+    fireEvent.changeText(screen.getByTestId(`${EX}-set-3-left-weight`), '30');
+
+    fireEvent.press(screen.getByTestId('edit-workout-save'));
+
+    await waitFor(() =>
+      expect(mockCreateCompletedSets).toHaveBeenCalledWith(
+        'we1',
+        [
+          expect.objectContaining({
+            setIndex: 2,
+            side: 'left',
+            weightKg: 20,
+            reps: 12,
+            isDrop: true,
+          }),
+          expect.objectContaining({
+            setIndex: 2,
+            side: 'right',
+            weightKg: 20,
+            reps: 12,
+            isDrop: true,
+          }),
+        ],
+        expect.any(String),
+      ),
+    );
+    expect(mockMoveSets).toHaveBeenCalledWith([
+      { id: 's2-left', setIndex: 3 },
+      { id: 's2-right', setIndex: 3 },
+    ]);
+    expect(mockMoveSets.mock.invocationCallOrder[0]).toBeLessThan(
+      mockCreateCompletedSets.mock.invocationCallOrder[0],
+    );
+    // Set 2 only moved: its figures are as they were.
+    expect(mockUpdateSet).not.toHaveBeenCalled();
+  });
+
   it("saves its cardio's changes: one changed, one removed, one added", async () => {
     const entry = (id: string, activity: string, minutes: number) => ({
       id,

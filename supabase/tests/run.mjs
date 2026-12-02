@@ -1830,6 +1830,81 @@ async function main() {
       [we.id],
     );
 
+    // A person's own exercise, done one side at a time, takes drop sets like a built-in: each
+    // side of a drop is its own row at the drop's place (sets_live_slot_key is per side), a set
+    // waiting below moves down with both its sides at once (move_sets), and a drop adds both
+    // sides' volume but is never a PR or a set of its own.
+    const ownSingleArm = (
+      await admin.query(
+        "insert into public.exercises (name, muscle_group, created_by, movement_type, logging_style, gym) values ('Single-Arm Cable Row', 'back', $1, 'unilateral', 'alternating', 'Downtown') returning id",
+        [userA],
+      )
+    ).rows[0].id;
+    const uniWe = (
+      await admin.query(
+        'insert into public.workout_exercises (workout_id, exercise_id, order_index) values ($1, $2, 2) returning id',
+        [w.id, ownSingleArm],
+      )
+    ).rows[0];
+    const uniSet = async (setIndex, side, weight, reps, isDrop = false) =>
+      (
+        await admin.query(
+          `insert into public.sets (workout_exercise_id, set_index, side, weight_kg, reps, completed_at, is_drop)
+           values ($1, $2, $3, $4, $5, case when $6::boolean then now() end, $7) returning id`,
+          [uniWe.id, setIndex, side, weight, reps, weight !== null, isDrop],
+        )
+      ).rows[0].id;
+    await uniSet(1, 'left', 50, 10);
+    await uniSet(1, 'right', 50, 10);
+    const waitingLeft = await uniSet(2, 'left', null, null);
+    const waitingRight = await uniSet(2, 'right', null, null);
+    const uniBefore = await totalsOf();
+    await admin.query('select public.move_sets($1)', [
+      JSON.stringify([
+        { id: waitingLeft, setIndex: 3 },
+        { id: waitingRight, setIndex: 3 },
+      ]),
+    ]);
+    await uniSet(2, 'left', 40, 12, true);
+    await uniSet(2, 'right', 40, 12, true);
+    const uniSlots = (
+      await admin.query(
+        'select set_index, side::text as side, is_drop from public.sets where workout_exercise_id = $1 and deleted_at is null order by set_index, side::text',
+        [uniWe.id],
+      )
+    ).rows
+      .map((row) => `${row.set_index}${row.side[0]}${row.is_drop ? 'd' : ''}`)
+      .join(' ');
+    record(
+      "A person's own unilateral exercise takes a drop on both sides, the set waiting below moving down with both of its",
+      uniSlots === '1l 1r 2ld 2rd 3l 3r',
+      uniSlots,
+    );
+    const uniPr = async (reps) =>
+      (
+        await admin.query(
+          'select best_weight_kg from public.rep_prs where user_id = $1 and exercise_id = $2 and reps = $3',
+          [userA, ownSingleArm, reps],
+        )
+      ).rows[0]?.best_weight_kg ?? null;
+    const uniPr10 = await uniPr(10);
+    const uniPr12 = await uniPr(12);
+    record(
+      "A drop on one's own unilateral exercise is never a PR: its 10-rep PR stays the working set's 50kg, and the 12-rep drop makes none",
+      uniPr10 === '50.00' && uniPr12 === null,
+      `10 reps: ${uniPr10}, 12 reps: ${uniPr12}`,
+    );
+    const uniAfter = await totalsOf();
+    record(
+      "A unilateral drop adds both sides' volume (2 x 40kg x 12) and no set",
+      uniAfter.total_sets === uniBefore.total_sets &&
+        Number(uniAfter.total_volume_kg) - Number(uniBefore.total_volume_kg) === 960,
+      `sets ${uniBefore.total_sets} -> ${uniAfter.total_sets}, volume ${uniBefore.total_volume_kg} -> ${uniAfter.total_volume_kg}`,
+    );
+    await admin.query('update public.sets set deleted_at = now() where workout_exercise_id = $1', [
+      uniWe.id,
+    ]);
+
     await admin.query('update public.workouts set deleted_at = now() where id = $1', [w.id]);
     expectRowCount(
       await admin.query(
