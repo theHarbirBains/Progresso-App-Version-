@@ -28,6 +28,7 @@ import { WorkspaceSwitcher } from '../workspace/WorkspaceSwitcher';
 import { isStale } from '../lib/focusFreshness';
 import { useAppMenu } from '../navigation/AppMenuContext';
 import type { RootStackScreenProps } from '../navigation/types';
+import { useMembership } from '../membership/useMembership';
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { musclesLabel, type NextWorkoutPlan } from '../workouts/nextWorkout';
@@ -197,6 +198,8 @@ export function FeedScreen({ navigation }: Props) {
   // state above: a failure here is silently a missing badge, never a
   // reason to block the whole screen with an error.
   const [pendingRequestCount, setPendingRequestCount] = useState(0);
+  // Log Food is offered only with Nutrition in the membership, as everywhere else in the app.
+  const { nutrition: hasNutrition } = useMembership();
   const [nutritionGoalsMissing, setNutritionGoalsMissing] = useState(false);
 
   // The widget pinned above everything else on this screen -- the same
@@ -695,15 +698,17 @@ export function FeedScreen({ navigation }: Props) {
               navigation.navigate('NewWorkout');
             }}
           />
-          <BubbleMenuRow
-            testID="feed-quick-action-log-food"
-            icon="coffee"
-            label="Log Food"
-            onPress={() => {
-              setQuickActionsOpen(false);
-              navigation.navigate('FoodLibrary');
-            }}
-          />
+          {hasNutrition ? (
+            <BubbleMenuRow
+              testID="feed-quick-action-log-food"
+              icon="coffee"
+              label="Log Food"
+              onPress={() => {
+                setQuickActionsOpen(false);
+                navigation.navigate('FoodLibrary');
+              }}
+            />
+          ) : null}
         </BubbleMenu>
 
         <RiseIn>
@@ -801,14 +806,16 @@ export function FeedScreen({ navigation }: Props) {
                 subtitle="Track sets and reps as you train"
                 onPress={() => navigation.navigate('NewWorkout')}
               />
-              <ListRow
-                testID="feed-empty-action-log-food"
-                icon="coffee"
-                title="Log Food"
-                subtitle="Search or scan something you ate"
-                onPress={() => navigation.navigate('FoodLibrary')}
-                divider
-              />
+              {hasNutrition ? (
+                <ListRow
+                  testID="feed-empty-action-log-food"
+                  icon="coffee"
+                  title="Log Food"
+                  subtitle="Search or scan something you ate"
+                  onPress={() => navigation.navigate('FoodLibrary')}
+                  divider
+                />
+              ) : null}
               <ListRow
                 testID="feed-empty-action-find-people"
                 icon="search"

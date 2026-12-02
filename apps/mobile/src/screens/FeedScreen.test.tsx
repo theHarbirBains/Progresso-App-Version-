@@ -6,7 +6,8 @@ import { Card } from '../design/Card';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
 import { fetchFeedItems } from '../feed/feedQueries';
-import { fetchFriendsFeed, fetchUnreadNotificationCount } from '../lib/api';
+import { fetchFriendsFeed, fetchUnreadNotificationCount, type MembershipTier } from '../lib/api';
+import { MembershipContext } from '../membership/useMembership';
 import { blockUser } from '../lib/safetyApi';
 import { AppMenuContext } from '../navigation/AppMenuContext';
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
@@ -155,13 +156,15 @@ const olderWorkoutItem = {
 // FeedScreen opens the app-level side menu (via AppMenuContext) from its own
 // header, same as every other tab-root screen -- this stands in for that
 // root-level provider.
-function renderScreen() {
+function renderScreen(membership: MembershipTier = 'everything') {
   return render(
-    <ProfileProvider>
-      <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'workout' }}>
-        <FeedScreen navigation={navigation} route={route} />
-      </AppMenuContext.Provider>
-    </ProfileProvider>,
+    <MembershipContext.Provider value={membership}>
+      <ProfileProvider>
+        <AppMenuContext.Provider value={{ openMenu: mockOpenMenu, currentMode: 'workout' }}>
+          <FeedScreen navigation={navigation} route={route} />
+        </AppMenuContext.Provider>
+      </ProfileProvider>
+    </MembershipContext.Provider>,
   );
 }
 
@@ -445,6 +448,18 @@ describe('FeedScreen', () => {
     expect(screen.getByTestId('feed-quick-action-log-food')).toBeTruthy();
     // Scan Barcode moved to Nutrition's own actions -- see NutritionTodayScreen.test.tsx.
     expect(screen.queryByTestId('feed-quick-action-scan-barcode')).toBeNull();
+  });
+
+  it('offers Log Food only with Nutrition in the membership -- never to a Workouts member', async () => {
+    renderScreen('workouts');
+    await screen.findByTestId('feed-empty');
+
+    expect(screen.getByTestId('feed-empty-action-start-workout')).toBeTruthy();
+    expect(screen.queryByTestId('feed-empty-action-log-food')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('feed-quick-actions'));
+    expect(screen.getByTestId('feed-quick-action-start-workout')).toBeTruthy();
+    expect(screen.queryByTestId('feed-quick-action-log-food')).toBeNull();
   });
 
   it('starting a workout from the quick-actions sheet navigates to New Workout and closes the sheet', async () => {
