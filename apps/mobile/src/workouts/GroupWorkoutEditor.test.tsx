@@ -640,6 +640,139 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
     expect(deleteSet).toHaveBeenCalledWith('w-me-drop');
   });
 
+  it("adds a drop set on someone else's tab -- to their workout, not yours", async () => {
+    renderEditor({ warmupsAndDrops: true });
+    await screen.findByTestId('group-workout-exercise-squat');
+
+    fireEvent.press(screen.getByTestId('group-workout-tabs-sam'));
+    const dropSet = await screen.findByTestId('group-workout-exercise-squat-add-drop-set');
+    await act(async () => {
+      fireEvent.press(dropSet);
+    });
+
+    expect(mockCreateSet).toHaveBeenCalledWith('w-sam-we-1', 2, undefined, { isDrop: true });
+    expect(mockCreateSet).not.toHaveBeenCalledWith(
+      'w-me-we-1',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(
+      await screen.findByTestId('group-workout-exercise-squat-set-w-sam-we-1-set-2-drop'),
+    ).toHaveProp('accessibilityLabel', 'Drop set, set 1');
+  });
+
+  it('offers no Drop Set once the only set filled in is a warm-up', async () => {
+    renderEditor({ warmupsAndDrops: true });
+    expect(await screen.findByTestId('group-workout-exercise-squat-add-drop-set')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('group-workout-exercise-squat-set-w-me-set-1-number'));
+
+    expect(screen.queryByTestId('group-workout-exercise-squat-add-drop-set')).toBeNull();
+  });
+
+  describe("a person's own unilateral exercise in the group", () => {
+    // Everyone's workout has their own single-arm row: set 1 done on both sides, set 2 waiting.
+    const singleArmRow = (workoutId: string, weightKg: number) =>
+      ({
+        id: `${workoutId}-we-row`,
+        exerciseId: 'own-row',
+        exerciseName: 'Single-Arm Cable Row',
+        photoUrl: null,
+        gym: 'Downtown',
+        muscleGroup: 'back',
+        movementType: 'unilateral',
+        loggingStyle: 'alternating',
+        measurementType: 'weight_reps',
+        orderIndex: 2,
+        sets: (['left', 'right'] as const).flatMap((side) => [
+          {
+            id: `${workoutId}-row-1-${side}`,
+            setIndex: 1,
+            side,
+            weightKg,
+            reps: 10,
+            completedAt: '2026-10-06T09:05:00.000Z',
+          },
+          {
+            id: `${workoutId}-row-2-${side}`,
+            setIndex: 2,
+            side,
+            weightKg: null,
+            reps: null,
+            completedAt: null,
+          },
+        ]),
+      }) as unknown as WorkoutDetail['exercises'][number];
+
+    beforeEach(() => {
+      addedExercises = {
+        'w-me': [singleArmRow('w-me', 30)],
+        'w-sam': [singleArmRow('w-sam', 20)],
+      };
+      jest.mocked(updateSet).mockClear();
+      // Moving sets moves them in the workouts the next read returns.
+      jest.mocked(moveSets).mockImplementation(async (moves) => {
+        const sets = Object.values(addedExercises).flatMap((exercises) =>
+          exercises.flatMap((exercise) => exercise.sets),
+        );
+        for (const move of moves) {
+          const set = sets.find((candidate) => candidate.id === move.id);
+          if (set) set.setIndex = move.setIndex;
+        }
+      });
+    });
+
+    afterEach(() => {
+      jest.mocked(moveSets).mockReset().mockResolvedValue(undefined);
+    });
+
+    it("marks a set a warm-up on someone else's tab -- both of its sides", async () => {
+      renderEditor({ warmupsAndDrops: true });
+      await screen.findByTestId('group-workout-exercise-own-row');
+
+      fireEvent.press(screen.getByTestId('group-workout-tabs-sam'));
+      fireEvent.press(await screen.findByTestId('group-workout-exercise-own-row-set-1-number'));
+
+      expect(updateSet).toHaveBeenCalledWith('w-sam-row-1-left', { isWarmup: true });
+      expect(updateSet).toHaveBeenCalledWith('w-sam-row-1-right', { isWarmup: true });
+      expect(updateSet).not.toHaveBeenCalledWith('w-me-row-1-left', expect.anything());
+      expect(screen.getByTestId('group-workout-exercise-own-row-set-1-number')).toHaveTextContent(
+        'W',
+      );
+    });
+
+    it("adds a drop on someone else's tab -- both sides, their waiting set moving down first", async () => {
+      renderEditor({ warmupsAndDrops: true });
+      await screen.findByTestId('group-workout-exercise-own-row');
+
+      fireEvent.press(screen.getByTestId('group-workout-tabs-sam'));
+      const dropSet = await screen.findByTestId('group-workout-exercise-own-row-add-drop-set');
+      await act(async () => {
+        fireEvent.press(dropSet);
+      });
+
+      expect(moveSets).toHaveBeenCalledWith([
+        { id: 'w-sam-row-2-left', setIndex: 3 },
+        { id: 'w-sam-row-2-right', setIndex: 3 },
+      ]);
+      expect(mockCreateSet).toHaveBeenCalledWith('w-sam-we-row', 2, 'left', { isDrop: true });
+      expect(mockCreateSet).toHaveBeenCalledWith('w-sam-we-row', 2, 'right', { isDrop: true });
+      expect(mockCreateSet).toHaveBeenCalledTimes(2);
+      expect(jest.mocked(moveSets).mock.invocationCallOrder[0]).toBeLessThan(
+        mockCreateSet.mock.invocationCallOrder[0],
+      );
+      // Under Sam's set 1 with no number of its own; Sam's waiting set is still set 2.
+      expect(await screen.findByTestId('group-workout-exercise-own-row-set-2-drop')).toHaveProp(
+        'accessibilityLabel',
+        'Drop set, set 1',
+      );
+      expect(screen.getByTestId('group-workout-exercise-own-row-set-3-number')).toHaveTextContent(
+        '2',
+      );
+    });
+  });
+
   it("offers neither without warmupsAndDrops -- a trainer's live session", async () => {
     renderEditor();
     await screen.findByTestId('group-workout-exercise-squat');

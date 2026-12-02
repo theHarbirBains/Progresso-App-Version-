@@ -4227,6 +4227,103 @@ async function main() {
     'A joined member can enter sets in another member’s group workout',
     memberSet.rows.length === 1,
   );
+
+  // Warm-ups and drop sets in a group workout: anyone in the group adds a drop under another
+  // member's set -- move_sets moving that member's waiting set down under the group's policies --
+  // and marks their set a warm-up; the drop is theirs, and neither is ever their PR. Rolled back.
+  const hostBench = (
+    await admin.query(
+      'select id from public.workout_exercises where workout_id = $1 and exercise_id = $2',
+      [hostWorkout, benchPressId],
+    )
+  ).rows[0].id;
+  const groupMarks = await asUser(member, async (client) => {
+    const setId = memberSet.rows[0].id;
+    await client.query('update public.sets set completed_at = now() where id = $1', [setId]);
+    const waiting = (
+      await client.query(
+        'insert into public.sets (workout_exercise_id, set_index) values ($1, 2) returning id',
+        [hostBench],
+      )
+    ).rows[0].id;
+    await client.query('select public.move_sets($1)', [
+      JSON.stringify([{ id: waiting, setIndex: 3 }]),
+    ]);
+    await client.query(
+      'insert into public.sets (workout_exercise_id, set_index, weight_kg, reps, completed_at, is_drop) values ($1, 2, 80, 6, now(), true)',
+      [hostBench],
+    );
+    const slots = (
+      await client.query(
+        'select set_index, is_drop, user_id from public.sets where workout_exercise_id = $1 and deleted_at is null order by set_index',
+        [hostBench],
+      )
+    ).rows;
+    // The host's records, read as the host.
+    const hostPrs = async () => {
+      await asClaims(client, host);
+      const rows = (
+        await client.query(
+          'select reps, best_weight_kg from public.rep_prs where user_id = $1 and exercise_id = $2 order by reps',
+          [host, benchPressId],
+        )
+      ).rows.map((row) => `${row.best_weight_kg}x${row.reps}`);
+      await asClaims(client, member);
+      return rows;
+    };
+    const withDrop = await hostPrs();
+    await client.query('update public.sets set is_warmup = true where id = $1', [setId]);
+    const warmup = (await client.query('select is_warmup from public.sets where id = $1', [setId]))
+      .rows[0]?.is_warmup;
+    const asWarmup = await hostPrs();
+    return { slots, withDrop, warmup, asWarmup };
+  });
+  const groupSlots = groupMarks.slots
+    .map((row) => `${row.set_index}${row.is_drop ? 'd' : ''}`)
+    .join(' ');
+  record(
+    'In a group workout, a member adds a drop set under another member’s set, their waiting set moving down (move_sets under the group’s policies)',
+    groupSlots === '1 2d 3' && groupMarks.slots.every((row) => row.user_id === host),
+    groupSlots,
+  );
+  record(
+    'A drop set a groupmate adds is never its owner’s PR: the host’s bench PRs stay 100kg x 5',
+    groupMarks.withDrop.join(' ') === '100.00x5',
+    groupMarks.withDrop.join(' '),
+  );
+  record(
+    'A member marks another member’s set a warm-up, and it stops being their PR',
+    groupMarks.warmup === true && groupMarks.asWarmup.length === 0,
+    `is_warmup=${groupMarks.warmup}, PRs: ${groupMarks.asWarmup.join(' ') || 'none'}`,
+  );
+  await expectThrows(
+    asUser(outsider, (client) =>
+      client.query('select public.move_sets($1)', [
+        JSON.stringify([{ id: memberSet.rows[0].id, setIndex: 9 }]),
+      ]),
+    ),
+    'Someone outside the group cannot move a member’s sets',
+    /a set to move was not found/,
+  );
+  await expectThrows(
+    asUser(outsider, (client) =>
+      client.query(
+        'insert into public.sets (workout_exercise_id, set_index, weight_kg, reps, completed_at, is_drop) values ($1, 2, 80, 6, now(), true)',
+        [hostBench],
+      ),
+    ),
+    'Someone outside the group cannot add a drop set to a member’s workout',
+    RLS_ERROR,
+  );
+  const outsiderWarmup = await asUser(outsider, (client) =>
+    client.query('update public.sets set is_warmup = true where id = $1 returning id', [
+      memberSet.rows[0].id,
+    ]),
+  );
+  record(
+    'Someone outside the group cannot mark a member’s set a warm-up',
+    outsiderWarmup.rows.length === 0,
+  );
   await expectSucceeds(
     asUser(member, (client) =>
       client.query(

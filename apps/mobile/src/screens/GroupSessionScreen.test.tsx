@@ -52,11 +52,18 @@ jest.mock('../workouts/GroupWorkoutEditor', () => {
   return {
     GroupWorkoutEditor: ({
       members,
+      warmupsAndDrops,
       testID,
     }: {
       members: { workoutId: string }[];
+      warmupsAndDrops?: boolean;
       testID: string;
-    }) => <Text testID={testID}>editor {members.map((m) => m.workoutId).join(',')}</Text>,
+    }) => (
+      <Text testID={testID}>
+        editor {members.map((m) => m.workoutId).join(',')}
+        {warmupsAndDrops ? ' with warm-ups and drop sets' : ''}
+      </Text>
+    ),
   };
 });
 
@@ -141,6 +148,14 @@ describe('GroupSessionScreen', () => {
     expect(await screen.findByTestId('group-workout')).toHaveTextContent(/w-me/);
     expect(screen.getByTestId('group-workout')).toHaveTextContent(/w-pat/);
     expect(screen.getByTestId('group-session-invited')).toHaveTextContent(/Jo/);
+  });
+
+  it('offers warm-ups and drop sets in the group workout, on every tab', async () => {
+    renderScreen();
+
+    expect(await screen.findByTestId('group-workout')).toHaveTextContent(
+      /with warm-ups and drop sets/,
+    );
   });
 
   it('offers no way to add anyone once the group has started', async () => {
