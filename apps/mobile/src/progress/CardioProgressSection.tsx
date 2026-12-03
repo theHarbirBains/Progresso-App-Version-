@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import {
@@ -19,12 +19,12 @@ import { AnimatedBar } from '../design/AnimatedBar';
 import { EmptyState } from '../design/EmptyState';
 import { FilterChips } from '../design/FilterChips';
 import { ListRow } from '../design/ListRow';
-import { SectionHeader } from '../design/SectionHeader';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonCards } from '../design/Skeleton';
-import { StatBlock } from '../design/StatBlock';
+import { HeroFigure, StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { colors, fonts, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
+import { withAlpha } from '../theme/accentColor';
 import {
   activitiesDone,
   bestsOf,
@@ -39,7 +39,6 @@ import {
   type TrendBucket,
   type TrendPeriod,
 } from './cardioProgress';
-import { ProgressCardHeader } from './ProgressCardHeader';
 import { SectionScroll } from './progressPage';
 import { weekLabel } from './WeeklySummaryBlock';
 
@@ -79,6 +78,29 @@ const RANGE_WORDS: Record<CardioRange, string> = {
   quarter: 'in the last 3 months',
   all: 'yet',
 };
+
+/** Under the big figure: whose time, over what. */
+const HERO_WORDS: Record<CardioRange, string> = {
+  week: 'in the last 7 days',
+  month: 'in the last 30 days',
+  quarter: 'in the last 3 months',
+  all: 'all time',
+};
+
+// Magnitude in chalk (Meet Day); the week or month that's now in the accent.
+const BAR = withAlpha(colors.chalk, 0.45);
+
+/** A part of the tab: a section on a hairline, its title plain (title3). */
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.part}>
+      <Text style={styles.partTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
 
 /** "Thu, Nov 12" -- and the year, when it isn't this one. */
 function dayName(iso: string, now: Date): string {
@@ -152,7 +174,6 @@ export function CardioProgressSection({
   if (error) {
     return (
       <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
-        <ProgressCardHeader title="Cardio" />
         <Text testID="progress-cardio-error" style={styles.body}>
           {error}
         </Text>
@@ -169,7 +190,6 @@ export function CardioProgressSection({
   if (records.length === 0) {
     return (
       <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
-        <ProgressCardHeader title="Cardio" subtitle="From the cardio in your workouts" />
         <EmptyState
           testID="progress-cardio-empty"
           icon={<Feather name="activity" size={22} color={colors.textMuted} />}
@@ -197,7 +217,8 @@ export function CardioProgressSection({
 
   return (
     <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
-      <ProgressCardHeader title="Cardio" subtitle="From the cardio in your workouts" />
+      {/* The tab says Cardio: under it, where its figures come from. */}
+      <Text style={styles.lead}>From the cardio in your workouts</Text>
       <SegmentedControl
         testID="progress-cardio-range"
         options={CARDIO_RANGES.map(({ label, value }) => ({ label, value }))}
@@ -205,6 +226,7 @@ export function CardioProgressSection({
         onChange={setRange}
         accentColor={accentColor}
         onAccentColor={onAccentColor}
+        stretch
         sliding
       />
       {done.length > 1 ? (
@@ -223,25 +245,31 @@ export function CardioProgressSection({
         </View>
       ) : null}
 
+      {/* Its time as the one big figure, the sessions and distance beside it in a strip. */}
       <View style={styles.figures}>
-        <StatBlock
-          testID="progress-cardio-sessions"
-          value={String(totals.sessions)}
-          label={totals.sessions === 1 ? 'Session' : 'Sessions'}
-          valueColor={accentColor}
-        />
-        <StatBlock
+        <HeroFigure
           testID="progress-cardio-time"
           value={formatMinutes(totals.seconds)}
-          label="Time"
+          label={`${activity === 'all' ? 'Cardio' : CARDIO_INFO[activity].label} ${HERO_WORDS[range]}`}
         />
-        {totals.withDistance > 0 ? (
-          <StatBlock
-            testID="progress-cardio-distance"
-            value={formatKm(totals.distanceM)}
-            label="Distance"
-          />
-        ) : null}
+        <StatStrip
+          figures={[
+            {
+              testID: 'progress-cardio-sessions',
+              value: String(totals.sessions),
+              label: totals.sessions === 1 ? 'Session' : 'Sessions',
+            },
+            ...(totals.withDistance > 0
+              ? [
+                  {
+                    testID: 'progress-cardio-distance',
+                    value: formatKm(totals.distanceM),
+                    label: 'Distance',
+                  },
+                ]
+              : []),
+          ]}
+        />
       </View>
       {shown.length === 0 ? (
         <Text testID="progress-cardio-none" style={styles.body}>
@@ -250,19 +278,14 @@ export function CardioProgressSection({
       ) : null}
 
       {activity === 'all' && shown.length > 0 ? (
-        <ActivityShares
-          shares={byActivity(shown)}
-          accentColor={accentColor}
-          onOpen={(value) => setChoice(value)}
-        />
+        <ActivityShares shares={byActivity(shown)} onOpen={(value) => setChoice(value)} />
       ) : null}
 
       {activity !== 'all' && shown.length > 0 ? (
         <Averages records={shown} activity={activity} />
       ) : null}
 
-      <View style={styles.part}>
-        <SectionHeader label="Trends" />
+      <Part title="Trends">
         <View style={styles.controls}>
           <SegmentedControl
             testID="progress-cardio-period"
@@ -297,13 +320,12 @@ export function CardioProgressSection({
           now={now}
           accentColor={accentColor}
         />
-      </View>
+      </Part>
 
       {activity !== 'all' ? <Bests records={ofActivity} activity={activity} now={now} /> : null}
 
       {shown.length > 0 ? (
-        <View style={styles.part}>
-          <SectionHeader label="Recent Sessions" />
+        <Part title="Recent Sessions">
           {[...shown]
             .reverse()
             .slice(0, RECENT_SHOWN)
@@ -323,7 +345,7 @@ export function CardioProgressSection({
               The latest {RECENT_SHOWN} of {shown.length}.
             </Text>
           ) : null}
-        </View>
+        </Part>
       ) : null}
     </SectionScroll>
   );
@@ -332,17 +354,14 @@ export function CardioProgressSection({
 /** For All: each activity's time, sessions and distance, with a bar of the way to the most. */
 function ActivityShares({
   shares,
-  accentColor,
   onOpen,
 }: {
   shares: ReturnType<typeof byActivity>;
-  accentColor: string;
   onOpen: (activity: CardioActivity) => void;
 }) {
   const most = Math.max(...shares.map((share) => share.seconds));
   return (
-    <View style={styles.part}>
-      <SectionHeader label="By Activity" />
+    <Part title="By Activity">
       {shares.map((share) => {
         const caption = [
           sessionsText(share.sessions),
@@ -356,12 +375,12 @@ function ActivityShares({
             caption={caption}
             value={formatMinutes(share.seconds)}
             fraction={most > 0 ? share.seconds / most : 0}
-            accentColor={accentColor}
+            color={BAR}
             onPress={() => onOpen(share.activity)}
           />
         );
       })}
-    </View>
+    </Part>
   );
 }
 
@@ -432,8 +451,7 @@ function Averages({
     rows.push({ key: 'laps', label: 'Laps', value: figures.laps.toLocaleString('en-US') });
   }
   return (
-    <View style={styles.part}>
-      <SectionHeader label="Averages" />
+    <Part title="Averages">
       {rows.map((row) => (
         <FigureRow
           key={row.key}
@@ -442,7 +460,7 @@ function Averages({
           value={row.value}
         />
       ))}
-    </View>
+    </Part>
   );
 }
 
@@ -488,8 +506,7 @@ function Bests({
   }
   if (rows.length === 0) return null;
   return (
-    <View style={styles.part}>
-      <SectionHeader label="All-Time Bests" />
+    <Part title="All-Time Bests">
       {rows.map((row) => (
         <FigureRow
           key={row.key}
@@ -499,7 +516,7 @@ function Bests({
           value={row.value}
         />
       ))}
-    </View>
+    </Part>
   );
 }
 
@@ -560,7 +577,7 @@ function TrendRows({
             caption={caption}
             value={value}
             fraction={most > 0 ? amount(bucket) / most : 0}
-            accentColor={accentColor}
+            color={bucket.current ? accentColor : BAR}
           />
         );
       })}
@@ -574,7 +591,7 @@ function BarRow({
   caption,
   value,
   fraction,
-  accentColor,
+  color,
   onPress,
   testID,
 }: {
@@ -582,7 +599,8 @@ function BarRow({
   caption: string;
   value: string;
   fraction: number;
-  accentColor: string;
+  /** The bar's: chalk, or the accent for the week or month that's now. */
+  color: string;
   onPress?: () => void;
   testID: string;
 }) {
@@ -595,7 +613,7 @@ function BarRow({
         </View>
         <Text style={styles.rowValue}>{value}</Text>
       </View>
-      <AnimatedBar fraction={fraction} color={accentColor} />
+      <AnimatedBar fraction={fraction} color={color} />
     </>
   );
   return onPress ? (
@@ -653,12 +671,26 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingBottom: spacing.xxxl,
   },
-  figures: {
-    flexDirection: 'row',
-    gap: widgetGap,
+  lead: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
   },
+  figures: {
+    gap: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  // A part: a section on a hairline (Meet Day), its title plain.
   part: {
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    gap: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  partTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
   },
   controls: {
     gap: spacing.sm,
@@ -667,8 +699,9 @@ const styles = StyleSheet.create({
   row: {
     paddingVertical: spacing.sm,
   },
+  // A row pressed lights, never fades.
   pressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfaceRaised,
   },
   rowLine: {
     flexDirection: 'row',
@@ -681,12 +714,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rowLabel: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   rowValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   figureRow: {
@@ -694,20 +726,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+    minHeight: 44,
     paddingVertical: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   figureLabel: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   body: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   caption: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: 2,
   },
