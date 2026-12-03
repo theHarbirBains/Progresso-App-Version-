@@ -106,8 +106,6 @@ export type RootStackParamList = {
   TrainerClaimCode: { code: string; clientId: string; clientName?: string };
   /** The client's side: enter the code a trainer gave them to move their tracked history onto their account. */
   TrainerClaim: undefined;
-  PRHistory: { exerciseId: string; exerciseName: string };
-  ExerciseProgress: { exerciseId: string; exerciseName: string };
   /** The day to show ("YYYY-MM-DD"); today when absent. */
   Nutrition: { day?: string } | undefined;
   /** `openCreate`/`barcode`: set by the Scan Barcode "Product not found" fallback so Food Library opens straight into creating a custom food, prefilled with the scanned barcode -- see BarcodeScannerScreen. */

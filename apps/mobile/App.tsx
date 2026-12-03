@@ -44,7 +44,6 @@ import { CalorieEstimationScreen } from './src/screens/CalorieEstimationScreen';
 import { ChooseWorkoutSplitScreen } from './src/screens/ChooseWorkoutSplitScreen';
 import { BarcodeScannerScreen } from './src/screens/BarcodeScannerScreen';
 import { ExerciseLibraryScreen } from './src/screens/ExerciseLibraryScreen';
-import { ExerciseProgressScreen } from './src/screens/ExerciseProgressScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { FindPeopleScreen } from './src/screens/FindPeopleScreen';
 import { FollowListScreen } from './src/screens/FollowListScreen';
@@ -86,7 +85,6 @@ import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { LoadingState } from './src/design/LoadingState';
 import { takeCustomSplitBuilder } from './src/onboarding/customSplitAfterSignUp';
 import { getWelcomeStage, setWelcomeStage, useWelcomeStage } from './src/onboarding/welcomeStage';
-import { PRHistoryScreen } from './src/screens/PRHistoryScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { ProgressExerciseDetailScreen } from './src/screens/ProgressExerciseDetailScreen';
 import { HealthPreviewScreen } from './src/screens/HealthPreviewScreen';
@@ -441,8 +439,6 @@ function Root() {
                 <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} />
                 <Stack.Screen name="LogPastWorkout" component={LogPastWorkoutScreen} />
                 <Stack.Screen name="TrainerLogWorkout" component={LogPastWorkoutScreen} />
-                <Stack.Screen name="PRHistory" component={PRHistoryScreen} />
-                <Stack.Screen name="ExerciseProgress" component={ExerciseProgressScreen} />
                 <Stack.Screen name="Nutrition" component={NUTRITION_SCREENS.Nutrition} />
                 <Stack.Screen name="FoodLibrary" component={NUTRITION_SCREENS.FoodLibrary} />
                 <Stack.Screen name="FoodSearch" component={NUTRITION_SCREENS.FoodSearch} />

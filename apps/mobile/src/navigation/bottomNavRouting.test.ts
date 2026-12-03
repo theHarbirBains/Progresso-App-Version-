@@ -18,7 +18,7 @@ describe('routeToBottomNavTab', () => {
     expect(routeToBottomNavTab('BarcodeScanner')).toBe('nutrition');
     expect(routeToBottomNavTab('NutritionGoals')).toBe('nutrition');
     expect(routeToBottomNavTab('ProgressExerciseDetail')).toBe('progress');
-    expect(routeToBottomNavTab('PRHistory')).toBe('progress');
+    expect(routeToBottomNavTab('HealthPreview')).toBe('progress');
     expect(routeToBottomNavTab('AccountSettings')).toBe('you');
     expect(routeToBottomNavTab('SettingsPersonalInfo')).toBe('you');
     expect(routeToBottomNavTab('SettingsWorkoutPreferences')).toBe('you');

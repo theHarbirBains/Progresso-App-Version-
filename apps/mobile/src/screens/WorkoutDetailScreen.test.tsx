@@ -170,7 +170,7 @@ describe('WorkoutDetailScreen', () => {
     expect(await screen.findByTestId('exercise-muscle-we1')).toHaveTextContent(
       'Chest · Fit4Less Downtown · Wide grip bar',
     );
-    // Its photo opens full size; the title row still opens PR History.
+    // Its photo opens full size; the title row still opens the exercise's page.
     fireEvent.press(screen.getByTestId('exercise-photo-we1-zoom'));
     expect(screen.getByTestId('exercise-photo-we1-lightbox')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -324,9 +324,9 @@ describe('WorkoutDetailScreen', () => {
     expect(screen.getByTestId('pr-tag-t1')).toBeTruthy();
     expect(screen.queryByTestId('pr-tag-p1')).toBeNull();
     expect(mockFetchRepPRs).not.toHaveBeenCalled();
-    // PR history is weighted only: the title opens nothing here.
+    // Its title opens its page, as a weighted exercise's does.
     expect(screen.getByTestId('exercise-title-we-plank').props.accessibilityState).toMatchObject({
-      disabled: true,
+      disabled: false,
     });
   });
 
@@ -486,7 +486,7 @@ describe('WorkoutDetailScreen current PR/1RM indicators', () => {
     expect(await screen.findByTestId('pr-tag-s2')).toHaveTextContent(/1RM/);
   });
 
-  it('navigates to PRHistory when an exercise title is pressed', async () => {
+  it("opens the exercise's own page when its title is pressed", async () => {
     render(<WorkoutDetailScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
@@ -494,7 +494,7 @@ describe('WorkoutDetailScreen current PR/1RM indicators', () => {
 
     fireEvent.press(screen.getByTestId('exercise-title-we1'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('PRHistory', {
+    expect(mockNavigate).toHaveBeenCalledWith('ProgressExerciseDetail', {
       exerciseId: 'ex1',
       exerciseName: 'Bench Press',
     });
@@ -759,11 +759,11 @@ describe('WorkoutDetailScreen -- the record (Meet Day)', () => {
     expect(screen.queryByTestId('pr-tag-s1')).toBeNull();
   });
 
-  it('makes each exercise name a named 44pt row that opens its PR history', async () => {
+  it("makes each exercise name a named 44pt row that opens the exercise's page", async () => {
     await ready();
 
     const title = screen.getByTestId('exercise-title-we1');
-    expect(title.props.accessibilityLabel).toBe('Bench Press, view PR history');
+    expect(title.props.accessibilityLabel).toBe('Bench Press, open its page');
     expect(StyleSheet.flatten(title.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 

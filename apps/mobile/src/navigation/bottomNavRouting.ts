@@ -40,8 +40,6 @@ const ROUTE_TABS: Partial<Record<keyof RootStackParamList, BottomNavDestination 
   CalorieEstimation: 'nutrition',
   Micronutrients: 'nutrition',
   NutrientDetail: 'nutrition',
-  PRHistory: 'progress',
-  ExerciseProgress: 'progress',
   ProgressOverview: 'progress',
   ProgressExerciseDetail: 'progress',
   HealthPreview: 'progress',

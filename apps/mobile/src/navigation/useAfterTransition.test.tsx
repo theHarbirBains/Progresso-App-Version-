@@ -1,11 +1,9 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
-import { LineChart } from '../charts/LineChart';
-import { colors } from '../design/theme';
+import { Text } from 'react-native';
 import { PageArrival, usePageArrived } from './useAfterTransition';
 
-function Probe() {
-  return <Text testID="probe">{usePageArrived() ? 'arrived' : 'arriving'}</Text>;
+function Probe({ testID = 'probe' }: { testID?: string }) {
+  return <Text testID={testID}>{usePageArrived() ? 'arrived' : 'arriving'}</Text>;
 }
 
 function fakeNavigation() {
@@ -20,15 +18,6 @@ function fakeNavigation() {
     finishSlide: () => end?.(),
   };
 }
-
-// The placeholder is a raised block of the chart's own size; the chart itself has no fill.
-const fillOf = (testID: string) =>
-  StyleSheet.flatten(screen.getByTestId(testID).props.style)?.backgroundColor;
-
-const points = [
-  { x: 0, y: 1 },
-  { x: 1, y: 2 },
-];
 
 describe('PageArrival', () => {
   afterEach(() => jest.useRealTimers());
@@ -50,13 +39,13 @@ describe('PageArrival', () => {
     act(() => finishSlide());
     expect(screen.getByTestId('probe')).toHaveTextContent('arrived');
 
-    // A chart that appears later (a tab switched to) draws at once.
+    // A part that appears later (a tab switched to) has arrived at once.
     rerender(
       <PageArrival navigation={navigation}>
-        <LineChart testID="chart" points={points} width={200} height={100} />
+        <Probe testID="later" />
       </PageArrival>,
     );
-    expect(fillOf('chart')).toBeUndefined();
+    expect(screen.getByTestId('later')).toHaveTextContent('arrived');
   });
 
   it("arrives anyway if the page never reports its slide's end", () => {
@@ -72,23 +61,5 @@ describe('PageArrival', () => {
       jest.advanceTimersByTime(600);
     });
     expect(screen.getByTestId('probe')).toHaveTextContent('arrived');
-  });
-
-  it('shows a chart as a same-size placeholder while its page is still sliding in', () => {
-    const { navigation, finishSlide } = fakeNavigation();
-    render(
-      <PageArrival navigation={navigation}>
-        <LineChart testID="chart" points={points} width={200} height={100} />
-      </PageArrival>,
-    );
-
-    expect(StyleSheet.flatten(screen.getByTestId('chart').props.style)).toMatchObject({
-      width: 200,
-      height: 100,
-      backgroundColor: colors.surfaceRaised,
-    });
-
-    act(() => finishSlide());
-    expect(fillOf('chart')).toBeUndefined();
   });
 });

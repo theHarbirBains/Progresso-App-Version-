@@ -677,28 +677,25 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                 testID={`exercise-card-${exercise.id}`}
                 style={styles.exerciseSection}
               >
-                {/* PR history is weighted rep PRs and 1RMs: a bodyweight or timed exercise's
-                title opens nothing, and its record shows on its set instead. */}
+                {/* Your own workout's exercise opens its one page (Meet Day: one page per
+                exercise -- its picture, latest top set, records, setup and history), whatever it
+                measures; someone else's opens nothing, the page being the signed-in person's. */}
                 <TouchableOpacity
                   testID={`exercise-title-${exercise.id}`}
                   style={styles.exerciseTitleRow}
                   onPress={() =>
-                    navigation.navigate('PRHistory', {
+                    navigation.navigate('ProgressExerciseDetail', {
                       exerciseId: exercise.exerciseId,
                       exerciseName: exercise.exerciseName,
                     })
                   }
-                  disabled={type !== 'weight_reps' || !isOwn}
-                  accessibilityRole={type === 'weight_reps' && isOwn ? 'button' : undefined}
-                  accessibilityLabel={
-                    type === 'weight_reps' && isOwn
-                      ? `${exercise.exerciseName}, view PR history`
-                      : undefined
-                  }
+                  disabled={!isOwn}
+                  accessibilityRole={isOwn ? 'button' : undefined}
+                  accessibilityLabel={isOwn ? `${exercise.exerciseName}, open its page` : undefined}
                 >
                   {/* Which machine it was, as the Exercise Library shows it: its photo (full size
-                  on a tap -- the row's own tap still opens PR History), then its muscle, gym
-                  and handle. */}
+                  on a tap -- the row's own tap still opens the exercise's page), then its muscle,
+                  gym and handle. */}
                   <ExercisePhoto
                     testID={`exercise-photo-${exercise.id}`}
                     uri={exercise.photoUrl}

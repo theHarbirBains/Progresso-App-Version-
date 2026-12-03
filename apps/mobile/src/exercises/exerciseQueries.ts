@@ -433,7 +433,7 @@ export interface ExerciseDetails extends Required<MachineDetails> {
 
 /**
  * One exercise's muscle, movement, photo, gym and handle, for the top of its own pages
- * (Progress's exercise page, PR History, its trend). From the library's cache when that's
+ * (Progress's exercise page). From the library's cache when that's
  * already been read; otherwise read -- an exercise since deleted (deactivated) keeps its pages,
  * and its history, so it's read by id whether or not it's active. Null when it can't be seen.
  */
