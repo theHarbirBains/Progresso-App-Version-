@@ -72,6 +72,12 @@ export const personProfileStyles = StyleSheet.create({
     color: colors.textPrimary,
   },
   // "Private Profile" under the name of someone else's private profile: a quiet outlined pill.
+  // Beta Tester and Private Profile, side by side when both.
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
   privateBadge: {
     flexDirection: 'row',
     alignItems: 'center',

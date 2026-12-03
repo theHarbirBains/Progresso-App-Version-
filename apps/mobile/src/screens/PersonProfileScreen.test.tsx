@@ -500,6 +500,34 @@ describe('PersonProfileScreen', () => {
     expect(screen.queryByText(/Calories|Protein/)).toBeNull();
   });
 
+  it('shows the Beta Tester badge beside their name -- on a private profile too', async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(
+      profile({ betaTester: true, isPublic: false, canSeeActivity: false, followStatus: 'none' }),
+    );
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+
+    expect(screen.getByTestId('person-profile-beta-badge')).toHaveTextContent(/Beta Tester$/);
+    expect(screen.getByTestId('person-profile-beta-badge').props.accessibilityLabel).toBe(
+      'Beta tester: had Progresso before it was released',
+    );
+    // Beside the private badge, both under who they are.
+    expect(screen.getByTestId('person-profile-private-badge')).toBeTruthy();
+  });
+
+  it('has no badge for someone who joined after the beta, or from an API before it', async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile({ betaTester: false }));
+    const view = renderScreen();
+    await screen.findByTestId('person-profile-name');
+    expect(screen.queryByTestId('person-profile-beta-badge')).toBeNull();
+    view.unmount();
+
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile());
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+    expect(screen.queryByTestId('person-profile-beta-badge')).toBeNull();
+  });
+
   it('names their busiest month, and how many workouts were in it', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
       profile({

@@ -112,7 +112,7 @@ function queueFullProfile(
   client.queue('follows', { data: null, error: null, count: 12 });
   client.queue('follows', { data: null, error: null, count: 3 });
   client.queue('users', {
-    data: { last_name: 'Lee', bio: 'Building strength.', show_rank: showRank },
+    data: { last_name: 'Lee', bio: 'Building strength.', show_rank: showRank, beta_tester: true },
     error: null,
   });
   client.queue('follows', {
@@ -342,6 +342,7 @@ describe('PeopleService', () => {
         followingCount: 3,
         // Their last name, after their first.
         lastName: 'Lee',
+        betaTester: true,
         bio: 'Building strength.',
         // Jo: followed by you, following Sam -- never Sam, never anyone blocked.
         mutuals: {
@@ -532,7 +533,10 @@ describe('PeopleService', () => {
       client.queue('follows', { data: [], error: null });
       client.queue('follows', { data: null, error: null, count: 12 });
       client.queue('follows', { data: null, error: null, count: 3 });
-      client.queue('users', { data: { bio: 'Building strength.' }, error: null });
+      client.queue('users', {
+        data: { bio: 'Building strength.', beta_tester: true },
+        error: null,
+      });
       const service = serviceWith(client);
 
       const profile = await service.getProfile(ME, SAM);
@@ -546,6 +550,8 @@ describe('PeopleService', () => {
         bio: null,
         mutuals: { count: 0, people: [] },
         canSeeActivity: false,
+        // Who they are, the badge included -- never their training.
+        betaTester: true,
         stats: null,
         training: null,
         trophies: null,

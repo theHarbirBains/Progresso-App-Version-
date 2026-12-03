@@ -8192,6 +8192,65 @@ async function main() {
     record('Deleting an account deletes its trophy case', (await lifts(owner)).length === 0);
   }
 
+  // ---- the Beta Tester badge (20270101100000) ----
+  {
+    const early = randomUUID();
+    const late = randomUUID();
+    const badge = async (user) =>
+      (await admin.query('select beta_tester from public.users where id = $1', [user])).rows[0]
+        ?.beta_tester;
+    await admin.query("insert into auth.users (id, email) values ($1, 'bt-early@test.local')", [
+      early,
+    ]);
+    record(
+      'An account made while the beta is open is a beta tester',
+      (await badge(early)) === true,
+    );
+
+    await asUserCommitted(early, (c) =>
+      c.query('update public.users set beta_tester = false, bio = $2 where id = $1', [
+        early,
+        'Still here.',
+      ]),
+    );
+    const own = (
+      await admin.query('select beta_tester, bio from public.users where id = $1', [early])
+    ).rows[0];
+    record(
+      'Nobody takes their own badge off -- the rest of their update still saves',
+      own.beta_tester === true && own.bio === 'Still here.',
+      JSON.stringify(own),
+    );
+
+    // Released: the switch goes off.
+    await admin.query("update public.app_flags set enabled = false where key = 'beta_open'");
+    try {
+      await admin.query("insert into auth.users (id, email) values ($1, 'bt-late@test.local')", [
+        late,
+      ]);
+      record('An account made after release never gets it', (await badge(late)) === false);
+      await asUserCommitted(late, (c) =>
+        c.query('update public.users set beta_tester = true where id = $1', [late]),
+      );
+      record('Nor can it give itself one', (await badge(late)) === false);
+      record('Those who had it keep it', (await badge(early)) === true);
+    } finally {
+      await admin.query("update public.app_flags set enabled = true where key = 'beta_open'");
+    }
+
+    record(
+      'The switch is the server’s alone',
+      (
+        await asUser(early, (c) =>
+          c
+            .query('select * from public.app_flags')
+            .then(() => 'read')
+            .catch((err) => err.message),
+        )
+      ).includes('permission denied'),
+    );
+  }
+
   // ---- the built-in library (20261128100000, completed by 20261129100000) ----
   {
     const builtins = (

@@ -108,6 +108,11 @@ export interface PersonProfile {
   followingCount: number;
   /** Their last name, after their first (user.displayName) -- null with none. */
   lastName: string | null;
+  /**
+   * The Beta Tester badge: they had Progresso before it was released -- shown on every profile, a
+   * private one too. Absent from an API from before it.
+   */
+  betaTester?: boolean;
   /** A line about themselves -- null with none, or while their profile is private to you. */
   bio: string | null;
   /** The people you follow who follow them too: how many, and up to 50 of them. */

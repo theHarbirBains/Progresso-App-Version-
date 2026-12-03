@@ -197,6 +197,11 @@ export interface PersonProfile {
   followingCount: number;
   /** Their last name, after their first (user.displayName) -- null with none. */
   lastName: string | null;
+  /**
+   * The Beta Tester badge: they had Progresso before it was released (20270101100000). Part of
+   * who they are, so shown on every profile, a private one too.
+   */
+  betaTester: boolean;
   /** A line about themselves -- for anyone who can see their activity; null with none, or when
    * their profile is private to the viewer. */
   bio: string | null;
@@ -269,7 +274,7 @@ export class PeopleService {
         .eq('status', 'accepted'),
       client
         .from('users')
-        .select('last_name, bio, show_rank, time_zone')
+        .select('last_name, bio, show_rank, time_zone, beta_tester')
         .eq('id', personId)
         .maybeSingle(),
       relationship.isSelf
@@ -285,6 +290,7 @@ export class PeopleService {
       bio: string | null;
       show_rank: boolean | null;
       time_zone: string | null;
+      beta_tester?: boolean | null;
     } | null;
 
     const visible = canSeeActivity(relationship);
@@ -311,6 +317,7 @@ export class PeopleService {
       followerCount: followers.count ?? 0,
       followingCount: following.count ?? 0,
       lastName: aboutRow?.last_name ?? null,
+      betaTester: aboutRow?.beta_tester === true,
       bio: visible ? (aboutRow?.bio ?? null) : null,
       mutuals,
       canSeeActivity: visible,

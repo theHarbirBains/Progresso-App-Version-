@@ -24,6 +24,7 @@ import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
+import { withAlpha } from '../theme/accentColor';
 import { UnderlineTabs } from '../design/UnderlineTabs';
 import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
 import {
@@ -562,16 +563,34 @@ export function PersonProfilePage({
                     {subline}
                   </Text>
                 ) : null}
-                {/* Someone else's private profile says so, whether or not you can see it. */}
-                {!profile.isSelf && profile.isPublic === false ? (
-                  <View
-                    testID="person-profile-private-badge"
-                    style={styles.privateBadge}
-                    accessible
-                    accessibilityLabel="Private profile"
-                  >
-                    <Feather name="lock" size={12} color={colors.textSecondary} />
-                    <Text style={styles.privateBadgeText}>Private Profile</Text>
+                {/* Their badges: Beta Tester (they had Progresso before its release) and, on someone
+                    else's private profile, that it's private -- whether or not you can see it. */}
+                {profile.betaTester || (!profile.isSelf && profile.isPublic === false) ? (
+                  <View style={styles.badges}>
+                    {profile.betaTester ? (
+                      <View
+                        testID="person-profile-beta-badge"
+                        style={[styles.privateBadge, { borderColor: withAlpha(theme.accent, 0.5) }]}
+                        accessible
+                        accessibilityLabel="Beta tester: had Progresso before it was released"
+                      >
+                        <Feather name="zap" size={12} color={theme.accent} />
+                        <Text style={[styles.privateBadgeText, { color: theme.accent }]}>
+                          Beta Tester
+                        </Text>
+                      </View>
+                    ) : null}
+                    {!profile.isSelf && profile.isPublic === false ? (
+                      <View
+                        testID="person-profile-private-badge"
+                        style={styles.privateBadge}
+                        accessible
+                        accessibilityLabel="Private profile"
+                      >
+                        <Feather name="lock" size={12} color={colors.textSecondary} />
+                        <Text style={styles.privateBadgeText}>Private Profile</Text>
+                      </View>
+                    ) : null}
                   </View>
                 ) : null}
               </View>
