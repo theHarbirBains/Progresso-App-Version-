@@ -1,4 +1,6 @@
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { colors } from '../design/theme';
 import { addMonths, MONTH_LABELS, toLocalDateKey } from '../design/calendarGrid';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
@@ -126,9 +128,8 @@ describe('NutritionHistoryScreen', () => {
     await screen.findByTestId('nutrition-history-calendar');
 
     const dot = await screen.findByTestId(`nutrition-history-calendar-dot-${FIXTURE_DATE_KEY}`);
-    expect(dot.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ opacity: 1 })]),
-    );
+    // A day with food logged: a light in chalk, as Workout History's days trained (Meet Day).
+    expect(StyleSheet.flatten(dot.props.style).backgroundColor).toBe(colors.chalk);
     await settle();
   });
 

@@ -2,17 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { SecondaryButton } from '../design/Button';
 import { CalendarLegend } from '../design/CalendarLegend';
+import { Card } from '../design/Card';
 import { isoToLocalDateKey, toLocalDateKey } from '../design/calendarGrid';
 import { useCalendarMonth } from '../design/useCalendarMonth';
 import { EmptyState } from '../design/EmptyState';
 import { MonthCalendar } from '../design/MonthCalendar';
+import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
-import { StatBlock } from '../design/StatBlock';
+import { StatStrip } from '../design/StatStrip';
 import { colors } from '../design/theme';
 import { dayFromKey } from '../lib/dayKey';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -103,13 +103,17 @@ export function NutritionHistoryScreen({ navigation, route }: Props) {
         />
       }
     >
-      <AppCard testID="nutrition-history-calendar-card">
+      <Card testID="nutrition-history-calendar-card">
         <MonthCalendar
           testID="nutrition-history-calendar"
           year={year}
           month={month}
           markedDateKeys={markedDateKeys}
           markedDescription="food logged"
+          // A day with food logged is a light in chalk, as Workout History's days trained; the
+          // month follows the finger (Meet Day).
+          markStyle="light"
+          swipeable
           selectedDateKey={selectedDateKey}
           todayKey={todayKey}
           accentColor={nutritionTheme.accent}
@@ -121,8 +125,8 @@ export function NutritionHistoryScreen({ navigation, route }: Props) {
 
         <CalendarLegend
           items={[
-            { color: nutritionTheme.accent, label: 'Food logged' },
-            { color: colors.border, label: 'Nothing logged' },
+            { color: colors.chalk, label: 'Food logged' },
+            { color: nutritionTheme.accent, label: 'Today' },
           ]}
         />
 
@@ -134,34 +138,38 @@ export function NutritionHistoryScreen({ navigation, route }: Props) {
           <SkeletonRows testID="nutrition-history-month-loading" count={1} />
         ) : (
           <View testID="nutrition-history-month-summary" style={styles.summaryRow}>
-            <StatBlock
-              testID="nutrition-history-days-logged"
-              value={String(monthSummary.daysLogged)}
-              label="Days Logged"
-            />
-            <StatBlock
-              testID="nutrition-history-total-calories"
-              value={String(wholeFigure(monthSummary.totalCalories))}
-              label="Total Calories"
-            />
-            <StatBlock
-              testID="nutrition-history-avg-calories"
-              value={String(monthSummary.avgCaloriesPerLoggedDay)}
-              label="Avg Cal/Day"
+            <StatStrip
+              figures={[
+                {
+                  value: String(monthSummary.daysLogged),
+                  label: 'Days Logged',
+                  valueTestID: 'nutrition-history-days-logged',
+                },
+                {
+                  value: String(wholeFigure(monthSummary.totalCalories)),
+                  label: 'Total Calories',
+                  valueTestID: 'nutrition-history-total-calories',
+                },
+                {
+                  value: String(monthSummary.avgCaloriesPerLoggedDay),
+                  label: 'Avg Cal/Day',
+                  valueTestID: 'nutrition-history-avg-calories',
+                },
+              ]}
             />
           </View>
         )}
-      </AppCard>
+      </Card>
 
       {selectedDateKey ? (
-        <AppCard testID="nutrition-history-selected-day">
-          <SectionHeader
-            label={dayFromKey(selectedDateKey).toLocaleDateString(undefined, {
-              weekday: 'long',
-              month: 'long',
-              day: 'numeric',
-            })}
-          />
+        <Part
+          testID="nutrition-history-selected-day"
+          title={dayFromKey(selectedDateKey).toLocaleDateString(undefined, {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+          })}
+        >
           {selectedDayLogs.length > 0 ? (
             selectedDayLogs.map((log, index) => (
               <View
@@ -197,7 +205,7 @@ export function NutritionHistoryScreen({ navigation, route }: Props) {
               onPress={() => navigation.navigate('Nutrition', { day: selectedDateKey })}
             />
           </View>
-        </AppCard>
+        </Part>
       ) : null}
     </Screen>
   );
