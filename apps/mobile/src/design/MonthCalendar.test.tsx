@@ -1,6 +1,11 @@
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { haptic } from './haptics';
 import { MonthCalendar } from './MonthCalendar';
+
+jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
 const baseProps = {
   testID: 'calendar',
@@ -115,5 +120,61 @@ describe('MonthCalendar -- named days, 44pt month arrows', () => {
     const plain = screen.getByTestId('calendar-day-2026-09-06').props.accessibilityLabel;
     expect(plain).toMatch(/6$/);
     expect(plain).not.toMatch(/completed/);
+  });
+});
+
+describe('MonthCalendar -- the month follows the finger (swipeable)', () => {
+  const WIDTH = 350;
+
+  function renderSwipeable() {
+    const onPrevMonth = jest.fn();
+    const onNextMonth = jest.fn();
+    render(
+      <MonthCalendar
+        {...baseProps}
+        swipeable
+        markStyle="light"
+        markedDateKeys={new Set(['2026-09-05'])}
+        onPrevMonth={onPrevMonth}
+        onNextMonth={onNextMonth}
+      />,
+    );
+    fireEvent(screen.getByTestId('calendar-track'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: WIDTH, height: 300 } },
+    });
+    return { onPrevMonth, onNextMonth };
+  }
+
+  async function swipe(to: number, velocityX = 0) {
+    fireGestureHandler(getByGestureTestId('calendar-month-swipe'), [
+      { state: State.BEGAN, translationX: 0 },
+      { state: State.ACTIVE, translationX: Math.sign(to) * 20 },
+      { state: State.ACTIVE, translationX: to },
+      { state: State.END, translationX: to, velocityX },
+    ]);
+    await act(async () => {});
+  }
+
+  it('turns to the next month when swiped left past a third, the last when swiped right -- with a tick', async () => {
+    const { onPrevMonth, onNextMonth } = renderSwipeable();
+
+    await swipe(-WIDTH * 0.2);
+    expect(onNextMonth).not.toHaveBeenCalled();
+
+    await swipe(-WIDTH * 0.5);
+    expect(onNextMonth).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith('selection');
+
+    await swipe(WIDTH * 0.1, 1200);
+    expect(onPrevMonth).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only the month shown to VoiceOver and to taps by id, its neighbours ready beside it', () => {
+    renderSwipeable();
+    expect(screen.getAllByTestId('calendar-day-2026-09-05')).toHaveLength(1);
+    // Days trained are chalk lights.
+    expect(
+      StyleSheet.flatten(screen.getByTestId('calendar-dot-2026-09-05').props.style).backgroundColor,
+    ).toBe('#ECE7DD');
   });
 });

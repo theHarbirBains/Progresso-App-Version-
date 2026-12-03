@@ -6,8 +6,49 @@ import { colors, spacing, typeScale, widgetGap } from '../design/theme';
 // widgets -- what's next (resume, the next day, or a start) over the calendar
 // with its month summary, as one widget; the selected day; and the recent
 // workouts -- `widgetGap` apart, the same rhythm
-// as the dashboards. Workouts themselves are `ListRow`s inside a widget.
+// as the dashboards. Workouts themselves are rows as Feed's (WorkoutRow) inside a widget.
 export const workoutHistoryStyles = StyleSheet.create({
+  // ---- A workout, as Feed's row ----------------------------------------------
+  row: {
+    paddingVertical: spacing.md,
+  },
+  rowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  rowPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  rowHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  rowWhen: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+    flexShrink: 1,
+  },
+  rowTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    marginTop: 2,
+  },
+  rowMuscles: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  rowFigures: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+  },
+  rowFigure: {
+    fontFamily: typeScale.figureS.fontFamily,
+    color: colors.textPrimary,
+  },
+
   content: {
     gap: widgetGap,
   },

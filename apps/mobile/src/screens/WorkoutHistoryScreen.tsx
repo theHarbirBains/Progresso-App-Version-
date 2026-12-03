@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { WORKOUT_GYMS_OPEN } from '../gyms/gymsAvailability';
 import { fetchGymsForWorkouts } from '../gyms/workoutGyms';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
@@ -12,6 +12,7 @@ import { useCalendarMonth } from '../design/useCalendarMonth';
 import { Card } from '../design/Card';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
+import { Lights } from '../design/Lights';
 import { ListRow } from '../design/ListRow';
 import { MonthCalendar } from '../design/MonthCalendar';
 import { PrimaryButton, TextButton } from '../design/Button';
@@ -74,33 +75,74 @@ export interface WorkoutRowProps {
   gymName?: string;
 }
 
-// One completed workout as a row (sat inside a widget): the split day (or the workout's own
-// name), the muscles trained, and one muted line of date, duration and sets -- with cardio, its
-// total time (the strength training and the cardio together) and its activities (cardio alone has
-// no sets to count).
+// One finished workout as a row, as Feed shows one (Meet Day): when it was (and where, when they
+// said) over its name in title3 with its lights lit -- it counted -- its muscles, then its
+// figures as one mono line: with cardio, its total time (the strength training and the cardio
+// together) and its activities (cardio alone has no exercises or sets to count). Lit while
+// pressed; VoiceOver hears it as one line.
 export function WorkoutRow({ workout, divider, onPress, gymName }: WorkoutRowProps) {
   const muscles = musclesLabel(workout);
   const cardio = workout.cardio ?? [];
   const minutes = cardio.length > 0 ? (workout.totalMinutes ?? null) : workout.durationMinutes;
+  const cardioOnly = cardio.length > 0 && workout.completedSetCount === 0;
+  const title = workout.splitDayName ?? workout.name;
+  // Where it was done, when they said (theirs alone to see).
+  const when = [formatCardDate(workout.performedAt), ...(gymName ? [gymName] : [])].join(' · ');
+  const exercises = workout.completedExerciseCount;
+  const sets = workout.completedSetCount;
+  const figures = [
+    // Logged with no duration: none shown.
+    ...(minutes !== null ? [formatCardDuration(minutes)] : []),
+    ...(cardioOnly
+      ? []
+      : [`${exercises} ${exercises === 1 ? 'exercise' : 'exercises'}`, `${sets} sets`]),
+    ...cardio.map(cardioName),
+  ];
   return (
-    <ListRow
+    <Pressable
       testID={`workout-item-${workout.id}`}
-      title={workout.splitDayName ?? workout.name}
-      subtitle={muscles || undefined}
-      detail={[
-        formatCardDate(workout.performedAt),
-        // Where it was done, when they said (theirs alone to see).
-        ...(gymName ? [gymName] : []),
-        // Logged with no duration: none shown.
-        ...(minutes !== null ? [formatCardDuration(minutes)] : []),
-        ...(cardio.length === 0 || workout.completedSetCount > 0
-          ? [`${workout.completedSetCount} sets`]
-          : []),
-        ...cardio.map(cardioName),
-      ].join(' · ')}
-      divider={divider}
       onPress={onPress}
-    />
+      style={({ pressed }) => [
+        styles.row,
+        divider && styles.rowDivider,
+        pressed && styles.rowPressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={[title, muscles, when, ...figures].filter(Boolean).join(', ')}
+    >
+      <View style={styles.rowHead}>
+        <Text style={styles.rowWhen} numberOfLines={1}>
+          {when}
+        </Text>
+        <Lights done />
+      </View>
+      <Text style={styles.rowTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      {muscles ? (
+        <Text style={styles.rowMuscles} numberOfLines={1}>
+          {muscles}
+        </Text>
+      ) : null}
+      <Text style={styles.rowFigures} numberOfLines={2}>
+        {minutes !== null ? (
+          <>
+            <Text style={styles.rowFigure}>{formatCardDuration(minutes)}</Text>
+            {cardioOnly && cardio.length === 0 ? '' : ' · '}
+          </>
+        ) : null}
+        {cardioOnly ? null : (
+          <>
+            <Text style={styles.rowFigure}>{exercises}</Text>
+            {exercises === 1 ? ' exercise · ' : ' exercises · '}
+            <Text style={styles.rowFigure}>{sets}</Text>
+            {' sets'}
+            {cardio.length > 0 ? ' · ' : ''}
+          </>
+        )}
+        {cardio.map(cardioName).join(' · ')}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -469,6 +511,9 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
           month={month}
           markedDateKeys={markedDateKeys}
           markedDescription="workout completed"
+          // A day trained is one of the judges' lights, in chalk; the month follows the finger.
+          markStyle="light"
+          swipeable
           restDateKeys={restDays}
           selectedDateKey={selectedDateKey}
           todayKey={todayKey}
@@ -481,7 +526,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
 
         <CalendarLegend
           items={[
-            { color: theme.accent, label: 'Completed' },
+            { color: colors.chalk, label: 'Completed' },
             { color: theme.accent, label: 'Today' },
             { color: colors.textMuted, label: 'Rest day', icon: 'moon' },
           ]}

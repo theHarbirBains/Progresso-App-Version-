@@ -123,6 +123,7 @@ function enrichedFixture(overrides: Record<string, unknown> = {}) {
     splitDayName: 'Push',
     muscleGroups: ['chest', 'shoulders', 'triceps'],
     completedSetCount: 18,
+    completedExerciseCount: 5,
     durationMinutes: 58,
     ...overrides,
   };
@@ -223,9 +224,8 @@ describe('WorkoutHistoryScreen', () => {
     await screen.findByTestId('workout-calendar');
 
     const dot = await screen.findByTestId(`workout-calendar-dot-${FIXTURE_DATE_KEY}`);
-    expect(dot.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ opacity: 1 })]),
-    );
+    // A day trained: one of the judges' lights, in chalk.
+    expect(StyleSheet.flatten(dot.props.style).backgroundColor).toBe(colors.chalk);
     await settle();
   });
 
@@ -635,7 +635,7 @@ describe('WorkoutHistoryScreen -- a stack of widgets', () => {
     await settle();
   });
 
-  it('shows a workout as one row: split day, muscles, then date · duration · sets', async () => {
+  it('shows a workout as one row, as Feed does: date, split day, muscles, then duration · exercises · sets', async () => {
     mockFetchWorkoutHistory.mockResolvedValue({ rows: twoWorkouts, hasMore: false });
     renderScreen();
 
@@ -643,7 +643,9 @@ describe('WorkoutHistoryScreen -- a stack of widgets', () => {
     expect(row.props.accessibilityRole).toBe('button');
     expect(row).toHaveTextContent(/Push/);
     expect(row).toHaveTextContent(/Chest • Shoulders • Triceps/);
-    expect(row).toHaveTextContent(/58 min · 18 sets/);
+    expect(row).toHaveTextContent(/58 min · 5 exercises · 18 sets/);
+    // It counted: its three lights, lit.
+    expect(within(row).getByLabelText('Done')).toBeTruthy();
     await settle();
   });
 
