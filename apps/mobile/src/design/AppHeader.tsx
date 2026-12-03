@@ -52,15 +52,18 @@ export const TITLE_COLLAPSED_AT = 44;
 /**
  * A tab's own title, large, as the first thing on its page (Meet Day, iOS's large title): it
  * scrolls away with the page as the bar's small title fades in (AppHeader's `scrollY`), and a
- * pull past the top stretches it a little, from its left edge.
+ * pull past the top stretches it a little, from its left edge -- or, `centered` (Progress,
+ * Harbir's call), centred on the page and stretching from its middle.
  */
 export function LargeTitle({
   title,
   scrollY,
+  centered = false,
   testID,
 }: {
   title: string;
   scrollY: Animated.Value;
+  centered?: boolean;
   testID?: string;
 }) {
   const scale = scrollY.interpolate({
@@ -76,9 +79,13 @@ export function LargeTitle({
   return (
     <Animated.View
       testID={testID}
-      style={[styles.largeTitleRow, { opacity, transform: [{ scale }] }]}
+      style={[
+        styles.largeTitleRow,
+        centered && styles.largeTitleRowCentered,
+        { opacity, transform: [{ scale }] },
+      ]}
     >
-      <View style={styles.largeTitleText}>
+      <View style={[styles.largeTitleText, centered && styles.largeTitleTextCentered]}>
         <Text style={styles.largeTitle} numberOfLines={1} accessibilityRole="header">
           {title}
         </Text>
@@ -383,6 +390,9 @@ const styles = StyleSheet.create({
   largeTitleText: {
     alignSelf: 'flex-start',
   },
+  largeTitleTextCentered: {
+    alignSelf: 'center',
+  },
   largeTitle: {
     ...typeScale.largeTitle,
     color: colors.textPrimary,
@@ -433,6 +443,9 @@ const styles = StyleSheet.create({
   largeTitleRow: {
     paddingHorizontal: spacing.lg,
     transformOrigin: 'left center',
+  },
+  largeTitleRowCentered: {
+    transformOrigin: 'center',
   },
   // Centred on the screen, level with the actions (their 44pt row), whatever sits either side.
   largeCentre: {

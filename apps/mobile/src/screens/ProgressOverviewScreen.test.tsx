@@ -1,5 +1,5 @@
 import { forgetShown } from '../lib/lastShown';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
@@ -537,6 +537,18 @@ describe('ProgressOverviewScreen -- the page', () => {
     renderScreen();
     await screen.findByTestId('progress-screen');
   }
+
+  it('centres "Progress" over the page', async () => {
+    await ready();
+    // The large title's words, in the page's own title (not the bar's small one), sit centred.
+    let node = within(screen.getByTestId('progress-title')).getByText('Progress').parent;
+    let alignSelf: unknown;
+    while (node && alignSelf === undefined) {
+      alignSelf = StyleSheet.flatten(node.props.style)?.alignSelf;
+      node = node.parent;
+    }
+    expect(alignSelf).toBe('center');
+  });
 
   it('puts the active section on the page itself, under the large title and tabs -- no card round it', async () => {
     await ready();

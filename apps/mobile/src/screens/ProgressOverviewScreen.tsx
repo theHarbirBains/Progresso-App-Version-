@@ -371,7 +371,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
             style={styles.pageTitle}
             onLayout={(event) => setTitleHeight(Math.round(event.nativeEvent.layout.height))}
           >
-            <LargeTitle testID="progress-title" title="Progress" scrollY={scrollY} />
+            <LargeTitle testID="progress-title" title="Progress" scrollY={scrollY} centered />
           </View>
           <UnderlineTabs
             testID="progress-tabs"
