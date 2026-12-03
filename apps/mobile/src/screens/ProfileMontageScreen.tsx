@@ -307,6 +307,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radii.sm,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
@@ -318,16 +319,16 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   empty: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     padding: spacing.lg,
   },
   notice: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
   hint: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     textAlign: 'center',
   },

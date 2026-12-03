@@ -284,11 +284,12 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   hint: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   stage: {
     borderRadius: radii.md,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     backgroundColor: colors.surface,
   },
@@ -305,7 +306,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });
