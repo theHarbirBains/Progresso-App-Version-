@@ -284,7 +284,7 @@ describe('NotificationsScreen -- activity', () => {
     expect(mockMarkRead).toHaveBeenCalledWith('token-123', ['n-request']);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('notifications-activity-n-request-follow-back'));
+      fireEvent.press(screen.getByTestId('notifications-activity-n-request-follow'));
     });
     expect(sendFollowRequest).toHaveBeenCalledWith('token-123', 'user-2');
     expect(screen.getByTestId('notifications-activity-n-request-requested')).toBeTruthy();
@@ -298,7 +298,7 @@ describe('NotificationsScreen -- activity', () => {
     );
     renderScreen();
     await screen.findByTestId('notifications-activity-n-new');
-    expect(screen.queryByTestId('notifications-activity-n-new-follow-back')).toBeNull();
+    expect(screen.queryByTestId('notifications-activity-n-new-follow')).toBeNull();
   });
 
   it('rejecting removes the item and calls the backend with "reject"', async () => {
@@ -325,6 +325,64 @@ describe('NotificationsScreen -- activity', () => {
     expect(mockMarkRead).toHaveBeenCalledWith('token-123');
     expect(screen.queryByTestId('notifications-activity-n-request-unread')).toBeNull();
     expect(screen.queryByTestId('notifications-mark-all-read')).toBeNull();
+  });
+
+  it('puts what was unread under New and the rest under Earlier', async () => {
+    mockListNotifications.mockResolvedValue(listed([janeRequest, bobAccepted]));
+    renderScreen();
+
+    const fresh = await screen.findByTestId('notifications-new');
+    expect(within(fresh).getByTestId('notifications-activity-n-request')).toBeTruthy();
+    expect(within(fresh).getByText('New')).toBeTruthy();
+    const earlier = screen.getByTestId('notifications-earlier');
+    expect(within(earlier).getByTestId('notifications-activity-n-accepted')).toBeTruthy();
+    expect(within(earlier).getByText('Earlier')).toBeTruthy();
+  });
+
+  it('calls the list Activity when nothing is new', async () => {
+    mockListNotifications.mockResolvedValue(listed([bobAccepted]));
+    renderScreen();
+
+    const earlier = await screen.findByTestId('notifications-earlier');
+    expect(within(earlier).getByText('Activity')).toBeTruthy();
+    expect(screen.queryByTestId('notifications-new')).toBeNull();
+  });
+
+  it('puts the lights out with one soft tick, the rows staying where they are', async () => {
+    const Haptics = jest.requireMock<{ selectionAsync: jest.Mock }>('expo-haptics');
+    mockListNotifications.mockResolvedValue(listed([janeRequest, bobAccepted]));
+    renderScreen();
+    const target = await screen.findByTestId('notifications-mark-all-read');
+    Haptics.selectionAsync.mockClear();
+
+    await act(async () => {
+      fireEvent.press(target);
+    });
+
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('notifications-activity-n-request-unread')).toBeNull();
+    expect(
+      within(screen.getByTestId('notifications-new')).getByTestId(
+        'notifications-activity-n-request',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('feels a success as a request is accepted, then offers Follow Back', async () => {
+    const Haptics = jest.requireMock<{ notificationAsync: jest.Mock }>('expo-haptics');
+    mockListNotifications.mockResolvedValue(listed([janeRequest]));
+    renderScreen();
+    const target = await screen.findByTestId('notifications-activity-n-request-accept');
+    Haptics.notificationAsync.mockClear();
+
+    await act(async () => {
+      fireEvent.press(target);
+    });
+
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+    expect(screen.getByTestId('notifications-activity-n-request-follow')).toHaveTextContent(
+      'Follow Back',
+    );
   });
 
   it('shows an error state with a working retry', async () => {

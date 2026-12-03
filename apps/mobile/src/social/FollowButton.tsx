@@ -17,6 +17,9 @@ const ANSWER_WINDOW_MS = 15_000;
  * quick spring and a light tap, all three the same width so nothing beside it moves. A change
  * nobody tapped for (the list read again) just changes. Under Reduce Motion it just changes too;
  * the tap stays.
+ *
+ * `followLabel` names the follow ("Follow Back"); with no `onUnfollow`, Requested and Following
+ * only say where things stand (a notification's Follow Back).
  */
 export function FollowButton({
   status,
@@ -25,13 +28,15 @@ export function FollowButton({
   onUnfollow,
   testID,
   size = 'sm',
+  followLabel = 'Follow',
 }: {
   status: FollowStatus;
   loading?: boolean;
   onFollow: () => void;
-  onUnfollow: () => void;
+  onUnfollow?: () => void;
   testID: string;
   size?: 'sm' | 'md';
+  followLabel?: string;
 }) {
   const reduceMotion = useReduceMotionPreference();
   const pop = useRef(new Animated.Value(1)).current;
@@ -77,12 +82,13 @@ export function FollowButton({
           label={status === 'accepted' ? 'Following' : 'Requested'}
           size={size}
           loading={loading}
-          onPress={tapped(onUnfollow)}
+          disabled={!onUnfollow}
+          onPress={onUnfollow ? tapped(onUnfollow) : () => {}}
         />
       ) : (
         <PrimaryButton
           testID={`${testID}-follow`}
-          label="Follow"
+          label={followLabel}
           size={size}
           loading={loading}
           onPress={tapped(onFollow)}

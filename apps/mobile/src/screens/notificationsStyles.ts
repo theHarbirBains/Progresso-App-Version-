@@ -1,83 +1,83 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, fonts, spacing, typeScale } from '../design/theme';
 
-// NotificationsScreen. Token-only -- the frame is the shared `Screen`; each
-// notification is its own widget (`AppCard`, same "one card per activity"
-// anatomy Feed's own cards use -- icon/avatar + title + subtitle, an
-// accent band on top), so this holds only what's inside a card plus the
-// busy-state spacing between them.
+// NotificationsScreen (Meet Day, section 6). The frame is the shared `Screen`, which has no
+// gutter: headings and states take the page's gutter, and every notification is a row reaching
+// the screen's edges, the gutter inside it so a pressed row lights edge to edge, on hairlines --
+// no cards, no icon circles.
 export const notificationsStyles = StyleSheet.create({
   content: {
-    gap: widgetGap,
+    gap: spacing.lg,
   },
-  // "Insights"/"Activity" sit directly on the screen (not inside a card),
-  // so unlike a card -- whose own padding creates its inset from the
-  // edge-to-edge frame -- they need an explicit gutter of their own. A
-  // deliberate 6px here, not the standard screen gutter (spacing.xxl) --
-  // explicit design call for this screen.
-  sectionHeaderWrap: {
-    paddingHorizontal: 6,
+  gutter: {
+    paddingHorizontal: spacing.lg,
   },
-  // Activity's heading, with Mark All as Read on the right.
-  activityHeader: {
+  // A list's quiet heading, Mark All as Read at its right.
+  heading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  // An unread notification: a dot of the accent on its avatar's corner.
-  unreadDot: {
-    position: 'absolute',
-    top: -1,
-    right: -1,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  // Its push's title, small, over what happened.
-  itemKicker: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
-    marginBottom: 2,
-  },
-  itemTitleRead: {
-    color: colors.textSecondaryBright,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.md,
+    minHeight: 36,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
   },
-  iconWell: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surfaceLift,
+  headingText: {
+    ...typeScale.headline,
+    color: colors.textMuted,
+  },
+  row: {
+    paddingHorizontal: spacing.lg,
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  pressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  // A For You row's glyph: plain, in the avatars' width so the words line up with Activity's.
+  glyph: {
+    width: 40,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  avatarInitial: {
-    ...typeScale.cardTitle,
-    color: colors.textSecondary,
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  // An unread row's light, in the gutter level with the avatar's middle.
+  light: {
+    position: 'absolute',
+    left: 4,
+    top: spacing.md + 16,
   },
   itemBody: {
     flex: 1,
     gap: 2,
   },
-  itemTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-  },
-  itemSubtitle: {
-    ...typeScale.secondary,
+  // Its push's title, small, over what happened.
+  itemKicker: {
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
-  itemActionWrap: {
-    marginTop: spacing.lg,
+  itemTitle: {
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
+    color: colors.textPrimary,
   },
-  requestActions: {
+  itemTitleRead: {
+    fontFamily: fonts.body,
+    color: colors.textSecondaryBright,
+  },
+  itemMeta: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  itemActions: {
     flexDirection: 'row',
     gap: spacing.sm,
+    marginTop: spacing.sm,
   },
 });
