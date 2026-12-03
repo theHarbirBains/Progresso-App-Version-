@@ -550,9 +550,9 @@ describe('ProgramVariationsScreen', () => {
     expect(screen.getByTestId('program-variation-three-balanced')).toHaveTextContent(
       /Balanced \(Default\).*3 days a week.*A note on the balanced focus/,
     );
-    expect(screen.getByTestId('program-variation-three-balanced').props.accessibilityState).toEqual(
-      { selected: true },
-    );
+    expect(
+      screen.getByTestId('program-variation-three-balanced').props.accessibilityState.selected,
+    ).toBe(true);
     fireEvent.press(screen.getByTestId('program-variation-three-strength'));
     expect(navigation.popTo).toHaveBeenCalledWith(
       'ProgramDetail',
