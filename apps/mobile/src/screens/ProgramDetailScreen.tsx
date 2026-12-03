@@ -310,7 +310,7 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
               key={`${scheduled.name}-${i}`}
               testID={`program-detail-day-${i}`}
               onPress={() => openDay(i)}
-              accessibilityLabel={`Day ${i + 1}, ${scheduled.name}: ${musclesText(scheduled.muscleGroups)}`}
+              accessibilityLabel={`${scheduled.name}: ${musclesText(scheduled.muscleGroups)}`}
             >
               <View style={styles.dayRow}>
                 <View
@@ -319,7 +319,6 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
                   <ProgramFigure groups={scheduled.muscleGroups} height={58} sides="front" />
                 </View>
                 <View style={styles.dayText}>
-                  <Text style={styles.dayNumber}>Day {i + 1}</Text>
                   <Text style={styles.dayName}>{scheduled.name}</Text>
                   <Text style={styles.dayMuscles}>{musclesText(scheduled.muscleGroups)}</Text>
                 </View>
@@ -341,7 +340,7 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
             testID="program-detail-day"
             options={variation.days.map((d, i) => ({
               value: String(i),
-              label: `Day ${i + 1} · ${d.name}`,
+              label: d.name,
             }))}
             value={String(Math.min(dayIndex, variation.days.length - 1))}
             onChange={(value) => setDayIndex(Number(value))}
@@ -349,8 +348,8 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
             onAccentColor={accent.onAccent}
           />
           <View>
-            <Text style={styles.workoutTitle}>
-              Day {Math.min(dayIndex, variation.days.length - 1) + 1} — {day.name}
+            <Text testID="program-detail-day-title" style={styles.workoutTitle}>
+              {day.name}
             </Text>
             <Text style={styles.workoutMuscles}>{musclesText(day.muscleGroups)}</Text>
           </View>
@@ -481,10 +480,6 @@ const styles = StyleSheet.create({
   dayText: {
     flex: 1,
     gap: 2,
-  },
-  dayNumber: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
   },
   dayName: {
     ...typeScale.cardTitle,

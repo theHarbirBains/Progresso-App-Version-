@@ -310,11 +310,6 @@ export function GroupStartScreen({ navigation, route }: Props) {
                 key={day.id}
                 testID={`group-start-day-${day.id}`}
                 divider={index > 0}
-                leading={
-                  <Text style={[styles.dayNumber, { color: theme.accent }]}>
-                    {String(index + 1).padStart(2, '0')}
-                  </Text>
-                }
                 title={day.name}
                 trailing={check(workout === day.id)}
                 onPress={() => setWorkout(day.id)}
@@ -364,11 +359,6 @@ const styles = {
   },
   guestField: {
     flex: 1,
-  },
-  dayNumber: {
-    ...typeScale.statSmall,
-    width: 28,
-    textAlign: 'center' as const,
   },
   summary: {
     ...typeScale.secondary,

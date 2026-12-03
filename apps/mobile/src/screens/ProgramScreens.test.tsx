@@ -344,8 +344,10 @@ describe('ProgramDetailScreen', () => {
     render(<ProgramDetailScreen {...props({ programId: 'test-split', tab: 'schedule' })} />);
 
     expect(screen.getByTestId('program-detail-day-0')).toHaveTextContent(
-      /Day 1.*Push.*Chest, Shoulders, Triceps.*2 exercises/,
+      /^Push.*Chest, Shoulders, Triceps.*2 exercises/,
     );
+    // Named, never numbered (Harbir's call).
+    expect(screen.getByTestId('program-detail-day-0')).not.toHaveTextContent(/Day \d/);
     expect(screen.getByTestId('program-detail-note')).toHaveTextContent(
       /A note on the three-day schedule/,
     );
@@ -368,7 +370,7 @@ describe('ProgramDetailScreen', () => {
   it("shows each day's exercises, as planned, a day at a time", () => {
     render(<ProgramDetailScreen {...props({ programId: 'test-split', tab: 'workouts' })} />);
 
-    expect(screen.getByText('Day 1 — Push')).toBeTruthy();
+    expect(screen.getByTestId('program-detail-day-title')).toHaveTextContent(/^Push$/);
     expect(screen.getByTestId('program-detail-exercise-0')).toHaveTextContent(
       /Barbell Bench Press.*3 sets · 6–8 reps · Rest 2 min.*A note on this exercise/,
     );
@@ -456,7 +458,8 @@ describe('ProgramDayScreen', () => {
     );
 
     const page = screen.getByTestId('program-day');
-    expect(page).toHaveTextContent(/Day 1 — Push.*Chest, Shoulders, Triceps.*2 exercises · 6 sets/);
+    expect(page).toHaveTextContent(/Push.*Chest, Shoulders, Triceps.*2 exercises · 6 sets/);
+    expect(page).not.toHaveTextContent(/Day \d/);
     expect(screen.getByTestId('program-day-exercise-1')).toHaveTextContent(
       /Dumbbell Lateral Raise.*3 sets · 12–15 reps/,
     );

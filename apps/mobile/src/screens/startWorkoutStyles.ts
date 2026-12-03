@@ -34,9 +34,6 @@ export const startWorkoutStyles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.xs,
   },
-  heroDayCount: {
-    ...typeScale.statSmall,
-  },
   heroDayName: {
     ...typeScale.screenTitle,
     color: colors.textPrimary,

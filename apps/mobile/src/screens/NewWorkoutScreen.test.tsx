@@ -137,7 +137,9 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     renderScreen();
 
     expect(await screen.findByTestId('start-workout-day-name')).toHaveTextContent('Full Body');
-    expect(screen.getByTestId('start-workout-day-count')).toHaveTextContent('Day 1 of 3');
+    // The day is named, never numbered (Harbir's call): no "Day 1 of 3".
+    expect(screen.queryByTestId('start-workout-day-count')).toBeNull();
+    expect(screen.getByTestId('start-workout-chosen')).not.toHaveTextContent(/Day \d/);
     expect(screen.getByTestId('start-workout-chosen')).toHaveTextContent(/Chest • Back/);
     expect(screen.getByTestId('start-workout-up-next')).toHaveTextContent("Let's get started");
     expect(screen.getByTestId('start-workout-start')).toHaveTextContent('Start Full Body');
@@ -179,7 +181,6 @@ describe('NewWorkoutScreen -- choose, then start', () => {
 
     expect(mockCreateWorkout).not.toHaveBeenCalled();
     expect(screen.getByTestId('start-workout-day-name')).toHaveTextContent('Recovery');
-    expect(screen.getByTestId('start-workout-day-count')).toHaveTextContent('Day 2 of 3');
     // Not the day up next, so no "up next" line.
     expect(screen.queryByTestId('start-workout-up-next')).toBeNull();
     expect(screen.getByTestId('start-workout-days-day-2').props.accessibilityState).toMatchObject({

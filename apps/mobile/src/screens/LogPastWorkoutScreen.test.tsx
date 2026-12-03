@@ -769,7 +769,9 @@ describe('LogPastWorkoutScreen -- which workout', () => {
     renderScreen();
 
     const days = await screen.findByTestId('log-past-workout-days');
-    expect(days).toHaveTextContent(/Which Workout\?.*01.*Push.*02.*Pull.*Custom Workout/);
+    expect(days).toHaveTextContent(/Which Workout\?.*Push.*Pull.*Custom Workout/);
+    // Named, never numbered (Harbir's call).
+    expect(days).not.toHaveTextContent(/0[12]/);
     expect(screen.getByTestId('log-past-workout-day-d-pull-next')).toHaveTextContent('Next');
     expect(screen.queryByTestId('log-past-workout-day-d-push-next')).toBeNull();
     expectNoBareText();

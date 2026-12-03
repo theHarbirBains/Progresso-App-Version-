@@ -466,7 +466,7 @@ describe('WorkoutSplitFormScreen -- shared controls, days as blocks', () => {
     });
   });
 
-  it('shows each day as a widget of its own, numbered', async () => {
+  it('shows each day as a widget of its own, by its name -- never numbered', async () => {
     render(<WorkoutSplitFormScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
@@ -479,7 +479,7 @@ describe('WorkoutSplitFormScreen -- shared controls, days as blocks', () => {
       'workout-split-day-day-push',
       'workout-split-day-day-pull',
     ]);
-    expect(screen.getByTestId('workout-split-day-day-pull')).toHaveTextContent(/^2/);
+    expect(screen.getByTestId('workout-split-day-day-pull')).not.toHaveTextContent(/^2/);
   });
 
   it('uses labelled shared inputs for the split and each day', async () => {
@@ -491,7 +491,7 @@ describe('WorkoutSplitFormScreen -- shared controls, days as blocks', () => {
       'Split Name',
     );
     expect(screen.getByTestId('workout-split-day-name-day-push').props.accessibilityLabel).toBe(
-      'Day 1 name',
+      'Day name',
     );
     expect(screen.getByText('Split Name')).toBeTruthy();
   });

@@ -194,7 +194,6 @@ export function NewWorkoutScreen({ navigation }: Props) {
     );
   }
 
-  const dayNumber = (dayId: string) => orderedDays.findIndex((d) => d.id === dayId) + 1;
   const isNext = chosenDay !== null && chosenDay.id === nextPlan?.day.id;
   const shownPlan = plan?.slice(0, PLAN_SHOWN) ?? [];
   const morePlanned = (plan?.length ?? 0) - shownPlan.length;
@@ -243,14 +242,6 @@ export function NewWorkoutScreen({ navigation }: Props) {
         <AppCard hero topAccent={theme.accent} testID="start-workout-chosen">
           <View style={styles.heroTopRow}>
             <Text style={styles.heroEyebrow}>Today&apos;s Workout</Text>
-            {chosenDay ? (
-              <Text
-                testID="start-workout-day-count"
-                style={[styles.heroDayCount, { color: theme.accent }]}
-              >
-                {`Day ${dayNumber(chosenDay.id)} of ${orderedDays.length}`}
-              </Text>
-            ) : null}
           </View>
           {chosenDay ? (
             <>

@@ -32,16 +32,4 @@ export const logPastWorkoutStyles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
   },
-  // A split day's place in the split, in the mode accent (set inline), where a row's icon goes --
-  // as Start Workout numbers them.
-  dayNumber: {
-    ...typeScale.statSmall,
-    width: 28,
-    textAlign: 'center',
-  },
-  // Custom Workout's glyph, in the numbers' place.
-  dayGlyph: {
-    width: 28,
-    textAlign: 'center',
-  },
 });

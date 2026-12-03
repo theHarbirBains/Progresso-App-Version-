@@ -381,18 +381,13 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
             return (
               <AppCard key={day.id} testID={`workout-split-day-${day.id}`}>
                 <View style={local.dayHeader}>
-                  <View
-                    style={[local.dayNumber, { backgroundColor: withAlpha(theme.accent, 0.16) }]}
-                  >
-                    <Text style={[local.dayNumberText, { color: theme.accent }]}>{index + 1}</Text>
-                  </View>
                   <View style={styles.formDayName}>
                     <TextInput
                       testID={`workout-split-day-name-${day.id}`}
                       value={day.name}
                       onChangeText={(text) => updateDayNameLocally(day.id, text)}
                       onBlur={() => handleRenameDay(day.id, day.name)}
-                      accessibilityLabel={`Day ${index + 1} name`}
+                      accessibilityLabel="Day name"
                     />
                   </View>
                 </View>
@@ -616,17 +611,6 @@ const local = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  dayNumber: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayNumberText: {
-    ...typeScale.cardTitle,
-    fontFamily: fonts.monoBold,
   },
   dayTools: {
     flexDirection: 'row',

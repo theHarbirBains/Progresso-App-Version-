@@ -123,7 +123,7 @@ interface SetupProps extends DetailsProps {
 /**
  * Log a Past Workout's first card (Harbir's redesign, 2026-12-02): **When** -- Today, Yesterday or
  * a date picked -- then **Which Workout?**, the active split's days as Start Workout lists them
- * (numbered, the next one marked) and Custom Workout; a day picked names the workout and fills in
+ * (by name -- never numbered -- the next one marked) and Custom Workout; a day picked names the workout and fills in
  * its plan. Then its name and duration. Without a split it's When, the name and the duration.
  */
 export function PastWorkoutSetupCard({
@@ -188,11 +188,6 @@ export function PastWorkoutSetupCard({
                 key={day.id}
                 testID={`${testID}-day-${day.id}`}
                 divider={index > 0}
-                leading={
-                  <Text style={[styles.dayNumber, { color: accentColor }]}>
-                    {String(index + 1).padStart(2, '0')}
-                  </Text>
-                }
                 title={day.name}
                 subtitle={muscles}
                 onPress={() => onPickDay(day)}
@@ -215,7 +210,6 @@ export function PastWorkoutSetupCard({
           <ListRow
             testID={`${testID}-day-none`}
             divider
-            leading={<Feather name="plus" size={18} color={accentColor} style={styles.dayGlyph} />}
             title="Custom Workout"
             subtitle="Not part of your split"
             onPress={() => onPickDay(null)}

@@ -48,9 +48,7 @@ export function ProgramDayScreen({ navigation, route }: Props) {
       <AppCard hero>
         <View style={styles.head}>
           <View style={styles.headText}>
-            <Text style={styles.title}>
-              Day {dayIndex + 1} — {day.name}
-            </Text>
+            <Text style={styles.title}>{day.name}</Text>
             <Text style={styles.muscles}>{musclesText(day.muscleGroups)}</Text>
             <Text style={styles.count}>
               {day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} ·{' '}
