@@ -39,7 +39,7 @@ export const logPastWorkoutStyles = StyleSheet.create({
     width: 28,
     textAlign: 'center',
   },
-  // Something Else's glyph, in the numbers' place.
+  // Custom Workout's glyph, in the numbers' place.
   dayGlyph: {
     width: 28,
     textAlign: 'center',

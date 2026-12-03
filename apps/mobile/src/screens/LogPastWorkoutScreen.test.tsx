@@ -765,11 +765,11 @@ describe('LogPastWorkoutScreen -- which workout', () => {
     );
   });
 
-  it("lists the split's days in order, the next one marked, and Something Else", async () => {
+  it("lists the split's days in order, the next one marked, and Custom Workout", async () => {
     renderScreen();
 
     const days = await screen.findByTestId('log-past-workout-days');
-    expect(days).toHaveTextContent(/Which Workout\?.*01.*Push.*02.*Pull.*Something Else/);
+    expect(days).toHaveTextContent(/Which Workout\?.*01.*Push.*02.*Pull.*Custom Workout/);
     expect(screen.getByTestId('log-past-workout-day-d-pull-next')).toHaveTextContent('Next');
     expect(screen.queryByTestId('log-past-workout-day-d-push-next')).toBeNull();
     expectNoBareText();
@@ -841,7 +841,7 @@ describe('LogPastWorkoutScreen -- which workout', () => {
     expect(screen.queryByText('Dumbbell Row')).toBeNull();
     expect(screen.getByTestId('log-past-workout-name')).toHaveProp('value', 'Push');
 
-    // A name of their own is never replaced; Something Else takes the untouched plan away.
+    // A name of their own is never replaced; Custom Workout takes the untouched plan away.
     fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Upper Body');
     fireEvent.press(screen.getByTestId('log-past-workout-day-none'));
     await waitFor(() => expect(screen.queryByText('Bench Press')).toBeNull());
@@ -851,7 +851,7 @@ describe('LogPastWorkoutScreen -- which workout', () => {
     fireEvent.changeText(screen.getByTestId('log-past-workout-exercise-local-1-set-1-reps'), '8');
     fireEvent.press(screen.getByTestId('log-past-workout-save'));
     await waitFor(() => expect(mockCreateLoggedWorkout).toHaveBeenCalled());
-    // Something Else: not saved as a day, so Next Workout is left alone.
+    // Custom Workout: not saved as a day, so Next Workout is left alone.
     expect(mockCreateLoggedWorkout.mock.calls[0][4]).toBeNull();
     expect(mockRefreshNextWorkout).not.toHaveBeenCalled();
   });

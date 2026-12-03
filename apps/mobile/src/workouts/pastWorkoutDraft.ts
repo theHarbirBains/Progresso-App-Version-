@@ -201,7 +201,7 @@ export function usePastWorkoutDraft() {
       ]);
     },
     /**
-     * A split day picked on Log a Past Workout (or Something Else, `dayId` null): the exercises a
+     * A split day picked on Log a Past Workout (or Custom Workout, `dayId` null): the exercises a
      * day picked before put here and nothing's been typed into go, and the day's plan comes in --
      * each exercise not already on the page, with its planned number of sets, blank. Anything
      * added or typed in stays.

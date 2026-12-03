@@ -48,7 +48,7 @@ type Props = RootStackScreenProps<'LogPastWorkout' | 'TrainerLogWorkout'>;
 
 /**
  * A workout that already happened, logged after the fact: when (Today, Yesterday or a date), which
- * of the split's days it was -- its plan filled in, and saved as that day -- or Something Else,
+ * of the split's days it was -- its plan filled in, and saved as that day -- or Custom Workout,
  * its name, then each exercise's sets beside what they were last time (Harbir's redesign,
  * 2026-12-02) -- no live timer, no in-progress
  * state, nothing persisted until "Save Workout". This is deliberately a
@@ -88,7 +88,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   // Which Workout?: the active split's days (a trainer's log for a client has none to offer), the
-  // day picked -- its id, 'none' for Something Else, or null before either -- and the name a day
+  // day picked -- its id, 'none' for Custom Workout, or null before either -- and the name a day
   // gave the workout, so picking another day renames it only while the name is still that.
   const split = useLogSplitDays(clientId ? null : userId, clientId ? null : activeWorkoutSplitId);
   const [dayChoice, setDayChoice] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
     draft.reorderExercises,
   );
 
-  /** A split day picked (or Something Else): its name, and its plan in place of the last day's. */
+  /** A split day picked (or Custom Workout): its name, and its plan in place of the last day's. */
   async function pickDay(day: WorkoutSplitDay | null) {
     setError(null);
     setDayChoice(day ? day.id : 'none');

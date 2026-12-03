@@ -77,7 +77,7 @@ export const startWorkoutStyles = StyleSheet.create({
     ...typeScale.caption,
     color: colors.textSecondary,
   },
-  // Something Else's name, in the card.
+  // Custom Workout's name, in the card.
   customName: {
     marginTop: spacing.lg,
   },

@@ -111,7 +111,7 @@ type WhenChoice = 'today' | 'yesterday' | 'other';
 interface SetupProps extends DetailsProps {
   /** The active split's days and the one up next; null with no split (or for a client). */
   split: LogSplitDays | null;
-  /** The day picked: a day's id, 'none' for Something Else, or null before either. */
+  /** The day picked: a day's id, 'none' for Custom Workout, or null before either. */
   dayChoice: string | null;
   /** The day whose plan is being read, while it is. */
   loadingDayId: string | null;
@@ -123,7 +123,7 @@ interface SetupProps extends DetailsProps {
 /**
  * Log a Past Workout's first card (Harbir's redesign, 2026-12-02): **When** -- Today, Yesterday or
  * a date picked -- then **Which Workout?**, the active split's days as Start Workout lists them
- * (numbered, the next one marked) and Something Else; a day picked names the workout and fills in
+ * (numbered, the next one marked) and Custom Workout; a day picked names the workout and fills in
  * its plan. Then its name and duration. Without a split it's When, the name and the duration.
  */
 export function PastWorkoutSetupCard({
@@ -216,8 +216,8 @@ export function PastWorkoutSetupCard({
             testID={`${testID}-day-none`}
             divider
             leading={<Feather name="plus" size={18} color={accentColor} style={styles.dayGlyph} />}
-            title="Something Else"
-            subtitle="Not one of your split's days"
+            title="Custom Workout"
+            subtitle="Not part of your split"
             onPress={() => onPickDay(null)}
             chevron={false}
             trailing={
@@ -225,7 +225,7 @@ export function PastWorkoutSetupCard({
                 <Feather name="check" size={20} color={accentColor} />
               ) : undefined
             }
-            accessibilityLabel={`Something Else, not one of your split's days${
+            accessibilityLabel={`Custom Workout, not part of your split${
               dayChoice === 'none' ? ', chosen' : ''
             }`}
           />
