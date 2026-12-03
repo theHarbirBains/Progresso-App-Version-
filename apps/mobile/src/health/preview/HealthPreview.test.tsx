@@ -51,13 +51,15 @@ function renderPage(page: HealthPage, metric?: MetricKey, onboarding?: boolean) 
 afterEach(() => use(setups.watch));
 
 describe('the Health prototype is never real, and never in a release', () => {
-  it('shows Health (the steps) on iPhone, off it only in development builds, never on a trainer’s view', () => {
-    expect(ownProgressSections(false).map((s) => s.key)).toContain('Health');
+  it('shows Health (the steps), once it is open, on iPhone, off it only in development builds, never on a trainer’s view', () => {
+    // Hidden from everyone until it's finished (Harbir's call, 2026-12-03).
+    expect(ownProgressSections(true).map((s) => s.key)).not.toContain('Health');
+    expect(ownProgressSections(false, true).map((s) => s.key)).toContain('Health');
     const os = Platform.OS;
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     try {
-      expect(ownProgressSections(false).map((s) => s.key)).not.toContain('Health');
-      expect(ownProgressSections(true).map((s) => s.key)).toContain('Health');
+      expect(ownProgressSections(false, true).map((s) => s.key)).not.toContain('Health');
+      expect(ownProgressSections(true, true).map((s) => s.key)).toContain('Health');
     } finally {
       Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
     }

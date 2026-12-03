@@ -9,8 +9,13 @@ import { useAppTheme } from '../theme/appThemeContext';
 
 interface Props {
   steps: StepsToday;
-  /** Opens Progress's Health tab: today's steps, the week and the last four weeks. */
-  onOpen: () => void;
+  /**
+   * What a tap does: opens Progress's Health tab while it's in the app, connects Apple Health while
+   * it isn't and steps haven't been asked for -- otherwise nothing, and it isn't a button.
+   */
+  onOpen?: () => void;
+  /** What the tap does, for VoiceOver ("Opens your steps."). */
+  openLabel?: string;
 }
 
 // A third of the screen, kept between these, so the greeting beside it always has room.
@@ -21,10 +26,11 @@ const MAX_WIDTH = 136;
  * Today's steps, from Apple Health, as a small widget beside Feed's greeting (iPhone only): the
  * count in the mono face, then a thin bar of today against the 7-day average with that average
  * under it -- there's no step goal, so the bar never says "short". Until Progresso has asked it
- * says Connect; when Apple Health can't be reached it says so. A tap always opens the Health tab,
- * which connects, explains and shows the rest. Nothing at all off iPhone.
+ * says Connect; when Apple Health can't be reached it says so. A tap opens the Health tab where
+ * it's in the app (HEALTH_TAB_OPEN) -- while it's hidden, Connect connects and nothing else is a
+ * button. Nothing at all off iPhone.
  */
-export function DailyStepsWidget({ steps, onOpen }: Props) {
+export function DailyStepsWidget({ steps, onOpen, openLabel }: Props) {
   const accent = useAppTheme().accent.accent;
   const { width } = useWindowDimensions();
   const { access, failure, average } = steps;
@@ -47,7 +53,7 @@ export function DailyStepsWidget({ steps, onOpen }: Props) {
     <AppCard
       testID="feed-daily-steps"
       onPress={onOpen}
-      accessibilityLabel={`${label} Opens your steps.`}
+      accessibilityLabel={onOpen && openLabel ? `${label} ${openLabel}` : label}
       style={[
         styles.widget,
         { width: Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width * 0.32))) },

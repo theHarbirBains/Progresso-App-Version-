@@ -106,8 +106,9 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   const loading = statsLoading || prsLoading;
   const error = statsError ?? prsError;
 
-  // Opened on the section asked for (Feed's Daily Steps widget asks for Health), else the Muscles
-  // heat map (Harbir's call) -- only one this person has (no Health off iPhone in a release).
+  // Opened on the section asked for (Feed's Daily Steps widget asks for Health while it's open),
+  // else the Muscles heat map (Harbir's call) -- only one this person has (no Health while it's
+  // hidden, nor off iPhone in a release).
   // All Time is part of Overview now, and steps are Health's: asked for, they open there.
   const askedFor = route?.params?.section;
   const asked: ProgressSection | undefined =

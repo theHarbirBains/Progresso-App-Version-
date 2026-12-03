@@ -26,6 +26,13 @@ import {
 import { updateSet } from '../workouts/workoutQueries';
 import { fetchMyProfile } from '../profile/profileQueries';
 
+// Health's tab, open for the tests of it; closed (as in the app for now) where a test says so.
+const mockHealth = { open: true };
+jest.mock('../health/healthAvailability', () => ({
+  get HEALTH_TAB_OPEN() {
+    return mockHealth.open;
+  },
+}));
 jest.mock('../profile/profileQueries', () => ({
   fetchMyProfile: jest.fn(),
 }));
@@ -663,6 +670,30 @@ describe('ProgressOverviewScreen -- Weekly Summary', () => {
     renderScreen();
 
     expect(await screen.findByTestId('weekly-summary-error')).toHaveTextContent('network error');
+  });
+});
+
+describe('ProgressOverviewScreen -- while Health is hidden', () => {
+  beforeEach(() => {
+    mockHealth.open = false;
+  });
+  afterEach(() => {
+    mockHealth.open = true;
+    route = OVERVIEW;
+  });
+
+  it('has no Health tab, and a link asking for Health or Steps opens Progress as usual', async () => {
+    mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
+    for (const section of ['Health', 'Steps']) {
+      route = { params: { section } } as never;
+      const { unmount } = renderScreen();
+      await screen.findByTestId('progress-tabs');
+      expect(screen.queryByTestId('progress-tabs-Health')).toBeNull();
+      expect(screen.getByTestId('progress-tabs-Muscles').props.accessibilityState).toMatchObject({
+        selected: true,
+      });
+      unmount();
+    }
   });
 });
 

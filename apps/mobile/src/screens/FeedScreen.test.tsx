@@ -39,6 +39,13 @@ import { fetchMyProfile } from '../profile/profileQueries';
 
 const { nextWorkoutWidget, stepsWidget, workoutActivity } = homeWidgets();
 
+// Health's tab, open for the tests of it; closed (as in the app for now) where a test says so.
+const mockHealth = { open: true };
+jest.mock('../health/healthAvailability', () => ({
+  get HEALTH_TAB_OPEN() {
+    return mockHealth.open;
+  },
+}));
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
 }));
@@ -1491,6 +1498,58 @@ describe('FeedScreen -- Daily Steps', () => {
     fireEvent.press(screen.getByTestId('feed-daily-steps'));
     expect(requestAuthorization).not.toHaveBeenCalled();
     expect(navigation.dispatch).toHaveBeenCalled();
+  });
+
+  describe('while Health is hidden', () => {
+    beforeEach(() => {
+      mockHealth.open = false;
+    });
+    afterEach(() => {
+      mockHealth.open = true;
+    });
+
+    it('shows the steps, but opens nothing', async () => {
+      jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(2);
+      jest
+        .mocked(queryStatisticsForQuantity)
+        .mockResolvedValue({
+          sumQuantity: { unit: 'count', quantity: 8412 },
+          sources: [],
+        } as never);
+      renderScreen();
+
+      const widget = await screen.findByTestId('feed-daily-steps');
+      await waitFor(() =>
+        expect(screen.getByTestId('feed-daily-steps-count')).toHaveTextContent('8,412'),
+      );
+      // Not a button: VoiceOver reads the widget's own words.
+      expect(widget.props.accessibilityRole).not.toBe('button');
+      fireEvent.press(widget);
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('connects Apple Health from Connect, saying first what is read', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      alert.mockClear();
+      jest.mocked(requestAuthorization).mockClear();
+      renderScreen();
+
+      expect(await screen.findByTestId('feed-daily-steps-connect')).toHaveTextContent('Connect');
+      expect(screen.getByTestId('feed-daily-steps').props.accessibilityLabel).toMatch(
+        /Connects Apple Health\.$/,
+      );
+      fireEvent.press(screen.getByTestId('feed-daily-steps'));
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+      expect(requestAuthorization).not.toHaveBeenCalled();
+      const [title, message, buttons] = alert.mock.calls[0]!;
+      expect(title).toBe('Connect Apple Health');
+      expect(message).toMatch(/never stored or sent anywhere/);
+      await act(async () => {
+        buttons!.find((button) => button.text === 'Connect')!.onPress!();
+      });
+      expect(requestAuthorization).toHaveBeenCalled();
+      alert.mockRestore();
+    });
   });
 
   it("says Apple Health couldn't be reached rather than hiding the widget", async () => {

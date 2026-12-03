@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { HEALTH_TAB_OPEN } from '../health/healthAvailability';
 import { HEALTH_PREVIEW_ENABLED } from '../health/preview/healthPreview';
 
 // Progress's sections/tabs, per the current approved product scope --
@@ -30,15 +31,19 @@ export type ProgressSection = (typeof PROGRESS_SECTIONS)[number]['key'];
  * The person's own Progress tabs (Harbir asked for a leaner Progress, November 2026): no All Time
  * tab -- All Time is part of Overview (its This Week / All Time / Nutrition switch) -- and no Steps
  * tab: steps are Health's, a tab only where Apple Health can be (iPhone), or in a development build
- * for the Health prototype. A link asking for Steps opens Health. A trainer's view of a client
- * keeps its own tabs.
+ * for the Health prototype -- and only while Health is open at all (`HEALTH_TAB_OPEN`, hidden until
+ * it's finished). A link asking for Steps opens Health. A trainer's view of a client keeps its own
+ * tabs.
  */
-export function ownProgressSections(healthPreview = HEALTH_PREVIEW_ENABLED) {
+export function ownProgressSections(
+  healthPreview = HEALTH_PREVIEW_ENABLED,
+  healthOpen = HEALTH_TAB_OPEN,
+) {
   return PROGRESS_SECTIONS.filter(
     (section) =>
       section.key !== 'AllTime' &&
       section.key !== 'Steps' &&
-      (section.key !== 'Health' || Platform.OS === 'ios' || healthPreview),
+      (section.key !== 'Health' || (healthOpen && (Platform.OS === 'ios' || healthPreview))),
   );
 }
 

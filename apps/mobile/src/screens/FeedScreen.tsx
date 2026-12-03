@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, RefreshControl, View } from 'react-native';
+import { Alert, Animated, RefreshControl, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
 import { AppHeader } from '../design/AppHeader';
 import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
+import { HEALTH_TAB_OPEN } from '../health/healthAvailability';
 import {
   LightsRefreshIndicator,
   OWN_REFRESH,
@@ -143,6 +144,18 @@ export function FeedScreen({ navigation }: Props) {
   // Today's steps from Apple Health, in the Daily Steps widget beside the greeting (iPhone only).
   // A local read, so it's read again on every visit, never gated.
   const steps = useStepsToday(userId);
+  // While Health's tab is hidden, Feed's Connect asks for steps itself -- saying first what's read,
+  // as the Health tab did before asking.
+  function connectSteps() {
+    Alert.alert(
+      'Connect Apple Health',
+      "Progresso reads your steps from Apple Health on this phone to show them here. They're never stored or sent anywhere.",
+      [
+        { text: 'Not Now', style: 'cancel' },
+        { text: 'Connect', onPress: () => void steps.connect() },
+      ],
+    );
+  }
   const refreshStepsRef = useRef(steps.refresh);
   refreshStepsRef.current = steps.refresh;
 
@@ -753,7 +766,15 @@ export function FeedScreen({ navigation }: Props) {
         aside={
           <DailyStepsWidget
             steps={steps}
-            onOpen={() => goToSection(navigation, 'ProgressOverview', { section: 'Health' })}
+            // Health's tab while it's in the app; while it's hidden, only Connect does anything.
+            onOpen={
+              HEALTH_TAB_OPEN
+                ? () => goToSection(navigation, 'ProgressOverview', { section: 'Health' })
+                : steps.access === 'notAsked'
+                  ? connectSteps
+                  : undefined
+            }
+            openLabel={HEALTH_TAB_OPEN ? 'Opens your steps.' : 'Connects Apple Health.'}
           />
         }
       />
