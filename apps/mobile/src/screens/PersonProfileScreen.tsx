@@ -52,8 +52,7 @@ import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 import { compactNumber } from '../social/compactNumber';
 import { AchievementEmblem } from '../achievements/AchievementEmblem';
 import { RankEmblem } from '../achievements/RankEmblem';
-import { nextRankLabel, rankForPoints } from '../achievements/ranks';
-import { AnimatedBar } from '../design/AnimatedBar';
+import { rankForPoints } from '../achievements/ranks';
 import { CascadeIn } from '../design/CascadeIn';
 import { CrossFade } from '../design/CrossFade';
 import { haptic } from '../design/haptics';
@@ -78,6 +77,9 @@ import { confirmUnfollow } from '../social/confirmUnfollow';
 
 type Props = RootStackScreenProps<'PersonProfile'>;
 type Tab = 'stats' | 'workouts' | 'prs' | 'achievements';
+/** The rank emblem at the profile's top right. */
+const RANK_EMBLEM_SIZE = 48;
+
 /** Past this many exercises, the PRs tab offers a search. */
 const LIFT_SEARCH_FROM = 6;
 /** All the page asks of its screen's navigation -- PersonProfile's, or the You tab's. */
@@ -430,9 +432,13 @@ export function PersonProfilePage({
   }
 
   /** Their lifetime rank: emblem, rank and division, AP and the bar to the next division. */
+  /**
+   * Their lifetime rank at the top right, level with the photo (Harbir's pick, 2026-12-03): its
+   * emblem alone, catching one glint as the page opens; a tap opens every rank. VoiceOver reads the
+   * rank and its AP.
+   */
   function renderRank(target: PersonProfile, title: string) {
     const rank = rankForPoints(target.rank!.points);
-    const count = target.achievements?.length ?? null;
     return (
       <TouchableOpacity
         testID="person-profile-rank"
@@ -447,25 +453,17 @@ export function PersonProfilePage({
         accessibilityLabel={`${target.isSelf ? 'Your' : `${title}'s`} rank: ${rank.label}, ${rank.points.toLocaleString('en-US')} AP. See every rank`}
       >
         {/* The emblem glint (Harbir's pick): one sweep of its tier's colour as the page opens. */}
-        <EmblemGlint size={44} color={rank.tier.palette.primary} testID="person-profile-rank-glint">
-          <RankEmblem tierIndex={rank.tierIndex} divisionIndex={rank.divisionIndex} size={44} />
+        <EmblemGlint
+          size={RANK_EMBLEM_SIZE}
+          color={rank.tier.palette.primary}
+          testID="person-profile-rank-glint"
+        >
+          <RankEmblem
+            tierIndex={rank.tierIndex}
+            divisionIndex={rank.divisionIndex}
+            size={RANK_EMBLEM_SIZE}
+          />
         </EmblemGlint>
-        <View style={styles.rankText}>
-          <View style={styles.rankLine}>
-            <Text style={[styles.rankLabel, { color: rank.tier.palette.primary }]}>
-              {rank.label}
-            </Text>
-            <Text style={styles.rankPoints}>
-              <Text style={styles.rankFigure}>{rank.points.toLocaleString('en-US')}</Text> AP
-              {count !== null ? ` · ${count} ${count === 1 ? 'achievement' : 'achievements'}` : ''}
-            </Text>
-          </View>
-          <AnimatedBar fraction={rank.progress} color={rank.tier.palette.primary} height={4} />
-          <Text style={styles.rankNext}>
-            {(rank.to - rank.points).toLocaleString('en-US')} AP to {nextRankLabel(rank)}
-          </Text>
-        </View>
-        <Feather name="chevron-right" size={16} color={colors.textMuted} />
       </TouchableOpacity>
     );
   }
@@ -796,6 +794,11 @@ export function PersonProfilePage({
                   </View>
                 ) : null}
               </View>
+              {profile.rank ? (
+                <TutorialTarget id={own ? 'you.rank' : undefined}>
+                  {renderRank(profile, title)}
+                </TutorialTarget>
+              ) : null}
             </View>
 
             {profile.bio ? (
@@ -1005,12 +1008,6 @@ export function PersonProfilePage({
                   accent={theme.accent}
                 />
               </>
-            ) : null}
-
-            {profile.rank ? (
-              <TutorialTarget id={own ? 'you.rank' : undefined}>
-                {renderRank(profile, title)}
-              </TutorialTarget>
             ) : null}
           </View>
 

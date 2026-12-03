@@ -369,7 +369,9 @@ describe('ProfileScreen -- your profile as your friends see it', () => {
     await openTab('achievements');
     expect(screen.getByTestId('person-profile-achievements')).toHaveTextContent(/First Steps/);
     // Your rank shows on your own, opening every rank.
-    expect(screen.getByTestId('person-profile-rank')).toHaveTextContent(/Bronze I.*640 AP/);
+    expect(screen.getByTestId('person-profile-rank').props.accessibilityLabel).toMatch(
+      /^Your rank: Bronze I, 640 AP/,
+    );
     fireEvent.press(screen.getByTestId('person-profile-rank'));
     expect(mockNavigate).toHaveBeenCalledWith('RankProgression', undefined);
     // Yours, with nutrition, are a tap away.

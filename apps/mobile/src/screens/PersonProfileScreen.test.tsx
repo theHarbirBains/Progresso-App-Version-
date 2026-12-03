@@ -1,5 +1,5 @@
 import { Alert, Share } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { forgetBuiltinExtras, setBuiltinSources } from '../exercises/builtinExtras';
 import {
@@ -388,13 +388,18 @@ describe('PersonProfileScreen', () => {
     expect(screen.getByTestId('person-profile-no-achievements')).toBeTruthy();
   });
 
-  it('shows their lifetime rank: emblem, division, AP and the way on, opening every rank', async () => {
+  it('shows their lifetime rank at the top right -- its emblem alone -- opening every rank', async () => {
     renderScreen();
 
-    expect(await screen.findByTestId('person-profile-rank')).toHaveTextContent(
-      /Gold V.*2,250 AP · 2 achievements.*150 AP to Gold IV/,
-    );
-    fireEvent.press(screen.getByTestId('person-profile-rank'));
+    const rank = await screen.findByTestId('person-profile-rank');
+    expect(rank.props.accessibilityLabel).toMatch(/rank: Gold V, 2,250 AP\. See every rank$/);
+    // In the row with their photo and name, catching its glint; no row of its own.
+    expect(
+      within(screen.getByTestId('person-profile-identity')).getByTestId('person-profile-rank'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('person-profile-rank-glint')).toBeTruthy();
+    expect(screen.queryByText(/AP to Gold IV/)).toBeNull();
+    fireEvent.press(rank);
     expect(mockNavigate).toHaveBeenCalledWith('RankProgression', { points: 2250, name: 'Sam' });
   });
 
@@ -555,8 +560,9 @@ describe('PersonProfileScreen', () => {
     expect(page.indexOf('person-profile-share')).toBeLessThan(
       page.indexOf('person-profile-montage'),
     );
-    expect(page.indexOf('person-profile-montage')).toBeLessThan(
-      page.indexOf('person-profile-rank'),
+    // The rank is at the top, beside who they are.
+    expect(page.indexOf('person-profile-rank')).toBeLessThan(
+      page.indexOf('person-profile-montage'),
     );
   });
 

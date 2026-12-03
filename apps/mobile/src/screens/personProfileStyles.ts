@@ -198,39 +198,13 @@ export const personProfileStyles = StyleSheet.create({
     color: colors.textPrimary,
   },
   // Their rank, under the buttons: a row on a hairline.
+  // The rank emblem at the identity row's right end: a 44pt target at least.
   rank: {
-    flexDirection: 'row',
+    alignSelf: 'center',
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairlineStrong,
-  },
-  rankText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  rankLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  rankLabel: {
-    ...typeScale.headline,
-  },
-  rankPoints: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
-    flexShrink: 1,
-  },
-  rankFigure: {
-    ...typeScale.figureS,
-    color: colors.textPrimary,
-  },
-  rankNext: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
+    justifyContent: 'center',
   },
 
   lift: {
