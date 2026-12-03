@@ -75,6 +75,11 @@ export function loadBuiltinExtras(): Promise<Map<string, BuiltinExtras>> {
   return reading;
 }
 
+/** Every built-in's extras by exercise id, once read this session -- null until then. */
+export function builtinExtrasIfRead(): ReadonlyMap<string, BuiltinExtras> | null {
+  return extras;
+}
+
 /** One exercise's extras (null for a person's own exercise, or until they're read). */
 export function useBuiltinExtras(exerciseId: string | null | undefined): BuiltinExtras | null {
   const [, setVersion] = useState(0);

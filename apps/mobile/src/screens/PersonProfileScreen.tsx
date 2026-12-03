@@ -70,6 +70,8 @@ import { shareProfile } from '../social/shareProfile';
 import { MontageViewer } from '../profile/montage/MontageViewer';
 import { ProfileMontage } from '../profile/montage/ProfileMontage';
 import { useSocialSummaries } from '../social/useSocialSummaries';
+import { MaxShowcase } from '../social/MaxShowcase';
+import { useMaxShowcase } from '../social/useMaxShowcase';
 import { personProfileStyles as styles } from './personProfileStyles';
 import { confirmUnfollow } from '../social/confirmUnfollow';
 
@@ -268,6 +270,13 @@ export function PersonProfilePage({
     shown !== undefined ||
     ((profile !== null || error !== null) && social.loaded && (own?.ready ?? true));
   const showPage = useShowAllAtOnce(settled);
+  // The 1RM display case, read as the PRs tab opens.
+  const showcase = useMaxShowcase({
+    accessToken,
+    personId: userId,
+    exercises: profile?.canSeeActivity ? (profile.exercises ?? null) : null,
+    active: tab === 'prs',
+  });
 
   async function loadMore() {
     if (!accessToken || loadingMore) return;
@@ -521,9 +530,24 @@ export function PersonProfilePage({
       );
     }
     if (tab === 'prs') {
+      const showsCase = showcase.state.status !== 'none';
       return (
         <>
-          {renderLifts(target)}
+          <MaxShowcase
+            testID="person-profile-showcase"
+            state={showcase.state}
+            weightUnit={weightUnit}
+            accent={theme.accent}
+            onRetry={showcase.retry}
+            onOpen={(entry) =>
+              navigation.navigate('PersonExercise', {
+                userId,
+                exerciseId: entry.exerciseId,
+                name: entry.exerciseName,
+              })
+            }
+          />
+          {renderLifts(target, !showsCase)}
           {own?.prs}
         </>
       );
@@ -563,7 +587,7 @@ export function PersonProfilePage({
    * sets and records -- searchable once there are more than a few. With none, an empty state,
    * unless your full records below say so.
    */
-  function renderLifts(target: PersonProfile) {
+  function renderLifts(target: PersonProfile, first: boolean) {
     const all = target.exercises ?? [];
     if (all.length === 0) {
       return own?.prs ? null : (
@@ -583,7 +607,7 @@ export function PersonProfilePage({
         )
       : all;
     return (
-      <Part testID="person-profile-lifts" title="Every Exercise" first>
+      <Part testID="person-profile-lifts" title="Every Exercise" first={first}>
         {all.length > LIFT_SEARCH_FROM ? (
           <View style={styles.liftSearch}>
             <TextInput
