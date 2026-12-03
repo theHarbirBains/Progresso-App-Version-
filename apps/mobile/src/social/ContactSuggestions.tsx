@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
-import { SectionHeader } from '../design/SectionHeader';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { matchContacts, type FollowSearchResult, type FollowStatus } from '../lib/api';
 import { phoneCountry } from '../lib/phoneNumbers';
 import { useProfile } from '../profile/ProfileProvider';
@@ -77,20 +75,26 @@ export function ContactSuggestions({ onOpen }: { onOpen: (userId: string) => voi
   }, [find]);
 
   if (step.kind === 'searching') {
-    return <SkeletonRows testID="contact-suggestions-loading" count={4} />;
+    return (
+      <View style={styles.gutter}>
+        <SkeletonRows testID="contact-suggestions-loading" count={4} />
+      </View>
+    );
   }
   if (step.kind === 'error') {
     return (
-      <ErrorState
-        testID="contact-suggestions-error"
-        message={step.message}
-        onRetry={() => void find(false)}
-      />
+      <View style={styles.gutter}>
+        <ErrorState
+          testID="contact-suggestions-error"
+          message={step.message}
+          onRetry={() => void find(false)}
+        />
+      </View>
     );
   }
   if (step.kind === 'denied') {
     return (
-      <AppCard testID="contact-suggestions-denied">
+      <View testID="contact-suggestions-denied" style={styles.note}>
         <View style={styles.body}>
           <Text style={styles.title}>Progresso can&apos;t see your contacts</Text>
           <Text style={styles.text}>
@@ -103,12 +107,12 @@ export function ContactSuggestions({ onOpen }: { onOpen: (userId: string) => voi
             onPress={() => void Linking.openSettings()}
           />
         </View>
-      </AppCard>
+      </View>
     );
   }
   if (step.kind === 'ask') {
     return (
-      <AppCard testID="contact-suggestions-ask">
+      <View testID="contact-suggestions-ask" style={styles.note}>
         <View style={styles.body}>
           <Text style={styles.title}>Find your friends</Text>
           <Text style={styles.text}>
@@ -121,13 +125,13 @@ export function ContactSuggestions({ onOpen }: { onOpen: (userId: string) => voi
             onPress={() => void find(true)}
           />
         </View>
-      </AppCard>
+      </View>
     );
   }
   return (
     <View style={styles.found}>
       {step.limited ? (
-        <AppCard testID="contact-suggestions-limited">
+        <View testID="contact-suggestions-limited" style={styles.note}>
           <View style={styles.body}>
             <Text style={styles.text}>
               Progresso can only see the contacts you picked. To find everyone, choose Full Access
@@ -139,44 +143,73 @@ export function ContactSuggestions({ onOpen }: { onOpen: (userId: string) => voi
               onPress={() => void Linking.openSettings()}
             />
           </View>
-        </AppCard>
+        </View>
       ) : null}
       {step.people.length === 0 ? (
-        <EmptyState
-          testID="contact-suggestions-none"
-          title="None of your contacts are on Progresso yet"
-          description="When they join, they show up here."
-        />
-      ) : (
-        <AppCard testID="contact-suggestions-found">
-          <SectionHeader
-            label={`${step.people.length} ${step.people.length === 1 ? 'contact' : 'contacts'} on Progresso`}
+        <View style={styles.gutter}>
+          <EmptyState
+            testID="contact-suggestions-none"
+            title="None of your contacts are on Progresso yet"
+            description="When they join, they show up here."
           />
+        </View>
+      ) : (
+        <View testID="contact-suggestions-found">
+          <View style={styles.heading}>
+            <Text style={styles.headingText}>
+              <Text style={styles.headingCount}>{step.people.length}</Text>
+              {step.people.length === 1 ? ' contact' : ' contacts'} on Progresso
+            </Text>
+          </View>
           <PeopleList
             people={step.people}
             selfId={user?.id ?? ''}
             onOpen={onOpen}
             testIDPrefix="contact-suggestions-person"
+            edge
           />
-        </AppCard>
+        </View>
       )}
     </View>
   );
 }
 
+// Meet Day (section 6): no cards. Asking for contacts, or saying they can't be seen, is a short
+// note in the page's gutter; the people found are rows to the screen's edges (`PeopleList`'s
+// `edge`) under a quiet heading with its count in mono, as Find People's own lists.
 const styles = StyleSheet.create({
   found: {
-    gap: widgetGap,
+    gap: spacing.lg,
+  },
+  gutter: {
+    paddingHorizontal: spacing.lg,
+  },
+  note: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   body: {
     gap: spacing.md,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   text: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  heading: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  headingText: {
+    ...typeScale.headline,
+    color: colors.textMuted,
+  },
+  headingCount: {
+    ...typeScale.figureM,
     color: colors.textSecondary,
   },
 });

@@ -1,29 +1,45 @@
 import { StyleSheet } from 'react-native';
-import { spacing } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 
-// FindPeopleScreen. Token-only -- the frame is the shared `Screen`, tabs are
-// `UnderlineTabs` (full-bleed by design, same as ProfileScreen's own use of
-// it -- see its own component comment), rows are `ListRow`s, so this holds
-// only the search field's spacing, the sub-tab's bottom margin, the invite
-// block's gutter, and the requests row's paired Accept/Reject buttons.
+// FindPeopleScreen (Meet Day, section 6). The frame is the shared `Screen`, which has no gutter:
+// the tabs reach the edges, the search, Your Friends / Suggested, headings and states take the
+// page's gutter, and people are rows reaching the screen's edges with the gutter inside each
+// (`PeopleList`'s `edge`, `peopleRowStyles`).
 export const findPeopleStyles = StyleSheet.create({
   searchRow: {
-    paddingHorizontal: spacing.xxl,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  gutter: {
+    paddingHorizontal: spacing.lg,
+  },
+  subTab: {
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
-  subTabWrap: {
-    marginBottom: spacing.sm,
+  // A list's quiet heading, its count in mono.
+  heading: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  headingText: {
+    ...typeScale.headline,
+    color: colors.textMuted,
+  },
+  headingCount: {
+    ...typeScale.figureM,
+    color: colors.textSecondary,
   },
   requestActions: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  // The invite block sits directly on the screen (not inside a card), so
-  // unlike a card -- whose own padding creates its inset from the
-  // edge-to-edge frame -- it needs an explicit gutter of its own.
-  inviteWrap: {
-    paddingHorizontal: spacing.xxl,
-    gap: spacing.sm,
+  // Invite, the last row, on a hairline after the list.
+  invite: {
+    marginTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
 });

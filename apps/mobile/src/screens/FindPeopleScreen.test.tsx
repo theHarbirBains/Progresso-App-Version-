@@ -203,9 +203,7 @@ describe('FindPeopleScreen -- requests tab', () => {
     mockListFollowRequests.mockResolvedValue([janeRequest]);
     renderScreen();
 
-    expect(await screen.findByTestId('find-people-tab-requests')).toHaveTextContent(
-      /Requests \(1\)/,
-    );
+    expect(await screen.findByTestId('find-people-tab-requests')).toHaveTextContent(/Requests 1/);
   });
 
   it('shows an incoming follow request with Accept/Reject once the tab is opened', async () => {
@@ -242,6 +240,22 @@ describe('FindPeopleScreen -- requests tab', () => {
       await Promise.resolve();
     });
     expect(screen.queryByTestId('find-people-request-follow-1')).toBeNull();
+  });
+
+  it('feels a success as a request is accepted -- never for a reject', async () => {
+    const Haptics = jest.requireMock<{ notificationAsync: jest.Mock }>('expo-haptics');
+    mockListFollowRequests.mockResolvedValue([janeRequest]);
+    renderScreen();
+    fireEvent.press(screen.getByTestId('find-people-tab-requests'));
+    await screen.findByTestId('find-people-request-follow-1');
+    Haptics.notificationAsync.mockClear();
+
+    fireEvent.press(screen.getByTestId('find-people-request-follow-1-accept'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
   it('rejecting removes the request and calls the backend with "reject"', async () => {

@@ -1,23 +1,18 @@
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-} from 'react';
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { Share, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
+import { haptic } from '../design/haptics';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
+import { SegmentedControl } from '../design/SegmentedControl';
+import { foldSmoothly } from '../design/smoothLayout';
+import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors } from '../design/theme';
 import { UnderlineTabs } from '../design/UnderlineTabs';
@@ -35,7 +30,9 @@ import {
 } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { ContactSuggestions } from '../social/ContactSuggestions';
-import { PeopleList, personLabel } from '../social/PeopleList';
+import { FollowButton } from '../social/FollowButton';
+import { PeopleList, peopleRowStyles, personLabel } from '../social/PeopleList';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { findPeopleStyles as styles } from './findPeopleStyles';
 import { SkeletonRows } from '../design/Skeleton';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -57,9 +54,10 @@ function rowLabel(user: FollowUser): { title: string; subtitle: string | undefin
  * The entry point into Social v1 (see the follows/feed backend modules) --
  * structured after a familiar "search for friends" pattern (tabs up top,
  * a search field, a browsable default list below it) rather than one long
- * scrolling mix of everything, while staying strictly within Progresso's
- * own dark/monochrome theme and component set (AppCard/ListRow/Button),
- * never the source app's own colors.
+ * scrolling mix of everything. Meet Day (section 6, Harbir's pick): the
+ * three tabs compact and sliding, the search pinned under them, and people as
+ * rows reaching the screen's edges on hairlines under a quiet heading with its
+ * count in mono -- no cards; Invite is the last row.
  *
  * Friends tab: search when typing; when empty, a Your Friends / Suggested
  * sub-row. Your Friends is everyone who follows you or whom you follow (an
@@ -82,6 +80,7 @@ function rowLabel(user: FollowUser): { title: string; subtitle: string | undefin
  */
 export function FindPeopleScreen({ navigation, route }: Props) {
   const accent = useAppTheme().accent.accent;
+  const reduceMotion = useReduceMotionPreference();
   const { user, session } = useAuth();
   const userId = user?.id;
   const accessToken = session?.access_token;
@@ -191,6 +190,9 @@ export function FindPeopleScreen({ navigation, route }: Props) {
     setPending((p) => ({ ...p, [followId]: true }));
     try {
       await respondToFollowRequest(accessToken, followId, 'accept');
+      // The follow morph's accept: a success tap, and the row folds away.
+      haptic('success');
+      foldSmoothly(reduceMotion);
       setRequests((prev) => prev.filter((r) => r.followId !== followId));
     } catch (err) {
       setRequestsError(err instanceof Error ? err.message : 'Failed to accept request');
@@ -203,6 +205,7 @@ export function FindPeopleScreen({ navigation, route }: Props) {
     setPending((p) => ({ ...p, [followId]: true }));
     try {
       await respondToFollowRequest(accessToken, followId, 'reject');
+      foldSmoothly(reduceMotion);
       setRequests((prev) => prev.filter((r) => r.followId !== followId));
     } catch (err) {
       setRequestsError(err instanceof Error ? err.message : 'Failed to reject request');
@@ -255,61 +258,15 @@ export function FindPeopleScreen({ navigation, route }: Props) {
     }
   }
 
-  function renderResultTrailing(
-    result: FollowSearchResult,
-    testIDPrefix: string,
-    onFollow: (userId: string) => void,
-    onUnfollow: (userId: string) => void,
-  ) {
-    const isPending = Boolean(pending[result.user.id]);
-    if (result.status === 'accepted') {
-      return (
-        <SecondaryButton
-          testID={`${testIDPrefix}-${result.user.id}-following`}
-          label="Following"
-          size="sm"
-          loading={isPending}
-          onPress={() =>
-            confirmUnfollow(unfollowName(result.user), () => onUnfollow(result.user.id))
-          }
-        />
-      );
-    }
-    if (result.status === 'pending') {
-      return (
-        <SecondaryButton
-          testID={`${testIDPrefix}-${result.user.id}-requested`}
-          label="Requested"
-          size="sm"
-          loading={isPending}
-          onPress={() => onUnfollow(result.user.id)}
-        />
-      );
-    }
-    return (
-      <PrimaryButton
-        testID={`${testIDPrefix}-${result.user.id}-follow`}
-        label="Follow"
-        size="sm"
-        loading={isPending}
-        onPress={() => onFollow(result.user.id)}
-      />
-    );
-  }
-
-  function renderResultRow(
-    result: FollowSearchResult,
-    testIDPrefix: string,
-    index: number,
-    trailing: ReactNode,
-  ) {
+  function renderResultRow(result: FollowSearchResult, testIDPrefix: string, index: number) {
     const { title, subtitle } = rowLabel(result.user);
+    const id = result.user.id;
     return (
       <ListRow
-        key={result.user.id}
-        testID={`${testIDPrefix}-${result.user.id}`}
-        divider={index > 0}
-        onPress={() => openProfile(result.user.id)}
+        key={id}
+        testID={`${testIDPrefix}-${id}`}
+        style={[peopleRowStyles.row, index > 0 && peopleRowStyles.divider]}
+        onPress={() => openProfile(id)}
         accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
         leading={
           <Avatar
@@ -322,9 +279,31 @@ export function FindPeopleScreen({ navigation, route }: Props) {
         }
         title={title}
         subtitle={subtitle}
-        trailing={trailing}
+        trailing={
+          <FollowButton
+            testID={`${testIDPrefix}-${id}`}
+            status={result.status}
+            loading={Boolean(pending[id])}
+            onFollow={() => void follow(id, setResults, setSearchError)}
+            onUnfollow={() => {
+              if (result.status === 'accepted') {
+                confirmUnfollow(
+                  unfollowName(result.user),
+                  () => void unfollow(id, setResults, setSearchError),
+                );
+              } else {
+                void unfollow(id, setResults, setSearchError);
+              }
+            }}
+          />
+        }
       />
     );
+  }
+
+  function selectTab(next: FindPeopleTab) {
+    if (next !== tab) haptic('selection');
+    setTab(next);
   }
 
   return (
@@ -339,17 +318,18 @@ export function FindPeopleScreen({ navigation, route }: Props) {
           />
           <UnderlineTabs
             testID="find-people-tab"
+            compact
             categories={[
               { key: 'friends', label: 'Friends', icon: 'users' },
               { key: 'following', label: 'Following', icon: 'user-check' },
               {
                 key: 'requests',
-                label: requests.length > 0 ? `Requests (${requests.length})` : 'Requests',
+                label: requests.length > 0 ? `Requests ${requests.length}` : 'Requests',
                 icon: 'inbox',
               },
             ]}
             active={tab}
-            onSelect={setTab}
+            onSelect={selectTab}
             accentColor={accent}
           />
           {tab === 'friends' ? (
@@ -369,54 +349,73 @@ export function FindPeopleScreen({ navigation, route }: Props) {
     >
       {tab === 'following' ? (
         followingError ? (
-          <ErrorState
-            testID="find-people-following-error"
-            message={followingError}
-            onRetry={loadFollowing}
-          />
+          <View style={styles.gutter}>
+            <ErrorState
+              testID="find-people-following-error"
+              message={followingError}
+              onRetry={loadFollowing}
+            />
+          </View>
         ) : following === null ? (
-          <SkeletonRows testID="find-people-following-loading" count={6} />
+          <View style={styles.gutter}>
+            <SkeletonRows testID="find-people-following-loading" count={6} />
+          </View>
         ) : following.length === 0 ? (
-          <EmptyState
-            testID="find-people-following-empty"
-            title="Not following anyone yet"
-            description="People you follow show here once they accept your request."
-            action={{
-              label: 'Find People',
-              onPress: () => setTab('friends'),
-              testID: 'find-people-following-find',
-            }}
-          />
+          <View style={styles.gutter}>
+            <EmptyState
+              testID="find-people-following-empty"
+              title="Not following anyone yet"
+              description="People you follow show here once they accept your request."
+              action={{
+                label: 'Find People',
+                onPress: () => selectTab('friends'),
+                testID: 'find-people-following-find',
+              }}
+            />
+          </View>
         ) : (
-          <AppCard testID="find-people-following-card">
-            <SectionHeader
-              label={`You follow ${following.length} ${following.length === 1 ? 'person' : 'people'}`}
+          <View testID="find-people-following-card">
+            <CountHeading
+              before="You follow "
+              count={following.length}
+              after={peopleWord(following.length)}
             />
             <PeopleList
               people={following}
               selfId={userId ?? ''}
               onOpen={openProfile}
               testIDPrefix="find-people-following"
+              edge
             />
-          </AppCard>
+          </View>
         )
       ) : tab === 'requests' ? (
         requestsLoading ? (
-          <SkeletonRows testID="find-people-requests-loading" count={4} />
+          <View style={styles.gutter}>
+            <SkeletonRows testID="find-people-requests-loading" count={4} />
+          </View>
         ) : requestsError ? (
-          <ErrorState
-            testID="find-people-requests-error"
-            message={requestsError}
-            onRetry={loadRequests}
-          />
+          <View style={styles.gutter}>
+            <ErrorState
+              testID="find-people-requests-error"
+              message={requestsError}
+              onRetry={loadRequests}
+            />
+          </View>
         ) : requests.length === 0 ? (
-          <EmptyState
-            testID="find-people-requests-empty"
-            title="No pending requests"
-            description="Follow requests you receive show up here."
-          />
+          <View style={styles.gutter}>
+            <EmptyState
+              testID="find-people-requests-empty"
+              title="No pending requests"
+              description="Follow requests you receive show up here."
+            />
+          </View>
         ) : (
-          <AppCard testID="find-people-requests-card">
+          <View testID="find-people-requests-card">
+            <CountHeading
+              count={requests.length}
+              after={requests.length === 1 ? ' request' : ' requests'}
+            />
             {requests.map((request, index) => {
               const { title, subtitle } = rowLabel(request.user);
               const isPending = Boolean(pending[request.followId]);
@@ -424,7 +423,7 @@ export function FindPeopleScreen({ navigation, route }: Props) {
                 <ListRow
                   key={request.followId}
                   testID={`find-people-request-${request.followId}`}
-                  divider={index > 0}
+                  style={[peopleRowStyles.row, index > 0 && peopleRowStyles.divider]}
                   onPress={() => openProfile(request.user.id)}
                   accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
                   leading={
@@ -459,97 +458,134 @@ export function FindPeopleScreen({ navigation, route }: Props) {
                 />
               );
             })}
-          </AppCard>
+          </View>
         )
       ) : search !== '' ? (
-        <AppCard testID="find-people-search-card">
+        <View testID="find-people-search-card">
           {searchError ? (
-            <ErrorState
-              testID="find-people-search-error"
-              message={searchError}
-              onRetry={() => {
-                void runSearch();
-              }}
-            />
+            <View style={styles.gutter}>
+              <ErrorState
+                testID="find-people-search-error"
+                message={searchError}
+                onRetry={() => {
+                  void runSearch();
+                }}
+              />
+            </View>
           ) : searchLoading ? (
-            <SkeletonRows testID="find-people-search-loading" count={4} />
+            <View style={styles.gutter}>
+              <SkeletonRows testID="find-people-search-loading" count={4} />
+            </View>
           ) : results.length === 0 ? (
-            <EmptyState testID="find-people-empty-results" title={`No one found for "${search}"`} />
+            <View style={styles.gutter}>
+              <EmptyState
+                testID="find-people-empty-results"
+                title={`No one found for "${search}"`}
+              />
+            </View>
           ) : (
             <>
-              <SectionHeader label="Results" />
-              {results.map((result, index) =>
-                renderResultRow(
-                  result,
-                  'find-people-result',
-                  index,
-                  renderResultTrailing(
-                    result,
-                    'find-people-result',
-                    (userId) => follow(userId, setResults, setSearchError),
-                    (userId) => unfollow(userId, setResults, setSearchError),
-                  ),
-                ),
-              )}
+              <CountHeading before="Results" />
+              {results.map((result, index) => renderResultRow(result, 'find-people-result', index))}
             </>
           )}
-        </AppCard>
+        </View>
       ) : (
         <>
-          <View style={styles.subTabWrap}>
-            <UnderlineTabs
+          <View style={styles.subTab}>
+            <SegmentedControl
               testID="find-people-subtab"
-              categories={[
-                { key: 'friends', label: 'Your Friends', icon: 'users' },
-                { key: 'suggested', label: 'Suggested', icon: 'star' },
+              options={[
+                { value: 'friends', label: 'Your Friends' },
+                { value: 'suggested', label: 'Suggested' },
               ]}
-              active={friendsSubTab}
-              onSelect={setFriendsSubTab}
+              value={friendsSubTab}
+              onChange={setFriendsSubTab}
               accentColor={accent}
+              sliding
+              stretch
             />
           </View>
 
           {friendsSubTab === 'suggested' ? (
             <ContactSuggestions onOpen={openProfile} />
           ) : followingError ? (
-            <ErrorState
-              testID="find-people-friends-error"
-              message={followingError}
-              onRetry={loadFollowing}
-            />
+            <View style={styles.gutter}>
+              <ErrorState
+                testID="find-people-friends-error"
+                message={followingError}
+                onRetry={loadFollowing}
+              />
+            </View>
           ) : friends === null ? (
-            <SkeletonRows testID="find-people-friends-loading" count={6} />
+            <View style={styles.gutter}>
+              <SkeletonRows testID="find-people-friends-loading" count={6} />
+            </View>
           ) : friends.length === 0 ? (
-            <EmptyState
-              testID="find-people-friends-empty"
-              title="No friends yet"
-              description="People who follow you, and people you follow, show here."
-              action={{
-                label: 'See Suggested',
-                onPress: () => setFriendsSubTab('suggested'),
-                testID: 'find-people-friends-suggested',
-              }}
-            />
+            <View style={styles.gutter}>
+              <EmptyState
+                testID="find-people-friends-empty"
+                title="No friends yet"
+                description="People who follow you, and people you follow, show here."
+                action={{
+                  label: 'See Suggested',
+                  onPress: () => setFriendsSubTab('suggested'),
+                  testID: 'find-people-friends-suggested',
+                }}
+              />
+            </View>
           ) : (
-            <AppCard testID="find-people-friends-card">
-              <SectionHeader
-                label={`${friends.length} ${friends.length === 1 ? 'friend' : 'friends'}`}
+            <View testID="find-people-friends-card">
+              <CountHeading
+                count={friends.length}
+                after={friends.length === 1 ? ' friend' : ' friends'}
               />
               <PeopleList
                 people={friends}
                 selfId={userId ?? ''}
                 onOpen={openProfile}
                 testIDPrefix="find-people-friend"
+                edge
               />
-            </AppCard>
+            </View>
           )}
 
-          <View style={styles.inviteWrap}>
-            <SectionHeader label="Invite friends who aren't on Progresso yet" />
-            <PrimaryButton testID="find-people-invite" label="Invite" onPress={handleInvite} />
-          </View>
+          <ListRow
+            testID="find-people-invite"
+            style={[peopleRowStyles.row, styles.invite]}
+            onPress={handleInvite}
+            accessibilityLabel="Invite friends to Progresso"
+            title="Invite friends to Progresso"
+            subtitle="Send them a link"
+            trailing={<Feather name="share" size={18} color={colors.textSecondary} />}
+          />
         </>
       )}
     </Screen>
+  );
+}
+
+function peopleWord(count: number): string {
+  return count === 1 ? ' person' : ' people';
+}
+
+/** A list's quiet heading, its count in mono: "You follow 2 people", "3 friends", "Results". */
+function CountHeading({
+  before,
+  count,
+  after,
+}: {
+  before?: string;
+  count?: number;
+  after?: string;
+}) {
+  return (
+    <View style={styles.heading}>
+      <Text style={styles.headingText}>
+        {before}
+        {count !== undefined ? <Text style={styles.headingCount}>{count}</Text> : null}
+        {after}
+      </Text>
+    </View>
   );
 }

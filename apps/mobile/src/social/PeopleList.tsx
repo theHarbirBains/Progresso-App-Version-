@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { Avatar } from '../design/Avatar';
 import { ListRow } from '../design/ListRow';
 import { Text } from '../design/Text';
-import { colors, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import {
   sendFollowRequest,
   unfollowUser,
@@ -35,17 +35,23 @@ export function personLabel(user: FollowSearchResult['user']): {
  * People as rows -- avatar, name and @username -- each opening their profile, with its own
  * Follow / Requested / Following button (none on your own row). Following from here is kept on
  * the row; a failure says so under the list.
+ *
+ * `edge` (Meet Day, a page's own list): the rows reach the screen's edges on hairlines, the
+ * gutter inside each so a pressed row lights edge to edge. Without it (a sheet), they sit in
+ * their container's padding as before.
  */
 export function PeopleList({
   people,
   selfId,
   onOpen,
   testIDPrefix,
+  edge = false,
 }: {
   people: FollowSearchResult[];
   selfId: string;
   onOpen: (userId: string) => void;
   testIDPrefix: string;
+  edge?: boolean;
 }) {
   const accessToken = useAuth().session?.access_token;
   const [status, setStatus] = useState<Record<string, FollowStatus>>({});
@@ -85,7 +91,8 @@ export function PeopleList({
           <ListRow
             key={id}
             testID={`${testIDPrefix}-${id}`}
-            divider={index > 0}
+            divider={!edge && index > 0}
+            style={edge ? [peopleRowStyles.row, index > 0 && peopleRowStyles.divider] : undefined}
             onPress={() => onOpen(id)}
             accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
             leading={
@@ -120,13 +127,24 @@ export function PeopleList({
         );
       })}
       {error ? (
-        <Text testID={`${testIDPrefix}-error`} style={styles.error}>
+        <Text testID={`${testIDPrefix}-error`} style={[styles.error, edge && peopleRowStyles.row]}>
           {error}
         </Text>
       ) : null}
     </>
   );
 }
+
+/** A person's row on a page (Meet Day): the gutter inside it, a hairline above all but the first. */
+export const peopleRowStyles = StyleSheet.create({
+  row: {
+    paddingHorizontal: spacing.lg,
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+});
 
 const styles = StyleSheet.create({
   error: {

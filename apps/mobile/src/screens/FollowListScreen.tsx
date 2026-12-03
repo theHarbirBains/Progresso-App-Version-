@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { Screen } from '../design/Screen';
 import { SkeletonRows } from '../design/Skeleton';
+import { spacing } from '../design/theme';
 import { listPersonFollowers, listPersonFollowing, type FollowSearchResult } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { PeopleList } from '../social/PeopleList';
@@ -59,29 +60,44 @@ export function FollowListScreen({ route, navigation }: Props) {
       }
     >
       {error ? (
-        <ErrorState testID="follow-list-error" message={error} onRetry={() => void load()} />
+        <View style={styles.gutter}>
+          <ErrorState testID="follow-list-error" message={error} onRetry={() => void load()} />
+        </View>
       ) : people === null ? (
-        <SkeletonRows testID="follow-list-loading" count={6} />
+        <View style={styles.gutter}>
+          <SkeletonRows testID="follow-list-loading" count={6} />
+        </View>
       ) : people.length === 0 ? (
-        <EmptyState
-          testID="follow-list-empty"
-          title={which === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
-          description={
-            which === 'followers'
-              ? 'People who follow show here once their request is accepted.'
-              : 'People followed show here once they accept.'
-          }
-        />
+        <View style={styles.gutter}>
+          <EmptyState
+            testID="follow-list-empty"
+            title={which === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
+            description={
+              which === 'followers'
+                ? 'People who follow show here once their request is accepted.'
+                : 'People followed show here once they accept.'
+            }
+          />
+        </View>
       ) : (
-        <AppCard testID="follow-list-card">
+        <View testID="follow-list-card">
           <PeopleList
             people={people}
             selfId={user?.id ?? ''}
             onOpen={(id) => navigation.push('PersonProfile', { userId: id })}
             testIDPrefix="follow-list-person"
+            edge
           />
-        </AppCard>
+        </View>
       )}
     </Screen>
   );
 }
+
+// Meet Day (section 6): the people as rows reaching the screen's edges (`PeopleList`'s `edge`);
+// the loading, empty and error states take the page's gutter.
+const styles = StyleSheet.create({
+  gutter: {
+    paddingHorizontal: spacing.lg,
+  },
+});
