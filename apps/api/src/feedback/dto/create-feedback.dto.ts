@@ -6,8 +6,7 @@ import {
   SCREENSHOT_PATH,
   type FeedbackCategory,
 } from '../feedback.constants';
-
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+import { trim } from './trim';
 
 export class CreateFeedbackDto {
   @IsIn(FEEDBACK_CATEGORIES)

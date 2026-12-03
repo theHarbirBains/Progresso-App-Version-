@@ -15,6 +15,7 @@ import {
 import { isBlockedEitherWay, loadBlocks } from '../safety/blocks';
 import { SupabaseService } from '../supabase/supabase.service';
 import { canSeeActivity, relationshipWith } from './relationship';
+import { numberOrNull } from '../common/values/number-or-null';
 
 /** How many heaviest lifts a profile's `bestLifts` holds (app versions before every exercise). */
 const BEST_LIFTS = 5;
@@ -858,9 +859,4 @@ function heaviestLifts(exercises: ExerciseBest[]): BestLift[] {
       reps: exercise.reps,
       performedAt: exercise.performedAt,
     }));
-}
-
-/** A numeric column (a string from Postgres) as a number, or null. */
-function numberOrNull(value: string | number | null): number | null {
-  return value === null ? null : Number(value);
 }

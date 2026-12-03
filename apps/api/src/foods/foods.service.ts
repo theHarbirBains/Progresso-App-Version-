@@ -102,8 +102,7 @@ type CatalogRecord = FoodRecord & { providerFoodId: string | null };
 type SearchCandidate = RankableFood &
   ({ kind: 'record'; record: CatalogRecord } | { kind: 'reference'; reference: ReferenceFoodRow });
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function toCatalogRecord(row: any): CatalogRecord {
+function toCatalogRecord(row: FoodDbRow & { provider_food_id?: string | null }): CatalogRecord {
   return { ...toFoodRecord(row), providerFoodId: row.provider_food_id ?? null };
 }
 
@@ -300,8 +299,24 @@ const FOOD_COLUMNS =
 // upsert's returned rows back to the provider's own result order.
 const FOOD_COLUMNS_WITH_PROVIDER_ID = `${FOOD_COLUMNS}, provider_food_id`;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function toFoodRecord(row: any): FoodRecord {
+/** A food as public.foods returns it (FOOD_COLUMNS): numeric columns arrive as strings. */
+interface FoodDbRow {
+  id: string;
+  name: string;
+  brand: string | null;
+  image_url: string | null;
+  serving_size: string | number;
+  serving_unit: string;
+  serving_label: string | null;
+  calories: string | number;
+  protein_g: string | number | null;
+  carbs_g: string | number | null;
+  fat_g: string | number | null;
+  provider: string | null;
+  barcode: string | null;
+}
+
+function toFoodRecord(row: FoodDbRow): FoodRecord {
   return {
     id: row.id,
     name: row.name,

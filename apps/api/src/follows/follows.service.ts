@@ -94,7 +94,7 @@ function toUserSummary(row: Record<string, unknown>): FollowUserSummary {
  * CLAUDE.md's hybrid backend pattern.
  */
 /** Someone whose profile couldn't be read: their id, and nothing to show for them. */
-function unknownUser(id: string): FollowUserSummary {
+export function unknownUser(id: string): FollowUserSummary {
   return { id, username: null, displayName: null, avatarUrl: null };
 }
 

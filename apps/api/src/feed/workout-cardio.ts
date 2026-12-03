@@ -1,3 +1,5 @@
+import { numberOrNull } from '../common/values/number-or-null';
+
 // A workout's cardio as the API hands it out (20261208100000_workout_cardio.sql), and its total
 // time -- the same rule as the app's cardio/workoutTime.ts: the cardio and the strength training
 // together, start to finish.
@@ -64,8 +66,6 @@ export interface CardioRow {
   notes: string | null;
   after_strength: boolean | null;
 }
-
-const numberOrNull = (value: string | number | null) => (value === null ? null : Number(value));
 
 export function toWorkoutCardio(row: CardioRow): WorkoutCardio {
   return {

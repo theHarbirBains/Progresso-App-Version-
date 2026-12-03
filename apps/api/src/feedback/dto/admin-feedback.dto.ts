@@ -6,8 +6,7 @@ import {
   type FeedbackCategory,
   type FeedbackStatus,
 } from '../feedback.constants';
-
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+import { trim } from './trim';
 
 export class ListFeedbackQueryDto {
   @IsOptional()

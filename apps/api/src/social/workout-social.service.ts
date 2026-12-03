@@ -5,7 +5,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { FollowsService, type FollowUserSummary } from '../follows/follows.service';
+import { FollowsService, unknownUser, type FollowUserSummary } from '../follows/follows.service';
 import { SocialPushService } from '../notifications/social-push.service';
 import { isBlockedEitherWay, loadBlocks } from '../safety/blocks';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -127,10 +127,6 @@ export interface SocialSummary {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
-}
-
-function unknownUser(id: string): FollowUserSummary {
-  return { id, username: null, displayName: null, avatarUrl: null };
 }
 
 /**
