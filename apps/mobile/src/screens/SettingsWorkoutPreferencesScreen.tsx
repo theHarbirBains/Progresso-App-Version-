@@ -357,6 +357,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
             <PriorityTiles
               testID="training-priorities"
               tilePrefix="training-priority"
+              edge={spacing.xxl}
               value={prioritiesDraft ?? []}
               onChange={setPrioritiesDraft}
             />
@@ -414,6 +415,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
             <HomeEquipmentTiles
               testID="home-equipment"
               tilePrefix="home-equipment"
+              edge={spacing.xxl}
               value={homeDraft ?? []}
               onChange={setHomeDraft}
             />
@@ -444,6 +446,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
           <ExclusionTiles
             testID="training-exclusions"
             tilePrefix="training-exclusion"
+            edge={spacing.xxl}
             value={exclusionsDraft ?? null}
             priorities={priorities}
             onChange={(next) => setExclusionsDraft(next)}

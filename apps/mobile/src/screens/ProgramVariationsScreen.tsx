@@ -6,7 +6,7 @@ import { Screen } from '../design/Screen';
 import { SectionHeader } from '../design/SectionHeader';
 import { spacing } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
-import { ChoiceCard } from '../onboarding/ChoiceCard';
+import { AnswerRow } from '../onboarding/AnswerRow';
 import { InfoNote } from '../programs/ProgramParts';
 import {
   programById,
@@ -50,9 +50,10 @@ export function ProgramVariationsScreen({ navigation, route }: Props) {
               label={`${schedule.schedule}${schedule.note ? ` (${schedule.note})` : ''}`}
             />
           ) : null}
-          {variationsOn(program, schedule.schedule).map((variation) => (
-            <ChoiceCard
+          {variationsOn(program, schedule.schedule).map((variation, index) => (
+            <AnswerRow
               key={variation.id}
+              first={index === 0}
               testID={`program-variation-${variation.id}`}
               leading={
                 <GlyphWell

@@ -1,8 +1,5 @@
-import { StyleSheet, View } from 'react-native';
-import { radii } from '../design/theme';
-import { OnboardingTiles } from '../onboarding/OnboardingTiles';
-import { withAlpha } from '../theme/accentColor';
-import { useAppTheme } from '../theme/appThemeContext';
+import { spacing } from '../design/theme';
+import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 import { ProgramFigure } from './ProgramFigure';
 import {
@@ -17,7 +14,7 @@ import {
 import { HOME_EQUIPMENT_OPTIONS, toggleHomeEquipment, type HomeEquipment } from './homeEquipment';
 import type { PriorityArea, TrainingExclusion } from './programTypes';
 
-/** The anatomy figure with an area's muscles in gold, on a tile's well. */
+/** The anatomy figure with an area's muscles in gold, at a row's left. */
 function AreaFigure({
   groups,
   side,
@@ -25,16 +22,11 @@ function AreaFigure({
   groups: readonly SplitMuscleGroup[];
   side: 'front' | 'back';
 }) {
-  const accent = useAppTheme().accent.accent;
-  return (
-    <View style={[styles.well, { backgroundColor: withAlpha(accent, 0.08) }]}>
-      <ProgramFigure groups={groups} height={56} sides={side} />
-    </View>
-  );
+  return <ProgramFigure groups={groups} height={44} sides={side} />;
 }
 
 /**
- * What to prioritize in the gym, as tiles two across -- each its area on the anatomy figure --
+ * What to prioritize in the gym, as rows -- each its area on the anatomy figure --
  * up to three in the order tapped, or Balanced Development on its own. An area left out
  * (`exclusions`) can't be picked.
  */
@@ -44,17 +36,21 @@ export function PriorityTiles({
   exclusions = [],
   testID,
   tilePrefix,
+  edge = spacing.lg,
 }: {
   value: PriorityArea[];
   onChange: (next: PriorityArea[]) => void;
   exclusions?: readonly TrainingExclusion[];
   testID: string;
   tilePrefix: string;
+  /** How far the screen's edge is beyond the content (AnswerRow's `edge`). */
+  edge?: number;
 }) {
   return (
-    <OnboardingTiles<PriorityArea>
+    <OnboardingAnswers<PriorityArea>
       testID={testID}
-      tilePrefix={tilePrefix}
+      answerPrefix={tilePrefix}
+      edge={edge}
       options={PRIORITY_AREAS.map((area) => ({
         value: area,
         label: PRIORITY_LABELS[area],
@@ -73,7 +69,7 @@ export function PriorityTiles({
 export type ExclusionChoice = TrainingExclusion | 'none';
 
 /**
- * Areas to leave out, as tiles -- each on the figure -- and Train Everything, which is its own
+ * Areas to leave out, as rows -- each on the figure -- and Train Everything, which is its own
  * answer. An area they prioritize can't be left out. `value` null is unanswered.
  */
 export function ExclusionTiles({
@@ -82,17 +78,21 @@ export function ExclusionTiles({
   priorities = [],
   testID,
   tilePrefix,
+  edge = spacing.lg,
 }: {
   value: TrainingExclusion[] | null;
   onChange: (next: TrainingExclusion[] | null, tapped: ExclusionChoice) => void;
   priorities?: readonly PriorityArea[];
   testID: string;
   tilePrefix: string;
+  /** How far the screen's edge is beyond the content (AnswerRow's `edge`). */
+  edge?: number;
 }) {
   return (
-    <OnboardingTiles<ExclusionChoice>
+    <OnboardingAnswers<ExclusionChoice>
       testID={testID}
-      tilePrefix={tilePrefix}
+      answerPrefix={tilePrefix}
+      edge={edge}
       options={[
         ...TRAINING_EXCLUSIONS.map((area) => ({
           value: area,
@@ -124,7 +124,7 @@ export function ExclusionTiles({
 }
 
 /**
- * What someone has at home, as tiles two across -- each its glyph -- as many as they have, or No
+ * What someone has at home, as rows -- each its glyph -- as many as they have, or No
  * Equipment on its own (it replaces the rest, and any other replaces it).
  */
 export function HomeEquipmentTiles({
@@ -132,16 +132,20 @@ export function HomeEquipmentTiles({
   onChange,
   testID,
   tilePrefix,
+  edge = spacing.lg,
 }: {
   value: readonly HomeEquipment[];
   onChange: (next: HomeEquipment[]) => void;
   testID: string;
   tilePrefix: string;
+  /** How far the screen's edge is beyond the content (AnswerRow's `edge`). */
+  edge?: number;
 }) {
   return (
-    <OnboardingTiles<HomeEquipment>
+    <OnboardingAnswers<HomeEquipment>
       testID={testID}
-      tilePrefix={tilePrefix}
+      answerPrefix={tilePrefix}
+      edge={edge}
       options={HOME_EQUIPMENT_OPTIONS.map((option) => ({
         value: option.value,
         label: option.label,
@@ -152,14 +156,3 @@ export function HomeEquipmentTiles({
     />
   );
 }
-
-const styles = StyleSheet.create({
-  well: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-});

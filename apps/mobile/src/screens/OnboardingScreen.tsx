@@ -61,11 +61,11 @@ import { RankExplainerPage } from '../achievements/RankExplainerPage';
 import { RankClimb } from '../achievements/RankClimb';
 import { askForSteps, stepsAccess } from '../health/steps';
 import { ACTIVITY_LEVELS, ageFromBirthday } from '../nutrition/calorieEstimationInput';
-import { ChoiceCard } from '../onboarding/ChoiceCard';
+import { AnswerRow } from '../onboarding/AnswerRow';
 import { countryFromLocation, locationAvailable } from '../onboarding/countryFromLocation';
 import { GetStartedIntro } from '../onboarding/GetStartedIntro';
 import { NutritionTargetsStep } from '../onboarding/NutritionTargetsStep';
-import { OnboardingTiles } from '../onboarding/OnboardingTiles';
+import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import { PlanSummary } from '../onboarding/PlanSummary';
 import { OnboardingPrograms } from '../programs/OnboardingPrograms';
 import { ProgramsEntryCard } from '../programs/ProgramsEntryCard';
@@ -521,9 +521,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 A few quick questions to set up Progresso. You can change any answer later in
                 Settings.
               </Text>
-              <OnboardingTiles
+              <OnboardingAnswers
                 testID="onboarding-step-referral-source"
-                tilePrefix="onboarding-referral-source"
+                answerPrefix="onboarding-referral-source"
                 options={REFERRAL_SOURCE_OPTIONS}
                 isSelected={(value) => draft.referralSource === value}
                 onPress={(referralSource) => choose({ referralSource })}
@@ -583,21 +583,17 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
               <Text style={styles.stepExplanation}>
                 It&apos;s used to work out your calorie and nutrient targets.
               </Text>
-              <OnboardingTiles
+              <OnboardingAnswers
                 testID="onboarding-step-gender"
-                tilePrefix="onboarding-gender"
+                answerPrefix="onboarding-gender"
                 options={SEX_OPTIONS.map((option) => ({
                   ...option,
                   art: (
-                    <View
-                      style={[local.sexWell, { backgroundColor: withAlpha(accent.accent, 0.14) }]}
-                    >
-                      <MaterialCommunityIcons
-                        name={option.value === 'male' ? 'gender-male' : 'gender-female'}
-                        size={24}
-                        color={accent.accent}
-                      />
-                    </View>
+                    <MaterialCommunityIcons
+                      name={option.value === 'male' ? 'gender-male' : 'gender-female'}
+                      size={22}
+                      color={colors.textSecondary}
+                    />
                   ),
                 }))}
                 isSelected={(value) => draft.gender === value}
@@ -760,10 +756,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>How often do you usually want to train?</Text>
               <Text style={styles.stepExplanation}>Days a week.</Text>
-              <OnboardingTiles
+              <OnboardingAnswers
                 testID="onboarding-step-workout-frequency"
-                tilePrefix="onboarding-frequency"
-                columns={3}
+                answerPrefix="onboarding-frequency"
                 options={WORKOUT_FREQUENCY_OPTIONS.map((option) => ({
                   ...option,
                   unit: 'days',
@@ -777,9 +772,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'averageWorkoutLength' ? (
             <>
               <Text style={styles.stepTitle}>What&apos;s your average workout length?</Text>
-              <OnboardingTiles
+              <OnboardingAnswers
                 testID="onboarding-step-average-workout-length"
-                tilePrefix="onboarding-workout-length"
+                answerPrefix="onboarding-workout-length"
                 options={AVERAGE_WORKOUT_LENGTH_OPTIONS.map((option) => ({
                   ...option,
                   unit: 'minutes',
@@ -796,22 +791,21 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
               <Text style={styles.stepExplanation}>
                 So the programs we suggest fit what you have.
               </Text>
-              <View testID="onboarding-step-equipment-access" style={local.cards}>
-                {EQUIPMENT_ACCESS_OPTIONS.map((option) => (
-                  <RiseIn key={option.value}>
-                    <ChoiceCard
-                      testID={`onboarding-equipment-${option.value}`}
-                      leading={
-                        <GlyphWell icon={option.icon} accentColor={accent.accent} size={40} />
-                      }
-                      title={option.label}
-                      description={option.description}
-                      selected={draft.equipmentAccess === option.value}
-                      onPress={() =>
-                        choose({ equipmentAccess: option.value, equipmentSkipped: false })
-                      }
-                    />
-                  </RiseIn>
+              <View testID="onboarding-step-equipment-access">
+                {EQUIPMENT_ACCESS_OPTIONS.map((option, index) => (
+                  <AnswerRow
+                    key={option.value}
+                    testID={`onboarding-equipment-${option.value}`}
+                    first={index === 0}
+                    edge={spacing.lg}
+                    glyph={option.icon}
+                    title={option.label}
+                    description={option.description}
+                    selected={draft.equipmentAccess === option.value}
+                    onPress={() =>
+                      choose({ equipmentAccess: option.value, equipmentSkipped: false })
+                    }
+                  />
                 ))}
               </View>
               <View style={styles.footer}>
@@ -883,23 +877,22 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
               <Text style={styles.stepExplanation}>
                 On a typical day, counting your workouts. It sets your daily calories.
               </Text>
-              <View testID="onboarding-step-activity-level" style={local.cards}>
-                {ACTIVITY_LEVELS.map((option) => {
+              <View testID="onboarding-step-activity-level">
+                {ACTIVITY_LEVELS.map((option, index) => {
                   const guide = ACTIVITY_GUIDES[option.value];
                   return (
-                    <RiseIn key={option.value}>
-                      <ChoiceCard
-                        testID={`onboarding-activity-${option.value}`}
-                        leading={
-                          <GlyphWell icon={guide.icon} accentColor={accent.accent} size={40} />
-                        }
-                        title={option.label}
-                        pill={guide.steps}
-                        description={guide.examples}
-                        selected={draft.activityLevel === option.value}
-                        onPress={() => choose({ activityLevel: option.value })}
-                      />
-                    </RiseIn>
+                    <AnswerRow
+                      key={option.value}
+                      testID={`onboarding-activity-${option.value}`}
+                      first={index === 0}
+                      edge={spacing.lg}
+                      glyph={guide.icon}
+                      title={option.label}
+                      pill={guide.steps}
+                      description={guide.examples}
+                      selected={draft.activityLevel === option.value}
+                      onPress={() => choose({ activityLevel: option.value })}
+                    />
                   );
                 })}
               </View>
@@ -1080,9 +1073,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>Would you like to receive emails from Progresso?</Text>
               <Text style={styles.stepExplanation}>You can change this any time in Settings.</Text>
-              <OnboardingTiles
+              <OnboardingAnswers
                 testID="onboarding-step-email-preference"
-                tilePrefix="onboarding-email"
+                answerPrefix="onboarding-email"
                 options={[
                   { value: 'yes', label: 'Yes, please', icon: 'mail' },
                   { value: 'no', label: 'No, thanks', icon: 'x' },
@@ -1323,12 +1316,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 }
 
 const local = StyleSheet.create({
-  sexWell: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
+  // The recommended programs, while programs are open.
+  cards: {
+    gap: spacing.sm,
   },
   // The wheels take the card's whole width; each picker centres what it holds itself.
   wheelCard: {
@@ -1363,9 +1353,6 @@ const local = StyleSheet.create({
   },
   agePillText: {
     ...typeScale.label,
-  },
-  cards: {
-    gap: spacing.sm,
   },
   programsEntry: {
     marginBottom: spacing.lg,

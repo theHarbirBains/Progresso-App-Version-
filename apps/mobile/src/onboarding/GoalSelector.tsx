@@ -1,6 +1,6 @@
 import type { FitnessGoal } from '../lib/api';
 import { FITNESS_GOAL_OPTIONS } from './onboardingOptions';
-import { OnboardingTiles } from './OnboardingTiles';
+import { OnboardingAnswers } from './OnboardingAnswers';
 
 interface Props {
   testID: string;
@@ -11,15 +11,15 @@ interface Props {
 }
 
 /**
- * Pick-several fitness goals, up to `max`, kept in the order picked, as a grid of widget tiles.
+ * Pick-several fitness goals, up to `max`, kept in the order picked, as rows.
  * Tapping a picked one drops it.
  */
 export function GoalSelector({ testID, value, onChange, max }: Props) {
   const full = value.length >= max;
   return (
-    <OnboardingTiles
+    <OnboardingAnswers
       testID={testID}
-      tilePrefix={testID}
+      answerPrefix={testID}
       options={FITNESS_GOAL_OPTIONS}
       isSelected={(goal) => value.includes(goal)}
       isDisabled={(goal) => full && !value.includes(goal)}

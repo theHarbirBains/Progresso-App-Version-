@@ -1,10 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { RiseIn } from '../design/RiseIn';
 import { colors, radii, spacing } from '../design/theme';
 import type { TrainingComfort } from '../lib/api';
-import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
-import { ChoiceCard } from './ChoiceCard';
+import { AnswerRow } from './AnswerRow';
 import { TRAINING_COMFORT_OPTIONS } from './onboardingOptions';
 
 interface Props {
@@ -19,7 +17,7 @@ const BAR_HEIGHTS = [8, 13, 18, 23];
 function LevelMeter({ level, accent }: { level: number; accent: string }) {
   return (
     <View
-      style={[styles.meter, { backgroundColor: withAlpha(accent, 0.14) }]}
+      style={styles.meter}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -28,7 +26,7 @@ function LevelMeter({ level, accent }: { level: number; accent: string }) {
           key={height}
           style={[
             styles.bar,
-            { height, backgroundColor: i < level ? accent : colors.glassBorderStrong },
+            { height, backgroundColor: i < level ? accent : colors.hairlineStrong },
           ]}
         />
       ))}
@@ -36,40 +34,39 @@ function LevelMeter({ level, accent }: { level: number; accent: string }) {
   );
 }
 
-/** The four answers to "How confident are you in planning and progressing your workouts?" */
+/**
+ * The four answers to "How confident are you in planning and progressing your workouts?", as rows
+ * (AnswerRow), each led by its level as four rising bars.
+ */
 export function TrainingComfortSelector({ testID, value, onChange }: Props) {
   const accent = useAppTheme().accent.accent;
   return (
-    <View testID={testID} style={styles.list}>
+    <View testID={testID}>
       {TRAINING_COMFORT_OPTIONS.map((option, index) => (
-        <RiseIn key={option.value}>
-          <ChoiceCard
-            testID={`${testID}-${option.value}`}
-            leading={<LevelMeter level={index + 1} accent={accent} />}
-            title={option.label}
-            description={option.description}
-            selected={value === option.value}
-            onPress={() => onChange(option.value)}
-          />
-        </RiseIn>
+        <AnswerRow
+          key={option.value}
+          testID={`${testID}-${option.value}`}
+          first={index === 0}
+          edge={spacing.lg}
+          leading={<LevelMeter level={index + 1} accent={accent} />}
+          title={option.label}
+          description={option.description}
+          selected={value === option.value}
+          onPress={() => onChange(option.value)}
+        />
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    gap: spacing.sm,
-  },
   meter: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.pill,
+    width: 28,
+    height: 24,
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
     gap: 3,
-    paddingBottom: 11,
   },
   bar: {
     width: 4,
