@@ -331,7 +331,8 @@ export function ExercisePickerModal({
           </View>
         ) : null}
 
-        <View style={[styles.pickerBody, tab !== 'all' && styles.hidden]}>
+        {/* The library's own page, its rows running to the edges (it keeps its own gutter). */}
+        <View style={[styles.pickerBrowser, tab !== 'all' && styles.hidden]}>
           <ExerciseBrowser
             searchInput={searchInput}
             onSearchChange={setSearchInput}

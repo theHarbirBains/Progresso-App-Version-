@@ -11,7 +11,6 @@ import { Feather } from '@expo/vector-icons';
 import { AppCard } from '../design/AppCard';
 import { colors } from '../design/theme';
 import { ProfileProvider } from '../profile/ProfileProvider';
-import { DEFAULT_WORKOUT_THEME } from '../theme/accentColor';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { ExerciseLibraryScreen } from './ExerciseLibraryScreen';
 
@@ -406,18 +405,26 @@ describe('ExerciseLibraryScreen', () => {
   });
 });
 
-describe('ExerciseLibraryScreen -- two widgets, source blocks, New Exercise in the header', () => {
-  it('is two widgets: browse (search, filters, sources) and the exercise list', async () => {
+describe('ExerciseLibraryScreen -- one page, the sources, New Exercise in the header', () => {
+  it('is one page with no cards: its large title, search, filters and sources scroll with the rows', async () => {
     renderScreen();
     await screen.findByTestId('exercise-item-ex-builtin');
 
-    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(2);
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
     const browse = within(screen.getByTestId('exercise-library-browse'));
     expect(browse.getByTestId('exercise-search')).toBeTruthy();
     expect(browse.getByTestId('exercise-source-all')).toBeTruthy();
-    const list = within(screen.getByTestId('exercise-library-list'));
+    // One list: everything above the rows is its header.
+    const list = within(screen.getByTestId('exercise-library-list-section'));
+    expect(list.getByTestId('exercise-library-title')).toHaveTextContent('Exercise Library');
+    expect(list.getByTestId('exercise-search')).toBeTruthy();
     expect(list.getByTestId('exercise-library-count')).toBeTruthy();
     expect(list.getByTestId('exercise-item-ex-builtin')).toBeTruthy();
+    // The bar keeps Back, with the title's small echo waiting to fade in as the list scrolls.
+    expect(screen.getByTestId('app-header-back')).toBeTruthy();
+    expect(
+      screen.getByTestId('exercise-library-header-small-title', { includeHiddenElements: true }),
+    ).toBeTruthy();
     await settle();
   });
 
@@ -487,16 +494,21 @@ describe('ExerciseLibraryScreen -- two widgets, source blocks, New Exercise in t
     await settle();
   });
 
-  it('shows All / Built-in / Mine as blocks with their real totals, the selected one in the accent', async () => {
+  it('shows All / Built-in / Mine with their real totals in mono, the selected one in full ink', async () => {
     renderScreen();
     const all = await screen.findByTestId('exercise-source-all');
 
     expect(all.props.accessibilityLabel).toBe('All, 328 exercises');
     expect(all.props.accessibilityState.selected).toBe(true);
-    expect(StyleSheet.flatten(all.props.style).borderColor).toBe(DEFAULT_WORKOUT_THEME.accent);
+    expect(StyleSheet.flatten(within(all).getByText('All').props.style).color).toBe(
+      colors.textPrimary,
+    );
+    expect(screen.getByTestId('exercise-source-all-count')).toHaveTextContent('328');
     const mine = screen.getByTestId('exercise-source-mine');
     expect(mine.props.accessibilityState.selected).toBe(false);
-    expect(StyleSheet.flatten(mine.props.style).borderColor).toBe('transparent');
+    expect(StyleSheet.flatten(within(mine).getByText('Mine').props.style).color).toBe(
+      colors.textSecondary,
+    );
     await settle();
   });
 

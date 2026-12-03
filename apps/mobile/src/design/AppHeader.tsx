@@ -39,7 +39,8 @@ interface Props {
   /**
    * With `large`: the page's scroll position (Screen's `scrollY`). The header becomes a compact
    * bar -- its actions, and the title small in the middle, fading in as the page's own
-   * LargeTitle scrolls away, with a hairline under it once anything has gone under.
+   * LargeTitle scrolls away, with a hairline under it once anything has gone under. A page pushed
+   * onto another (the Exercise Library) keeps its Back on the bar's left (`onBack`).
    */
   scrollY?: Animated.Value;
   testID?: string;
@@ -127,6 +128,17 @@ export function AppHeader({
     return (
       <View testID={testID} style={safeArea && { paddingTop: insets.top }}>
         <View style={styles.barRow}>
+          {onBack ? (
+            <View style={styles.barBack}>
+              <IconButton
+                bare
+                testID="app-header-back"
+                icon="arrow-left"
+                onPress={onBack}
+                accessibilityLabel="Back"
+              />
+            </View>
+          ) : null}
           <View
             testID={testID ? `${testID}-centre` : undefined}
             pointerEvents="box-none"
@@ -392,6 +404,12 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     height: minTouchTarget,
     paddingRight: spacing.xs,
+  },
+  // Back, on the bar's left: everything else stays on the right.
+  barBack: {
+    marginRight: 'auto',
+    paddingLeft: spacing.xs,
+    zIndex: 1,
   },
   // Centred on the screen within the bar, whatever sits either side.
   barCentre: {

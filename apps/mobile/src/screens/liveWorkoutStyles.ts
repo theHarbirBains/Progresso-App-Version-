@@ -478,6 +478,9 @@ export const liveWorkoutStyles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: spacing.xxl,
   },
+  pickerBrowser: {
+    flex: 1,
+  },
   // Add Exercise's Last Time / All Exercises, under its header.
   pickerTabs: {
     paddingHorizontal: spacing.xxl,

@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppHeader } from '../design/AppHeader';
+import { AppHeader, LargeTitle } from '../design/AppHeader';
 import { Screen } from '../design/Screen';
 import {
   fetchAllExercises,
@@ -56,6 +57,9 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
   const { theme } = useProgressTheme();
 
   const [mode, setMode] = useState<Mode>({ type: 'list' });
+  // The list's scroll: the page's large title goes with it, into the bar (Harbir's pick,
+  // section 3).
+  const scrollY = useRef(new Animated.Value(0)).current;
   const [searchInput, setSearchInput] = useState('');
   const search = useDebouncedValue(searchInput);
   const [muscleGroup, setMuscleGroup] = useState<MuscleGroup | null>(null);
@@ -191,6 +195,8 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
         <AppHeader
           testID="exercise-library-header"
           title="Exercise Library"
+          large
+          scrollY={scrollY}
           onBack={() => navigation.goBack()}
           rightAction={{
             icon: 'plus',
@@ -229,6 +235,10 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
         friends={friends}
         browseByMuscle
         onCreate={(searched) => setMode({ type: 'create', name: searched })}
+        heading={
+          <LargeTitle testID="exercise-library-title" title="Exercise Library" scrollY={scrollY} />
+        }
+        scrollY={scrollY}
         testID="exercise-library"
       />
     </Screen>

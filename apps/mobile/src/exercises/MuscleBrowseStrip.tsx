@@ -10,6 +10,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { haptic } from '../design/haptics';
 import { Skeleton } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
@@ -153,6 +154,7 @@ export function MuscleBrowseStrip({
   chosen = null,
   onChoose,
   accentColor,
+  inset = 0,
   testID = 'muscle-browse',
 }: {
   counts: Partial<Record<MuscleGroup, number>>;
@@ -161,6 +163,8 @@ export function MuscleBrowseStrip({
   /** A tile tapped: its group, or null when it was the one chosen (show every muscle again). */
   onChoose: (group: MuscleGroup | null) => void;
   accentColor: string;
+  /** The page's gutter: the tiles scroll edge to edge, starting in line with everything else. */
+  inset?: number;
   testID?: string;
 }) {
   const sex = figureSexFor(useProfileIfAny()?.gender);
@@ -180,13 +184,15 @@ export function MuscleBrowseStrip({
   if (groups.length === 0) return null;
   return (
     <View testID={testID} style={styles.wrap}>
-      <Text style={styles.kicker}>BROWSE BY MUSCLE</Text>
+      <Text style={[styles.kicker, { paddingHorizontal: inset }]} accessibilityRole="header">
+        Browse by Muscle
+      </Text>
       <ScrollView
         ref={scroller}
         keyboardDismissMode="on-drag"
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.row}
+        contentContainerStyle={[styles.row, { paddingHorizontal: inset }]}
         keyboardShouldPersistTaps="handled"
       >
         {groups.map((group) => (
@@ -199,7 +205,10 @@ export function MuscleBrowseStrip({
             chosen={group === chosen}
             anyChosen={chosen !== null}
             accentColor={accentColor}
-            onPress={() => onChoose(group === chosen ? null : group)}
+            onPress={() => {
+              haptic('selection');
+              onChoose(group === chosen ? null : group);
+            }}
           />
         ))}
       </ScrollView>
@@ -208,9 +217,15 @@ export function MuscleBrowseStrip({
 }
 
 /** Browse by Muscle while the exercises are read: the kicker and a row of tile-shaped placeholders. */
-export function MuscleBrowseSkeleton({ testID = 'muscle-browse-loading' }: { testID?: string }) {
+export function MuscleBrowseSkeleton({
+  inset = 0,
+  testID = 'muscle-browse-loading',
+}: {
+  inset?: number;
+  testID?: string;
+}) {
   return (
-    <View testID={testID} style={styles.wrap}>
+    <View testID={testID} style={[styles.wrap, { paddingHorizontal: inset }]}>
       <Skeleton width={120} height={10} />
       <View style={styles.skeletonRow}>
         {[0, 1, 2, 3].map((i) => (
@@ -226,11 +241,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingBottom: spacing.md,
   },
+  // "Browse by Muscle": a quiet label, never an uppercase eyebrow (Meet Day).
   kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    letterSpacing: 0.8,
   },
   row: {
     gap: TILE_GAP,
