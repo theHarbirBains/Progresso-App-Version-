@@ -1,4 +1,5 @@
 import { Switch } from 'react-native';
+import { haptic } from './haptics';
 import { colors } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -44,7 +45,11 @@ export function Toggle({
     <Switch
       testID={testID}
       value={value}
-      onValueChange={onValueChange}
+      // Toggle tick (Harbir's pick for section 8): a soft tick as it flips, every switch alike.
+      onValueChange={(next) => {
+        haptic('selection');
+        onValueChange(next);
+      }}
       disabled={disabled}
       trackColor={{ false: colors.divider, true: accentColor }}
       thumbColor={value ? onAccentColor : colors.textPrimary}

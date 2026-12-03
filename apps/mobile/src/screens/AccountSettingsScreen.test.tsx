@@ -31,11 +31,14 @@ function renderScreen() {
 }
 
 describe('AccountSettingsScreen', () => {
-  it('shows the Settings header and tagline', () => {
+  it('opens on a large "Settings" that folds into the bar, its rows plain glyphs with no wells', () => {
     renderScreen();
 
-    expect(screen.getByText('Settings')).toBeTruthy();
-    expect(screen.getByText('Customize your experience.')).toBeTruthy();
+    expect(screen.getByTestId('settings-title')).toHaveTextContent('Settings');
+    expect(screen.queryByText('Customize your experience.')).toBeNull();
+    expect(screen.getByTestId('settings-category-workout-preferences')).toHaveTextContent(
+      /Weekly goal, rep range, training priorities/,
+    );
   });
 
   it('goes back when the header back button is pressed', () => {

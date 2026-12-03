@@ -1,11 +1,16 @@
-import { View } from 'react-native';
-import { AppHeader } from '../design/AppHeader';
+import { useRef } from 'react';
+import { Animated } from 'react-native';
+import { AppHeader, LargeTitle } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { Text } from '../design/Text';
 import type { RootStackScreenProps } from '../navigation/types';
+import {
+  SettingsGroup,
+  settingsListStyles,
+  SettingsNote,
+  SettingsRow,
+} from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 import { useIsAdmin } from '../feedback/useIsAdmin';
 import { membershipOption } from '../membership/membershipTiers';
@@ -32,29 +37,39 @@ type Props = RootStackScreenProps<'AccountSettings'>;
  * unlike Notifications/Privacy/Help, CLAUDE.md doesn't list this as an
  * intentionally-incomplete-but-visible area, so adding a placeholder for it
  * would be inventing a feature, not reorganizing an existing one.
+ *
+ * Meet Day (section 8, Harbir's picks): a large title that folds into the bar as the page
+ * scrolls, then groups of rows reaching the screen's edges on hairlines under quiet headings --
+ * each row a plain glyph, its name and a line, no card, no well, no capitals.
  */
 export function AccountSettingsScreen({ navigation }: Props) {
   // Only offered to support and full admins; the API enforces it whatever is shown.
   const isAdmin = useIsAdmin();
   const { accent } = useAppTheme();
   const { tier, nutrition } = useMembership();
+  // The page's scroll: its large title goes with it, into the bar (Harbir's pick).
+  const scrollY = useRef(new Animated.Value(0)).current;
   return (
     <Screen
       testID="settings-screen"
       scrollTestID="settings-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
+      scrollY={scrollY}
       header={
         <AppHeader
           testID="settings-header"
           title="Settings"
-          subtitle="Customize your experience."
+          large
+          scrollY={scrollY}
           onBack={() => navigation.goBack()}
         />
       }
     >
+      <LargeTitle testID="settings-title" title="Settings" scrollY={scrollY} />
+
       {/* First, so everyone sees it: sending feedback, and what's happened to what they sent. */}
-      <Section title="Feedback & Suggestions" testID="settings-feedback-section">
-        <View style={styles.feedback}>
+      <SettingsGroup title="Feedback & Suggestions" testID="settings-feedback-section">
+        <SettingsNote>
           <Text style={styles.intro}>
             Found a bug, or have an idea? Tell us, and follow what happens to it.
           </Text>
@@ -66,106 +81,99 @@ export function AccountSettingsScreen({ navigation }: Props) {
             accentColor={accent.accent}
             onAccentColor={accent.onAccent}
           />
-        </View>
-        <ListRow
+        </SettingsNote>
+        <SettingsRow
           testID="settings-feedback"
-          icon="message-square"
+          glyph="message-square"
           title="Your Feedback"
           subtitle="What you've sent, and what's happening with it"
-          divider
           onPress={() => navigation.navigate('Feedback')}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Categories">
-        <ListRow
+      <SettingsGroup title="Categories">
+        <SettingsRow
+          first
           testID="settings-category-membership"
-          icon="star"
+          glyph="star"
           title="Membership"
           subtitle={membershipOption(tier).name}
           onPress={() => navigation.navigate('SettingsMembership')}
         />
-        <ListRow
+        <SettingsRow
           testID="settings-category-personal-info"
-          icon="user"
+          glyph="user"
           title="Profile & Personal Information"
           subtitle="Picture, name, username, body measurements"
-          divider
           onPress={() => navigation.navigate('SettingsPersonalInfo')}
         />
-        <ListRow
+        <SettingsRow
           testID="settings-category-workout-preferences"
-          icon="activity"
+          glyph="activity"
           title="Workout Preferences"
-          subtitle="Weekly workout goal"
-          divider
+          subtitle="Weekly goal, rep range, training priorities"
           onPress={() => navigation.navigate('SettingsWorkoutPreferences')}
         />
         {/* A code from a trainer who tracked your workouts -- also asked in onboarding, where it
             can be left for later. */}
-        <ListRow
+        <SettingsRow
           testID="settings-category-trainer-code"
-          icon="key"
+          glyph="key"
           title="Trainer Code"
           subtitle="Enter the code your trainer gave you"
-          divider
           onPress={() => navigation.navigate('TrainerClaim')}
         />
         {/* Nutrition's settings only with a membership that includes it. */}
         {nutrition ? (
-          <ListRow
+          <SettingsRow
             testID="settings-category-nutrition"
-            icon="pie-chart"
+            glyph="pie-chart"
             title="Nutrition & Goals"
             subtitle="Calorie and macro targets"
-            divider
             onPress={() => navigation.navigate('SettingsNutrition')}
           />
         ) : null}
-        <ListRow
+        <SettingsRow
           testID="settings-category-appearance"
-          icon="image"
+          glyph="image"
           title="Appearance"
           subtitle="Theme, and changing with the seasons"
-          divider
           onPress={() => navigation.navigate('SettingsAppearance')}
         />
-        <ListRow
+        <SettingsRow
           testID="settings-category-notifications"
-          icon="bell"
+          glyph="bell"
           title="Notifications"
           subtitle="Push and email preferences"
-          divider
           onPress={() => navigation.navigate('SettingsNotifications')}
         />
-        <ListRow
+        <SettingsRow
           testID="settings-category-account-security"
-          icon="lock"
+          glyph="lock"
           title="Account & Security"
           subtitle="Email, password, sign out, delete account"
-          divider
           onPress={() => navigation.navigate('SettingsAccountSecurity')}
         />
-        <ListRow
+        <SettingsRow
           testID="settings-category-support"
-          icon="help-circle"
+          glyph="help-circle"
           title="Support & About"
           subtitle="Help, contact, app version"
-          divider
           onPress={() => navigation.navigate('SettingsSupport')}
         />
-      </Section>
+      </SettingsGroup>
 
       {isAdmin ? (
-        <Section title="Admin">
-          <ListRow
+        <SettingsGroup title="Admin">
+          <SettingsRow
+            first
             testID="settings-admin-feedback-inbox"
-            icon="inbox"
+            glyph="inbox"
             title="Feedback Inbox"
             subtitle="Review what people have sent"
             onPress={() => navigation.navigate('AdminFeedbackInbox')}
           />
-        </Section>
+        </SettingsGroup>
       ) : null}
     </Screen>
   );

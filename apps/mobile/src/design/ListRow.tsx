@@ -12,7 +12,7 @@ import { Feather } from '@expo/vector-icons';
 import { Text } from './Text';
 import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from './theme';
 
-interface Props {
+export interface ListRowProps {
   title: string;
   subtitle?: string;
   /** An optional third, quieter line under the subtitle (a summary, a list of days). One line, truncated. */
@@ -72,7 +72,7 @@ export function ListRow({
   onAccessibilityAction,
   style,
   testID,
-}: Props) {
+}: ListRowProps) {
   const showChevron = chevron ?? Boolean(onPress);
   const body = (
     <>

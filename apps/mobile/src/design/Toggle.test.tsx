@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { Toggle } from './Toggle';
 
 describe('Toggle', () => {
@@ -97,5 +98,21 @@ describe('Toggle', () => {
     );
 
     expect(screen.getByTestId('toggle').props.thumbTintColor).not.toBe('#0A0A0A');
+  });
+
+  it('gives a soft tick as it flips, then says so', () => {
+    const onValueChange = jest.fn();
+    render(
+      <Toggle
+        testID="toggle-tick"
+        value={false}
+        onValueChange={onValueChange}
+        accessibilityLabel="Likes"
+      />,
+    );
+    (Haptics.selectionAsync as jest.Mock).mockClear();
+    fireEvent(screen.getByTestId('toggle-tick'), 'valueChange', true);
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(onValueChange).toHaveBeenCalledWith(true);
   });
 });
