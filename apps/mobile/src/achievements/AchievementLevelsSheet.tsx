@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
-import { BottomSheet } from '../design/BottomSheet';
+import { BottomSheet, SheetScrollView } from '../design/BottomSheet';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { goalText, levelText, type AchievementStatus } from './achievementProgress';
@@ -29,7 +29,7 @@ export function AchievementLevelsSheet({
   const definition = status?.definition;
   const available = definition?.levels.reduce((sum, level) => sum + level.ap, 0) ?? 0;
   return (
-    <BottomSheet visible={status !== null} onClose={onClose} testID={testID}>
+    <BottomSheet visible={status !== null} onClose={onClose} swipeToDismiss testID={testID}>
       {status && definition ? (
         <>
           <View style={styles.head}>
@@ -54,7 +54,7 @@ export function AchievementLevelsSheet({
             {status.apEarned.toLocaleString('en-US')} of {available.toLocaleString('en-US')} AP
             earned
           </Text>
-          <ScrollView keyboardDismissMode="on-drag" style={styles.list}>
+          <SheetScrollView style={styles.list}>
             {definition.levels.map((level, index) => {
               const reached = level.level <= status.level;
               const next = level.level === status.level + 1;
@@ -108,7 +108,7 @@ export function AchievementLevelsSheet({
                 </View>
               );
             })}
-          </ScrollView>
+          </SheetScrollView>
         </>
       ) : null}
     </BottomSheet>
@@ -126,19 +126,19 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   level: {
-    ...typeScale.label,
+    ...typeScale.figureS,
     color: colors.textSecondary,
   },
   description: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   total: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
     marginTop: spacing.md,
   },
@@ -152,8 +152,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   rowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   ahead: {
     opacity: 0.55,
@@ -163,11 +163,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowName: {
-    ...typeScale.label,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   rowGoal: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   progress: {
@@ -180,11 +180,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   progressLabel: {
-    ...typeScale.caption,
+    ...typeScale.figureS,
     color: colors.textMuted,
   },
   ap: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
   },
   mark: {
     width: 18,

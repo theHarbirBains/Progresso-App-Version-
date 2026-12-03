@@ -1,13 +1,14 @@
 import { StyleSheet } from 'react-native';
-import { colors, minTouchTarget, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, fonts, minTouchTarget, spacing, typeScale } from '../design/theme';
 
-// AchievementsScreen. Token-only: the rank hero (emblem, rank, AP, the bar to the next
-// division), the filter, then the earned and not-started cards -- each a list of divided rows:
-// the emblem, name and level, what it's for, the bar to its next level with what that takes and
-// its AP, and the AP it's brought.
+// AchievementsScreen (Meet Day, section 7 -- Harbir's pick): the rank as the page's one hero
+// (its emblem, its name in the tier's colour, the AP as the big mono figure, the bar to the next
+// division), the filter, then Earned and Not Started as Parts of rows on hairlines -- the emblem,
+// name and level, what it's for, the bar to its next level, and the AP it's brought, in mono.
 export const achievementsStyles = StyleSheet.create({
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
 
@@ -21,23 +22,33 @@ export const achievementsStyles = StyleSheet.create({
     gap: spacing.xs,
   },
   rankLabel: {
-    ...typeScale.screenTitle,
+    ...typeScale.title3,
   },
   rankPoints: {
-    ...typeScale.statMedium,
+    ...typeScale.figureHero,
     color: colors.textPrimary,
   },
+  rankUnit: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
   rankNext: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   count: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.md,
   },
 
-  // Without Nutrition in the membership: why nutrition achievements aren't here.
+  // Without Nutrition in the membership: why nutrition achievements aren't here -- a note on a
+  // hairline, no card.
+  noteFrame: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
   note: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -48,11 +59,11 @@ export const achievementsStyles = StyleSheet.create({
     gap: spacing.xs,
   },
   noteTitle: {
-    ...typeScale.callout,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   noteBody: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   noteLink: {
@@ -62,21 +73,12 @@ export const achievementsStyles = StyleSheet.create({
     minHeight: minTouchTarget,
   },
   noteLinkLabel: {
-    ...typeScale.label,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
   },
 
-  section: {
-    gap: spacing.xs,
-    marginTop: spacing.md,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-  },
   sectionNote: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 
@@ -87,8 +89,8 @@ export const achievementsStyles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   rowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   rowText: {
     flex: 1,
@@ -101,24 +103,30 @@ export const achievementsStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   rowTitle: {
-    ...typeScale.callout,
+    ...typeScale.headline,
     color: colors.textPrimary,
     flexShrink: 1,
   },
   rowLevel: {
-    ...typeScale.label,
-    color: colors.textSecondary,
+    ...typeScale.figureS,
+    color: colors.textMuted,
+  },
+  rowLevelEarned: {
+    color: colors.textPrimary,
   },
   rowDescription: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   rowNext: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
   },
+  rowDone: {
+    color: colors.chalk,
+  },
   rowEarned: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   rowProgress: {
@@ -131,7 +139,7 @@ export const achievementsStyles = StyleSheet.create({
     flex: 1,
   },
   rowProgressLabel: {
-    ...typeScale.caption,
+    ...typeScale.figureS,
     color: colors.textMuted,
   },
 });

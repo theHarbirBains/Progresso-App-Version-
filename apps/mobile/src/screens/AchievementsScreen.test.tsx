@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { within } from '@testing-library/react-native';
 import type { MembershipTier } from '../lib/api';
 import { MembershipContext } from '../membership/useMembership';
 import type { AchievementDefinition } from '../achievements/achievementQueries';
@@ -128,6 +129,13 @@ beforeEach(() => {
 });
 
 describe('AchievementsScreen', () => {
+  it('leads with the rank as its one hero, the AP the big figure, its emblem catching a glint', async () => {
+    renderScreen();
+    const hero = await screen.findByTestId('achievements-summary');
+    expect(within(hero).getByTestId('achievements-glint')).toBeTruthy();
+    expect(within(hero).getByTestId('achievements-rank')).toHaveTextContent(/AP/);
+  });
+
   it('shows your lifetime rank, AP and the way to the next division, every rank a tap away', () => {
     renderScreen();
 

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { AnimatedBar } from '../design/AnimatedBar';
-import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
+import { CascadeIn } from '../design/CascadeIn';
 import { AppHeader } from '../design/AppHeader';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { FilterChips } from '../design/FilterChips';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
+import { Part } from '../design/Part';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
@@ -27,6 +28,7 @@ import { useAchievements } from '../achievements/achievementsContext';
 import { AchievementEmblem } from '../achievements/AchievementEmblem';
 import { AchievementLevelsSheet } from '../achievements/AchievementLevelsSheet';
 import { RankEmblem } from '../achievements/RankEmblem';
+import { EmblemGlint } from '../achievements/EmblemGlint';
 import { nextRankLabel, rankForPoints } from '../achievements/ranks';
 import { formatCardDate } from '../workouts/workoutFormat';
 import { achievementsStyles as styles } from './achievementsStyles';
@@ -115,7 +117,7 @@ export function AchievementsScreen({ navigation }: Props) {
             <Text style={styles.rowTitle} numberOfLines={1}>
               {definition.title}
             </Text>
-            <Text style={[styles.rowLevel, status.earned && { color: theme.accent }]}>
+            <Text style={[styles.rowLevel, status.earned && styles.rowLevelEarned]}>
               {levelText(status)}
             </Text>
           </View>
@@ -139,7 +141,7 @@ export function AchievementsScreen({ navigation }: Props) {
               </Text>
             </>
           ) : (
-            <Text style={[styles.rowNext, { color: theme.accent }]}>
+            <Text style={[styles.rowNext, styles.rowDone]}>
               {definition.kind === 'single' ? 'Unlocked' : 'Every level reached'}
             </Text>
           )}
@@ -173,7 +175,9 @@ export function AchievementsScreen({ navigation }: Props) {
         <SkeletonCards testID="achievements-loading" heights={[180, 260, 260]} />
       ) : (
         <>
-          <AppCard hero testID="achievements-summary">
+          {/* The rank, the page's one hero (Harbir's pick): its emblem catching one glint, the AP as
+              the big mono figure, the bar to the next division. */}
+          <Card hero testID="achievements-summary">
             <TouchableOpacity
               testID="achievements-rank"
               style={styles.rank}
@@ -181,12 +185,21 @@ export function AchievementsScreen({ navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`${rank.label}, ${points.toLocaleString('en-US')} AP. See every rank`}
             >
-              <RankEmblem tierIndex={rank.tierIndex} divisionIndex={rank.divisionIndex} size={72} />
+              <EmblemGlint size={72} color={rank.tier.palette.primary} testID="achievements-glint">
+                <RankEmblem
+                  tierIndex={rank.tierIndex}
+                  divisionIndex={rank.divisionIndex}
+                  size={72}
+                />
+              </EmblemGlint>
               <View style={styles.rankText}>
                 <Text style={[styles.rankLabel, { color: rank.tier.palette.primary }]}>
                   {rank.label}
                 </Text>
-                <Text style={styles.rankPoints}>{points.toLocaleString('en-US')} AP</Text>
+                <Text style={styles.rankPoints}>
+                  {points.toLocaleString('en-US')}
+                  <Text style={styles.rankUnit}> AP</Text>
+                </Text>
                 <AnimatedBar
                   testID="achievements-rank-bar"
                   fraction={rank.progress}
@@ -202,10 +215,10 @@ export function AchievementsScreen({ navigation }: Props) {
             <Text testID="achievements-count" style={styles.count}>
               {levelsReached} of {levelsInAll} levels reached across {shown.length} achievements
             </Text>
-          </AppCard>
+          </Card>
 
           {nutrition ? null : (
-            <AppCard testID="achievements-nutrition-note">
+            <View testID="achievements-nutrition-note" style={styles.noteFrame}>
               <View style={styles.note}>
                 <Feather name="info" size={18} color={colors.textSecondaryBright} />
                 <View style={styles.noteText}>
@@ -227,7 +240,7 @@ export function AchievementsScreen({ navigation }: Props) {
                   </TouchableOpacity>
                 </View>
               </View>
-            </AppCard>
+            </View>
           )}
 
           <FilterChips
@@ -240,26 +253,27 @@ export function AchievementsScreen({ navigation }: Props) {
           />
 
           {started.length > 0 ? (
-            <View style={styles.section} testID="achievements-earned">
-              <View style={styles.sectionHeader}>
-                <SectionHeader label={`Earned (${started.length})`} />
-                {filter === 'nutrition' ? (
-                  <Text style={styles.sectionNote}>Only you see these</Text>
-                ) : null}
+            <Part testID="achievements-earned" title={`Earned (${started.length})`}>
+              {filter === 'nutrition' ? (
+                <Text style={styles.sectionNote}>Only you see these</Text>
+              ) : null}
+              {/* Emblems cascade in (Harbir's pick), the first time the list shows. */}
+              <View>
+                {started.map((status, index) => (
+                  <CascadeIn key={status.definition.id} index={index}>
+                    {renderRow(status, index)}
+                  </CascadeIn>
+                ))}
               </View>
-              <AppCard>{started.map(renderRow)}</AppCard>
-            </View>
+            </Part>
           ) : null}
           {ahead.length > 0 ? (
-            <View style={styles.section} testID="achievements-ahead">
-              <View style={styles.sectionHeader}>
-                <SectionHeader label={`Not Started (${ahead.length})`} />
-                {filter === 'nutrition' && started.length === 0 ? (
-                  <Text style={styles.sectionNote}>Only you see these</Text>
-                ) : null}
-              </View>
-              <AppCard>{ahead.map(renderRow)}</AppCard>
-            </View>
+            <Part testID="achievements-ahead" title={`Not Started (${ahead.length})`}>
+              {filter === 'nutrition' && started.length === 0 ? (
+                <Text style={styles.sectionNote}>Only you see these</Text>
+              ) : null}
+              <View>{ahead.map(renderRow)}</View>
+            </Part>
           ) : null}
           {filtered.length === 0 ? (
             <EmptyState testID="achievements-empty" title="Nothing here yet" />
