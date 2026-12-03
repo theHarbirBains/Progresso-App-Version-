@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { TextButton } from '../design/Button';
-import { ListRow } from '../design/ListRow';
+import { haptic } from '../design/haptics';
 import { LoadingState } from '../design/LoadingState';
+import { RecordMark } from '../design/RecordMark';
 import { Screen } from '../design/Screen';
-import { colors, fonts, typeScale, widgetGap } from '../design/theme';
-import { Card } from '../design/Card';
-import { Section } from '../design/Section';
+import { colors, minTouchTarget, spacing, typeScale, widgetGap } from '../design/theme';
 import { UnderlineTabs } from '../design/UnderlineTabs';
 import { fromKg, roundWeight, formatWeight } from '../lib/units';
 import type { RootStackScreenProps } from '../navigation/types';
-import { ProgressCardHeader } from '../progress/ProgressCardHeader';
 import { ProgressEmptyState } from '../progress/ProgressEmptyState';
 import { progressStyles as styles } from '../progress/progressStyles';
 import { useProgressTheme } from '../progress/useProgressTheme';
@@ -28,7 +25,7 @@ import { EditTopSetSheet, type TopSetToEdit } from '../progress/EditTopSetSheet'
 import { useBuiltinExtras } from '../exercises/builtinExtras';
 import { useExerciseDetails } from '../exercises/ExerciseDetailsCard';
 import { ExerciseGuideBody, useExerciseGuide } from '../exercises/ExerciseGuideSheet';
-import { ExerciseOverview } from '../exercises/ExerciseOverview';
+import { ExerciseOverview, ExerciseSetup } from '../exercises/ExerciseOverview';
 import { hasIllustration } from '../exercises/illustrations/exerciseArt';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 
@@ -47,10 +44,12 @@ const TOP_SETS_SHOWN = 10;
 
 // The shared "this one exercise" destination, reached from Overview's milestones, Top Sets, All
 // Time, the live workout, Muscle Activity and the Exercise Library -- one implementation for every
-// entry point, laid out after Hevy's: Summary | History | How To tabs under the header, fixed while
-// each scrolls on its own.
-// - Summary: the exercise itself (ExerciseOverview: its picture, name, primary and secondary
-//   muscles and setup), then the latest top set and how far it has come, and Personal Records.
+// entry point, laid out after Hevy's: Summary | History | How To tabs under the header (labels in
+// one sliding line, as Progress's), fixed while each scrolls on its own. In Meet Day (section 3
+// step 3 -- Harbir's pick: the picture, then the top set), no cards: sections on hairlines.
+// - Summary: the exercise itself (ExerciseOverview: its picture, name and muscles), then its latest
+//   top set as the one big mono figure with how far it has come, Personal Records as rows (the
+//   heaviest marked PR, a true 1RM marked 1RM), and how it's set up (ExerciseSetup).
 // - History: each workout's top set, newest first (a tap fixes one logged wrong), with how many
 //   sets it had, then the progression journey. No line graph.
 // - How To: a built-in's guide, inline (ExerciseGuideBody) -- also the header's (i) and the
@@ -63,7 +62,12 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
   const details = useExerciseDetails(exerciseId);
   const extras = useBuiltinExtras(exerciseId);
   const guided = hasIllustration(extras?.slug);
-  const [tab, setTab] = useState<Tab>('summary');
+  const [tab, setTabState] = useState<Tab>('summary');
+  // A tab changed gives a selection tick.
+  function setTab(next: Tab) {
+    if (next !== tab) haptic('selection');
+    setTabState(next);
+  }
   // The guide is read the first time How To is shown.
   const guide = useExerciseGuide(exerciseId, guided && tab === 'howto');
   // A fixed top set changes Progress's shared history and PRs too.
@@ -171,65 +175,69 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
       ) : (
         <>
           {latest ? (
-            <Card testID="progress-exercise-detail-current-card">
-              <Text style={local.kicker}>LATEST TOP SET</Text>
-              <Text testID="progress-exercise-detail-current" style={styles.featuredCurrent}>
+            // The one big figure: the latest top set, and how far it's come since the first.
+            <View testID="progress-exercise-detail-current-card" style={local.section}>
+              <View style={local.sectionHead}>
+                <Text style={local.kicker}>Latest top set</Text>
+                <Text style={local.when}>{shortDate(latest.performedAt)}</Text>
+              </View>
+              <Text testID="progress-exercise-detail-current" style={local.hero}>
                 {weight(latest.weightKg)} × {latest.reps}
               </Text>
               {summary ? (
-                <Text
-                  testID="progress-exercise-detail-delta"
-                  style={[
-                    styles.featuredDelta,
-                    { color: summary.deltaKg >= 0 ? theme.accent : colors.destructive },
-                  ]}
-                >
+                <Text testID="progress-exercise-detail-delta" style={local.delta}>
                   {summary.deltaKg >= 0 ? '+' : ''}
                   {weight(summary.deltaKg)} since first recorded
                 </Text>
               ) : null}
-            </Card>
+            </View>
           ) : null}
 
-          <AppCard testID="progress-exercise-detail-records">
-            <ProgressCardHeader title="Personal Records" icon="award" accentColor={theme.accent} />
-            <ListRow
+          <View testID="progress-exercise-detail-records" style={local.section}>
+            <Text style={local.heading} accessibilityRole="header">
+              Personal Records
+            </Text>
+            <RecordRow
               testID="progress-exercise-detail-record-heaviest"
               title="Heaviest Weight"
               value={records.heaviest !== null ? weight(records.heaviest) : '–'}
-              chevron={false}
+              mark={records.heaviest !== null ? 'PR' : undefined}
+              accent={theme.accent}
             />
-            <ListRow
+            <RecordRow
               testID="progress-exercise-detail-metric-1rm"
               title="1 Rep Max"
-              subtitle="A set of exactly 1 rep"
+              note="A set of exactly 1 rep"
               value={oneRepMax ? weight(oneRepMax.weightKg) : '–'}
-              chevron={false}
-              divider
+              mark={oneRepMax ? '1RM' : undefined}
+              accent={theme.accent}
             />
-            <ListRow
+            <RecordRow
               testID="progress-exercise-detail-record-best-set"
               title="Best Set Volume"
-              subtitle="Weight × reps in one set"
+              note="Weight × reps in one set"
               value={
                 records.bestSet !== null
                   ? `${formatVolume(fromKg(records.bestSet, weightUnit))}${weightUnit}`
                   : '–'
               }
-              chevron={false}
-              divider
+              accent={theme.accent}
             />
-            <ListRow
+            <RecordRow
               testID="progress-exercise-detail-metric-prs"
               title="Rep PRs"
-              subtitle="The heaviest at each rep count"
+              note="The heaviest at each rep count"
               value={String(repPRs.length)}
-              chevron={false}
-              divider
+              accent={theme.accent}
             />
-          </AppCard>
+          </View>
         </>
       )}
+      <ExerciseSetup
+        details={details}
+        exerciseId={exerciseId}
+        testID="progress-exercise-detail-details"
+      />
     </>
   );
 
@@ -239,7 +247,10 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
       empty
     ) : (
       <>
-        <Section title="Top Sets">
+        <View style={local.section}>
+          <Text style={local.heading} accessibilityRole="header">
+            Top Sets
+          </Text>
           {shownTopSets.map((point, index) => {
             const date = new Date(point.performedAt).toLocaleDateString(undefined, {
               month: 'short',
@@ -250,10 +261,14 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
             const sets = setsIn.get(point.workoutExerciseId) ?? 1;
             return (
               // Tapping a workout's top set opens it to fix, when it was logged wrong.
-              <TouchableOpacity
+              <Pressable
                 key={point.workoutExerciseId}
                 testID={`progress-exercise-detail-top-set-${index}`}
-                style={[styles.workoutTopSetRow, index > 0 && styles.workoutTopSetDivider]}
+                style={({ pressed }) => [
+                  local.row,
+                  index > 0 && local.rowDivider,
+                  pressed && local.rowPressed,
+                ]}
                 onPress={() =>
                   setEditing({
                     setId: point.setId,
@@ -266,22 +281,19 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
                     reps: point.reps,
                   })
                 }
-                activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel={`${date}, ${value}, ${sets} ${sets === 1 ? 'set' : 'sets'}`}
                 accessibilityHint="Opens its top set to edit"
               >
-                <View>
-                  <Text style={styles.workoutTopSetDate}>{date}</Text>
-                  <Text style={local.setCount}>
+                <View style={local.rowWords}>
+                  <Text style={local.rowTitle}>{date}</Text>
+                  <Text style={local.rowNote}>
                     {sets} {sets === 1 ? 'set' : 'sets'}
                   </Text>
                 </View>
-                <View style={styles.workoutTopSetEnd}>
-                  <Text style={styles.workoutTopSetValue}>{value}</Text>
-                  <Feather name="edit-2" size={14} color={colors.textMuted} />
-                </View>
-              </TouchableOpacity>
+                <Text style={local.rowValue}>{value}</Text>
+                <Feather name="edit-2" size={14} color={colors.textMuted} />
+              </Pressable>
             );
           })}
           {!showAllTopSets && topSets.length > TOP_SETS_SHOWN ? (
@@ -291,26 +303,24 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
               onPress={() => setShowAllTopSets(true)}
             />
           ) : null}
-        </Section>
+        </View>
 
         {milestones.length > 0 ? (
-          <Section title="Progression Journey">
+          <View style={local.section}>
+            <Text style={local.heading} accessibilityRole="header">
+              Progression Journey
+            </Text>
             {milestones.map((m, i) => (
               <View
                 key={`${m.kind}-${m.achievedAt}-${i}`}
                 testID={`progress-exercise-detail-milestone-${i}`}
-                style={styles.milestoneRow}
+                style={[local.row, i > 0 && local.rowDivider]}
               >
-                <View style={[styles.milestoneDot, { backgroundColor: theme.accent }]} />
-                <View>
-                  <Text style={styles.milestoneLabel}>{m.label}</Text>
-                  <Text style={styles.milestoneDate}>
-                    {new Date(m.achievedAt).toLocaleDateString()}
-                  </Text>
-                </View>
+                <Text style={[local.rowTitle, local.rowWords]}>{m.label}</Text>
+                <Text style={local.when}>{shortDate(m.achievedAt, true)}</Text>
               </View>
             ))}
-          </Section>
+          </View>
         ) : null}
       </>
     );
@@ -348,6 +358,7 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
         active={tab}
         onSelect={setTab}
         accentColor={theme.accent}
+        compact
       />
 
       {tab === 'howto' && guided ? (
@@ -391,6 +402,44 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
   );
 }
 
+/** "Nov 28" -- or "Nov 28, 2025" with the year. */
+function shortDate(iso: string, withYear = false): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(withYear ? { year: 'numeric' } : {}),
+  });
+}
+
+/** A record: what it is (and a note on it) on the left, its figure in mono on the right. */
+function RecordRow({
+  title,
+  note,
+  value,
+  mark,
+  accent,
+  testID,
+}: {
+  title: string;
+  note?: string;
+  value: string;
+  /** Its record mark, where it holds one. */
+  mark?: 'PR' | '1RM';
+  accent: string;
+  testID: string;
+}) {
+  return (
+    <View testID={testID} style={[local.row, local.rowDivider]}>
+      <View style={local.rowWords}>
+        <Text style={local.rowTitle}>{title}</Text>
+        {note ? <Text style={local.rowNote}>{note}</Text> : null}
+      </View>
+      <Text style={local.rowValue}>{value}</Text>
+      {mark ? <RecordMark kind={mark} color={accent} /> : null}
+    </View>
+  );
+}
+
 const local = StyleSheet.create({
   page: {
     flex: 1,
@@ -400,17 +449,72 @@ const local = StyleSheet.create({
     flex: 1,
   },
   scroll: {
-    gap: widgetGap,
+    gap: spacing.xl,
+  },
+  // A part of the page on a hairline (Meet Day), as Workout Detail's.
+  section: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  heading: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
   },
   kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    letterSpacing: 0.8,
   },
-  setCount: {
-    ...typeScale.secondary,
+  when: {
+    ...typeScale.figureS,
     color: colors.textMuted,
-    marginTop: 2,
+  },
+  // The latest top set: the page's one big figure.
+  hero: {
+    ...typeScale.figureHero,
+    color: colors.textPrimary,
+    marginTop: spacing.xs,
+  },
+  delta: {
+    ...typeScale.figureS,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: minTouchTarget + spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  rowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+  },
+  rowPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  rowWords: {
+    flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    ...typeScale.subhead,
+    color: colors.textPrimary,
+  },
+  rowNote: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  rowValue: {
+    ...typeScale.figureM,
+    color: colors.textPrimary,
   },
 });

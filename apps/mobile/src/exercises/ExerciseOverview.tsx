@@ -1,14 +1,13 @@
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { TextButton } from '../design/Button';
 import { PhotoLightbox } from '../design/PhotoLightbox';
 import { Text } from '../design/Text';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import { useBuiltinExtras } from './builtinExtras';
 import { EQUIPMENT_LABELS } from './equipment';
-import { ExercisePhoto } from './ExercisePhoto';
+import type { BuiltinExtras } from './builtinExtras';
 import type { ExerciseDetails } from './exerciseQueries';
 import { hasIllustration, illustrationFor } from './illustrations/exerciseArt';
 import { Frame, usePrefix } from './illustrations/ExerciseIllustration';
@@ -135,50 +134,14 @@ function Fact({ label, value, testID }: { label: string; value: string; testID: 
   );
 }
 
-/**
- * The top of an exercise's own page (ProgressExerciseDetail's Summary), after Hevy's: the picture
- * across the card, its name, "Primary: Back" and "Secondary: Biceps, Shoulders", then what it's
- * done with, set out one fact at a time (equipment, grip, attachment, where its cable starts, how
- * it's loaded, its movement, one side at a time, its gym), and Add Your Machine Photo. A built-in's
- * picture opens How to Do It. Nothing until it's read: the page's figures are whole without it.
- */
-export function ExerciseOverview({
-  details,
-  exerciseId,
-  exerciseName,
-  accentColor,
-  onOpenGuide,
-  testID = 'exercise-overview',
-}: {
-  details: ExerciseDetails | null;
-  exerciseId: string;
-  exerciseName: string;
-  accentColor: string;
-  /** Opens How to Do It (the page's How To tab); absent where the exercise has none. */
-  onOpenGuide?: () => void;
-  testID?: string;
-}) {
-  const extras = useBuiltinExtras(exerciseId);
-  const own = useOwnPhoto(exerciseId);
-  const { width: screenWidth } = useWindowDimensions();
-  const [cardWidth, setCardWidth] = useState(Math.max(0, screenWidth - spacing.lg * 4));
-  if (!details) return null;
-  const builtin = !!extras;
-  const slug = extras?.slug ?? null;
-  const photoUri = own ?? details.photoUrl ?? null;
-  // A built-in's demonstration video, where it has one and a provider's on (exerciseVideoSource).
-  const video = exerciseVideoFor(slug);
-  const hasHero = !!video || !!photoUri || (!!slug && hasIllustration(slug));
-  // The muscles it also works: read with it (a custom exercise's, as its owner chose), else a
-  // built-in's from its extras.
-  const secondary = (
-    details.secondaryMuscleGroups?.length
-      ? details.secondaryMuscleGroups
-      : (extras?.secondaryMuscleGroups ?? [])
-  ).filter((group) => group !== details.muscleGroup);
+/** What it's done with, one fact at a time, in the order a person sets it up. */
+function factsFor(
+  details: ExerciseDetails,
+  extras: BuiltinExtras | null,
+): { key: string; label: string; value: string }[] {
   const category = movementCategoryOf(extras?.movementPattern);
   const pattern = movementPatternLabel(extras?.movementPattern);
-  const facts: { key: string; label: string; value: string }[] = [
+  return [
     details.equipment
       ? { key: 'equipment', label: 'Equipment', value: EQUIPMENT_LABELS[details.equipment] }
       : null,
@@ -211,75 +174,139 @@ export function ExerciseOverview({
       : null,
     details.gym ? { key: 'gym', label: 'Gym', value: details.gym } : null,
   ].filter((fact): fact is { key: string; label: string; value: string } => fact !== null);
+}
+
+/**
+ * The top of an exercise's own page (ProgressExerciseDetail's Summary), after Hevy's, in Meet Day
+ * (section 3 step 3 -- Harbir's pick: the picture, then the top set): the picture across the page,
+ * its name in title1, then its muscle -- "Back · also Biceps, Shoulders". What it's done with is
+ * its own part, lower down (ExerciseSetup). A built-in's picture opens How to Do It. Nothing until
+ * it's read: the page's figures are whole without it.
+ */
+export function ExerciseOverview({
+  details,
+  exerciseId,
+  exerciseName,
+  accentColor,
+  onOpenGuide,
+  testID = 'exercise-overview',
+}: {
+  details: ExerciseDetails | null;
+  exerciseId: string;
+  exerciseName: string;
+  accentColor: string;
+  /** Opens How to Do It (the page's How To tab); absent where the exercise has none. */
+  onOpenGuide?: () => void;
+  testID?: string;
+}) {
+  const extras = useBuiltinExtras(exerciseId);
+  const own = useOwnPhoto(exerciseId);
+  const { width: screenWidth } = useWindowDimensions();
+  const [width, setWidth] = useState(Math.max(0, screenWidth - spacing.lg * 2));
+  if (!details) return null;
+  const slug = extras?.slug ?? null;
+  const photoUri = own ?? details.photoUrl ?? null;
+  // A built-in's demonstration video, where it has one and a provider's on (exerciseVideoSource).
+  const video = exerciseVideoFor(slug);
+  const hasHero = !!video || !!photoUri || (!!slug && hasIllustration(slug));
+  // The muscles it also works: read with it (a custom exercise's, as its owner chose), else a
+  // built-in's from its extras.
+  const secondary = (
+    details.secondaryMuscleGroups?.length
+      ? details.secondaryMuscleGroups
+      : (extras?.secondaryMuscleGroups ?? [])
+  ).filter((group) => group !== details.muscleGroup);
 
   return (
-    <AppCard testID={testID}>
-      <View
-        style={styles.body}
-        onLayout={(event) => setCardWidth(Math.round(event.nativeEvent.layout.width))}
-      >
-        {video ? (
-          <ExerciseVideo
-            testID={`${testID}-video`}
-            urls={video}
-            width={cardWidth}
-            height={Math.min(Math.round(cardWidth * 0.8), 300)}
-            accentColor={accentColor}
-            exerciseName={exerciseName}
-          />
-        ) : hasHero ? (
-          <Hero
-            slug={slug}
-            photoUri={photoUri}
-            width={cardWidth}
-            onOpenGuide={onOpenGuide}
-            exerciseName={exerciseName}
-            testID={testID}
-          />
-        ) : (
-          <View style={styles.noHero}>
-            <ExercisePhoto testID={`${testID}-initial`} uri={null} name={exerciseName} size={56} />
-          </View>
-        )}
+    <View
+      testID={testID}
+      style={styles.body}
+      onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}
+    >
+      {video ? (
+        <ExerciseVideo
+          testID={`${testID}-video`}
+          urls={video}
+          width={width}
+          height={Math.min(Math.round(width * 0.8), 300)}
+          accentColor={accentColor}
+          exerciseName={exerciseName}
+        />
+      ) : hasHero ? (
+        <Hero
+          slug={slug}
+          photoUri={photoUri}
+          width={width}
+          onOpenGuide={onOpenGuide}
+          exerciseName={exerciseName}
+          testID={testID}
+        />
+      ) : null}
 
-        <View style={styles.block}>
-          <Text testID={`${testID}-name`} style={styles.name} accessibilityRole="header">
-            {exerciseName}
-          </Text>
-          <Text testID={`${testID}-muscles`} style={styles.muscleLine}>
-            Primary: {MUSCLE_GROUP_LABELS[details.muscleGroup]}
-          </Text>
+      <View style={styles.block}>
+        <Text testID={`${testID}-name`} style={styles.name} accessibilityRole="header">
+          {exerciseName}
+        </Text>
+        <Text testID={`${testID}-muscles`} style={styles.muscleLine}>
+          {MUSCLE_GROUP_LABELS[details.muscleGroup]}
           {secondary.length > 0 ? (
-            <Text testID={`${testID}-secondary`} style={styles.muscleLine}>
-              Secondary: {secondary.map((group) => MUSCLE_GROUP_LABELS[group]).join(', ')}
+            <Text testID={`${testID}-secondary`}>
+              {` · also ${secondary.map((group) => MUSCLE_GROUP_LABELS[group]).join(', ')}`}
             </Text>
           ) : null}
-        </View>
-
-        {facts.length > 0 ? (
-          <View testID={`${testID}-facts`} style={styles.facts}>
-            {facts.map((fact) => (
-              <Fact
-                key={fact.key}
-                testID={`${testID}-fact-${fact.key}`}
-                label={fact.label}
-                value={fact.value}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        {builtin && canKeepOwnPhotos() ? (
-          <View style={styles.actions}>
-            <TextButton
-              testID={`${testID}-photo-action`}
-              label={own ? 'Change Photo' : 'Add Your Machine Photo'}
-              onPress={() => changeOwnPhoto({ exerciseId, hasPhoto: !!own })}
-            />
-          </View>
-        ) : null}
+        </Text>
       </View>
-    </AppCard>
+    </View>
+  );
+}
+
+/**
+ * What an exercise is done with (its page's Setup, under its records): equipment, grip,
+ * attachment, where its cable starts, how it's loaded, its movement, one side at a time, its gym --
+ * a muted label over each -- then Add Your Machine Photo for a built-in. Nothing to show, nothing.
+ */
+export function ExerciseSetup({
+  details,
+  exerciseId,
+  testID = 'exercise-overview',
+}: {
+  details: ExerciseDetails | null;
+  exerciseId: string;
+  testID?: string;
+}) {
+  const extras = useBuiltinExtras(exerciseId);
+  const own = useOwnPhoto(exerciseId);
+  if (!details) return null;
+  const facts = factsFor(details, extras);
+  const photo = !!extras && canKeepOwnPhotos();
+  if (facts.length === 0 && !photo) return null;
+  return (
+    <View testID={`${testID}-setup`} style={styles.setup}>
+      <Text style={styles.heading} accessibilityRole="header">
+        Setup
+      </Text>
+      {facts.length > 0 ? (
+        <View testID={`${testID}-facts`} style={styles.facts}>
+          {facts.map((fact) => (
+            <Fact
+              key={fact.key}
+              testID={`${testID}-fact-${fact.key}`}
+              label={fact.label}
+              value={fact.value}
+            />
+          ))}
+        </View>
+      ) : null}
+      {photo ? (
+        <View style={styles.actions}>
+          <TextButton
+            testID={`${testID}-photo-action`}
+            label={own ? 'Change Photo' : 'Add Your Machine Photo'}
+            onPress={() => changeOwnPhoto({ exerciseId, hasPhoto: !!own })}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -296,19 +323,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  noHero: {
-    alignItems: 'flex-start',
-  },
   block: {
     gap: spacing.xs,
   },
   name: {
-    ...typeScale.screenTitle,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
+  // "Back · also Biceps, Shoulders".
   muscleLine: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
+  },
+  // A section of the page on a hairline, as Workout Detail's.
+  setup: {
+    gap: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  heading: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
   },
   facts: {
     flexDirection: 'row',
@@ -321,12 +357,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   factLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   factValue: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
+    ...typeScale.subhead,
+    fontFamily: typeScale.buttonLabel.fontFamily,
     color: colors.textPrimary,
   },
   actions: {

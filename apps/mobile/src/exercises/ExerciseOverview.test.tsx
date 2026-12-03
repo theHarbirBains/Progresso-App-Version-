@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { forgetBuiltinExtras, setBuiltinSources, type BuiltinExtras } from './builtinExtras';
-import { ExerciseOverview } from './ExerciseOverview';
+import { ExerciseOverview, ExerciseSetup } from './ExerciseOverview';
 import type { ExerciseDetails } from './exerciseQueries';
 
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
@@ -57,21 +57,24 @@ describe('ExerciseOverview', () => {
   it("shows a built-in's movement large, its name and muscles under it, and how it's set up", async () => {
     const onOpenGuide = jest.fn();
     render(
-      <ExerciseOverview
-        details={rowDetails}
-        exerciseId="pulldown-id"
-        exerciseName="Lat Pulldown — V-Handle"
-        accentColor="#D99A50"
-        onOpenGuide={onOpenGuide}
-      />,
+      <>
+        <ExerciseOverview
+          details={rowDetails}
+          exerciseId="pulldown-id"
+          exerciseName="Lat Pulldown — V-Handle"
+          accentColor="#D99A50"
+          onOpenGuide={onOpenGuide}
+        />
+        <ExerciseSetup details={rowDetails} exerciseId="pulldown-id" />
+      </>,
     );
     await settle();
     expect(screen.getByTestId('exercise-overview-hero')).toBeTruthy();
     expect(screen.getByTestId('exercise-overview-name')).toHaveTextContent(/Lat Pulldown/);
-    expect(screen.getByTestId('exercise-overview-muscles')).toHaveTextContent(/Primary: Back/);
-    expect(screen.getByTestId('exercise-overview-secondary')).toHaveTextContent(
-      /Secondary: Biceps, Shoulders/,
+    expect(screen.getByTestId('exercise-overview-muscles')).toHaveTextContent(
+      'Back · also Biceps, Shoulders',
     );
+    expect(screen.getByTestId('exercise-overview-setup')).toHaveTextContent(/^Setup/);
     expect(screen.getByTestId('exercise-overview-fact-equipment')).toHaveTextContent(/Cable/);
     expect(screen.getByTestId('exercise-overview-fact-grip')).toHaveTextContent(/Neutral/);
     expect(screen.getByTestId('exercise-overview-fact-attachment')).toHaveTextContent(/V-Handle/);
@@ -84,18 +87,21 @@ describe('ExerciseOverview', () => {
     expect(onOpenGuide).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a person's own exercise without a photo plainly: its initial, muscle and setup", async () => {
+  it("shows a person's own exercise without a photo plainly: its name, muscle and setup", async () => {
     render(
-      <ExerciseOverview
-        details={{ ...rowDetails, gym: 'Kits Iron' }}
-        exerciseId="mine-id"
-        exerciseName="My Row"
-        accentColor="#D99A50"
-      />,
+      <>
+        <ExerciseOverview
+          details={{ ...rowDetails, gym: 'Kits Iron' }}
+          exerciseId="mine-id"
+          exerciseName="My Row"
+          accentColor="#D99A50"
+        />
+        <ExerciseSetup details={{ ...rowDetails, gym: 'Kits Iron' }} exerciseId="mine-id" />
+      </>,
     );
     await settle();
     expect(screen.queryByTestId('exercise-overview-hero')).toBeNull();
-    expect(screen.getByTestId('exercise-overview-muscles')).toHaveTextContent(/Primary: Back/);
+    expect(screen.getByTestId('exercise-overview-muscles')).toHaveTextContent('Back');
     expect(screen.queryByTestId('exercise-overview-secondary')).toBeNull();
     expect(screen.getByTestId('exercise-overview-fact-gym')).toHaveTextContent(/Kits Iron/);
     expect(screen.queryByTestId('exercise-overview-fact-movement')).toBeNull();
@@ -112,8 +118,8 @@ describe('ExerciseOverview', () => {
       />,
     );
     await settle();
-    expect(screen.getByTestId('exercise-overview-secondary')).toHaveTextContent(
-      /Secondary: Biceps, Forearms/,
+    expect(screen.getByTestId('exercise-overview-muscles')).toHaveTextContent(
+      'Back · also Biceps, Forearms',
     );
   });
 
