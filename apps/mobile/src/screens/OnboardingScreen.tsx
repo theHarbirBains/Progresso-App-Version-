@@ -1144,32 +1144,24 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>Has a trainer been logging your workouts?</Text>
               <View testID="onboarding-step-trainer-code">
-                <RiseIn>
-                  <AppCard>
-                    <View style={local.cardHead}>
-                      <GlyphWell icon="clipboard" accentColor={accent.accent} size={40} />
-                      <Text style={local.cardTitle}>Got a code from your trainer?</Text>
-                    </View>
-                    <Text style={local.cardLine}>
-                      If a trainer tracked your workouts in Progresso, they gave you a code. Enter
-                      it and that history becomes yours -- your trainer keeps seeing it too.
-                    </Text>
-                    <TextInput
-                      testID="onboarding-trainer-code-input"
-                      label="Trainer's code"
-                      placeholder="e.g. ABCD-2345"
-                      value={draft.trainerCode ?? ''}
-                      onChangeText={(text) =>
-                        updateDraft({
-                          trainerCode: text,
-                          hasTrainerCode: text.trim() ? true : null,
-                        })
-                      }
-                      autoCapitalize="characters"
-                      maxLength={12}
-                    />
-                  </AppCard>
-                </RiseIn>
+                <Text style={styles.stepExplanation}>
+                  If a trainer tracked your workouts in Progresso, they gave you a code. Enter it
+                  and that history becomes yours -- your trainer keeps seeing it too.
+                </Text>
+                <TextInput
+                  testID="onboarding-trainer-code-input"
+                  label="Trainer's code"
+                  placeholder="e.g. ABCD-2345"
+                  value={draft.trainerCode ?? ''}
+                  onChangeText={(text) =>
+                    updateDraft({
+                      trainerCode: text,
+                      hasTrainerCode: text.trim() ? true : null,
+                    })
+                  }
+                  autoCapitalize="characters"
+                  maxLength={12}
+                />
                 {/* One way past it: "no" and "later" did the same thing. */}
                 <View style={styles.footer}>
                   <TextButton

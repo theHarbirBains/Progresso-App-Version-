@@ -282,15 +282,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   name: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
     color: colors.textPrimary,
   },
   free: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   summary: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
     marginTop: spacing.md,
   },
@@ -305,12 +305,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
   },
   plusText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flex: 1,
   },
   plusName: {
-    ...typeScale.label,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   area: {
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   areaTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   feature: {
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   featureText: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
     flex: 1,
   },
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   nextText: {
-    ...typeScale.label,
+    ...typeScale.headline,
   },
   dots: {
     flexDirection: 'row',
