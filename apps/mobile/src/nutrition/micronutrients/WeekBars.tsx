@@ -1,6 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../../design/theme';
+import { withAlpha } from '../../theme/accentColor';
+
+// A day's magnitude in chalk (Meet Day), quieter than the day looked at.
+const BAR = withAlpha(colors.chalk, 0.45);
 
 export interface WeekBar {
   key: string;
@@ -31,9 +35,9 @@ interface Props {
 }
 
 /**
- * A week as seven bars, Sunday to Saturday: each a rounded track of `surfaceLift` filled from the
- * bottom in the accent (never past full -- more isn't a warning), a small mono figure over it and
- * its day's letter under it, the day looked at in the accent and the days ahead faded. The
+ * A week as seven bars, Sunday to Saturday (Meet Day's charts): each a rounded track filled from
+ * the bottom in chalk (never past full -- more isn't a warning), the day looked at in the accent,
+ * a small mono figure over it and its day's letter under it, the days ahead faded. The
  * Micronutrients pages' weekly tracker; `compact` is the strip a nutrient's row carries.
  */
 export function WeekBars({
@@ -70,7 +74,7 @@ export function WeekBars({
                     styles.fill,
                     {
                       height: Math.max(compact ? 2 : 4, height * fill),
-                      backgroundColor: accentColor,
+                      backgroundColor: day.selected ? accentColor : BAR,
                     },
                   ]}
                 />
@@ -137,8 +141,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   label: {
-    ...typeScale.caption,
-    fontFamily: fonts.mono,
+    ...typeScale.figureS,
     color: colors.textSecondary,
   },
   track: {
@@ -148,7 +151,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'transparent',
-    backgroundColor: colors.surfaceLift,
+    backgroundColor: colors.surfaceRaised,
   },
   trackCompact: {
     borderRadius: 2,
@@ -157,7 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
   },
   letter: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   letterSelected: {

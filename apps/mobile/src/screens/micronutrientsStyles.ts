@@ -1,13 +1,21 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, fonts, spacing, typeScale } from '../design/theme';
 
-// MicronutrientsScreen and NutrientDetailScreen. Token-only; the frame is the shared `Screen`,
-// the widgets `AppCard`s, the bars `AnimatedBar`. The Nutrition accent is passed in by the screen.
+// MicronutrientsScreen and NutrientDetailScreen (Meet Day -- section 5). Token-only; the frame is
+// the shared `Screen`, each topic a `Part` on a hairline (a nutrient's figure the one hero card),
+// the bars `AnimatedBar`. The Nutrition accent is passed in by the screen.
 export const micronutrientsStyles = StyleSheet.create({
-  // The widgets, `widgetGap` apart.
+  // The parts, 16pt from each side.
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
+  },
+  // Who the values are for: a row between hairlines.
+  referenceRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
   },
 
   // The day (or week) shown, with a step either way.
@@ -23,29 +31,35 @@ export const micronutrientsStyles = StyleSheet.create({
     alignItems: 'center',
   },
   dateCaption: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     textAlign: 'center',
   },
   dateTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   coverage: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     textAlign: 'center',
   },
 
-  // A nutrient's row: its name and figures, its bar, what the figure is of.
+  // A nutrient's row: its name and figures, its bar, what the figure is of. It lights while it's
+  // pressed, out to the screen's edges.
   row: {
     paddingVertical: spacing.md,
+    marginHorizontal: -spacing.lg,
+    paddingHorizontal: spacing.lg,
     gap: spacing.xs,
   },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
+  },
+  rowPressed: {
+    backgroundColor: colors.surfaceRaised,
   },
   rowTop: {
     flexDirection: 'row',
@@ -54,7 +68,8 @@ export const micronutrientsStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   rowName: {
-    ...typeScale.body,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
     flexShrink: 1,
   },
@@ -64,12 +79,11 @@ export const micronutrientsStyles = StyleSheet.create({
     gap: spacing.xs,
   },
   rowFigure: {
-    ...typeScale.callout,
-    fontFamily: typeScale.statSmall.fontFamily,
+    ...typeScale.figureS,
     color: colors.textPrimary,
   },
   rowCaption: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   // Under the bar: its percentage, and how many foods it's from.
@@ -79,27 +93,27 @@ export const micronutrientsStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   rowQuiet: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.md,
   },
 
   // Notes and plain words.
   body: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   quiet: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   cardTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   sectionGap: {
@@ -111,11 +125,10 @@ export const micronutrientsStyles = StyleSheet.create({
   },
   // The page's one line on what the values are, under its widgets.
   footnote: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     textAlign: 'center',
-    paddingHorizontal: spacing.xxl,
-    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
 
   // The detail page's figure: the amount, large, and what it's of.
@@ -125,15 +138,15 @@ export const micronutrientsStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   figureValue: {
-    ...typeScale.statLarge,
+    ...typeScale.figureHero,
     color: colors.textPrimary,
   },
   figureOf: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   limitValue: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
 
@@ -145,13 +158,12 @@ export const micronutrientsStyles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   foodName: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     flexShrink: 1,
   },
   foodAmount: {
-    ...typeScale.secondary,
-    fontFamily: typeScale.statSmall.fontFamily,
+    ...typeScale.figureS,
     color: colors.textPrimary,
   },
 
@@ -161,12 +173,12 @@ export const micronutrientsStyles = StyleSheet.create({
     gap: 2,
   },
   sourceTitle: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     textDecorationLine: 'underline',
   },
   sourceMeta: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 

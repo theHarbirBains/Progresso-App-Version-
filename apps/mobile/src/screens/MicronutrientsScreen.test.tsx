@@ -86,11 +86,30 @@ describe('MicronutrientsScreen', () => {
       '153 / 75 mg',
     );
     expect(screen.getByTestId('micronutrients-row-vitamin_c-caption')).toHaveTextContent('204%');
-    // Past 100% the bar is simply full -- no warning colour or wording.
+    // Past 100% the bar is simply full -- no warning colour or wording -- and at its target it
+    // lights up in chalk (Meet Day).
     expect(
       screen.getByTestId('micronutrients-row-vitamin_c-bar', { includeHiddenElements: true }),
     ).toBeTruthy();
+    expect(
+      screen.getByTestId('micronutrients-row-vitamin_c-bar-lit', { includeHiddenElements: true }),
+    ).toBeTruthy();
     expect(screen.getByTestId('micronutrients-coverage')).toHaveTextContent('3 foods logged');
+  });
+
+  it('slides between Day and Week, and between the kinds of nutrient', async () => {
+    renderScreen();
+    await screen.findByTestId('micronutrients-reference');
+
+    // Each switch is the sliding one (Meet Day): its thumb sits under the choice once laid out.
+    fireEvent(screen.getByTestId('micronutrients-range-day'), 'layout', {
+      nativeEvent: { layout: { x: 4, y: 4, width: 160, height: 36 } },
+    });
+    fireEvent(screen.getByTestId('micronutrients-category-vitamin'), 'layout', {
+      nativeEvent: { layout: { x: 4, y: 4, width: 100, height: 36 } },
+    });
+    expect(screen.getByTestId('micronutrients-range-thumb')).toBeTruthy();
+    expect(screen.getByTestId('micronutrients-category-thumb')).toBeTruthy();
   });
 
   it('switches between vitamins, minerals and the rest', async () => {

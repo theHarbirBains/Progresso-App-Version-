@@ -1,33 +1,27 @@
-import type { Feather } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GlyphWell } from '../../design/GlyphWell';
 import { Text } from '../../design/Text';
 import { colors, spacing, typeScale } from '../../design/theme';
 
 /**
- * What a Micronutrients widget is about, made to stand out: its glyph in an accent well, its title
- * in `cardTitle`, a short muted line under it, and anything on the right (a figure). Each topic on
- * the pages -- the week, the vitamins, what a nutrient does, too little, too much -- leads with one.
+ * What a part of the Micronutrients pages is about (Meet Day): its title in title3, a short muted
+ * line under it, and anything on the right (a figure) -- no glyph well. Each topic on the pages --
+ * the week, the vitamins, what a nutrient does, too little, too much -- leads with one, on its
+ * part's hairline.
  */
 export function TopicHeader({
-  icon,
   title,
   detail,
   right,
-  accentColor,
   testID,
 }: {
-  icon: keyof typeof Feather.glyphMap;
   title: string;
   detail?: string | null;
   right?: ReactNode;
-  accentColor: string;
   testID?: string;
 }) {
   return (
     <View testID={testID} style={styles.row}>
-      <GlyphWell icon={icon} accentColor={accentColor} size={34} />
       <View style={styles.text}>
         <Text style={styles.title} accessibilityRole="header">
           {title}
@@ -51,14 +45,14 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    gap: 1,
+    gap: 2,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   detail: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
 });

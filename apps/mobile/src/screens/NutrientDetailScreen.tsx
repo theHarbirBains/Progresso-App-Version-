@@ -3,7 +3,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { Pressable, View, type StyleProp, type TextStyle } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
-import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
+import { Part } from '../design/Part';
 import { AppHeader } from '../design/AppHeader';
 import { EmptyState } from '../design/EmptyState';
 import { Screen } from '../design/Screen';
@@ -159,7 +160,7 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
       header={header}
     >
       {/* Today's intake (or the week's average) against the recommendation. */}
-      <AppCard hero testID="nutrient-detail-intake">
+      <Card hero testID="nutrient-detail-intake">
         <View style={styles.sectionGap}>
           <Text style={styles.dateCaption}>{when}</Text>
           {!ready ? (
@@ -180,6 +181,8 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
                   fraction={entry.fraction}
                   color={accent}
                   height={8}
+                  // At its target, the bar lights up in chalk (Harbir's "targets light up").
+                  lit={entry.fraction >= 1}
                 />
               ) : null}
               <Text testID="nutrient-detail-caption" style={styles.rowCaption}>
@@ -198,17 +201,15 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
             </>
           )}
         </View>
-      </AppCard>
+      </Card>
 
       {/* The week, day by day, against the target. */}
       {hasTarget ? (
-        <AppCard testID="nutrient-detail-week">
+        <Part testID="nutrient-detail-week">
           <View style={styles.sectionGap}>
             <TopicHeader
-              icon="calendar"
               title="This Week"
               detail={`Each day against ${formatAmount(row!.value!)} ${unit}`}
-              accentColor={accent}
             />
             {weekRead.logs === null && !weekRead.error ? (
               <SkeletonRows testID="nutrient-detail-week-loading" count={1} />
@@ -241,13 +242,13 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
               />
             )}
           </View>
-        </AppCard>
+        </Part>
       ) : null}
 
       {range === 'day' && (withData.length > 0 || withoutData.length > 0) ? (
-        <AppCard testID="nutrient-detail-foods">
+        <Part testID="nutrient-detail-foods">
           <View style={styles.sectionGap}>
-            <TopicHeader icon="list" title="From Your Foods" accentColor={accent} />
+            <TopicHeader title="From Your Foods" />
             <View>
               {withData.map((log) => (
                 <View key={log.id} style={styles.foodRow}>
@@ -266,47 +267,37 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
               </Text>
             ) : null}
           </View>
-        </AppCard>
+        </Part>
       ) : null}
 
       {/* What it does, and what too little and too much can do. */}
-      <Explanation
-        testID="nutrient-detail-does"
-        icon="zap"
-        title="What It Does"
-        part={nutrient.about.does}
-        accentColor={accent}
-      />
+      <Explanation testID="nutrient-detail-does" title="What It Does" part={nutrient.about.does} />
       <Explanation
         testID="nutrient-detail-low"
-        icon="arrow-down-circle"
         title="Too Little"
         part={nutrient.about.low}
         footer="A low day isn’t a deficiency — only a health care provider can say."
-        accentColor={accent}
       />
       <Explanation
         testID="nutrient-detail-high"
-        icon="arrow-up-circle"
         title="Too Much"
         part={nutrient.about.high}
         fallback={row && row.ul === null ? ulNotes : undefined}
-        accentColor={accent}
       />
 
       {/* The recommendation for their life stage. */}
-      <AppCard testID="nutrient-detail-recommendation">
+      <Part testID="nutrient-detail-recommendation">
         <View style={styles.sectionGap}>
-          <TopicHeader icon="target" title="Your Daily Target" accentColor={accent} />
+          <TopicHeader title="Your Daily Target" />
           <Recommendation nutrient={nutrient} row={row} missing={missing} />
         </View>
-      </AppCard>
+      </Part>
 
       {/* The upper limit, apart from it. */}
       {nutrient.guidance ? null : (
-        <AppCard testID="nutrient-detail-upper-limit">
+        <Part testID="nutrient-detail-upper-limit">
           <View style={styles.sectionGap}>
-            <TopicHeader icon="shield" title="Upper Limit" accentColor={accent} />
+            <TopicHeader title="Upper Limit" />
             {row === null ? (
               <Text style={styles.body}>Shown once your target can be.</Text>
             ) : row.ul !== null ? (
@@ -357,13 +348,13 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
               </>
             ) : null}
           </View>
-        </AppCard>
+        </Part>
       )}
 
       {/* Every source, each a link. */}
-      <AppCard testID="nutrient-detail-sources">
+      <Part testID="nutrient-detail-sources">
         <View style={styles.sectionGap}>
-          <TopicHeader icon="book-open" title="Sources" accentColor={accent} />
+          <TopicHeader title="Sources" />
           {[...sourceKeys].map((key) => {
             const source = NUTRIENT_SOURCES[key];
             if (!source) return null;
@@ -394,7 +385,7 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
           ))}
           <Text style={styles.quiet}>A guide for healthy people — not medical advice.</Text>
         </View>
-      </AppCard>
+      </Part>
     </Screen>
   );
 }
@@ -402,26 +393,22 @@ export function NutrientDetailScreen({ navigation, route }: Props) {
 /** One of What It Does / Too Little / Too Much: its words and their sources, or that there are none. */
 function Explanation({
   title,
-  icon,
   part,
   fallback,
   footer,
-  accentColor,
   testID,
 }: {
   title: string;
-  icon: Parameters<typeof TopicHeader>[0]['icon'];
   part: NutrientExplanation | null;
   /** Health Canada's own words to show when there's no explanation (why there's no upper limit). */
   fallback?: string[];
   footer?: string;
-  accentColor: string;
   testID: string;
 }) {
   return (
-    <AppCard testID={testID}>
+    <Part testID={testID}>
       <View style={styles.sectionGap}>
-        <TopicHeader icon={icon} title={title} accentColor={accentColor} />
+        <TopicHeader title={title} />
         {part ? (
           <Paragraphs testID={`${testID}-text`} paragraphs={[part.text]} style={styles.body} />
         ) : fallback && fallback.length > 0 ? (
@@ -433,7 +420,7 @@ function Explanation({
         )}
         {part && footer ? <Text style={styles.quiet}>{footer}</Text> : null}
       </View>
-    </AppCard>
+    </Part>
   );
 }
 

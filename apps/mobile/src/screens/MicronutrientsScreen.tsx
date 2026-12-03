@@ -4,11 +4,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { EmptyState } from '../design/EmptyState';
 import { IconButton } from '../design/IconButton';
 import { ListRow } from '../design/ListRow';
+import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonRows } from '../design/Skeleton';
@@ -51,13 +51,10 @@ const CATEGORY_OPTIONS: { label: string; value: NutrientCategory }[] = [
   { label: 'Other', value: 'other' },
 ];
 /** Each kind's heading: its glyph and title. */
-const CATEGORY_HEADINGS: Record<
-  NutrientCategory,
-  { icon: keyof typeof Feather.glyphMap; title: string }
-> = {
-  vitamin: { icon: 'sun', title: 'Vitamins' },
-  mineral: { icon: 'hexagon', title: 'Minerals' },
-  other: { icon: 'layers', title: 'Fibre & Fats' },
+const CATEGORY_HEADINGS: Record<NutrientCategory, { title: string }> = {
+  vitamin: { title: 'Vitamins' },
+  mineral: { title: 'Minerals' },
+  other: { title: 'Fibre & Fats' },
 };
 /** Every nutrient the week's tracker counts. */
 const ALL_NUTRIENTS = [
@@ -168,7 +165,6 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
   const referenceRow = missing.includes('age') ? (
     <ListRow
       testID="micronutrients-reference-missing-age"
-      icon="calendar"
       title="Add your birthday"
       subtitle="Targets depend on your age"
       onPress={() => navigation.navigate('SettingsPersonalInfo')}
@@ -176,7 +172,6 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
   ) : missing.includes('sex') ? (
     <ListRow
       testID="micronutrients-reference-missing-sex"
-      icon="user"
       title="Choose your reference values"
       subtitle="Health Canada sets female and male values"
       onPress={() => setSheetOpen(true)}
@@ -184,7 +179,6 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
   ) : (
     <ListRow
       testID="micronutrients-reference"
-      icon="user"
       title={groupLabel ? `Recommendations for ${groupLabel}` : 'Your recommendations'}
       subtitle="Health Canada’s Dietary Reference Intakes"
       onPress={() => setSheetOpen(true)}
@@ -209,7 +203,7 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
         />
       }
     >
-      <AppCard testID="micronutrients-when">
+      <View testID="micronutrients-when">
         <SegmentedControl
           testID="micronutrients-range"
           options={RANGE_OPTIONS}
@@ -217,6 +211,8 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
           onChange={setRange}
           accentColor={accent}
           onAccentColor={nutritionTheme.onAccent}
+          sliding
+          stretch
         />
         <View style={styles.dateRow}>
           <IconButton
@@ -244,20 +240,18 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
             accessibilityLabel={range === 'day' ? 'Next day' : 'Next week'}
           />
         </View>
-      </AppCard>
+      </View>
 
       {/* The week at a glance: each day, how many nutrients reached their target. */}
-      <AppCard testID="micronutrients-week">
+      <Part testID="micronutrients-week">
         <View style={styles.sectionGap}>
           <TopicHeader
-            icon="calendar"
             title="This Week"
             detail={
               tracked > 0
                 ? `Nutrients at target each day, of ${tracked}`
                 : 'Add your details for targets'
             }
-            accentColor={accent}
           />
           {weekRead.logs === null && !weekRead.error ? (
             <SkeletonRows testID="micronutrients-week-loading" count={1} />
@@ -287,11 +281,13 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
             />
           )}
         </View>
-      </AppCard>
+      </Part>
 
-      <AppCard testID="micronutrients-reference-card">{referenceRow}</AppCard>
+      <View testID="micronutrients-reference-card" style={styles.referenceRow}>
+        {referenceRow}
+      </View>
 
-      <AppCard testID="micronutrients-list">
+      <Part testID="micronutrients-list">
         <View style={styles.sectionGap}>
           <SegmentedControl
             testID="micronutrients-category"
@@ -300,17 +296,17 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
             onChange={setCategory}
             accentColor={accent}
             onAccentColor={nutritionTheme.onAccent}
+            sliding
+            stretch
           />
           <TopicHeader
             testID="micronutrients-category-heading"
-            icon={heading.icon}
             title={heading.title}
             detail={
               withTarget.length > 0 && !nothingLogged && !loading
                 ? `${reachedCount} of ${withTarget.length} at target${range === 'week' ? ' on average' : ''}`
                 : null
             }
-            accentColor={accent}
           />
         </View>
         {error ? (
@@ -360,7 +356,7 @@ export function MicronutrientsScreen({ navigation, route }: Props) {
             ))}
           </>
         )}
-      </AppCard>
+      </Part>
 
       <Text testID="micronutrients-about" style={styles.footnote}>
         Health Canada’s reference values: a guide, not a diagnosis. Food data from USDA and Open
@@ -420,7 +416,11 @@ function NutrientRow({
       ]
         .filter(Boolean)
         .join(', ')}
-      style={[styles.row, divider && styles.rowDivider]}
+      style={({ pressed }) => [
+        styles.row,
+        divider && styles.rowDivider,
+        pressed && styles.rowPressed,
+      ]}
     >
       <View style={styles.rowTop}>
         <Text style={styles.rowName}>{entry.name}</Text>
@@ -444,6 +444,8 @@ function NutrientRow({
           testID={`micronutrients-row-${id}-bar`}
           fraction={entry.fraction}
           color={accentColor}
+          // At its target, the bar lights up in chalk (Harbir's "targets light up").
+          lit={!quiet && entry.fraction >= 1}
         />
       ) : null}
       <View style={styles.rowBottom}>
