@@ -125,6 +125,15 @@ describe('PersonExerciseScreen', () => {
     expect(screen.getByTestId('person-exercise-top-set-w1')).toHaveTextContent(/25 reps/);
   });
 
+  it('leads with their latest top set as the big figure, as your own exercise page does', async () => {
+    (getPersonExercise as jest.Mock).mockResolvedValue(bench({}));
+    render(<PersonExerciseScreen navigation={navigation} route={routeFor('sam')} />);
+
+    const hero = await screen.findByTestId('person-exercise-summary');
+    expect(hero).toHaveTextContent(/Latest top set/);
+    expect(screen.getByTestId('person-exercise-latest')).toBeTruthy();
+  });
+
   it('says when there are no records yet', async () => {
     (getPersonExercise as jest.Mock).mockResolvedValue(bench({ repPRs: [], oneRepMax: null }));
     render(<PersonExerciseScreen navigation={navigation} route={routeFor('sam')} />);

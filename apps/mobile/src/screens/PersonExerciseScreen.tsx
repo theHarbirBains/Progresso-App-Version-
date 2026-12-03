@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
 import { AppHeader } from '../design/AppHeader';
 import { ErrorState } from '../design/ErrorState';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
+import { Part } from '../design/Part';
+import { HeroFigure } from '../design/StatStrip';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
@@ -28,14 +29,12 @@ function RecordRow({
   label,
   value,
   date,
-  accent,
   divider,
   testID,
 }: {
   label: string;
   value: string;
   date: string;
-  accent: string;
   divider: boolean;
   testID: string;
 }) {
@@ -45,7 +44,7 @@ function RecordRow({
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={styles.rowDate}>{formatCardDate(date)}</Text>
       </View>
-      <Text style={[styles.rowValue, { color: accent }]}>{value}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
     </View>
   );
 }
@@ -62,7 +61,7 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
   const { session, user } = useAuth();
   const accessToken = session?.access_token;
   const isSelf = user?.id === userId;
-  const { theme, weightUnit } = useProgressTheme();
+  const { weightUnit } = useProgressTheme();
 
   const [data, setData] = useState<PersonExercise | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,8 +119,7 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
       });
     }
     return (
-      <AppCard testID="person-exercise-records">
-        <SectionHeader label={type === 'weight_reps' ? 'Records' : 'Record'} />
+      <Part testID="person-exercise-records" title={type === 'weight_reps' ? 'Records' : 'Record'}>
         {rows.length === 0 ? (
           <Text style={styles.empty}>No records on this one yet.</Text>
         ) : (
@@ -132,12 +130,11 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
               label={row.label}
               value={row.value}
               date={row.date}
-              accent={theme.accent}
               divider={index > 0}
             />
           ))
         )}
-      </AppCard>
+      </Part>
     );
   }
 
@@ -153,7 +150,9 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
         <SkeletonCards testID="person-exercise-loading" heights={[96, 160, 220]} />
       ) : (
         <>
-          <AppCard testID="person-exercise-summary">
+          {/* Their exercise as yours shows: who it is, then the latest top set as the page's
+              one big mono figure (Meet Day). */}
+          <Card hero testID="person-exercise-summary">
             <View style={styles.summary}>
               <ExercisePhoto
                 testID="person-exercise-photo"
@@ -175,38 +174,46 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
                 </Text>
               </View>
             </View>
-          </AppCard>
+            {data.topSets[0] ? (
+              <HeroFigure
+                testID="person-exercise-latest"
+                value={setText(data.topSets[0], data.exercise.measurementType, weightUnit)}
+                label={`Latest top set · ${formatCardDate(data.topSets[0].performedAt)}`}
+              />
+            ) : null}
+          </Card>
 
           {renderRecords(data)}
 
-          <AppCard testID="person-exercise-top-sets">
-            <SectionHeader label="Top Sets" />
-            {data.topSets.map((set, index) => (
-              <TouchableOpacity
-                key={set.workoutId}
-                testID={`person-exercise-top-set-${set.workoutId}`}
-                style={[styles.row, index > 0 && styles.rowDivider]}
-                onPress={() =>
-                  navigation.navigate('WorkoutDetail', {
-                    workoutId: set.workoutId,
-                    ...(isSelf ? {} : { authorId: userId }),
-                  })
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`${formatCardDate(set.performedAt)}: ${setText(
-                  set,
-                  data.exercise.measurementType,
-                  weightUnit,
-                )}. Open the workout`}
-              >
-                <Text style={styles.rowLabel}>{formatCardDate(set.performedAt)}</Text>
-                <Text style={[styles.rowValue, { color: theme.accent }]}>
-                  {setText(set, data.exercise.measurementType, weightUnit)}
-                </Text>
-                <Feather name="chevron-right" size={16} color={colors.textMuted} />
-              </TouchableOpacity>
-            ))}
-          </AppCard>
+          <Part testID="person-exercise-top-sets" title="Top Sets">
+            <View>
+              {data.topSets.map((set, index) => (
+                <TouchableOpacity
+                  key={set.workoutId}
+                  testID={`person-exercise-top-set-${set.workoutId}`}
+                  style={[styles.row, index > 0 && styles.rowDivider]}
+                  onPress={() =>
+                    navigation.navigate('WorkoutDetail', {
+                      workoutId: set.workoutId,
+                      ...(isSelf ? {} : { authorId: userId }),
+                    })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`${formatCardDate(set.performedAt)}: ${setText(
+                    set,
+                    data.exercise.measurementType,
+                    weightUnit,
+                  )}. Open the workout`}
+                >
+                  <Text style={styles.rowLabel}>{formatCardDate(set.performedAt)}</Text>
+                  <Text style={styles.rowValue}>
+                    {setText(set, data.exercise.measurementType, weightUnit)}
+                  </Text>
+                  <Feather name="chevron-right" size={16} color={colors.textMuted} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </Part>
         </>
       )}
     </Screen>

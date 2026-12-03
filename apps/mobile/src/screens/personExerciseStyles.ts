@@ -1,32 +1,35 @@
 import { StyleSheet } from 'react-native';
-import { colors, minTouchTarget, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, fonts, minTouchTarget, spacing, typeScale } from '../design/theme';
 
-// PersonExerciseScreen. Token-only: a summary card, the records card and the top sets card,
-// each a list of divided rows -- what it is on the left, its figure in the accent on the right.
+// PersonExerciseScreen (Meet Day, section 7): their exercise as your own exercise page shows it --
+// the one hero Card (the picture, the name, and the latest top set as the big mono figure), then
+// Records and Top Sets as Parts of rows on hairlines, each figure in ink mono on the right.
 export const personExerciseStyles = StyleSheet.create({
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   summary: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    marginBottom: spacing.md,
   },
   summaryText: {
     flex: 1,
     gap: 2,
   },
   name: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   machine: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   count: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   row: {
@@ -37,26 +40,28 @@ export const personExerciseStyles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   rowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   rowText: {
     flex: 1,
   },
   rowLabel: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
     flex: 1,
   },
   rowDate: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   rowValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
+    color: colors.textPrimary,
   },
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textMuted,
   },
 });
