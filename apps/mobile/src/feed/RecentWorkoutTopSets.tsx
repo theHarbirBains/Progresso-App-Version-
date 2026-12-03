@@ -2,7 +2,6 @@ import { StyleSheet, View } from 'react-native';
 import { AutoCarousel } from '../design/AutoCarousel';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine } from '../exercises/machineDetails';
-import { RollingNumber } from '../design/RollingNumber';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { WorkoutTopSet } from '../workouts/recentWorkoutTopSets';
@@ -69,7 +68,9 @@ export function RecentWorkoutTopSets({ topSets, weightUnit, testID }: Props) {
                     {machine}
                   </Text>
                 ) : null}
-                <RollingNumber value={formatSetValues(topSet, weightUnit)} style={styles.value} />
+                <Text style={styles.value} numberOfLines={1}>
+                  {formatSetValues(topSet, weightUnit)}
+                </Text>
               </View>
             </View>
           );
