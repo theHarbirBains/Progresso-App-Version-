@@ -1,9 +1,8 @@
-import { TouchableOpacity, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { RecordMark } from '../design/RecordMark';
 import { Text } from '../design/Text';
-import { Feather } from '@expo/vector-icons';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine } from '../exercises/machineDetails';
-import { withAlpha } from '../theme/accentColor';
 import { recordValueText, type PRFeedRow } from './prFeed';
 import { progressStyles as styles } from './progressStyles';
 import { formatWeight, fromKg, roundWeight } from '../lib/units';
@@ -12,7 +11,7 @@ import { formatMonthDay } from '../workouts/workoutFormat';
 
 interface Props {
   exerciseName: string;
-  /** The exercise's machine photo -- shown in place of the ribbon, and opens full-screen when tapped. */
+  /** The exercise's machine photo -- else its first letter -- and opens full-screen when tapped. */
   photoUrl?: string | null;
   /** Its gym and handle, under its name as in the Exercise Library: which machine it's on. */
   gym?: string | null;
@@ -33,7 +32,12 @@ interface Props {
   testID?: string;
 }
 
-/** One row on the PRs page -- a rep-count PR, a true 1RM, or a most-reps / longest record, all real database-maintained records. */
+/**
+ * One record as a row on a hairline (Meet Day) -- a rep-count PR, a true 1RM, or a most-reps /
+ * longest record, all real database-maintained records: the exercise's photo (or its first
+ * letter), its name, its gym and handle, what kind of record and when, and the figure in mono with
+ * its record mark (PR, or 1RM) right after it. A row that opens its exercise lights on press.
+ */
 export function PRRow({
   exerciseName,
   photoUrl,
@@ -53,34 +57,30 @@ export function PRRow({
 }: Props) {
   const machine = machineLine({ gym, grip, attachment });
   return (
-    <TouchableOpacity
+    <Pressable
       testID={testID}
-      style={[styles.recordRow, showDivider && styles.recordRowDivider]}
+      style={({ pressed }) => [
+        styles.recordRow,
+        showDivider && styles.recordRowDivider,
+        pressed && !!onPress && styles.rowPressed,
+      ]}
       onPress={onPress}
       disabled={!onPress}
-      accessibilityRole="button"
+      accessibilityRole={onPress ? 'button' : undefined}
     >
-      {/* The exercise's own photo when it has one, so it's clear which
-          exercise or machine the record is on -- tapping it opens it
-          full-screen (the rest of the row still opens the exercise).
-          Otherwise the ribbon. */}
-      {photoUrl ? (
-        <ExercisePhoto
-          uri={photoUrl}
-          name={exerciseName}
-          size={40}
-          testID={testID ? `${testID}-photo` : undefined}
-        />
-      ) : (
-        <View
-          testID={testID ? `${testID}-ribbon` : undefined}
-          style={[styles.recordRowIcon, { backgroundColor: withAlpha(accentColor, 0.14) }]}
-        >
-          <Feather name="award" size={18} color={accentColor} />
-        </View>
-      )}
+      {/* The exercise's own photo when it has one, so it's clear which exercise or machine the
+          record is on -- tapping it opens it full-screen (the rest of the row still opens the
+          exercise) -- else its first letter, as the Exercise Library shows it. */}
+      <ExercisePhoto
+        uri={photoUrl}
+        name={exerciseName}
+        size={40}
+        testID={testID ? `${testID}-photo` : undefined}
+      />
       <View style={styles.recordRowBody}>
-        <Text style={styles.recordRowTitle}>{exerciseName}</Text>
+        <Text style={styles.recordRowTitle} numberOfLines={2}>
+          {exerciseName}
+        </Text>
         {machine ? (
           <Text
             testID={testID ? `${testID}-machine` : undefined}
@@ -94,16 +94,23 @@ export function PRRow({
           {recordType} · {formatMonthDay(achievedAt)}
         </Text>
       </View>
-      <Text style={[styles.recordRowValue, { color: accentColor }]}>
-        {value ?? (
-          <>
-            {formatWeight(weightDisplay)}
-            {unit}
-            {reps !== null ? ` × ${reps}` : ''}
-          </>
-        )}
-      </Text>
-    </TouchableOpacity>
+      <View style={styles.recordRowFigure}>
+        <Text style={styles.recordRowValue}>
+          {value ?? (
+            <>
+              {formatWeight(weightDisplay)}
+              {unit}
+              {reps !== null ? ` × ${reps}` : ''}
+            </>
+          )}
+        </Text>
+        <RecordMark
+          testID={testID ? `${testID}-mark` : undefined}
+          kind={recordType === '1RM' ? '1RM' : 'PR'}
+          color={accentColor}
+        />
+      </View>
+    </Pressable>
   );
 }
 

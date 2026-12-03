@@ -1,8 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
-import { ScrollView, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { AnimatedBar } from '../design/AnimatedBar';
+import { HeroFigure, StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { Feather } from '@expo/vector-icons';
-import { AppCard } from '../design/AppCard';
+import { colors } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine } from '../exercises/machineDetails';
 import { formatWeightKg, fromKg } from '../lib/units';
@@ -54,35 +55,40 @@ function formatVolume(kg: number, unit: 'kg' | 'lb'): string {
   return value.toLocaleString();
 }
 
-function AllTimeStat({
-  icon,
-  value,
-  label,
-  accentColor,
+/** A part of All Time: a section on a hairline, its plain title and a line under it. */
+function Part({
+  title,
+  subtitle,
   testID,
+  children,
 }: {
-  icon: keyof typeof Feather.glyphMap;
-  value: string;
-  label: string;
-  accentColor: string;
+  title: string;
+  subtitle?: string;
   testID: string;
+  children: ReactNode;
 }) {
   return (
-    <AppCard testID={testID} style={styles.allTimeStatCard}>
-      <View style={[styles.allTimeStatIcon, { backgroundColor: withAlpha(accentColor, 0.14) }]}>
-        <Feather name={icon} size={16} color={accentColor} />
+    <View testID={testID} style={styles.part}>
+      <View style={styles.partHead}>
+        <Text style={styles.partTitle} accessibilityRole="header">
+          {title}
+        </Text>
       </View>
-      <Text style={styles.allTimeStatValue}>{value}</Text>
-      <Text style={styles.allTimeStatLabel}>{label}</Text>
-    </AppCard>
+      {subtitle ? <Text style={styles.partNote}>{subtitle}</Text> : null}
+      {children}
+    </View>
   );
 }
 
-// The last Progress tab: a lifetime, all-time-only view built entirely
-// from data every other Progress section already fetches/derives (real
-// workout history, real PRs, real per-exercise/muscle-group aggregation) --
-// no new query, no fabricated numbers, and no decorative banner or
-// placeholder for comparisons there's no data for.
+// Magnitude in chalk (Meet Day): nothing here is chosen, so no bar is in the accent.
+const BAR = withAlpha(colors.chalk, 0.45);
+
+// Overview's All Time (Meet Day): a lifetime view built entirely from data every other Progress
+// section already fetches/derives (real workout history, real PRs, real per-exercise/muscle-group
+// aggregation) -- no new query, no fabricated numbers, and no decorative banner or placeholder for
+// comparisons there's no data for. It leads with the workouts as its one big figure, the rest in a
+// strip under it, then its parts as sections on hairlines: the heaviest lifts, each muscle group's
+// volume as a bar in chalk, the top exercises by volume, and the highlights with their dates.
 export function AllTimeSection({
   groups,
   history,
@@ -145,187 +151,155 @@ export function AllTimeSection({
 
   return frame(
     <>
-      <View style={styles.allTimeStatGrid}>
-        <AllTimeStat
-          testID="progress-all-time-stat-workouts"
-          icon="calendar"
-          value={String(lifetimeStats.totalWorkouts)}
-          label="Total Workouts"
-          accentColor={accentColor}
-        />
-        <AllTimeStat
-          testID="progress-all-time-stat-sets"
-          icon="check-circle"
-          value={String(totalCompletedSets)}
-          label="Total Sets"
-          accentColor={accentColor}
-        />
-        <AllTimeStat
-          testID="progress-all-time-stat-volume"
-          icon="bar-chart-2"
-          value={`${formatVolume(totalVolumeKg, weightUnit)} ${weightUnit}`}
-          label="Total Volume"
-          accentColor={accentColor}
-        />
-        <AllTimeStat
-          testID="progress-all-time-stat-prs"
-          icon="award"
-          value={String(totalPRs)}
-          label="Personal Records"
-          accentColor={accentColor}
+      <HeroFigure
+        testID="progress-all-time-stat-workouts"
+        value={String(lifetimeStats.totalWorkouts)}
+        label={
+          <Text style={styles.heroNote}>
+            {lifetimeStats.totalWorkouts === 1 ? 'Workout' : 'Workouts'} ·{' '}
+            <Text testID="progress-all-time-stat-frequency" style={styles.figureInline}>
+              {lifetimeStats.avgWorkoutsPerWeek}
+            </Text>{' '}
+            a week on average
+          </Text>
+        }
+      />
+      <View style={styles.stripGap}>
+        <StatStrip
+          figures={[
+            {
+              testID: 'progress-all-time-stat-sets',
+              value: String(totalCompletedSets),
+              label: 'Sets',
+            },
+            {
+              testID: 'progress-all-time-stat-volume',
+              value: `${formatVolume(totalVolumeKg, weightUnit)} ${weightUnit}`,
+              label: 'Volume',
+            },
+            {
+              testID: 'progress-all-time-stat-prs',
+              value: String(totalPRs),
+              label: 'Records',
+            },
+            {
+              testID: 'progress-all-time-stat-exercises',
+              value: String(groups.length),
+              label: 'Exercises',
+            },
+          ]}
         />
       </View>
 
       {topRecords.length > 0 ? (
-        <AppCard testID="progress-all-time-prs" style={styles.overviewCard}>
-          <ProgressCardHeader
-            icon="award"
-            accentColor={accentColor}
-            title="All Time Personal Records"
-          />
-          <View style={styles.allTimePrGrid}>
-            {topRecords.map((record) => {
-              // Which machine it was on, as the Exercise Library shows it: photo, gym, handle.
-              const machine = machineLine(record);
-              return (
-                <TouchableOpacity
-                  key={record.exerciseId}
-                  testID={`progress-all-time-pr-${record.exerciseId}`}
-                  style={[styles.allTimePrCell, styles.allTimePrCellRow]}
-                  onPress={() =>
-                    navigation.navigate('ProgressExerciseDetail', {
-                      exerciseId: record.exerciseId,
-                      exerciseName: record.exerciseName,
-                    })
-                  }
-                >
-                  <ExercisePhoto
-                    testID={`progress-all-time-pr-${record.exerciseId}-photo`}
-                    uri={record.photoUrl}
-                    name={record.exerciseName}
-                    size={36}
-                  />
-                  <View style={styles.allTimePrBody}>
-                    <Text style={styles.allTimePrName} numberOfLines={1}>
-                      {record.exerciseName}
+        <Part testID="progress-all-time-prs" title="Heaviest Lifts">
+          {topRecords.map((record) => {
+            // Which machine it was on, as the Exercise Library shows it: photo, gym, handle.
+            const machine = machineLine(record);
+            return (
+              <Pressable
+                key={record.exerciseId}
+                testID={`progress-all-time-pr-${record.exerciseId}`}
+                style={({ pressed }) => [styles.row, styles.rowRule, pressed && styles.rowPressed]}
+                onPress={() =>
+                  navigation.navigate('ProgressExerciseDetail', {
+                    exerciseId: record.exerciseId,
+                    exerciseName: record.exerciseName,
+                  })
+                }
+                accessibilityRole="button"
+              >
+                <ExercisePhoto
+                  testID={`progress-all-time-pr-${record.exerciseId}-photo`}
+                  uri={record.photoUrl}
+                  name={record.exerciseName}
+                  size={40}
+                />
+                <View style={styles.rowBody}>
+                  <Text style={styles.rowName} numberOfLines={2}>
+                    {record.exerciseName}
+                  </Text>
+                  {machine ? (
+                    <Text
+                      testID={`progress-all-time-pr-${record.exerciseId}-machine`}
+                      style={styles.rowMeta}
+                      numberOfLines={1}
+                    >
+                      {machine}
                     </Text>
-                    {machine ? (
-                      <Text
-                        testID={`progress-all-time-pr-${record.exerciseId}-machine`}
-                        style={styles.allTimePrMachine}
-                        numberOfLines={1}
-                      >
-                        {machine}
-                      </Text>
-                    ) : null}
-                    <Text style={styles.allTimePrValue}>
-                      {formatWeight(record.weightKg, weightUnit)} {weightUnit}
-                    </Text>
-                    <Text style={styles.allTimePrCaption}>x {record.reps} reps</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </AppCard>
+                  ) : null}
+                </View>
+                <Text style={styles.rowValue}>
+                  {formatWeight(record.weightKg, weightUnit)} {weightUnit} × {record.reps}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </Part>
       ) : null}
 
       {muscleGroupVolume.length > 0 ? (
-        <AppCard testID="progress-all-time-muscle-volume" style={styles.overviewCard}>
-          <ProgressCardHeader
-            icon="activity"
-            accentColor={accentColor}
-            title="Muscle Group Volume"
-          />
+        <Part testID="progress-all-time-muscle-volume" title="Muscle Group Volume">
           {muscleGroupVolume.map((mg) => {
             const percent = maxMuscleGroupVolumeKg > 0 ? mg.volumeKg / maxMuscleGroupVolumeKg : 0;
             return (
               <View
                 key={mg.group}
                 testID={`progress-all-time-muscle-${mg.group}`}
-                style={styles.muscleGroupRow}
+                style={styles.barRow}
+                accessible
+                accessibilityLabel={`${mg.label}, ${formatVolume(mg.volumeKg, weightUnit)} ${weightUnit}`}
               >
-                <View style={styles.muscleGroupLabelRow}>
-                  <Text style={styles.muscleGroupLabel}>{mg.label}</Text>
-                  <Text style={styles.muscleGroupCount}>
+                <View style={styles.barRowLine}>
+                  <Text style={styles.barRowLabel}>{mg.label}</Text>
+                  <Text style={styles.barRowValue}>
                     {formatVolume(mg.volumeKg, weightUnit)} {weightUnit}
                   </Text>
                 </View>
-                <View style={styles.muscleGroupBarTrack}>
-                  <View
-                    style={[
-                      styles.muscleGroupBarFill,
-                      { width: `${percent * 100}%`, backgroundColor: accentColor },
-                    ]}
-                  />
-                </View>
+                <AnimatedBar fraction={percent} color={BAR} />
               </View>
             );
           })}
-        </AppCard>
+        </Part>
       ) : null}
 
-      <View style={styles.allTimeStatGrid}>
-        <AllTimeStat
-          testID="progress-all-time-stat-exercises"
-          icon="list"
-          value={String(groups.length)}
-          label="Unique Exercises"
-          accentColor={accentColor}
-        />
-        <AllTimeStat
-          testID="progress-all-time-stat-frequency"
-          icon="trending-up"
-          value={String(lifetimeStats.avgWorkoutsPerWeek)}
-          label="Avg Workouts/Week"
-          accentColor={accentColor}
-        />
-      </View>
-
       {topExercises.length > 0 ? (
-        <AppCard testID="progress-all-time-top-exercises" style={styles.overviewCard}>
-          <ProgressCardHeader
-            icon="bar-chart-2"
-            accentColor={accentColor}
-            title="Top Exercises"
-            subtitle="By total volume"
-          />
+        <Part
+          testID="progress-all-time-top-exercises"
+          title="Top Exercises"
+          subtitle="By total volume"
+        >
           {topExercises.map((exercise, index) => (
             <View
               key={exercise.exerciseId}
               testID={`progress-all-time-top-exercise-${exercise.exerciseId}`}
-              style={[styles.allTimeRankRow, index > 0 && styles.allTimeRankRowDivider]}
+              style={[styles.row, styles.rowRule]}
             >
-              <View style={styles.allTimeRankBadge}>
-                <Text style={styles.allTimeRankBadgeText}>{index + 1}</Text>
-              </View>
-              <Text style={styles.allTimeRankName} numberOfLines={1}>
+              <Text style={styles.rowRank}>{index + 1}</Text>
+              <Text style={[styles.rowName, styles.rowBody]} numberOfLines={2}>
                 {exercise.exerciseName}
               </Text>
-              <Text style={styles.allTimeRankValue}>
+              <Text style={styles.rowValue}>
                 {formatVolume(exercise.volumeKg, weightUnit)} {weightUnit}
               </Text>
             </View>
           ))}
-        </AppCard>
+        </Part>
       ) : null}
 
       {milestones.length > 0 ? (
-        <AppCard testID="progress-all-time-milestones" style={styles.overviewCard}>
-          <ProgressCardHeader icon="flag" accentColor={accentColor} title="Progress Highlights" />
-          {milestones.map((milestone, index) => (
+        <Part testID="progress-all-time-milestones" title="Progress Highlights">
+          {milestones.map((milestone) => (
             <View
               key={milestone.key}
               testID={`progress-all-time-milestone-${milestone.key}`}
-              style={[styles.allTimeMilestoneRow, index > 0 && styles.allTimeMilestoneRowDivider]}
+              style={[styles.row, styles.rowRule]}
             >
-              <Text style={styles.allTimeMilestoneLabel}>{milestone.label}</Text>
-              <Text style={styles.allTimeMilestoneDate}>
-                {formatShortDate(milestone.achievedAt)}
-              </Text>
+              <Text style={[styles.rowLabel, styles.rowBody]}>{milestone.label}</Text>
+              <Text style={styles.rowDate}>{formatShortDate(milestone.achievedAt)}</Text>
             </View>
           ))}
-        </AppCard>
+        </Part>
       ) : null}
     </>,
   );

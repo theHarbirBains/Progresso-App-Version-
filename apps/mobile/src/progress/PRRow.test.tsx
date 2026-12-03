@@ -123,7 +123,7 @@ describe('PRRow', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('keeps the ribbon when the exercise has no photo', () => {
+  it("shows the exercise's first letter when it has no photo, as the library does -- no ribbon", () => {
     render(
       <PRRow
         exerciseName="Bench Press"
@@ -138,8 +138,32 @@ describe('PRRow', () => {
       />,
     );
 
-    expect(screen.getByTestId('row-ribbon')).toBeTruthy();
-    expect(screen.queryByTestId('row-photo')).toBeNull();
+    expect(screen.queryByTestId('row-ribbon')).toBeNull();
+    expect(screen.getByTestId('row-photo')).toHaveTextContent('B');
+  });
+
+  it('marks the figure with its record mark: PR, or 1RM for a true one-rep max', () => {
+    const row = (recordType: string, testID: string) => (
+      <PRRow
+        exerciseName="Bench Press"
+        weightDisplay={225}
+        reps={recordType === '1RM' ? null : 5}
+        unit="lb"
+        achievedAt="2026-10-03T00:00:00Z"
+        recordType={recordType}
+        accentColor="#D99A50"
+        testID={testID}
+      />
+    );
+    render(
+      <>
+        {row('5-Rep PR', 'rep')}
+        {row('1RM', 'max')}
+      </>,
+    );
+
+    expect(screen.getByTestId('rep-mark')).toHaveTextContent('PR');
+    expect(screen.getByTestId('max-mark')).toHaveTextContent('1RM');
   });
 });
 

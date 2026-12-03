@@ -180,40 +180,39 @@ export const progressStyles = StyleSheet.create({
     marginTop: 1,
   },
 
-  // PRRow
+  // PRRow: a record on a hairline -- photo, name (headline), muted lines, then its figure in mono
+  // with its record mark right after it.
   recordRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 52,
     paddingVertical: spacing.md,
     gap: spacing.md,
   },
   recordRowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  recordRowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
   },
   recordRowBody: {
     flex: 1,
+    gap: 2,
   },
   recordRowTitle: {
-    ...typeScale.body,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   recordRowMeta: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-    marginTop: 2,
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  recordRowFigure: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   recordRowValue: {
-    ...typeScale.statSmall,
-    fontFamily: fonts.monoBold,
+    ...typeScale.figureM,
+    color: colors.textPrimary,
   },
 
   // Top Sets' own compact intro -- deliberately small (cardTitle scale, not
@@ -360,163 +359,87 @@ export const progressStyles = StyleSheet.create({
     fontFamily: fonts.semibold,
   },
 
-  // Muscle Group Progress
-  muscleGroupRow: {
-    paddingVertical: spacing.sm,
-  },
-  muscleGroupLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  muscleGroupLabel: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
-    color: colors.textPrimary,
-  },
-  muscleGroupCount: {
-    ...typeScale.secondary,
+  // All Time (AllTimeSection) and the other parts of Progress's tabs: the big figure's words with a
+  // figure in them, the strip under it, and rows on hairlines -- each a name (headline), a muted
+  // line, and its figure in mono on the right; a row that opens something lights on press.
+  heroNote: {
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  muscleGroupBarTrack: {
-    height: 6,
-    borderRadius: radii.pill,
+  figureInline: {
+    fontFamily: fonts.mono,
+    color: colors.textPrimary,
+  },
+  stripGap: {
+    marginTop: spacing.lg,
+  },
+  partNote: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.xs,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 52,
+    paddingVertical: spacing.sm,
+  },
+  rowRule: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+  },
+  rowPressed: {
     backgroundColor: colors.surfaceRaised,
-    overflow: 'hidden',
   },
-  muscleGroupBarFill: {
-    height: '100%',
-    borderRadius: radii.pill,
-  },
-
-  // All Time tab -- see AllTimeSection.tsx. Its own tokens rather than
-  // reusing Strength's strengthPerfGrid/strengthListRow (visually similar,
-  // but kept independent so an All Time tweak can never accidentally touch
-  // the Strength tab's styling).
-  allTimeStatGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  allTimeStatCard: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    paddingVertical: spacing.md,
-  },
-  allTimeStatIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  allTimeStatValue: {
-    ...typeScale.statMedium,
-    color: colors.textPrimary,
-  },
-  allTimeStatLabel: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-
-  allTimePrGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: spacing.lg,
-  },
-  allTimePrCell: {
-    flexBasis: '50%',
-  },
-  // Its photo (or first letter) beside its figures, as in the Exercise Library.
-  allTimePrCellRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    paddingRight: spacing.sm,
-  },
-  allTimePrBody: {
+  rowBody: {
     flex: 1,
+    gap: 2,
   },
-  allTimePrName: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-    marginBottom: 2,
-  },
-  allTimePrMachine: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-    marginBottom: 2,
-  },
-  allTimePrValue: {
-    ...typeScale.statMedium,
-    fontFamily: fonts.monoBold,
+  rowName: {
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
-  allTimePrCaption: {
-    ...typeScale.secondary,
-    color: colors.textMuted,
-    marginTop: 2,
+  rowLabel: {
+    ...typeScale.subhead,
+    color: colors.textPrimary,
   },
-
-  allTimeRankRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  rowMeta: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  rowValue: {
+    ...typeScale.figureM,
+    color: colors.textPrimary,
+  },
+  rowRank: {
+    ...typeScale.figureS,
+    color: colors.textMuted,
+    minWidth: 16,
+  },
+  rowDate: {
+    ...typeScale.figureS,
+    color: colors.textMuted,
+  },
+  // A row with a bar under it (Muscle Group Volume): its name and figure, then the bar.
+  barRow: {
+    gap: spacing.sm,
     paddingVertical: spacing.sm,
+  },
+  barRowLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     gap: spacing.md,
   },
-  allTimeRankRowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+  barRowLabel: {
+    ...typeScale.subhead,
+    color: colors.textPrimary,
   },
-  allTimeRankBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  allTimeRankBadgeText: {
-    ...typeScale.secondary,
-    fontFamily: fonts.display,
+  barRowValue: {
+    ...typeScale.figureS,
     color: colors.textSecondary,
-  },
-  allTimeRankName: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
-    flex: 1,
-    color: colors.textPrimary,
-  },
-  allTimeRankValue: {
-    ...typeScale.statSmall,
-    fontFamily: fonts.monoBold,
-    color: colors.textPrimary,
-  },
-
-  allTimeMilestoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-  },
-  allTimeMilestoneRowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  allTimeMilestoneLabel: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
-    color: colors.textPrimary,
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  allTimeMilestoneDate: {
-    ...typeScale.secondary,
-    color: colors.textMuted,
   },
 
   // Shareable Progress

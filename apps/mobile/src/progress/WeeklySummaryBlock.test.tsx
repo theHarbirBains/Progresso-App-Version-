@@ -55,14 +55,7 @@ const summaries: WeekSummaries = {
 };
 
 function renderBlock(props: Partial<Parameters<typeof WeeklySummaryBlock>[0]> = {}) {
-  render(
-    <WeeklySummaryBlock
-      summaries={summaries}
-      error={null}
-      weightUnit="kg"
-      {...props}
-    />,
-  );
+  render(<WeeklySummaryBlock summaries={summaries} error={null} weightUnit="kg" {...props} />);
 }
 
 describe('weekLabel', () => {

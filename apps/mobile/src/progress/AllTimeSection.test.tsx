@@ -134,11 +134,11 @@ describe('AllTimeSection', () => {
     expect(screen.queryByText(/calor/i)).toBeNull();
   });
 
-  it('shows All Time Personal Records using the real Top Set data, heaviest first', () => {
+  it('shows the heaviest lifts using the real Top Set data, heaviest first', () => {
     renderAllTime();
 
     const card = screen.getByTestId('progress-all-time-prs');
-    expect(card).toHaveTextContent(/All Time Personal Records/);
+    expect(card).toHaveTextContent(/Heaviest Lifts/);
     expect(screen.getByTestId('progress-all-time-pr-ex-2')).toHaveTextContent(/Barbell Squat/);
     expect(screen.getByTestId('progress-all-time-pr-ex-2')).toHaveTextContent(/140/);
   });

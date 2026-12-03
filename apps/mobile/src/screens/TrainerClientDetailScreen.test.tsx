@@ -323,8 +323,26 @@ describe('TrainerClientDetailScreen -- Progress tab', () => {
       };
     }
     fetchAllExerciseHistory.mockResolvedValue([set('s1'), set('s2'), set('s3')]);
-    fetchAllRepPRs.mockResolvedValue([{ id: 'pr1' }]);
-    fetchAllOneRepMaxes.mockResolvedValue([{ id: 'orm1' }]);
+    fetchAllRepPRs.mockResolvedValue([
+      {
+        exerciseId: 'ex-squat',
+        exerciseName: 'Barbell Back Squat',
+        muscleGroup: 'quadriceps',
+        reps: 5,
+        bestWeightKg: 100,
+        sourceSetId: 'set-pr1',
+        achievedAt: '2026-09-01T09:00:00.000Z',
+      },
+    ]);
+    fetchAllOneRepMaxes.mockResolvedValue([
+      {
+        exerciseId: 'ex-squat',
+        exerciseName: 'Barbell Back Squat',
+        weightKg: 110,
+        sourceSetId: 'set-orm1',
+        achievedAt: '2026-09-01T09:00:00.000Z',
+      },
+    ]);
 
     renderDetail();
     await screen.findByTestId('trainer-client-workout-w1');
@@ -332,12 +350,11 @@ describe('TrainerClientDetailScreen -- Progress tab', () => {
 
     // The lifetime counts are All Time's (never repeated on Overview).
     fireEvent.press(await screen.findByTestId('trainer-client-progress-tabs-AllTime'));
-    expect(await screen.findByTestId('progress-all-time-stat-workouts')).toHaveTextContent(
-      /2Total Workouts/,
-    );
-    expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/3Total Sets/);
+    // The workouts are All Time's one big figure.
+    expect(await screen.findByTestId('progress-all-time-stat-workouts')).toHaveTextContent('2');
+    expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/3Sets/);
     // One rep-count PR plus one true 1RM.
-    expect(screen.getByTestId('progress-all-time-stat-prs')).toHaveTextContent(/2Personal Records/);
+    expect(screen.getByTestId('progress-all-time-stat-prs')).toHaveTextContent(/2Records/);
 
     expect(fetchAllCompletedWorkouts).toHaveBeenCalledWith('client-1');
     expect(fetchAllExerciseHistory).toHaveBeenCalledWith('client-1');
