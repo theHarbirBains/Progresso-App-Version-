@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshControl, View } from 'react-native';
+import { Animated, RefreshControl, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
-import { AppHeader } from '../design/AppHeader';
+import { AppHeader, LargeTitle } from '../design/AppHeader';
+import {
+  LightsRefreshIndicator,
+  OWN_REFRESH,
+  useLightsRefreshHaptics,
+} from '../design/LightsRefresh';
 import { BubbleMenu, BubbleMenuRow } from '../design/BubbleMenu';
 import { TextButton } from '../design/Button';
 import { Card } from '../design/Card';
@@ -637,6 +642,10 @@ export function FeedScreen({ navigation }: Props) {
   // Pulled down: everything Feed reads, read again at once -- past the 45s gate, since it's
   // asked for -- and the likes on the rows with it.
   const [refreshing, setRefreshing] = useState(false);
+  // The page's scroll, followed on the native thread: the large title scrolling away into the
+  // bar, and the lights a pull turns on (each with a tick).
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const pullHaptics = useLightsRefreshHaptics();
   async function handleRefresh() {
     setRefreshing(true);
     try {
@@ -660,12 +669,25 @@ export function FeedScreen({ navigation }: Props) {
       scrollTestID="feed-scroll"
       contentContainerStyle={styles.content}
       testID="feed-screen"
+      scrollY={scrollY}
+      scrollHandlers={pullHaptics}
+      pullIndicator={
+        OWN_REFRESH ? (
+          <LightsRefreshIndicator
+            testID="feed-refresh-lights"
+            scrollY={scrollY}
+            refreshing={refreshing}
+          />
+        ) : null
+      }
       refreshControl={
         <RefreshControl
           testID="feed-refresh"
           refreshing={refreshing}
           onRefresh={() => void handleRefresh()}
-          tintColor={colors.textMuted}
+          // On iPhone the lights are the spinner (the system's is hidden, not removed: it still
+          // does the pull, holds the room open and tells VoiceOver).
+          tintColor={OWN_REFRESH ? 'transparent' : colors.textMuted}
         />
       }
       header={
@@ -673,6 +695,7 @@ export function FeedScreen({ navigation }: Props) {
           testID="feed-header"
           title="Feed"
           large
+          scrollY={scrollY}
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
           rightAction={{
             icon: 'plus',
@@ -716,6 +739,8 @@ export function FeedScreen({ navigation }: Props) {
           />
         ) : null}
       </BubbleMenu>
+
+      <LargeTitle testID="feed-title" title="Feed" scrollY={scrollY} />
 
       <FeedGreeting
         displayName={displayName}

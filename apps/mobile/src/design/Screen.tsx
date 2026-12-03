@@ -1,10 +1,13 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type RefreshControlProps,
   type StyleProp,
   type ViewStyle,
@@ -37,6 +40,19 @@ interface Props {
    * (the Exercise Library).
    */
   rollout?: boolean;
+  /**
+   * The body's scroll position, followed on the native thread -- for what moves with the scroll
+   * (a collapsing title, AppHeader's `scrollY`; a pull-to-refresh of its own).
+   */
+  scrollY?: Animated.Value;
+  /** With `scrollY`: handlers that also need the scroll in JS (useLightsRefreshHaptics). */
+  scrollHandlers?: {
+    onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+    onScrollBeginDrag?: () => void;
+    onScrollEndDrag?: () => void;
+  };
+  /** With `scrollY`: drawn in the room a pull opens above the content (LightsRefreshIndicator). */
+  pullIndicator?: ReactNode;
 }
 
 // The one screen frame. Every screen that isn't a special case (Dashboard's
@@ -63,25 +79,55 @@ export function Screen({
   testID,
   scrollTestID,
   rollout = true,
+  scrollY,
+  scrollHandlers,
+  pullIndicator,
 }: Props) {
   const insets = useSafeAreaInsets();
   const content = rollout ? <RiseInStack>{children}</RiseInStack> : children;
   const topInset = header ? 0 : insets.top + spacing.lg;
   const horizontal = padded ? styles.padded : null;
+  const onScrollListener = scrollHandlers?.onScroll;
+  // Made once, not on every render: a native-driven event re-attached each time would stutter.
+  const onScroll = useMemo(
+    () =>
+      scrollY
+        ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: true,
+            listener: onScrollListener,
+          })
+        : undefined,
+    [scrollY, onScrollListener],
+  );
+  const scrollProps = {
+    testID: scrollTestID,
+    style: styles.flex,
+    contentContainerStyle: [horizontal, styles.scrollContent, contentContainerStyle],
+    keyboardShouldPersistTaps: 'handled' as const,
+    scrollEnabled,
+    showsVerticalScrollIndicator: false,
+    refreshControl,
+  };
 
-  const body = scroll ? (
-    <ScrollView
+  const body = !scroll ? null : scrollY ? (
+    <Animated.ScrollView
       keyboardDismissMode="on-drag"
-      testID={scrollTestID}
-      style={styles.flex}
-      contentContainerStyle={[horizontal, styles.scrollContent, contentContainerStyle]}
-      keyboardShouldPersistTaps="handled"
-      scrollEnabled={scrollEnabled}
-      showsVerticalScrollIndicator={false}
-      refreshControl={refreshControl}
+      {...scrollProps}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      onScrollBeginDrag={scrollHandlers?.onScrollBeginDrag}
+      onScrollEndDrag={scrollHandlers?.onScrollEndDrag}
     >
+      {pullIndicator}
+      {content}
+    </Animated.ScrollView>
+  ) : (
+    <ScrollView keyboardDismissMode="on-drag" {...scrollProps}>
       {content}
     </ScrollView>
+  );
+  const framedBody = scroll ? (
+    body
   ) : (
     <View style={[styles.flex, horizontal, contentContainerStyle]}>{content}</View>
   );
@@ -91,10 +137,10 @@ export function Screen({
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {body}
+      {framedBody}
     </KeyboardAvoidingView>
   ) : (
-    body
+    framedBody
   );
 
   return (

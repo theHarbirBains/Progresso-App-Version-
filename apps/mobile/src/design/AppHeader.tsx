@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,7 +38,56 @@ interface Props {
   titleContent?: ReactNode;
   /** A tab's own page: the title large and left-aligned, every action a bare glyph on the right. */
   large?: boolean;
+  /**
+   * With `large`: the page's scroll position (Screen's `scrollY`). The header becomes a compact
+   * bar -- its actions, and the title small in the middle, fading in as the page's own
+   * LargeTitle scrolls away, with a hairline under it once anything has gone under.
+   */
+  scrollY?: Animated.Value;
   testID?: string;
+}
+
+/** How far the page scrolls before its large title has gone and the bar's small one is in. */
+export const TITLE_COLLAPSED_AT = 44;
+
+/**
+ * A tab's own title, large, as the first thing on its page (Meet Day, iOS's large title): it
+ * scrolls away with the page as the bar's small title fades in (AppHeader's `scrollY`), and a
+ * pull past the top stretches it a little, from its left edge.
+ */
+export function LargeTitle({
+  title,
+  scrollY,
+  testID,
+}: {
+  title: string;
+  scrollY: Animated.Value;
+  testID?: string;
+}) {
+  const { decorating } = useAppTheme();
+  const scale = scrollY.interpolate({
+    inputRange: [-160, 0],
+    outputRange: [1.1, 1],
+    extrapolate: 'clamp',
+  });
+  const opacity = scrollY.interpolate({
+    inputRange: [0, TITLE_COLLAPSED_AT],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+  return (
+    <Animated.View
+      testID={testID}
+      style={[styles.largeTitleRow, { opacity, transform: [{ scale }] }]}
+    >
+      <View style={styles.largeHatted}>
+        <Text style={styles.largeTitle} numberOfLines={1} accessibilityRole="header">
+          {title}
+        </Text>
+        {decorating ? <SantaHat style={styles.hat} /> : null}
+      </View>
+    </Animated.View>
+  );
 }
 
 // Component Logic: a fixed three-slot row (left icon slot, flexible title
@@ -59,10 +108,73 @@ export function AppHeader({
   safeArea = true,
   titleContent,
   large = false,
+  scrollY,
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { decorating } = useAppTheme();
+
+  // A tab's own page whose title is on the page (LargeTitle): a compact bar over it.
+  if (large && scrollY) {
+    const actions = [leftAction, leftAction2, rightAction2, rightAction].filter(
+      (action): action is HeaderAction => Boolean(action),
+    );
+    const smallTitle = scrollY.interpolate({
+      inputRange: [TITLE_COLLAPSED_AT - 16, TITLE_COLLAPSED_AT],
+      outputRange: [0, 1],
+      extrapolate: 'clamp',
+    });
+    const line = scrollY.interpolate({
+      inputRange: [4, TITLE_COLLAPSED_AT],
+      outputRange: [0, 1],
+      extrapolate: 'clamp',
+    });
+    return (
+      <View testID={testID} style={safeArea && { paddingTop: insets.top }}>
+        <View style={styles.barRow}>
+          <View
+            testID={testID ? `${testID}-centre` : undefined}
+            pointerEvents="box-none"
+            style={styles.barCentre}
+          >
+            {titleContent ??
+              (title ? (
+                // VoiceOver reads the page's own large title; this is its echo.
+                <Animated.View
+                  testID={testID ? `${testID}-small-title` : undefined}
+                  style={{ opacity: smallTitle }}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <Text style={styles.barTitle} numberOfLines={1}>
+                    {title}
+                  </Text>
+                </Animated.View>
+              ) : null)}
+          </View>
+          {loading ? <ActivityIndicator size="small" color={colors.textSecondary} /> : null}
+          <View style={styles.largeActions}>
+            {actions.map((action) => (
+              <IconButton
+                key={action.testID ?? action.icon}
+                bare
+                testID={action.testID}
+                icon={action.icon}
+                onPress={action.onPress}
+                accessibilityLabel={action.accessibilityLabel}
+                disabled={action.disabled}
+                badgeCount={action.badgeCount}
+              />
+            ))}
+          </View>
+        </View>
+        <Animated.View
+          testID={testID ? `${testID}-line` : undefined}
+          style={[styles.barLine, { opacity: line }]}
+        />
+      </View>
+    );
+  }
 
   // A tab's own page (Meet Day): its title large and left-aligned on the screen's one left edge,
   // every action a bare glyph on the right -- no back arrow. What stands in for the title (a
@@ -297,6 +409,38 @@ const styles = StyleSheet.create({
   largeActions: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  // The compact bar over a page with its own LargeTitle: the actions on the right, a 44pt row.
+  barRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: spacing.xs,
+    height: minTouchTarget,
+    paddingRight: spacing.xs,
+  },
+  // Centred on the screen within the bar, whatever sits either side.
+  barCentre: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  barTitle: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
+  },
+  barLine: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.hairline,
+  },
+  // The page's own large title, on the screen's left edge; stretched from that edge by a pull.
+  largeTitleRow: {
+    paddingHorizontal: spacing.lg,
+    transformOrigin: 'left center',
   },
   // Centred on the screen, level with the actions (their 44pt row), whatever sits either side.
   largeCentre: {

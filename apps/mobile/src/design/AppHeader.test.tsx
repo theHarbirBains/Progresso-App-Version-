@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Animated, StyleSheet, Text } from 'react-native';
 import { Decorated } from '../testUtils/decorated';
-import { AppHeader } from './AppHeader';
+import { AppHeader, LargeTitle } from './AppHeader';
 
 describe('AppHeader', () => {
   it('renders title and subtitle', () => {
@@ -245,6 +245,32 @@ describe('AppHeader', () => {
       alignItems: 'center',
     });
     expect(centre.props.pointerEvents).toBe('box-none');
+    expect(screen.getByLabelText('Notifications')).toBeTruthy();
+  });
+
+  it("with the page's scroll, is a compact bar: the small title an echo VoiceOver skips, a hairline under it", () => {
+    const scrollY = new Animated.Value(0);
+    render(
+      <>
+        <AppHeader
+          testID="h"
+          title="Feed"
+          large
+          scrollY={scrollY}
+          rightAction={{ icon: 'bell', onPress: jest.fn(), accessibilityLabel: 'Notifications' }}
+        />
+        <LargeTitle testID="t" title="Feed" scrollY={scrollY} />
+      </>,
+    );
+
+    // The page's own large title is the one heading.
+    expect(screen.getByRole('header', { name: 'Feed' })).toBeTruthy();
+    expect(screen.getAllByText('Feed')).toHaveLength(1);
+    expect(screen.getByTestId('h-small-title', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('h-line')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('t').props.style).transformOrigin).toBe(
+      'left center',
+    );
     expect(screen.getByLabelText('Notifications')).toBeTruthy();
   });
 

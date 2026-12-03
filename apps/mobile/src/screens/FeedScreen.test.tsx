@@ -361,6 +361,20 @@ describe('FeedScreen', () => {
     expect(within(screen.getByTestId('feed-header')).queryByLabelText('Find people')).toBeNull();
   });
 
+  it('puts its large title on the page, under a compact bar, and draws its own pull-to-refresh lights', async () => {
+    renderScreen();
+    await screen.findByTestId('feed-empty');
+
+    expect(screen.getByRole('header', { name: 'Feed' })).toBeTruthy();
+    expect(screen.getByTestId('feed-scroll')).toContainElement(screen.getByTestId('feed-title'));
+    expect(screen.getByTestId('feed-header-line')).toBeTruthy();
+    expect(screen.getByTestId('feed-refresh-lights', { includeHiddenElements: true })).toBeTruthy();
+    // The system's spinner does the pull but stays out of sight: the lights are the spinner.
+    expect(screen.getByTestId('feed-scroll').props.refreshControl.props.tintColor).toBe(
+      'transparent',
+    );
+  });
+
   it('reads everything again when pulled down, past the staleness gate', async () => {
     mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem]));
     renderScreen();
