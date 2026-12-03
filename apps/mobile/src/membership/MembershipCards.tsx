@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -15,6 +16,7 @@ import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { Text } from '../design/Text';
 import { colors, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 import type { MembershipTier } from '../lib/api';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { membershipArea, MEMBERSHIP_OPTIONS } from './membershipTiers';
@@ -34,6 +36,42 @@ const PEEK = 28;
 const GAP = spacing.md;
 /** A card's width before the pager's been measured (tests, the first frame). */
 const UNMEASURED_WIDTH = 320;
+
+// The check lands with a little give (Harbir's pick, section 8 -- choice spring), as ChoiceTile's pop.
+const CHECK_SPRING = { stiffness: 240, damping: 12, mass: 1 } as const;
+
+/**
+ * The chosen card's check. Chosen here, it springs in from small; the one chosen when the cards
+ * first show is simply there, and under Reduce Motion it just appears.
+ */
+function ChosenCheck({
+  testID,
+  color,
+  spring,
+}: {
+  testID: string;
+  color: string;
+  spring: boolean;
+}) {
+  const reduceMotion = useReduceMotionPreference();
+  const pop = useRef(new Animated.Value(spring && !reduceMotion ? 0 : 1)).current;
+  useEffect(() => {
+    if (!spring || reduceMotion) return undefined;
+    const animation = Animated.spring(pop, { toValue: 1, ...CHECK_SPRING, useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [spring, reduceMotion, pop]);
+  return (
+    <Animated.View
+      style={{
+        opacity: pop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+        transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+      }}
+    >
+      <Feather testID={testID} name="check-circle" size={22} color={color} />
+    </Animated.View>
+  );
+}
 
 /**
  * The three memberships as large cards in a row, one at a time: swipe left for the next, its
@@ -60,6 +98,9 @@ export function MembershipCards({ testID, value, onChoose, saving = null }: Prop
   );
   const [page, setPage] = useState(startIndex);
   const scroller = useRef<ScrollViewInstance>(null);
+  // Only a membership chosen while the cards are showing springs its check in.
+  const shownWith = useRef(value);
+  const chosenHere = value !== shownWith.current;
 
   // Once its width is known, open on the one chosen.
   useEffect(() => {
@@ -122,11 +163,10 @@ export function MembershipCards({ testID, value, onChoose, saving = null }: Prop
                     <Text style={styles.free}>Free for now</Text>
                   </View>
                   {chosen ? (
-                    <Feather
+                    <ChosenCheck
                       testID={`${testID}-chosen-${option.tier}`}
-                      name="check-circle"
-                      size={22}
                       color={accent.accent}
+                      spring={chosenHere}
                     />
                   ) : null}
                 </View>

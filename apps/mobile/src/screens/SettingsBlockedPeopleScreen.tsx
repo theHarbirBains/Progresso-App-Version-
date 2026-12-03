@@ -5,13 +5,11 @@ import { Avatar } from '../design/Avatar';
 import { SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { colors } from '../design/theme';
 import { listBlockedUsers, unblockUser, type FollowUser } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
-import { settingsStyles as styles } from '../settings/settingsStyles';
+import { SettingsGroup, SettingsRow, settingsListStyles } from '../settings/SettingsList';
 import { personName } from '../social/PersonActionsSheet';
 import { SkeletonRows } from '../design/Skeleton';
 
@@ -63,7 +61,7 @@ export function SettingsBlockedPeopleScreen({ navigation }: Props) {
     <Screen
       testID="settings-blocked-people-screen"
       scrollTestID="settings-blocked-people-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-blocked-people-header"
@@ -83,14 +81,14 @@ export function SettingsBlockedPeopleScreen({ navigation }: Props) {
           description="People you block can't find you, follow you or invite you to a group."
         />
       ) : (
-        <Section title="Blocked">
+        <SettingsGroup title="Blocked">
           {blocked.map((person, index) => {
             const name = personName(person);
             return (
-              <ListRow
+              <SettingsRow
                 key={person.id}
                 testID={`blocked-person-${person.id}`}
-                divider={index > 0}
+                first={index === 0}
                 leading={
                   <Avatar
                     uri={person.avatarUrl}
@@ -115,7 +113,7 @@ export function SettingsBlockedPeopleScreen({ navigation }: Props) {
               />
             );
           })}
-        </Section>
+        </SettingsGroup>
       )}
     </Screen>
   );

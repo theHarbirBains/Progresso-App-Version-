@@ -18,7 +18,7 @@ export function ComingSoonRow({ icon, title, subtitle, showDivider, testID }: Pr
   return (
     <View testID={testID} style={[styles.row, showDivider && styles.rowDivider]}>
       <View style={styles.rowIconWrap}>
-        <Feather name={icon} size={16} color={colors.textMuted} />
+        <Feather name={icon} size={20} color={colors.textMuted} />
       </View>
       <View style={styles.rowBody}>
         <Text style={styles.rowTitle}>{title}</Text>

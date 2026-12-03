@@ -3,14 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import type { User } from '@supabase/supabase-js';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { PrimaryButton } from '../design/Button';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
+import { Part } from '../design/Part';
+import { SaveButton, useSavedFlash } from '../design/SaveButton';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { spacing } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { settingsListStyles } from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 
 type Props = RootStackScreenProps<'SettingsChangePassword'>;
@@ -41,6 +42,7 @@ export function SettingsChangePasswordScreen({ navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [updated, setUpdated] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { saved, flash } = useSavedFlash();
 
   const providers = signInProviders(user);
   const hasPassword = providers.includes('email');
@@ -85,13 +87,14 @@ export function SettingsChangePasswordScreen({ navigation }: Props) {
     setNewPassword('');
     setConfirmPassword('');
     setUpdated(true);
+    flash();
   }
 
   return (
     <Screen
       testID="settings-change-password-screen"
       scrollTestID="settings-change-password-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.form}
       keyboardAvoiding
       header={
         <AppHeader
@@ -103,7 +106,7 @@ export function SettingsChangePasswordScreen({ navigation }: Props) {
     >
       {hasPassword ? (
         <>
-          <Section title="Password">
+          <Part title="Password" first>
             <View style={localStyles.form}>
               <TextInput
                 testID="change-password-current"
@@ -132,7 +135,7 @@ export function SettingsChangePasswordScreen({ navigation }: Props) {
                 onChangeText={setConfirmPassword}
               />
             </View>
-          </Section>
+          </Part>
 
           {error ? (
             <Text testID="change-password-error" style={styles.errorText}>
@@ -145,22 +148,26 @@ export function SettingsChangePasswordScreen({ navigation }: Props) {
             </Text>
           ) : null}
 
-          <PrimaryButton
+          {/* Updated, it says Saved for a moment -- the form it emptied stays a tap away. */}
+          <SaveButton
             testID="change-password-submit"
             label="Update Password"
-            onPress={handleSubmit}
+            saved={saved}
+            onPress={() => {
+              if (canSubmit) void handleSubmit();
+            }}
             loading={saving}
-            disabled={!canSubmit}
+            disabled={!canSubmit && !saved}
             accentColor={theme.accent}
             onAccentColor={theme.onAccent}
           />
         </>
       ) : (
-        <Section title="Password">
+        <Part title="Password" first>
           <Text testID="change-password-no-password" style={styles.rowSubtitle}>
             {`You sign in with ${otherProvider}, so there's no Progresso password to change.`}
           </Text>
-        </Section>
+        </Part>
       )}
     </Screen>
   );

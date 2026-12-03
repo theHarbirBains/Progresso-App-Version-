@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { Image, StyleSheet, Text } from 'react-native';
 import { useProfile } from '../profile/ProfileProvider';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
@@ -81,6 +82,17 @@ describe('SettingsAppearanceScreen', () => {
     await waitFor(async () =>
       expect(await AsyncStorage.getItem('@progresso/appearance')).toContain('winter'),
     );
+  });
+
+  it('ticks as a new theme is picked, and not for the one already showing', async () => {
+    await renderScreen();
+    (Haptics.selectionAsync as jest.Mock).mockClear();
+
+    fireEvent.press(screen.getByTestId('appearance-theme-golden-hour-gym'));
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('appearance-theme-winter'));
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
 
   it('follows the seasons only when switched on, and says which it is showing', async () => {

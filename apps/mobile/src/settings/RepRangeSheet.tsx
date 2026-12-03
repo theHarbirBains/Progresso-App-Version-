@@ -82,7 +82,7 @@ export function RepRangeSheet({
 
 const styles = StyleSheet.create({
   help: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: spacing.xs,
   },
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   wheelLabel: {
-    ...typeScale.label,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     textAlign: 'center',
   },

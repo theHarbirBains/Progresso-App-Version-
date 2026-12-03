@@ -303,7 +303,9 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         onClose={() => setSheetOpen(false)}
         testID="weekly-workout-goal-sheet"
       >
-        <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>Weekly Workout Goal</Text>
+        <Text accessibilityRole="header" style={styles.sheetTitle}>
+          Weekly Workout Goal
+        </Text>
         {WORKOUT_FREQUENCY_OPTIONS.map((option, index) => (
           <ListRow
             key={option.value}
@@ -326,7 +328,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         onClose={() => setComfortSheetOpen(false)}
         testID="training-comfort-sheet"
       >
-        <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>
+        <Text accessibilityRole="header" style={styles.sheetTitle}>
           How confident are you in planning and progressing your workouts?
         </Text>
         <View style={localStyles.comfortOptions}>
@@ -344,7 +346,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         testID="training-priorities-sheet"
       >
         <ScrollView keyboardDismissMode="on-drag">
-          <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>
+          <Text accessibilityRole="header" style={styles.sheetTitle}>
             What would you like to prioritize in the gym?
           </Text>
           <Text style={localStyles.sheetLine}>
@@ -374,7 +376,9 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         onClose={() => setEquipmentSheetOpen(false)}
         testID="equipment-access-sheet"
       >
-        <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>Where do you train?</Text>
+        <Text accessibilityRole="header" style={styles.sheetTitle}>
+          Where do you train?
+        </Text>
         {EQUIPMENT_ACCESS_OPTIONS.map((option, index) => (
           <ListRow
             key={option.value}
@@ -400,7 +404,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         testID="home-equipment-sheet"
       >
         <ScrollView keyboardDismissMode="on-drag">
-          <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>
+          <Text accessibilityRole="header" style={styles.sheetTitle}>
             What equipment do you have at home?
           </Text>
           <Text style={localStyles.sheetLine}>
@@ -429,7 +433,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         onClose={() => setExclusionsDraft(undefined)}
         testID="training-exclusions-sheet"
       >
-        <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>
+        <Text accessibilityRole="header" style={styles.sheetTitle}>
           Anything you&apos;d rather not train directly?
         </Text>
         <Text style={localStyles.sheetLine}>
@@ -469,7 +473,7 @@ const localStyles = StyleSheet.create({
     marginTop: spacing.md,
   },
   sheetLine: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },

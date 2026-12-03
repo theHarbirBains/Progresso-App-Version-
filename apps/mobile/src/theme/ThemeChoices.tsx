@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
   },
   sample: {
-    ...typeScale.display,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
   // A swatch of the accent, the way a button would wear it.
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   name: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flexShrink: 1,
   },

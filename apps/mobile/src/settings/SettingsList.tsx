@@ -32,8 +32,12 @@ export function SettingsGroup({
 }
 
 /** Words, a button or a field inside a group: in the page's gutter. */
-export function SettingsNote({ children }: { children: ReactNode }) {
-  return <View style={styles.note}>{children}</View>;
+export function SettingsNote({ children, testID }: { children: ReactNode; testID?: string }) {
+  return (
+    <View testID={testID} style={styles.note}>
+      {children}
+    </View>
+  );
 }
 
 /**

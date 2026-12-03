@@ -2,18 +2,17 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { Text } from '../design/Text';
 import { AppHeader } from '../design/AppHeader';
-import { ListRow } from '../design/ListRow';
 import { useProfile } from '../profile/ProfileProvider';
 import { useAppTheme } from '../theme/appThemeContext';
 import { Toggle } from '../design/Toggle';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { useAuth } from '../auth/AuthProvider';
 import { deleteMyAccount } from '../lib/api';
 import { openLegalPage } from '../lib/legalLinks';
 import { supabase } from '../lib/supabase';
 import type { RootStackScreenProps } from '../navigation/types';
 import { ComingSoonRow } from '../settings/ComingSoonRow';
+import { SettingsGroup, SettingsRow, settingsListStyles } from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 
 type Props = RootStackScreenProps<'SettingsAccountSecurity'>;
@@ -165,7 +164,7 @@ export function SettingsAccountSecurityScreen({ navigation }: Props) {
     <Screen
       testID="settings-account-security-screen"
       scrollTestID="settings-account-security-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-account-security-header"
@@ -174,7 +173,7 @@ export function SettingsAccountSecurityScreen({ navigation }: Props) {
         />
       }
     >
-      <Section title="Email">
+      <SettingsGroup title="Email">
         <View style={styles.row}>
           <View style={styles.rowBody}>
             <Text testID="account-security-email" style={styles.rowTitle}>
@@ -184,21 +183,23 @@ export function SettingsAccountSecurityScreen({ navigation }: Props) {
           </View>
         </View>
         <ComingSoonRow testID="account-change-email" icon="mail" title="Change Email" showDivider />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Password">
-        <ListRow
+      <SettingsGroup title="Password">
+        <SettingsRow
+          first
           testID="account-change-password"
-          icon="lock"
+          glyph="lock"
           title="Change Password"
           onPress={() => navigation.navigate('SettingsChangePassword')}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Privacy">
-        <ListRow
+      <SettingsGroup title="Privacy">
+        <SettingsRow
+          first
           testID="account-private-profile"
-          icon={isPrivate ? 'lock' : 'globe'}
+          glyph={isPrivate ? 'lock' : 'globe'}
           title="Private Profile"
           subtitle={
             isPrivate
@@ -215,10 +216,9 @@ export function SettingsAccountSecurityScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="account-findable"
-          divider
-          icon="at-sign"
+          glyph="at-sign"
           title="Let people with my email find me"
           subtitle="When someone looks for friends in their contacts, you show up if your email is in them."
           trailing={
@@ -231,10 +231,9 @@ export function SettingsAccountSecurityScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="account-findable-phone"
-          divider
-          icon="phone"
+          glyph="phone"
           title="Let people with my phone number find me"
           subtitle="When someone looks for friends in their contacts, you show up if your number is in them. It's never shown to anyone."
           trailing={
@@ -247,10 +246,9 @@ export function SettingsAccountSecurityScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="account-show-rank"
-          divider
-          icon="award"
+          glyph="award"
           title="Show my rank on my profile"
           subtitle="Your achievement rank and AP, for anyone who can see your profile. You always see yours."
           trailing={
@@ -263,50 +261,49 @@ export function SettingsAccountSecurityScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="account-blocked-people"
-          divider
-          icon="slash"
+          glyph="slash"
           title="Blocked People"
           onPress={() => navigation.navigate('SettingsBlockedPeople')}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Legal">
-        <ListRow
+      <SettingsGroup title="Legal">
+        <SettingsRow
+          first
           testID="privacy-terms"
-          icon="file-text"
+          glyph="file-text"
           title="Terms of Service"
           onPress={() => void openLegalPage('terms')}
         />
-        <ListRow
+        <SettingsRow
           testID="privacy-policy"
-          icon="shield"
+          glyph="shield"
           title="Privacy Policy"
-          divider
           onPress={() => void openLegalPage('privacy')}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Account Actions">
-        <ListRow
+      <SettingsGroup title="Account Actions">
+        <SettingsRow
+          first
           testID="sign-out-button"
-          icon="log-out"
+          glyph="log-out"
           title="Sign Out"
           chevron={false}
           onPress={() => signOut()}
         />
-        <ListRow
+        <SettingsRow
           testID="account-delete-account"
-          icon="trash-2"
+          glyph="trash-2"
           title={deleting ? 'Deleting Account…' : 'Delete Account'}
           destructive
           chevron={false}
-          divider
           disabled={deleting}
           onPress={handleDeleteAccount}
         />
-      </Section>
+      </SettingsGroup>
     </Screen>
   );
 }

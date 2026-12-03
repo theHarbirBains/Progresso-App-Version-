@@ -26,12 +26,14 @@ export const settingsStyles = StyleSheet.create({
     color: colors.destructive,
   },
 
-  // A row drawn by hand on a Settings page (most use SettingsRow).
+  // A row drawn by hand on a Settings page (most use SettingsRow): to the screen's edges, the
+  // gutter inside, like SettingsRow.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,

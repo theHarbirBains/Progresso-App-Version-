@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { AppHeader } from '../design/AppHeader';
+import { haptic } from '../design/haptics';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { Text } from '../design/Text';
 import type { MembershipTier } from '../lib/api';
 import { MembershipCards } from '../membership/MembershipCards';
 import { useMembership } from '../membership/useMembership';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProfile } from '../profile/ProfileProvider';
+import { SettingsGroup, SettingsNote, settingsListStyles } from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 
 type Props = RootStackScreenProps<'SettingsMembership'>;
@@ -29,6 +30,8 @@ export function SettingsMembershipScreen({ navigation }: Props) {
     setError(null);
     try {
       await updateProfile({ membershipTier: next });
+      // Saved: its card's check springs in (MembershipCards), and the tick lands with it.
+      haptic('success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to change membership');
     } finally {
@@ -40,7 +43,7 @@ export function SettingsMembershipScreen({ navigation }: Props) {
     <Screen
       testID="settings-membership-screen"
       scrollTestID="settings-membership-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-membership-header"
@@ -50,22 +53,24 @@ export function SettingsMembershipScreen({ navigation }: Props) {
         />
       }
     >
-      <Section title="Your Membership">
-        <Text style={styles.intro}>
-          Pick what you use Progresso for. Switching never deletes anything you&apos;ve logged.
-        </Text>
-        {error ? (
-          <Text testID="settings-membership-error" style={styles.errorText}>
-            {error}
+      <SettingsGroup title="Your Membership">
+        <SettingsNote>
+          <Text style={styles.intro}>
+            Pick what you use Progresso for. Switching never deletes anything you&apos;ve logged.
           </Text>
-        ) : null}
-        <MembershipCards
-          testID="settings-membership"
-          value={tier}
-          saving={saving}
-          onChoose={(next) => void choose(next)}
-        />
-      </Section>
+          {error ? (
+            <Text testID="settings-membership-error" style={styles.errorText}>
+              {error}
+            </Text>
+          ) : null}
+          <MembershipCards
+            testID="settings-membership"
+            value={tier}
+            saving={saving}
+            onChoose={(next) => void choose(next)}
+          />
+        </SettingsNote>
+      </SettingsGroup>
     </Screen>
   );
 }

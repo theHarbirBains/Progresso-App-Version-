@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
 import { TextButton } from '../design/Button';
 import { Text } from '../design/Text';
 import { LoadingState } from '../design/LoadingState';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { Toggle } from '../design/Toggle';
 import { registerPushToken, unregisterPushToken } from '../lib/api';
 import { requestPushToken } from '../lib/pushNotifications';
@@ -15,6 +13,12 @@ import { useAuth } from '../auth/AuthProvider';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { ComingSoonRow } from '../settings/ComingSoonRow';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 import { useMembership } from '../membership/useMembership';
 import { useReminders } from '../notifications/remindersContext';
@@ -117,14 +121,13 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
   function timeRow(kind: TimedReminder) {
     if (!settings?.[kind].on) return null;
     return (
-      <ListRow
+      <SettingsRow
         testID={`notif-${kind}-time`}
-        icon="clock"
+        glyph="clock"
         title="Time"
         value={timeLabel(settings[kind].time)}
         onPress={() => setChoosingTime(kind)}
         disabled={remindersOff}
-        divider
         accessibilityLabel={`${TIME_TITLES[kind]} time, ${timeLabel(settings[kind].time)}`}
       />
     );
@@ -170,7 +173,7 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
     <Screen
       testID="settings-notifications-screen"
       scrollTestID="settings-notifications-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-notifications-header"
@@ -179,9 +182,10 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
         />
       }
     >
-      <Section title="Notifications">
-        <ListRow
-          icon="bell"
+      <SettingsGroup title="Notifications">
+        <SettingsRow
+          first
+          glyph="bell"
           title="Push Notifications"
           subtitle="General notifications from Progresso."
           trailing={
@@ -203,14 +207,16 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
           title="Email Notifications"
           showDivider
         />
-      </Section>
+      </SettingsGroup>
 
       {!pushNotificationsOptIn ? (
-        <Text testID="notif-reminders-need-push" style={styles.intro}>
-          Turn on Push Notifications to get the reminders below.
-        </Text>
+        <SettingsNote>
+          <Text testID="notif-reminders-need-push" style={styles.intro}>
+            Turn on Push Notifications to get the reminders below.
+          </Text>
+        </SettingsNote>
       ) : reminders.allowed === false ? (
-        <View testID="notif-reminders-blocked" style={styles.feedback}>
+        <SettingsNote testID="notif-reminders-blocked">
           <Text style={styles.intro}>
             Notifications are turned off for Progresso in your iPhone&apos;s Settings, so reminders
             can&apos;t show.
@@ -220,68 +226,70 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
             label="Open iPhone Settings"
             onPress={() => void Linking.openSettings()}
           />
-        </View>
+        </SettingsNote>
       ) : null}
 
-      <Section title="Workout Reminders">
-        <ListRow
+      <SettingsGroup title="Workout Reminders">
+        <SettingsRow
+          first
           testID="notif-workout"
-          icon="compass"
+          glyph="compass"
           title="Training Nudges"
           subtitle="After a couple of days off: what's up next in your split, or a muscle you haven't trained in a while."
           trailing={reminderToggle('workout', 'Training Nudges')}
         />
-        <ListRow
+        <SettingsRow
           testID="notif-prCheers"
-          icon="award"
+          glyph="award"
           title="PR Cheers"
           subtitle="When you finish a workout with a new PR."
-          divider
           trailing={reminderToggle('prCheers', 'PR Cheers')}
         />
-        <ListRow
+        <SettingsRow
           testID="notif-weekly"
-          icon="bar-chart-2"
+          glyph="bar-chart-2"
           title="Weekly Summary"
           subtitle="Every Sunday, your week's summary."
-          divider
           trailing={reminderToggle('weekly', 'Weekly Summary')}
         />
         {timeRow('weekly')}
-      </Section>
+      </SettingsGroup>
 
       {/* Nutrition's reminders only with a membership that includes it. */}
       {membership.nutrition ? (
-        <Section title="Nutrition Reminders">
-          <ListRow
+        <SettingsGroup title="Nutrition Reminders">
+          <SettingsRow
+            first
             testID="notif-meals"
-            icon="coffee"
+            glyph="coffee"
             title="Log Your Meals"
             subtitle="If nothing's logged yet that day."
             trailing={reminderToggle('meals', 'Log Your Meals')}
           />
           {timeRow('meals')}
-          <ListRow
+          <SettingsRow
             testID="notif-checkIn"
-            icon="target"
+            glyph="target"
             title="Protein & Calorie Check-in"
             subtitle="The day's calories and protein against your targets."
-            divider
             trailing={reminderToggle('checkIn', 'Protein & Calorie Check-in')}
           />
           {timeRow('checkIn')}
-        </Section>
+        </SettingsGroup>
       ) : null}
 
-      <Section title="Social">
+      <SettingsGroup title="Social">
         {!pushNotificationsOptIn ? (
-          <Text testID="notif-social-need-push" style={styles.intro}>
-            Turn on Push Notifications to get these.
-          </Text>
+          <SettingsNote>
+            <Text testID="notif-social-need-push" style={styles.intro}>
+              Turn on Push Notifications to get these.
+            </Text>
+          </SettingsNote>
         ) : null}
-        <ListRow
+        <SettingsRow
+          first
           testID="notif-social-follows"
-          icon="user-plus"
+          glyph="user-plus"
           title="Follow Requests"
           subtitle="When someone asks to follow you, or starts following your public profile."
           trailing={
@@ -295,12 +303,11 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="notif-social-follow-accepted"
-          icon="user-check"
+          glyph="user-check"
           title="Accepted Requests"
           subtitle="When someone accepts your follow request."
-          divider
           trailing={
             <Toggle
               testID="notif-social-follow-accepted-toggle"
@@ -312,12 +319,11 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="notif-social-likes"
-          icon="heart"
+          glyph="heart"
           title="Likes"
           subtitle="When someone likes one of your workouts."
-          divider
           trailing={
             <Toggle
               testID="notif-social-likes-toggle"
@@ -329,12 +335,11 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="notif-social-comments"
-          icon="message-circle"
+          glyph="message-circle"
           title="Comments"
           subtitle="When someone comments on one of your workouts."
-          divider
           trailing={
             <Toggle
               testID="notif-social-comments-toggle"
@@ -346,12 +351,11 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
             />
           }
         />
-        <ListRow
+        <SettingsRow
           testID="notif-social-group-invites"
-          icon="users"
+          glyph="users"
           title="Workout Invitations"
           subtitle="When a friend invites you to work out together, and the answer to one you sent."
-          divider
           trailing={
             <Toggle
               testID="notif-social-group-invites-toggle"
@@ -363,7 +367,7 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
             />
           }
         />
-      </Section>
+      </SettingsGroup>
 
       <TimeChoiceSheet
         title={choosingTime ? TIME_TITLES[choosingTime] : null}

@@ -8,9 +8,7 @@ import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { IconButton } from '../design/IconButton';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
@@ -30,7 +28,12 @@ import {
 } from '../profile/montage/montageQueries';
 import { MontageViewer } from '../profile/montage/MontageViewer';
 import { ProfileMontage } from '../profile/montage/ProfileMontage';
-import { settingsStyles } from '../settings/settingsStyles';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { useAppTheme } from '../theme/appThemeContext';
 
 type Props = RootStackScreenProps<'ProfileMontage'>;
@@ -160,7 +163,7 @@ export function ProfileMontageScreen({ navigation }: Props) {
     <Screen
       testID="profile-montage-screen"
       scrollTestID="profile-montage-scroll"
-      contentContainerStyle={settingsStyles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="profile-montage-header"
@@ -170,25 +173,31 @@ export function ProfileMontageScreen({ navigation }: Props) {
       }
     >
       {items === null && !error ? (
-        <SkeletonRows testID="profile-montage-loading" count={3} />
+        <SettingsNote>
+          <SkeletonRows testID="profile-montage-loading" count={3} />
+        </SettingsNote>
       ) : items === null ? (
-        <ErrorState testID="profile-montage-error" message={error!} onRetry={() => void load()} />
+        <SettingsNote>
+          <ErrorState testID="profile-montage-error" message={error!} onRetry={() => void load()} />
+        </SettingsNote>
       ) : (
         <>
           {/* Just as your profile shows it. */}
           {count > 0 ? (
-            <ProfileMontage
-              testID="profile-montage-preview"
-              items={items}
-              accent={accent.accent}
-              ownerName="Your"
-              isOwn
-              onOpen={() => setViewing(true)}
-              paused={viewing}
-            />
+            <SettingsNote>
+              <ProfileMontage
+                testID="profile-montage-preview"
+                items={items}
+                accent={accent.accent}
+                ownerName="Your"
+                isOwn
+                onOpen={() => setViewing(true)}
+                paused={viewing}
+              />
+            </SettingsNote>
           ) : null}
 
-          <Section title="Your Photos & Videos">
+          <SettingsGroup title="Your Photos & Videos">
             <View>
               {count === 0 ? (
                 <Text testID="profile-montage-empty" style={styles.empty}>
@@ -200,7 +209,7 @@ export function ProfileMontageScreen({ navigation }: Props) {
                   // A photo opens to be moved and zoomed within its panel.
                   const adjustable = item.kind === 'photo' && photoSize(item) !== null;
                   return (
-                    <ListRow
+                    <SettingsRow
                       key={item.id}
                       testID={`profile-montage-item-${index}`}
                       title={`${index + 1}. ${name}`}
@@ -217,7 +226,7 @@ export function ProfileMontageScreen({ navigation }: Props) {
                           : undefined
                       }
                       chevron={false}
-                      divider={index > 0}
+                      first={index === 0}
                       leading={
                         item.kind === 'video' ? (
                           <View style={styles.thumb}>
@@ -264,28 +273,30 @@ export function ProfileMontageScreen({ navigation }: Props) {
                 })
               )}
             </View>
-          </Section>
+          </SettingsGroup>
 
-          {notice ? (
-            <Text testID="profile-montage-notice" style={styles.notice}>
-              {notice}
+          <SettingsNote>
+            {notice ? (
+              <Text testID="profile-montage-notice" style={styles.notice}>
+                {notice}
+              </Text>
+            ) : null}
+
+            <PrimaryButton
+              testID="profile-montage-add"
+              label={working ?? (full ? 'Montage Full' : 'Add Photos or Videos')}
+              icon={full || working ? undefined : 'plus'}
+              onPress={() => void add()}
+              disabled={full || working !== null}
+              loading={working !== null}
+              accentColor={accent.accent}
+              onAccentColor={accent.onAccent}
+            />
+            <Text testID="profile-montage-hint" style={styles.hint}>
+              {count} of {MONTAGE_LIMIT}. Photos, and videos up to a minute, shown muted. You and
+              the people whose follow you accepted see it.
             </Text>
-          ) : null}
-
-          <PrimaryButton
-            testID="profile-montage-add"
-            label={working ?? (full ? 'Montage Full' : 'Add Photos or Videos')}
-            icon={full || working ? undefined : 'plus'}
-            onPress={() => void add()}
-            disabled={full || working !== null}
-            loading={working !== null}
-            accentColor={accent.accent}
-            onAccentColor={accent.onAccent}
-          />
-          <Text testID="profile-montage-hint" style={styles.hint}>
-            {count} of {MONTAGE_LIMIT}. Photos, and videos up to a minute, shown muted. You and the
-            people whose follow you accepted see it.
-          </Text>
+          </SettingsNote>
 
           <MontageViewer
             testID="profile-montage-viewer"

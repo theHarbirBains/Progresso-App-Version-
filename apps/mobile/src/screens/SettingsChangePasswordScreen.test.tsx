@@ -122,6 +122,8 @@ describe('SettingsChangePasswordScreen', () => {
     );
     expect(screen.getByTestId('change-password-current')).toHaveProp('value', '');
     expect(screen.queryByTestId('change-password-error')).toBeNull();
+    // The save lands on its button for a moment.
+    expect(screen.getByTestId('change-password-submit')).toHaveTextContent(/Saved/);
   });
 
   it('shows the error Supabase returns when the update itself fails', async () => {

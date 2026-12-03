@@ -1,10 +1,15 @@
 import { AppHeader } from '../design/AppHeader';
-import { ListRow } from '../design/ListRow';
+import { haptic } from '../design/haptics';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { Text } from '../design/Text';
 import { Toggle } from '../design/Toggle';
 import type { RootStackScreenProps } from '../navigation/types';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { settingsStyles } from '../settings/settingsStyles';
 import { useAppTheme } from '../theme/appThemeContext';
 import { ThemeChoices } from '../theme/ThemeChoices';
@@ -26,7 +31,7 @@ export function SettingsAppearanceScreen({ navigation }: Props) {
     <Screen
       testID="settings-appearance-screen"
       scrollTestID="settings-appearance-scroll"
-      contentContainerStyle={settingsStyles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-appearance-header"
@@ -35,17 +40,28 @@ export function SettingsAppearanceScreen({ navigation }: Props) {
         />
       }
     >
-      <Section title="Theme">
-        <Text testID="appearance-themes-note" style={settingsStyles.intro}>
-          Each theme sets the app&apos;s accent colour. Your widgets use its photo.
-        </Text>
-        <ThemeChoices selectedId={theme.id} onChoose={choose} testIDPrefix="appearance-theme" />
-      </Section>
+      <SettingsGroup title="Theme">
+        <SettingsNote>
+          <Text testID="appearance-themes-note" style={settingsStyles.intro}>
+            Each theme sets the app&apos;s accent colour. Your widgets use its photo.
+          </Text>
+          <ThemeChoices
+            selectedId={theme.id}
+            onChoose={(id) => {
+              // The tile springs as it's chosen (ChoiceTile); a tick lands with it.
+              if (id !== theme.id || followSeasons) haptic('selection');
+              choose(id);
+            }}
+            testIDPrefix="appearance-theme"
+          />
+        </SettingsNote>
+      </SettingsGroup>
 
-      <Section title="Seasons">
-        <ListRow
+      <SettingsGroup title="Seasons">
+        <SettingsRow
+          first
           testID="appearance-seasons-row"
-          icon="sun"
+          glyph="sun"
           title="Change with the seasons"
           subtitle={
             followSeasons
@@ -63,7 +79,7 @@ export function SettingsAppearanceScreen({ navigation }: Props) {
             />
           }
         />
-      </Section>
+      </SettingsGroup>
     </Screen>
   );
 }

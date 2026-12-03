@@ -1,12 +1,10 @@
 import Constants from 'expo-constants';
 import { View } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import type { RootStackScreenProps } from '../navigation/types';
 import { ComingSoonRow } from '../settings/ComingSoonRow';
-import { settingsStyles as styles } from '../settings/settingsStyles';
+import { SettingsGroup, SettingsRow, settingsListStyles } from '../settings/SettingsList';
 
 type Props = RootStackScreenProps<'SettingsSupport'>;
 
@@ -28,7 +26,7 @@ export function SettingsSupportScreen({ navigation }: Props) {
     <Screen
       testID="settings-support-screen"
       scrollTestID="settings-support-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-support-header"
@@ -37,11 +35,12 @@ export function SettingsSupportScreen({ navigation }: Props) {
         />
       }
     >
-      <Section title="Help">
+      <SettingsGroup title="Help">
         <View>
-          <ListRow
+          <SettingsRow
+            first
             testID="help-feedback"
-            icon="message-square"
+            glyph="message-square"
             title="Feedback & Suggestions"
             subtitle="Report a bug, suggest a feature, see what's happening with it"
             onPress={() => navigation.navigate('Feedback')}
@@ -54,28 +53,28 @@ export function SettingsSupportScreen({ navigation }: Props) {
             showDivider
           />
         </View>
-      </Section>
+      </SettingsGroup>
 
-      <Section title="About">
+      <SettingsGroup title="About">
         <View>
-          <ListRow
+          <SettingsRow
+            first
             testID="about-progresso"
-            icon="info"
+            glyph="info"
             title="About Progresso"
             value={aboutValue || undefined}
             chevron={false}
           />
           {/* The exercise renders' 3D figure is Microsoft Rocketbox, MIT licensed: its notice. */}
-          <ListRow
+          <SettingsRow
             testID="about-credits"
-            icon="award"
+            glyph="award"
             title="Credits"
             subtitle="3D exercise figure: Microsoft Rocketbox, © Microsoft Corporation, MIT License"
             chevron={false}
-            divider
           />
         </View>
-      </Section>
+      </SettingsGroup>
     </Screen>
   );
 }
