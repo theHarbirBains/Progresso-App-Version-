@@ -27,6 +27,7 @@ import { ConsistencyBlock } from '../progress/ConsistencyBlock';
 import { NutritionProgressSection } from '../progress/NutritionProgressSection';
 import { useProfile } from '../profile/ProfileProvider';
 import { ProgressHeader } from '../progress/ProgressHeader';
+import { CrossFade } from '../design/CrossFade';
 import { ownProgressSections, type ProgressSection } from '../progress/progressSections';
 import { progressStyles as styles } from '../progress/progressStyles';
 import { useMembership } from '../membership/useMembership';
@@ -213,7 +214,8 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
         onLayout={(event) => setPageHeight(Math.round(event.nativeEvent.layout.height))}
       >
         <ProgressPageProvider value={page}>
-          <View testID="progress-section" style={styles.sectionFill}>
+          {/* A section switched to fades up over the last (CrossFade), never a cut. */}
+          <CrossFade swapKey={activeSection} testID="progress-section" style={styles.sectionFill}>
             {!sectionReady ? (
               <SectionScroll>
                 <SkeletonCards testID="progress-section-loading" heights={[132, 168, 112]} />
@@ -347,7 +349,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                 />
               </View>
             ) : null}
-          </View>
+          </CrossFade>
         </ProgressPageProvider>
 
         {/* The large title and the tabs, over the section: the title folds up into the bar as the

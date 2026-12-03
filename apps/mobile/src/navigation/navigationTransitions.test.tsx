@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Text } from 'react-native';
 import {
+  SECTION_FADE_MS,
   TASK_SWIPE_BAND,
   getScreenTransitionOptions,
   screenTransitionFor,
@@ -46,10 +47,11 @@ describe('screenTransitionFor', () => {
 });
 
 describe('getScreenTransitionOptions', () => {
-  it('switches sections instantly, keeping swipe-back', () => {
+  it('cross-fades between sections -- never a cut -- keeping swipe-back', () => {
     const options = getScreenTransitionOptions('Feed', false);
 
-    expect(options.animation).toBe('none');
+    expect(options.animation).toBe('fade');
+    expect(options.animationDuration).toBe(SECTION_FADE_MS);
     expect(options.gestureEnabled).toBe(true);
     expect(options.fullScreenGestureEnabled).toBe(true);
   });
@@ -76,11 +78,12 @@ describe('getScreenTransitionOptions', () => {
     expect(options.gestureResponseDistance).toEqual({ bottom: TASK_SWIPE_BAND });
   });
 
-  it('switches every page instantly with Reduce Motion on, keeping swipe-back', () => {
+  it('cross-fades every page, briefly, with Reduce Motion on -- no slides -- keeping swipe-back', () => {
     for (const route of ['Feed', 'WorkoutDetail', 'BarcodeScanner']) {
       const options = getScreenTransitionOptions(route, true);
 
-      expect(options.animation).toBe('none');
+      expect(options.animation).toBe('fade');
+      expect(options.animationDuration).toBeLessThan(SECTION_FADE_MS);
       expect(options.gestureEnabled).toBe(true);
       expect(options.fullScreenGestureEnabled).toBe(true);
       expect(options.gestureDirection).toBeUndefined();

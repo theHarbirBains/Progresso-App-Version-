@@ -5,7 +5,7 @@ import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fon
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { LayoutAnimation, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
@@ -422,9 +422,16 @@ function Root() {
                     navigationRef.current?.navigate('WorkoutSplitForm', { activateOnCreate: true });
                   }
                 }}
-                onStateChange={() =>
-                  setCurrentRouteName(navigationRef.current?.getCurrentRoute()?.name)
-                }
+                onStateChange={() => {
+                  const next = navigationRef.current?.getCurrentRoute()?.name;
+                  // The tab bar steps aside for a live workout and comes back after: it eases
+                  // out and in (and the page with it) rather than vanishing in one frame --
+                  // never a cut (Harbir's call, 2026-12-03). Under Reduce Motion it just goes.
+                  if (!reduceMotion && showsTabBar(next) !== showsTabBar(currentRouteName)) {
+                    LayoutAnimation.configureNext(TAB_BAR_EASE);
+                  }
+                  setCurrentRouteName(next);
+                }}
               >
                 <Stack.Navigator
                   initialRouteName="Feed"
@@ -699,6 +706,9 @@ function App() {
     </GestureHandlerRootView>
   );
 }
+
+/** The tab bar going or coming back: a short ease, its own fade, and the page's size with it. */
+const TAB_BAR_EASE = LayoutAnimation.create(260, 'easeInEaseOut', 'opacity');
 
 const styles = StyleSheet.create({
   root: {

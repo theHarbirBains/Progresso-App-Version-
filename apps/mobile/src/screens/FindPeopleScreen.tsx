@@ -6,6 +6,7 @@ import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
+import { CrossFade } from '../design/CrossFade';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
 import { ListRow } from '../design/ListRow';
@@ -347,220 +348,225 @@ export function FindPeopleScreen({ navigation, route }: Props) {
         </View>
       }
     >
-      {tab === 'following' ? (
-        followingError ? (
-          <View style={styles.gutter}>
-            <ErrorState
-              testID="find-people-following-error"
-              message={followingError}
-              onRetry={loadFollowing}
-            />
-          </View>
-        ) : following === null ? (
-          <View style={styles.gutter}>
-            <SkeletonRows testID="find-people-following-loading" count={6} />
-          </View>
-        ) : following.length === 0 ? (
-          <View style={styles.gutter}>
-            <EmptyState
-              testID="find-people-following-empty"
-              title="Not following anyone yet"
-              description="People you follow show here once they accept your request."
-              action={{
-                label: 'Find People',
-                onPress: () => selectTab('friends'),
-                testID: 'find-people-following-find',
-              }}
-            />
-          </View>
-        ) : (
-          <View testID="find-people-following-card">
-            <CountHeading
-              before="You follow "
-              count={following.length}
-              after={peopleWord(following.length)}
-            />
-            <PeopleList
-              people={following}
-              selfId={userId ?? ''}
-              onOpen={openProfile}
-              testIDPrefix="find-people-following"
-              edge
-            />
-          </View>
-        )
-      ) : tab === 'requests' ? (
-        requestsLoading ? (
-          <View style={styles.gutter}>
-            <SkeletonRows testID="find-people-requests-loading" count={4} />
-          </View>
-        ) : requestsError ? (
-          <View style={styles.gutter}>
-            <ErrorState
-              testID="find-people-requests-error"
-              message={requestsError}
-              onRetry={loadRequests}
-            />
-          </View>
-        ) : requests.length === 0 ? (
-          <View style={styles.gutter}>
-            <EmptyState
-              testID="find-people-requests-empty"
-              title="No pending requests"
-              description="Follow requests you receive show up here."
-            />
-          </View>
-        ) : (
-          <View testID="find-people-requests-card">
-            <CountHeading
-              count={requests.length}
-              after={requests.length === 1 ? ' request' : ' requests'}
-            />
-            {requests.map((request, index) => {
-              const { title, subtitle } = rowLabel(request.user);
-              const isPending = Boolean(pending[request.followId]);
-              return (
-                <ListRow
-                  key={request.followId}
-                  testID={`find-people-request-${request.followId}`}
-                  style={[peopleRowStyles.row, index > 0 && peopleRowStyles.divider]}
-                  onPress={() => openProfile(request.user.id)}
-                  accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
-                  leading={
-                    <Avatar
-                      uri={request.user.avatarUrl}
-                      initial={title.charAt(0).toUpperCase()}
-                      size={40}
-                      iconSize={18}
-                      iconColor={colors.textSecondary}
-                    />
-                  }
-                  title={title}
-                  subtitle={subtitle}
-                  trailing={
-                    <View style={styles.requestActions}>
-                      <SecondaryButton
-                        testID={`find-people-request-${request.followId}-reject`}
-                        label="Reject"
-                        size="sm"
-                        loading={isPending}
-                        onPress={() => handleReject(request.followId)}
-                      />
-                      <PrimaryButton
-                        testID={`find-people-request-${request.followId}-accept`}
-                        label="Accept"
-                        size="sm"
-                        loading={isPending}
-                        onPress={() => handleAccept(request.followId)}
-                      />
-                    </View>
-                  }
-                />
-              );
-            })}
-          </View>
-        )
-      ) : search !== '' ? (
-        <View testID="find-people-search-card">
-          {searchError ? (
+      {/* A tab switched to fades up over the last (CrossFade), never a cut. */}
+      <CrossFade swapKey={tab}>
+        {tab === 'following' ? (
+          followingError ? (
             <View style={styles.gutter}>
               <ErrorState
-                testID="find-people-search-error"
-                message={searchError}
-                onRetry={() => {
-                  void runSearch();
-                }}
-              />
-            </View>
-          ) : searchLoading ? (
-            <View style={styles.gutter}>
-              <SkeletonRows testID="find-people-search-loading" count={4} />
-            </View>
-          ) : results.length === 0 ? (
-            <View style={styles.gutter}>
-              <EmptyState
-                testID="find-people-empty-results"
-                title={`No one found for "${search}"`}
-              />
-            </View>
-          ) : (
-            <>
-              <CountHeading before="Results" />
-              {results.map((result, index) => renderResultRow(result, 'find-people-result', index))}
-            </>
-          )}
-        </View>
-      ) : (
-        <>
-          <View style={styles.subTab}>
-            <SegmentedControl
-              testID="find-people-subtab"
-              options={[
-                { value: 'friends', label: 'Your Friends' },
-                { value: 'suggested', label: 'Suggested' },
-              ]}
-              value={friendsSubTab}
-              onChange={setFriendsSubTab}
-              accentColor={accent}
-              sliding
-              stretch
-            />
-          </View>
-
-          {friendsSubTab === 'suggested' ? (
-            <ContactSuggestions onOpen={openProfile} />
-          ) : followingError ? (
-            <View style={styles.gutter}>
-              <ErrorState
-                testID="find-people-friends-error"
+                testID="find-people-following-error"
                 message={followingError}
                 onRetry={loadFollowing}
               />
             </View>
-          ) : friends === null ? (
+          ) : following === null ? (
             <View style={styles.gutter}>
-              <SkeletonRows testID="find-people-friends-loading" count={6} />
+              <SkeletonRows testID="find-people-following-loading" count={6} />
             </View>
-          ) : friends.length === 0 ? (
+          ) : following.length === 0 ? (
             <View style={styles.gutter}>
               <EmptyState
-                testID="find-people-friends-empty"
-                title="No friends yet"
-                description="People who follow you, and people you follow, show here."
+                testID="find-people-following-empty"
+                title="Not following anyone yet"
+                description="People you follow show here once they accept your request."
                 action={{
-                  label: 'See Suggested',
-                  onPress: () => setFriendsSubTab('suggested'),
-                  testID: 'find-people-friends-suggested',
+                  label: 'Find People',
+                  onPress: () => selectTab('friends'),
+                  testID: 'find-people-following-find',
                 }}
               />
             </View>
           ) : (
-            <View testID="find-people-friends-card">
+            <View testID="find-people-following-card">
               <CountHeading
-                count={friends.length}
-                after={friends.length === 1 ? ' friend' : ' friends'}
+                before="You follow "
+                count={following.length}
+                after={peopleWord(following.length)}
               />
               <PeopleList
-                people={friends}
+                people={following}
                 selfId={userId ?? ''}
                 onOpen={openProfile}
-                testIDPrefix="find-people-friend"
+                testIDPrefix="find-people-following"
                 edge
               />
             </View>
-          )}
+          )
+        ) : tab === 'requests' ? (
+          requestsLoading ? (
+            <View style={styles.gutter}>
+              <SkeletonRows testID="find-people-requests-loading" count={4} />
+            </View>
+          ) : requestsError ? (
+            <View style={styles.gutter}>
+              <ErrorState
+                testID="find-people-requests-error"
+                message={requestsError}
+                onRetry={loadRequests}
+              />
+            </View>
+          ) : requests.length === 0 ? (
+            <View style={styles.gutter}>
+              <EmptyState
+                testID="find-people-requests-empty"
+                title="No pending requests"
+                description="Follow requests you receive show up here."
+              />
+            </View>
+          ) : (
+            <View testID="find-people-requests-card">
+              <CountHeading
+                count={requests.length}
+                after={requests.length === 1 ? ' request' : ' requests'}
+              />
+              {requests.map((request, index) => {
+                const { title, subtitle } = rowLabel(request.user);
+                const isPending = Boolean(pending[request.followId]);
+                return (
+                  <ListRow
+                    key={request.followId}
+                    testID={`find-people-request-${request.followId}`}
+                    style={[peopleRowStyles.row, index > 0 && peopleRowStyles.divider]}
+                    onPress={() => openProfile(request.user.id)}
+                    accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
+                    leading={
+                      <Avatar
+                        uri={request.user.avatarUrl}
+                        initial={title.charAt(0).toUpperCase()}
+                        size={40}
+                        iconSize={18}
+                        iconColor={colors.textSecondary}
+                      />
+                    }
+                    title={title}
+                    subtitle={subtitle}
+                    trailing={
+                      <View style={styles.requestActions}>
+                        <SecondaryButton
+                          testID={`find-people-request-${request.followId}-reject`}
+                          label="Reject"
+                          size="sm"
+                          loading={isPending}
+                          onPress={() => handleReject(request.followId)}
+                        />
+                        <PrimaryButton
+                          testID={`find-people-request-${request.followId}-accept`}
+                          label="Accept"
+                          size="sm"
+                          loading={isPending}
+                          onPress={() => handleAccept(request.followId)}
+                        />
+                      </View>
+                    }
+                  />
+                );
+              })}
+            </View>
+          )
+        ) : search !== '' ? (
+          <View testID="find-people-search-card">
+            {searchError ? (
+              <View style={styles.gutter}>
+                <ErrorState
+                  testID="find-people-search-error"
+                  message={searchError}
+                  onRetry={() => {
+                    void runSearch();
+                  }}
+                />
+              </View>
+            ) : searchLoading ? (
+              <View style={styles.gutter}>
+                <SkeletonRows testID="find-people-search-loading" count={4} />
+              </View>
+            ) : results.length === 0 ? (
+              <View style={styles.gutter}>
+                <EmptyState
+                  testID="find-people-empty-results"
+                  title={`No one found for "${search}"`}
+                />
+              </View>
+            ) : (
+              <>
+                <CountHeading before="Results" />
+                {results.map((result, index) =>
+                  renderResultRow(result, 'find-people-result', index),
+                )}
+              </>
+            )}
+          </View>
+        ) : (
+          <>
+            <View style={styles.subTab}>
+              <SegmentedControl
+                testID="find-people-subtab"
+                options={[
+                  { value: 'friends', label: 'Your Friends' },
+                  { value: 'suggested', label: 'Suggested' },
+                ]}
+                value={friendsSubTab}
+                onChange={setFriendsSubTab}
+                accentColor={accent}
+                sliding
+                stretch
+              />
+            </View>
 
-          <ListRow
-            testID="find-people-invite"
-            style={[peopleRowStyles.row, styles.invite]}
-            onPress={handleInvite}
-            accessibilityLabel="Invite friends to Progresso"
-            title="Invite friends to Progresso"
-            subtitle="Send them a link"
-            trailing={<Feather name="share" size={18} color={colors.textSecondary} />}
-          />
-        </>
-      )}
+            {friendsSubTab === 'suggested' ? (
+              <ContactSuggestions onOpen={openProfile} />
+            ) : followingError ? (
+              <View style={styles.gutter}>
+                <ErrorState
+                  testID="find-people-friends-error"
+                  message={followingError}
+                  onRetry={loadFollowing}
+                />
+              </View>
+            ) : friends === null ? (
+              <View style={styles.gutter}>
+                <SkeletonRows testID="find-people-friends-loading" count={6} />
+              </View>
+            ) : friends.length === 0 ? (
+              <View style={styles.gutter}>
+                <EmptyState
+                  testID="find-people-friends-empty"
+                  title="No friends yet"
+                  description="People who follow you, and people you follow, show here."
+                  action={{
+                    label: 'See Suggested',
+                    onPress: () => setFriendsSubTab('suggested'),
+                    testID: 'find-people-friends-suggested',
+                  }}
+                />
+              </View>
+            ) : (
+              <View testID="find-people-friends-card">
+                <CountHeading
+                  count={friends.length}
+                  after={friends.length === 1 ? ' friend' : ' friends'}
+                />
+                <PeopleList
+                  people={friends}
+                  selfId={userId ?? ''}
+                  onOpen={openProfile}
+                  testIDPrefix="find-people-friend"
+                  edge
+                />
+              </View>
+            )}
+
+            <ListRow
+              testID="find-people-invite"
+              style={[peopleRowStyles.row, styles.invite]}
+              onPress={handleInvite}
+              accessibilityLabel="Invite friends to Progresso"
+              title="Invite friends to Progresso"
+              subtitle="Send them a link"
+              trailing={<Feather name="share" size={18} color={colors.textSecondary} />}
+            />
+          </>
+        )}
+      </CrossFade>
     </Screen>
   );
 }

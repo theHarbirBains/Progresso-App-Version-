@@ -62,6 +62,15 @@ export const TASK_SWIPE_BAND = 150;
 /** iOS's own push takes about this long; a 'task' slide-up otherwise defaults to a slower 500ms. */
 const TASK_ANIMATION_MS = 350;
 
+/**
+ * A section switch (the tab bar, the side menu's tab pages, a workout cancelled back to Feed) and
+ * every page under Reduce Motion: a quick cross-fade, never a cut (Harbir's call, 2026-12-03 --
+ * "no instant swaps"). A fade carries no movement, so it's Reduce Motion's own stand-in for a
+ * slide, as Apple's guidance has it.
+ */
+export const SECTION_FADE_MS = 220;
+const REDUCED_FADE_MS = 160;
+
 export function screenTransitionFor(routeName: string): ScreenTransition {
   if (SECTION_ROUTES.has(routeName as RouteName)) return 'section';
   if (TASK_ROUTES.has(routeName as RouteName)) return 'task';
@@ -74,12 +83,12 @@ export function getScreenTransitionOptions(
 ): NativeStackNavigationOptions {
   const swipeBack = { gestureEnabled: true, fullScreenGestureEnabled: true };
   if (reduceMotion) {
-    return { animation: 'none', ...swipeBack };
+    return { animation: 'fade', animationDuration: REDUCED_FADE_MS, ...swipeBack };
   }
 
   switch (screenTransitionFor(routeName)) {
     case 'section':
-      return { animation: 'none', ...swipeBack };
+      return { animation: 'fade', animationDuration: SECTION_FADE_MS, ...swipeBack };
     case 'task':
       return {
         animation: 'slide_from_bottom',
