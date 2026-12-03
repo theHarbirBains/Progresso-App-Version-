@@ -1,5 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { MembershipTier } from '../lib/api';
 import { MembershipContext } from '../membership/useMembership';
 import type { AchievementDefinition } from '../achievements/achievementQueries';

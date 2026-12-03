@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { AppCard } from '../design/AppCard';
+import type { ReactNode } from 'react';
+import { Card } from '../design/Card';
 import { AppHeader } from '../design/AppHeader';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
+import { Part } from '../design/Part';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -20,6 +21,27 @@ type Props = RootStackScreenProps<'RankProgression'>;
  * to I -- yours (or, opened from someone's profile, theirs) marked, the ranks reached in their
  * colours and the rest faded. Ranks are lifetime: they're never lost.
  */
+/** A rank's block: the current one in the hero Card, the rest on hairlines. */
+function TierFrame({
+  current,
+  children,
+  testID,
+}: {
+  current: boolean;
+  children: ReactNode;
+  testID: string;
+}) {
+  return current ? (
+    <Card hero testID={testID}>
+      {children}
+    </Card>
+  ) : (
+    <View testID={testID} style={styles.tier}>
+      {children}
+    </View>
+  );
+}
+
 export function RankProgressionScreen({ route, navigation }: Props) {
   const own = useAchievements();
   const points = route.params?.points ?? own.points;
@@ -38,17 +60,17 @@ export function RankProgressionScreen({ route, navigation }: Props) {
         {points.toLocaleString('en-US')} AP. Every achievement adds to it, and it follows
         what&apos;s logged: nothing wears off.
       </Text>
-      <AppCard testID="rank-how">
-        <SectionHeader label="How Ranks Work" />
+      <Part testID="rank-how" title="How Ranks Work">
         <RankExplainer />
-      </AppCard>
+      </Part>
       {TIERS.map((tier, tierIndex) => {
         const reached = rank.tierIndex >= tierIndex;
         const current = rank.tierIndex === tierIndex;
         const last = tierIndex === TIERS.length - 1;
         const upTo = last ? null : TIERS[tierIndex + 1]!.floor - 1;
         return (
-          <AppCard key={tier.id} testID={`rank-tier-${tier.id}`} hero={current}>
+          // Each rank a part on a hairline; the one you're in is the page's one hero.
+          <TierFrame key={tier.id} testID={`rank-tier-${tier.id}`} current={current}>
             <View style={styles.tierHead}>
               <RankEmblem
                 tierIndex={tierIndex}
@@ -91,7 +113,7 @@ export function RankProgressionScreen({ route, navigation }: Props) {
                     testID={`rank-${tier.id}-${division}`}
                     style={[
                       styles.division,
-                      { borderColor: hit ? tier.palette.primary : colors.glassBorderStrong },
+                      { borderColor: hit ? tier.palette.primary : colors.hairlineStrong },
                       here && { backgroundColor: tier.palette.deep },
                     ]}
                     accessible
@@ -117,7 +139,7 @@ export function RankProgressionScreen({ route, navigation }: Props) {
                 Past Legacy I, every 2,000 AP is another Legacy level.
               </Text>
             ) : null}
-          </AppCard>
+          </TierFrame>
         );
       })}
     </Screen>

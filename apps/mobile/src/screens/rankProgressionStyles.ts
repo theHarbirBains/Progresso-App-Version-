@@ -1,18 +1,24 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 
-// RankProgressionScreen. Token-only: a card per rank -- emblem, name in its colour, AP range --
-// with its five divisions side by side, outlined in the rank's colour once reached.
+// RankProgressionScreen (Meet Day, section 7): How Ranks Work as a part, then each rank -- its
+// emblem, its name in its colour, its AP range in mono -- on a hairline, the one you're in the
+// page's one hero Card; its five divisions side by side as boxes, edged in the rank's colour once
+// reached.
 export const rankProgressionStyles = StyleSheet.create({
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   intro: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
+  },
+  tier: {
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   tierHead: {
     flexDirection: 'row',
@@ -24,16 +30,14 @@ export const rankProgressionStyles = StyleSheet.create({
     gap: 2,
   },
   tierName: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
   },
   tierRange: {
-    ...typeScale.caption,
+    ...typeScale.figureS,
     color: colors.textSecondary,
   },
   here: {
-    ...typeScale.label,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    ...typeScale.footnote,
   },
   divisions: {
     flexDirection: 'row',
@@ -43,20 +47,21 @@ export const rankProgressionStyles = StyleSheet.create({
   division: {
     flex: 1,
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.sm,
+    borderCurve: 'continuous',
     paddingVertical: spacing.sm,
     gap: 2,
   },
   divisionName: {
-    ...typeScale.label,
+    ...typeScale.headline,
   },
   divisionFloor: {
-    ...typeScale.caption,
+    ...typeScale.figureS,
     color: colors.textMuted,
   },
   legacyNote: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: spacing.sm,
   },
