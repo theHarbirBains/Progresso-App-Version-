@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { SecondaryButton } from '../design/Button';
 import { SectionHeader } from '../design/SectionHeader';
@@ -8,7 +9,7 @@ import { Text } from '../design/Text';
 import { colors, fonts, spacing, typeScale, widgetGap } from '../design/theme';
 import { useStepsHistory } from '../health/useStepsHistory';
 import { ProgressCardHeader } from './ProgressCardHeader';
-import { progressStyles } from './progressStyles';
+import { SectionScroll } from './progressPage';
 import { stepsDaysToRead, stepsHistory } from './stepsHistory';
 import { weekLabel } from './WeeklySummaryBlock';
 
@@ -47,33 +48,45 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
     stepsDaysToRead(today),
     now,
   );
+  // On Progress's Health tab, its own scroll under the title and tabs; inside the Health
+  // prototype's Activity page (embedded), a part of that page.
+  const frame = (children: ReactNode) =>
+    embedded ? (
+      <View testID="progress-steps" style={styles.content}>
+        {children}
+      </View>
+    ) : (
+      <SectionScroll testID="progress-steps" contentContainerStyle={styles.content}>
+        {children}
+      </SectionScroll>
+    );
 
   if (failure && access !== 'asked') {
-    return (
-      <View testID="progress-steps" style={styles.content}>
+    return frame(
+      <>
         <ProgressCardHeader title="Steps" />
         <Text style={styles.body}>Apple Health couldn’t be reached, so steps can’t show.</Text>
         <Text testID="progress-steps-failure" style={styles.caption}>
           {failure}
         </Text>
-      </View>
+      </>,
     );
   }
 
   if (access === 'unavailable') {
-    return (
-      <View testID="progress-steps" style={styles.content}>
+    return frame(
+      <>
         <ProgressCardHeader title="Steps" />
         <Text testID="progress-steps-unavailable" style={styles.body}>
           Steps come from Apple Health, which isn’t available here.
         </Text>
-      </View>
+      </>,
     );
   }
 
   if (access === 'notAsked') {
-    return (
-      <View testID="progress-steps" style={styles.content}>
+    return frame(
+      <>
         <ProgressCardHeader
           title="Steps"
           subtitle="Your daily and weekly steps, from Apple Health"
@@ -92,12 +105,13 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
             onPress={() => void connect()}
           />
         </View>
-      </View>
+      </>,
     );
   }
 
   if (access === null || days === null) {
-    return <SkeletonCards testID="progress-steps-loading" heights={[96, 220, 160]} />;
+    const skeleton = <SkeletonCards testID="progress-steps-loading" heights={[96, 220, 160]} />;
+    return embedded ? skeleton : <SectionScroll>{skeleton}</SectionScroll>;
   }
 
   const history = stepsHistory(days, today);
@@ -186,15 +200,9 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
   return embedded ? (
     <View testID="progress-steps">{body}</View>
   ) : (
-    <ScrollView
-      keyboardDismissMode="on-drag"
-      testID="progress-steps"
-      style={progressStyles.sectionFill}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
+    <SectionScroll testID="progress-steps" contentContainerStyle={styles.content}>
       {body}
-    </ScrollView>
+    </SectionScroll>
   );
 }
 

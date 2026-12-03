@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { Text } from '../design/Text';
-import { AppCard } from '../design/AppCard';
+import { LargeTitle } from '../design/AppHeader';
+import { haptic } from '../design/haptics';
 import { LoadingState } from '../design/LoadingState';
 import { SkeletonCards } from '../design/Skeleton';
 import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { UnderlineTabs } from '../design/UnderlineTabs';
 import type { RootStackScreenProps } from '../navigation/types';
-import { RiseIn, RiseInGroup } from '../design/RiseIn';
+import { HEALTH_PREVIEW_ENABLED } from '../health/preview/healthPreview';
+import { ProgressPageProvider, SectionScroll, type ProgressPage } from '../progress/progressPage';
 import { AllTimeSection } from '../progress/AllTimeSection';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { computeLifetimeStats } from '../progress/lifetimeStats';
@@ -40,6 +48,10 @@ const DEFAULT_SECTION: ProgressSection = 'Muscles';
 /** Overview's three views: this week, all time (what was the All Time tab), nutrition. */
 type OverviewView = 'week' | 'allTime' | 'nutrition';
 
+// The large title's and the title-and-tabs' heights until they're measured (and in tests).
+const TITLE_ESTIMATE = 46;
+const TOP_ESTIMATE = 94;
+
 // What the shared history works out to, kept for as long as the history itself is the same
 // object. Progress opens fresh on every visit (a section page), but the history only changes
 // when a workout is completed -- so a visit reuses these instead of working them out again in
@@ -55,16 +67,14 @@ function remembered<K extends object, V>(cache: WeakMap<K, V>, key: K, make: () 
   return value;
 }
 
-// Progress's shell: header + the section navigation (`UnderlineTabs` --
-// Strava's own icon-over-label, underline-selected tab treatment, the same
-// component Profile's Workouts/Stats/PRs switcher uses -- see DESIGN.md's
-// You/Profile section) + whichever section is active, in its own widget
-// (an AppCard filling the remaining screen height, matching the workout/
-// nutrition tabs' AppCard-per-widget language). All Progress data is
-// fetched once here and passed down as props -- switching sections never
-// re-fetches, and no section duplicates another's data-loading logic.
-// Individual exercise detail still opens its own dedicated screen
-// (ProgressExerciseDetail), unaffected by this restructuring.
+// Progress's page (Meet Day, section 4 -- Harbir's pick, a large title that folds away): its bar
+// (the award, and the small title once the large one has gone), the large "Progress", the
+// section tabs pinned under it, and the active section on the page itself -- no card round it.
+// The title and tabs sit over the section, which scrolls in its own view under them
+// (`SectionScroll`) and folds the title as it goes; a section chosen opens as far folded as the
+// title was, so the tabs never move under the finger. All Progress data is fetched once here and
+// passed down as props -- switching sections never re-fetches, and no section duplicates
+// another's data-loading logic. An exercise opens its own page (ProgressExerciseDetail).
 export function ProgressOverviewScreen({ navigation, route }: Props) {
   const { theme, weightUnit, themeLoading } = useProgressTheme();
   // Progress always shows the same real content (Overview/Top Sets/
@@ -108,6 +118,59 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   const [overviewView, setOverviewView] = useState<OverviewView>(
     askedFor === 'AllTime' ? 'allTime' : 'week',
   );
+
+  // The page: the section's scroll folds the large title into the bar, the tabs pinned under it.
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const { height: windowHeight } = useWindowDimensions();
+  const [pageHeight, setPageHeight] = useState(windowHeight);
+  const [titleHeight, setTitleHeight] = useState(TITLE_ESTIMATE);
+  const [topHeight, setTopHeight] = useState(TOP_ESTIMATE);
+  // Where the section's scroll last came to rest, and where the next section's starts.
+  const restY = useRef(0);
+  const [startY, setStartY] = useState(0);
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+      }),
+    [scrollY],
+  );
+  const onScrollEnd = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    restY.current = event.nativeEvent.contentOffset.y;
+  }, []);
+  const page = useMemo<ProgressPage>(
+    () => ({
+      onScroll,
+      onScrollEnd,
+      topInset: topHeight,
+      startY,
+      minHeight: pageHeight + titleHeight,
+    }),
+    [onScroll, onScrollEnd, topHeight, startY, pageHeight, titleHeight],
+  );
+  // Up as far as the section scrolls, never past the title; down with a pull past the top.
+  const fold = scrollY.interpolate({
+    inputRange: [-1, 0, titleHeight],
+    outputRange: [1, 0, -titleHeight],
+    extrapolateLeft: 'extend',
+    extrapolateRight: 'clamp',
+  });
+  // The Health prototype (development builds only) scrolls on its own, so it opens with the
+  // title out; every other section opens as far folded as the title was.
+  const unfolds = (section: ProgressSection) => section === 'Health' && HEALTH_PREVIEW_ENABLED;
+  const openSection = (section: ProgressSection) => {
+    const y = unfolds(section) ? 0 : Math.min(Math.max(restY.current, 0), titleHeight);
+    restY.current = y;
+    setStartY(y);
+    if (unfolds(section)) scrollY.setValue(0);
+    setActiveSection(section);
+  };
+  const chooseSection = (section: ProgressSection) => {
+    if (section === activeSection) return;
+    haptic('selection');
+    openSection(section);
+  };
+
   useEffect(() => {
     if (asked && offered(asked)) setActiveSection(asked);
     if (askedFor === 'AllTime') setOverviewView('allTime');
@@ -149,47 +212,30 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
       testID="progress-screen"
       header={
         <ProgressHeader
+          testID="progress-header"
           onOpenAchievements={() => navigation.navigate('Achievements')}
-          accentColor={theme.accent}
-          // "Track Your Growth" + the supporting sentence are hidden on
-          // every Progress tab now (Overview already shows its own "Your
-          // Progress" card; Top Sets has its own section
-          // titles right below) -- kept as a prop rather than deleted from
-          // ProgressHeader in case a future section wants it back.
-          showHeading={false}
+          scrollY={scrollY}
         />
       }
     >
-      <RiseInGroup>
-        <RiseIn>
-          <View style={styles.tabsWrap}>
-            <UnderlineTabs
-              testID="progress-tabs"
-              categories={ownProgressSections()}
-              active={activeSection}
-              onSelect={setActiveSection}
-              accentColor={theme.accent}
-              compact
-            />
-
-            {error ? (
-              <Text testID="progress-overview-error" style={styles.errorText}>
-                {error}
-              </Text>
-            ) : null}
-          </View>
-        </RiseIn>
-
-        {/* Fills the rest of the screen, like the card inside it. */}
-        <RiseIn style={styles.sectionRise}>
-          <AppCard testID="progress-section-card" style={styles.sectionCard}>
+      <View
+        style={styles.page}
+        onLayout={(event) => setPageHeight(Math.round(event.nativeEvent.layout.height))}
+      >
+        <ProgressPageProvider value={page}>
+          <View testID="progress-section" style={styles.sectionFill}>
             {!sectionReady ? (
-              <SkeletonCards testID="progress-section-loading" heights={[132, 168, 112]} />
+              <SectionScroll>
+                <SkeletonCards testID="progress-section-loading" heights={[132, 168, 112]} />
+              </SectionScroll>
             ) : null}
 
             {/* Overview: this week, all time, or nutrition -- one switch, one page. */}
             {sectionReady && activeSection === 'Overview' ? (
-              <View style={styles.allTimeTabs}>
+              <SectionScroll
+                testID="progress-overview-page"
+                contentContainerStyle={styles.overviewPage}
+              >
                 <SegmentedControl<OverviewView>
                   testID="progress-overview-view"
                   options={[
@@ -210,6 +256,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                 />
                 {overviewView === 'allTime' ? (
                   <AllTimeSection
+                    embedded
                     groups={groups}
                     history={history}
                     completedWorkouts={completedWorkouts}
@@ -224,6 +271,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                   />
                 ) : overviewView === 'nutrition' && membership.nutrition ? (
                   <NutritionProgressSection
+                    embedded
                     accentColor={theme.accent}
                     onAccentColor={theme.onAccent}
                     onOpenDay={(date) => navigation.navigate('NutritionHistory', { date })}
@@ -231,6 +279,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                   />
                 ) : (
                   <OverviewSection
+                    embedded
                     groups={groups}
                     repPRs={repPRs}
                     oneRepMaxes={oneRepMaxes}
@@ -258,7 +307,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                     }
                   />
                 )}
-              </View>
+              </SectionScroll>
             ) : null}
 
             {contentReady && activeSection === 'TopSets' ? (
@@ -294,18 +343,51 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
             ) : null}
 
             {/* Health: steps, its real part, from Apple Health -- read as the tab opens -- and, in
-            a development build, the Health prototype around them (HealthSection). */}
+            a development build, the Health prototype around them (HealthSection), which scrolls
+            on its own under the title and tabs. */}
             {contentReady && activeSection === 'Health' ? (
-              <HealthSection
-                accent={theme.accent}
-                onOpen={(page, metric, onboarding) =>
-                  navigation.navigate('HealthPreview', { page, metric, onboarding })
-                }
-              />
+              <View
+                style={[styles.sectionFill, HEALTH_PREVIEW_ENABLED && { paddingTop: topHeight }]}
+              >
+                <HealthSection
+                  accent={theme.accent}
+                  onOpen={(page, metric, onboarding) =>
+                    navigation.navigate('HealthPreview', { page, metric, onboarding })
+                  }
+                />
+              </View>
             ) : null}
-          </AppCard>
-        </RiseIn>
-      </RiseInGroup>
+          </View>
+        </ProgressPageProvider>
+
+        {/* The large title and the tabs, over the section: the title folds up into the bar as the
+        section scrolls, and the tabs stay pinned under it. */}
+        <Animated.View
+          testID="progress-top"
+          style={[styles.pageTop, { transform: [{ translateY: fold }] }]}
+          onLayout={(event) => setTopHeight(Math.round(event.nativeEvent.layout.height))}
+        >
+          <View
+            style={styles.pageTitle}
+            onLayout={(event) => setTitleHeight(Math.round(event.nativeEvent.layout.height))}
+          >
+            <LargeTitle testID="progress-title" title="Progress" scrollY={scrollY} />
+          </View>
+          <UnderlineTabs
+            testID="progress-tabs"
+            categories={ownProgressSections()}
+            active={activeSection}
+            onSelect={chooseSection}
+            accentColor={theme.accent}
+            compact
+          />
+          {error ? (
+            <Text testID="progress-overview-error" style={styles.pageError}>
+              {error}
+            </Text>
+          ) : null}
+        </Animated.View>
+      </View>
       <EditTopSetSheet
         target={editing}
         weightUnit={weightUnit}

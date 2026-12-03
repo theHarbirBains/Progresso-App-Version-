@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import {
   CARDIO_INFO,
@@ -40,7 +40,7 @@ import {
   type TrendPeriod,
 } from './cardioProgress';
 import { ProgressCardHeader } from './ProgressCardHeader';
-import { progressStyles } from './progressStyles';
+import { SectionScroll } from './progressPage';
 import { weekLabel } from './WeeklySummaryBlock';
 
 interface Props {
@@ -151,20 +151,24 @@ export function CardioProgressSection({
 
   if (error) {
     return (
-      <View testID="progress-cardio" style={styles.content}>
+      <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
         <ProgressCardHeader title="Cardio" />
         <Text testID="progress-cardio-error" style={styles.body}>
           {error}
         </Text>
-      </View>
+      </SectionScroll>
     );
   }
   if (records === null) {
-    return <SkeletonCards testID="progress-cardio-loading" heights={[96, 220, 160]} />;
+    return (
+      <SectionScroll>
+        <SkeletonCards testID="progress-cardio-loading" heights={[96, 220, 160]} />
+      </SectionScroll>
+    );
   }
   if (records.length === 0) {
     return (
-      <View testID="progress-cardio" style={styles.content}>
+      <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
         <ProgressCardHeader title="Cardio" subtitle="From the cardio in your workouts" />
         <EmptyState
           testID="progress-cardio-empty"
@@ -172,7 +176,7 @@ export function CardioProgressSection({
           title="No cardio yet"
           description="Add a run, a ride or the treadmill to any workout, and your sessions, time, distance and pace show here, week by week."
         />
-      </View>
+      </SectionScroll>
     );
   }
 
@@ -192,13 +196,7 @@ export function CardioProgressSection({
   const activityName = activity === 'all' ? 'cardio' : CARDIO_INFO[activity].label;
 
   return (
-    <ScrollView
-      keyboardDismissMode="on-drag"
-      testID="progress-cardio"
-      style={progressStyles.sectionFill}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
+    <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
       <ProgressCardHeader title="Cardio" subtitle="From the cardio in your workouts" />
       <SegmentedControl
         testID="progress-cardio-range"
@@ -324,7 +322,7 @@ export function CardioProgressSection({
           ) : null}
         </View>
       ) : null}
-    </ScrollView>
+    </SectionScroll>
   );
 }
 

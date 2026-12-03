@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ScrollView, TouchableOpacity, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
@@ -41,6 +41,8 @@ interface Props {
   weightUnit: 'kg' | 'lb';
   accentColor: string;
   navigation: Navigation;
+  /** Inside Progress's Overview page, which scrolls it with its switch: no scroll of its own. */
+  embedded?: boolean;
 }
 
 function formatWeight(kg: number, unit: 'kg' | 'lb'): string {
@@ -93,7 +95,23 @@ export function AllTimeSection({
   weightUnit,
   accentColor,
   navigation,
+  embedded = false,
 }: Props) {
+  // Its own scroll, or (embedded) its parts for the page's.
+  const frame = (children: ReactNode) =>
+    embedded ? (
+      <View testID="progress-all-time-scroll">{children}</View>
+    ) : (
+      <ScrollView
+        keyboardDismissMode="on-drag"
+        testID="progress-all-time-scroll"
+        style={styles.sectionFill}
+        contentContainerStyle={{ paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
+      </ScrollView>
+    );
   const totalVolumeKg = useMemo(() => computeLifetimeVolumeKg(history), [history]);
   const topRecords = useMemo(
     () =>
@@ -125,14 +143,8 @@ export function AllTimeSection({
     );
   }
 
-  return (
-    <ScrollView
-      keyboardDismissMode="on-drag"
-      testID="progress-all-time-scroll"
-      style={styles.sectionFill}
-      contentContainerStyle={{ paddingBottom: 32 }}
-      showsVerticalScrollIndicator={false}
-    >
+  return frame(
+    <>
       <View style={styles.allTimeStatGrid}>
         <AllTimeStat
           testID="progress-all-time-stat-workouts"
@@ -315,6 +327,6 @@ export function AllTimeSection({
           ))}
         </AppCard>
       ) : null}
-    </ScrollView>
+    </>,
   );
 }

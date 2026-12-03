@@ -96,6 +96,8 @@ interface Props {
   onOpenDay: (key: string) => void;
   /** Opens Nutrition History, every day there is. */
   onOpenHistory: () => void;
+  /** Inside Progress's Overview page, which scrolls it with its switch: no scroll of its own. */
+  embedded?: boolean;
 }
 
 /**
@@ -112,6 +114,7 @@ export function NutritionProgressSection({
   onAccentColor,
   onOpenDay,
   onOpenHistory,
+  embedded = false,
 }: Props) {
   const { user } = useAuth();
   const userId = user?.id;
@@ -154,14 +157,8 @@ export function NutritionProgressSection({
   const withTarget = days.filter((day) => day.calorieTarget !== null);
   const firstDay = days[days.length - 1]?.key ?? null;
 
-  return (
-    <ScrollView
-      keyboardDismissMode="on-drag"
-      testID="progress-nutrition-scroll"
-      style={progressStyles.sectionFill}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
+  const body = (
+    <>
       <SegmentedControl
         testID="progress-nutrition-range"
         options={RANGES.map(({ label, value }) => ({ label, value }))}
@@ -285,6 +282,22 @@ export function NutritionProgressSection({
           )}
         </>
       )}
+    </>
+  );
+  // Its own scroll, or (embedded) its parts for the page's.
+  return embedded ? (
+    <View testID="progress-nutrition-scroll" style={styles.embedded}>
+      {body}
+    </View>
+  ) : (
+    <ScrollView
+      keyboardDismissMode="on-drag"
+      testID="progress-nutrition-scroll"
+      style={progressStyles.sectionFill}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      {body}
     </ScrollView>
   );
 }
@@ -293,6 +306,9 @@ const styles = StyleSheet.create({
   content: {
     gap: widgetGap,
     paddingBottom: spacing.xxxl,
+  },
+  embedded: {
+    gap: widgetGap,
   },
   // The average day: the ring beside the three macros, as on the Nutrition screen.
   averageRow: {

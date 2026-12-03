@@ -1,6 +1,6 @@
 import { forgetShown } from '../lib/lastShown';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
@@ -531,19 +531,47 @@ describe('ProgressOverviewScreen -- fixing a top set', () => {
   });
 });
 
-describe('ProgressOverviewScreen -- one widget for the active section', () => {
+describe('ProgressOverviewScreen -- the page', () => {
   async function ready() {
     renderScreen();
     await screen.findByTestId('progress-screen');
   }
 
-  it('puts the active section in its own widget, on every tab', async () => {
+  it('puts the active section on the page itself, under the large title and tabs -- no card round it', async () => {
     await ready();
+    expect(screen.getByTestId('progress-title')).toHaveTextContent('Progress');
     for (const section of ['Overview', 'TopSets', 'Cardio', 'Health']) {
       goToSection(section);
-      expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(1);
-      expect(screen.getByTestId('progress-section-card')).toBeTruthy();
+      expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
+      expect(screen.queryByTestId('progress-section-card')).toBeNull();
+      expect(screen.getByTestId('progress-section')).toBeTruthy();
+      expect(screen.getByTestId('progress-tabs')).toBeTruthy();
     }
+  });
+
+  it('opens a section as far folded as the title was, so the tabs never move under the finger', async () => {
+    await ready();
+    goToSection('Muscles');
+    const muscles = await screen.findByTestId('muscle-activity-scroll');
+    // Under the title and tabs, from the top.
+    expect(muscles.props.contentOffset).toEqual({ x: 0, y: 0 });
+    expect(StyleSheet.flatten(muscles.props.contentContainerStyle).paddingTop).toBeGreaterThan(0);
+
+    // Scrolled well past the title, then Cardio: it opens with the title folded, no further.
+    fireEvent(muscles, 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 600 } } });
+    goToSection('Cardio');
+    const cardio = await screen.findByTestId('progress-cardio');
+    const folded = cardio.props.contentOffset.y;
+    expect(folded).toBeGreaterThan(0);
+    expect(folded).toBeLessThan(600);
+
+    // Pulled back to the top, then Overview: the title is out again.
+    fireEvent(cardio, 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
+    goToSection('Overview');
+    expect((await screen.findByTestId('progress-overview-page')).props.contentOffset).toEqual({
+      x: 0,
+      y: 0,
+    });
   });
 
   it('uses the shared header, with Achievements a tap away from it (the side menu went)', async () => {
@@ -653,7 +681,7 @@ describe('ProgressOverviewScreen -- steps', () => {
     jest.mocked(queryStatisticsForQuantity).mockClear();
     renderScreen();
 
-    await screen.findByTestId('progress-section-card');
+    await screen.findByTestId('progress-section');
     await act(async () => {
       await Promise.resolve();
     });

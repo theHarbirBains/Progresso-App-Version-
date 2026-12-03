@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { Animated, View } from 'react-native';
 import { Text } from '../design/Text';
 import { spacing } from '../design/theme';
 import { TextInput } from '../design/TextInput';
@@ -9,6 +9,7 @@ import { fromKg, roundWeight } from '../lib/units';
 import type { RootStackScreenProps } from '../navigation/types';
 import type { HistoricalSetWithExercise } from '../workouts/allExerciseHistoryQueries';
 import { ProgressEmptyState } from './ProgressEmptyState';
+import { useSectionScroll } from './progressPage';
 import { progressStyles as styles } from './progressStyles';
 import { computeTopSets, type TopSetRow as TopSet } from './topSets';
 import { TopSetRow } from './TopSetRow';
@@ -59,86 +60,87 @@ export function TopSetsSection({
       return true;
     });
   }, [rows, search, muscleGroup]);
+  // On Progress's page, under its title and tabs (folding the title); a trainer's view as before.
+  const scroll = useSectionScroll({ paddingBottom: spacing.xxl });
 
-  if (rows.length === 0) {
-    return (
-      <View style={styles.sectionFill}>
-        <Text style={styles.topSetsSectionTitle}>Top Sets</Text>
-        <Text style={styles.topSetsSectionSubtitle}>
-          Your best set for each exercise within the rep range.
-        </Text>
-        <ProgressEmptyState
-          testID="progress-topsets-empty"
-          title="Your best sets will appear here as you train."
-          icon="trending-up"
-        />
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.sectionFill}>
+  // One list: its title, search and muscle chips at its top, so all of it scrolls together.
+  const heading = (
+    <View>
       <Text style={styles.topSetsSectionTitle}>Top Sets</Text>
       <Text style={styles.topSetsSectionSubtitle}>
         Your best set for each exercise within the rep range.
       </Text>
-
-      <View style={styles.searchWrap}>
-        <TextInput
-          testID="progress-topsets-search"
-          placeholder="Search exercises..."
-          accessibilityLabel="Search exercises"
-          value={search}
-          onChangeText={setSearch}
-        />
-      </View>
-
-      <MuscleGroupChips
-        value={muscleGroup}
-        onChange={setMuscleGroup}
-        includeAll
-        accentColor={accentColor}
-        onAccentColor={onAccentColor}
-      />
-
-      {filtered.length === 0 ? (
-        <ProgressEmptyState testID="progress-topsets-no-results" title="No matching exercises" />
-      ) : (
-        <FlatList
-          keyboardDismissMode="on-drag"
-          testID="progress-topsets-list"
-          style={styles.sectionFill}
-          data={filtered}
-          keyExtractor={(item) => item.exerciseId}
-          ItemSeparatorComponent={ItemSeparator}
-          contentContainerStyle={{ paddingTop: spacing.sm, paddingBottom: spacing.xxl }}
-          renderItem={({ item }) => (
-            <TopSetRow
-              testID={`progress-topset-row-${item.exerciseId}`}
-              exerciseName={item.exerciseName}
-              muscleGroupLabel={MUSCLE_GROUP_LABELS[item.muscleGroup]}
-              photoUrl={item.photoUrl}
-              gym={item.gym}
-              grip={item.grip}
-              attachment={item.attachment}
-              weightDisplay={roundWeight(fromKg(item.weightKg, weightUnit))}
-              reps={item.reps}
-              unit={weightUnit}
-              accentColor={accentColor}
-              onPress={
-                opensExercise
-                  ? () =>
-                      navigation.navigate('ProgressExerciseDetail', {
-                        exerciseId: item.exerciseId,
-                        exerciseName: item.exerciseName,
-                      })
-                  : undefined
-              }
-              onEdit={onEdit ? () => onEdit(item) : undefined}
+      {rows.length > 0 ? (
+        <>
+          <View style={styles.searchWrap}>
+            <TextInput
+              testID="progress-topsets-search"
+              placeholder="Search exercises..."
+              accessibilityLabel="Search exercises"
+              value={search}
+              onChangeText={setSearch}
             />
-          )}
+          </View>
+          <MuscleGroupChips
+            value={muscleGroup}
+            onChange={setMuscleGroup}
+            includeAll
+            accentColor={accentColor}
+            onAccentColor={onAccentColor}
+          />
+          <View style={{ height: spacing.sm }} />
+        </>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <Animated.FlatList
+      keyboardDismissMode="on-drag"
+      testID={rows.length > 0 ? 'progress-topsets-list' : undefined}
+      style={styles.sectionFill}
+      showsVerticalScrollIndicator={false}
+      {...scroll}
+      data={filtered}
+      keyExtractor={(item) => item.exerciseId}
+      ItemSeparatorComponent={ItemSeparator}
+      ListHeaderComponent={heading}
+      ListEmptyComponent={
+        rows.length === 0 ? (
+          <ProgressEmptyState
+            testID="progress-topsets-empty"
+            title="Your best sets will appear here as you train."
+            icon="trending-up"
+          />
+        ) : (
+          <ProgressEmptyState testID="progress-topsets-no-results" title="No matching exercises" />
+        )
+      }
+      renderItem={({ item }) => (
+        <TopSetRow
+          testID={`progress-topset-row-${item.exerciseId}`}
+          exerciseName={item.exerciseName}
+          muscleGroupLabel={MUSCLE_GROUP_LABELS[item.muscleGroup]}
+          photoUrl={item.photoUrl}
+          gym={item.gym}
+          grip={item.grip}
+          attachment={item.attachment}
+          weightDisplay={roundWeight(fromKg(item.weightKg, weightUnit))}
+          reps={item.reps}
+          unit={weightUnit}
+          accentColor={accentColor}
+          onPress={
+            opensExercise
+              ? () =>
+                  navigation.navigate('ProgressExerciseDetail', {
+                    exerciseId: item.exerciseId,
+                    exerciseName: item.exerciseName,
+                  })
+              : undefined
+          }
+          onEdit={onEdit ? () => onEdit(item) : undefined}
         />
       )}
-    </View>
+    />
   );
 }

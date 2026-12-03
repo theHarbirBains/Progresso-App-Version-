@@ -15,54 +15,39 @@ export const progressStyles = StyleSheet.create({
   sectionFill: {
     flex: 1,
   },
-  // All Time: its Workouts / Nutrition switch over whichever is chosen.
-  allTimeTabs: {
+  // Progress's page (ProgressOverviewScreen): the section under the title and tabs, which sit over
+  // it on the page's ground and fold up as it scrolls; what's pushed up is clipped at the bar.
+  page: {
     flex: 1,
-    gap: spacing.md,
+    overflow: 'hidden',
+  },
+  pageTop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.background,
+  },
+  pageTitle: {
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+  },
+  pageError: {
+    ...typeScale.footnote,
+    color: colors.destructive,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  // Overview's one scroll: its This Week / All Time / Nutrition switch over whichever is chosen.
+  overviewPage: {
+    gap: spacing.lg,
+    paddingBottom: spacing.xxxl,
   },
 
-  // ProgressHeader's eyebrow/heading/supporting-text block, below the
-  // chrome row and the mode toggle -- "PROGRESS" (accent-colored eyebrow),
-  // "Track Your Growth" (the screen's real title, large), then a two-line
-  // supporting sentence. Deliberately its own block rather than reusing
-  // `headerTitle` (screenTitle scale) -- this heading reads larger/more
-  // prominent, matching the reference, while still built from the same
-  // typeScale/spacing tokens rather than a one-off size.
-  headingBlock: {
-    paddingHorizontal: 0,
-    marginBottom: spacing.xl,
-  },
-  eyebrow: {
-    ...typeScale.sectionHeading,
-    marginBottom: spacing.xs,
-  },
-  heading: {
-    ...typeScale.display,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  headingSupporting: {
-    ...typeScale.body,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
-
-  // Wraps the shared ModeToggle (design/ModeToggle.tsx) -- Progress is one
-  // of the app's primary/root screens, so it keeps this the same way
-  // Dashboard does; deeper detail screens reached from here don't.
-  modeToggleWrap: {
-    paddingHorizontal: 0,
-    marginBottom: spacing.lg,
-  },
-  // Section tabs + error, under the header.
+  // A trainer's view of a client (TrainerClientDetailScreen): its section tabs, then the
+  // section in a card filling the rest.
   tabsWrap: {
     paddingHorizontal: 0,
-  },
-  // The active section's widget: a card filling the remaining height below
-  // the tabs, inset to the same screen margin the tabs use.
-  // The section card's rollout wrapper (RiseIn) -- fills the same height.
-  sectionRise: {
-    flex: 1,
   },
   sectionCard: {
     flex: 1,

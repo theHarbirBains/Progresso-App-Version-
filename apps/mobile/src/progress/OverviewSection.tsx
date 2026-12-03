@@ -33,6 +33,8 @@ interface Props {
   onViewAllMilestones: () => void;
   /** Shown first, above everything else -- the Weekly Summary. */
   top?: ReactNode;
+  /** Inside Progress's Overview page, which scrolls it with its switch: no scroll of its own. */
+  embedded?: boolean;
 }
 
 export function OverviewSection({
@@ -45,7 +47,23 @@ export function OverviewSection({
   navigation,
   onViewAllMilestones,
   top,
+  embedded = false,
 }: Props) {
+  // Its own scroll, or (embedded) its parts for the page's.
+  const frame = (children: ReactNode) =>
+    embedded ? (
+      <View testID="progress-overview-scroll">{children}</View>
+    ) : (
+      <ScrollView
+        keyboardDismissMode="on-drag"
+        testID="progress-overview-scroll"
+        style={styles.sectionFill}
+        contentContainerStyle={{ paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
+      </ScrollView>
+    );
   const recentMilestones = useMemo(
     () => mergeAndSortPRs(repPRs, oneRepMaxes, exerciseRecords).slice(0, RECENT_MILESTONES_LIMIT),
     [repPRs, oneRepMaxes, exerciseRecords],
@@ -61,29 +79,19 @@ export function OverviewSection({
     );
     // The week can have food logged, or bodyweight work, before any weighted lift.
     return top ? (
-      <ScrollView
-        keyboardDismissMode="on-drag"
-        testID="progress-overview-scroll"
-        style={styles.sectionFill}
-        contentContainerStyle={{ paddingBottom: 32 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {top}
-        {empty}
-      </ScrollView>
+      frame(
+        <>
+          {top}
+          {empty}
+        </>,
+      )
     ) : (
       <View style={styles.sectionFill}>{empty}</View>
     );
   }
 
-  return (
-    <ScrollView
-      keyboardDismissMode="on-drag"
-      testID="progress-overview-scroll"
-      style={styles.sectionFill}
-      contentContainerStyle={{ paddingBottom: 32 }}
-      showsVerticalScrollIndicator={false}
-    >
+  return frame(
+    <>
       {top}
       {recentMilestones.length > 0 ? (
         <View style={styles.overviewCard}>
@@ -111,6 +119,6 @@ export function OverviewSection({
           ))}
         </View>
       ) : null}
-    </ScrollView>
+    </>,
   );
 }

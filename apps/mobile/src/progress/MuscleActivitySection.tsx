@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
@@ -35,6 +27,7 @@ import { fromKg } from '../lib/units';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
 import { LEVEL_COLORS, MuscleActivityFigure } from './MuscleActivityFigure';
+import { SectionScroll } from './progressPage';
 import {
   ACTIVITY_GROUPS,
   ACTIVITY_LEVEL_LABELS,
@@ -542,15 +535,18 @@ export function MuscleActivitySection({
   };
 
   if (!activity || !totals) {
-    if (!error) {
-      return <SkeletonCards testID="muscle-activity-loading" heights={[44, 72, 380, 96, 168]} />;
-    }
     return (
-      <ErrorState
-        testID="muscle-activity-error"
-        message={error ?? "Couldn't load your training."}
-        onRetry={() => void load()}
-      />
+      <SectionScroll>
+        {!error ? (
+          <SkeletonCards testID="muscle-activity-loading" heights={[44, 72, 380, 96, 168]} />
+        ) : (
+          <ErrorState
+            testID="muscle-activity-error"
+            message={error ?? "Couldn't load your training."}
+            onRetry={() => void load()}
+          />
+        )}
+      </SectionScroll>
     );
   }
 
@@ -580,13 +576,7 @@ export function MuscleActivitySection({
   );
 
   return (
-    <ScrollView
-      keyboardDismissMode="on-drag"
-      testID="muscle-activity-scroll"
-      style={styles.fill}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
+    <SectionScroll testID="muscle-activity-scroll" contentContainerStyle={styles.content}>
       <SegmentedControl<`${ActivityPeriod}`>
         testID="muscle-activity-period"
         options={ACTIVITY_PERIODS.map((value) => ({
@@ -822,14 +812,11 @@ export function MuscleActivitySection({
           ))}
         </View>
       </BottomSheet>
-    </ScrollView>
+    </SectionScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   content: {
     paddingBottom: spacing.xxxl,
   },
