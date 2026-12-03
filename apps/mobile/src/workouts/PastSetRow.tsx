@@ -1,10 +1,13 @@
 import { memo } from 'react';
 import { View } from 'react-native';
 import type { MeasurementType } from '../exercises/movementTypes';
+import { Lights } from '../design/Lights';
+import { SwipeToRemove } from '../design/SwipeToRemove';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { LastCell } from './LastCell';
+import { isValidDraft } from './setInputDrafts';
 import { SetNumber } from './SetNumber';
-import { PastSetRemoveButton } from './SetRowActions';
+import { removeLabel } from './SetRowActions';
 import { SetValueFields } from './SetValueFields';
 
 interface Props {
@@ -35,12 +38,11 @@ interface Props {
 }
 
 /**
- * SetRow's shape for LogPastWorkoutScreen, where there is no live/in-
- * progress state at all -- every row typed in already represents something
- * that happened, so there's no "mark complete" concept to gate on. In its
- * place: a plain remove button, since a manually-entered set list is edited
- * freely (add one too many, take it back) rather than stepped through one
- * at a time.
+ * SetRow's shape for Log a Past Workout and Edit Workout (Meet Day: the live workout's row), where
+ * there is no live state at all -- every row typed in already happened, so its three lights come
+ * on as soon as it holds what its exercise records. It swipes away as a live set does
+ * (SwipeToRemove, VoiceOver's Remove on its lights), taken out of the form at once: nothing is
+ * saved until Save, and leaving without saving keeps nothing.
  */
 function PastSetRowComponent({
   setIndex,
@@ -61,39 +63,46 @@ function PastSetRowComponent({
   accentColor,
   testID,
 }: Props) {
+  const name = drop ? `Set ${setIndex} drop` : `Set ${setIndex}`;
+  const filled = isValidDraft({ weight, reps, duration }, measurementType);
   return (
-    <View testID={testID} style={styles.setRow}>
-      <SetNumber
-        index={setIndex}
-        warmup={warmup}
-        drop={drop}
-        onToggleWarmup={onToggleWarmup}
-        accentColor={accentColor}
-        testID={testID}
-      />
-      {showLast ? (
-        <LastCell
-          value={last}
-          onCopy={onCopyLast}
-          label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
+    <SwipeToRemove testID={testID ? `${testID}-swipe` : undefined} onRemove={onRemove}>
+      <View testID={testID} style={styles.setRow}>
+        <SetNumber
+          index={setIndex}
+          warmup={warmup}
+          drop={drop}
+          onToggleWarmup={onToggleWarmup}
+          accentColor={accentColor}
           testID={testID}
         />
-      ) : null}
-      <SetValueFields
-        setId=""
-        label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
-        measurementType={measurementType}
-        weight={weight}
-        reps={reps}
-        duration={duration}
-        completed={false}
-        onChangeWeight={(_, text) => onChangeWeight(text)}
-        onChangeReps={(_, text) => onChangeReps(text)}
-        onChangeDuration={(_, text) => onChangeDuration?.(text)}
-        testID={testID}
-      />
-      <PastSetRemoveButton testID={testID} setIndex={setIndex} onRemove={onRemove} drop={drop} />
-    </View>
+        {showLast ? (
+          <LastCell value={last} onCopy={onCopyLast} label={name} testID={testID} />
+        ) : null}
+        <SetValueFields
+          setId=""
+          label={name}
+          measurementType={measurementType}
+          weight={weight}
+          reps={reps}
+          duration={duration}
+          completed={false}
+          onChangeWeight={(_, text) => onChangeWeight(text)}
+          onChangeReps={(_, text) => onChangeReps(text)}
+          onChangeDuration={(_, text) => onChangeDuration?.(text)}
+          testID={testID}
+        />
+        <View style={styles.setLights}>
+          <Lights
+            testID={testID ? `${testID}-lights` : undefined}
+            done={filled}
+            accessibilityLabel={`${name}, ${filled ? 'done' : 'not done'}`}
+            removeLabel={removeLabel(setIndex, drop)}
+            onRemove={onRemove}
+          />
+        </View>
+      </View>
+    </SwipeToRemove>
   );
 }
 

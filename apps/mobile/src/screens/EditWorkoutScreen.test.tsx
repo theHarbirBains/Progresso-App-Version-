@@ -787,7 +787,9 @@ describe('EditWorkoutScreen -- saving changes', () => {
     renderScreen();
     await screen.findByTestId(EX);
 
-    fireEvent.press(screen.getByTestId(`${EX}-set-1-remove`));
+    fireEvent(screen.getByTestId(`${EX}-set-1-lights`), 'accessibilityAction', {
+      nativeEvent: { actionName: 'remove' },
+    });
 
     fireEvent.press(screen.getByTestId('edit-workout-save'));
 
@@ -820,7 +822,9 @@ describe('EditWorkoutScreen -- saving changes', () => {
     renderScreen();
     await screen.findByTestId(`${EX}-set-2-weight`);
 
-    fireEvent.press(screen.getByTestId(`${EX}-set-2-remove`));
+    fireEvent(screen.getByTestId(`${EX}-set-2-lights`), 'accessibilityAction', {
+      nativeEvent: { actionName: 'remove' },
+    });
     fireEvent.press(screen.getByTestId('edit-workout-save'));
 
     await waitFor(() => expect(mockDeleteSet).toHaveBeenCalledWith('s2'));

@@ -2,10 +2,13 @@ import { memo } from 'react';
 import { View } from 'react-native';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { Text } from '../design/Text';
+import { Lights } from '../design/Lights';
+import { SwipeToRemove } from '../design/SwipeToRemove';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { LastCell } from './LastCell';
 import { SetNumber } from './SetNumber';
-import { PastSetRemoveButton, SIDES } from './SetRowActions';
+import { removeLabel, SIDES } from './SetRowActions';
+import { isValidDraft } from './setInputDrafts';
 import { SetValueFields } from './SetValueFields';
 
 export interface PastUnilateralSideInput {
@@ -61,49 +64,63 @@ function PastUnilateralSetRowComponent({
   testID,
 }: Props) {
   const values = { left, right };
+  // Both sides holding what the exercise records: the set happened, its lights on.
+  const filled = isValidDraft(left, measurementType) && isValidDraft(right, measurementType);
 
   return (
-    <View testID={testID} style={styles.unilateralSetRow}>
-      <SetNumber
-        index={setIndex}
-        warmup={warmup}
-        drop={drop}
-        onToggleWarmup={onToggleWarmup}
-        accentColor={accentColor}
-        testID={testID}
-      />
+    <SwipeToRemove testID={testID ? `${testID}-swipe` : undefined} onRemove={onRemove}>
+      <View testID={testID} style={styles.unilateralSetRow}>
+        <SetNumber
+          index={setIndex}
+          warmup={warmup}
+          drop={drop}
+          onToggleWarmup={onToggleWarmup}
+          accentColor={accentColor}
+          testID={testID}
+        />
 
-      <View style={styles.unilateralSideRows}>
-        {SIDES.map(({ key, tag, name }) => (
-          <View key={key} style={styles.unilateralSideRow}>
-            <Text style={styles.unilateralSideLabel}>{tag}</Text>
-            {showLast ? (
-              <LastCell
-                value={last?.[key] ?? null}
-                onCopy={() => onCopyLast?.(key)}
+        <View style={styles.unilateralSideRows}>
+          {SIDES.map(({ key, tag, name }) => (
+            <View key={key} style={styles.unilateralSideRow}>
+              <Text style={styles.unilateralSideLabel}>{tag}</Text>
+              {showLast ? (
+                <LastCell
+                  value={last?.[key] ?? null}
+                  onCopy={() => onCopyLast?.(key)}
+                  label={drop ? `Set ${setIndex} drop ${name}` : `Set ${setIndex} ${name}`}
+                  testID={testID ? `${testID}-${key}` : undefined}
+                />
+              ) : null}
+              <SetValueFields
+                setId=""
                 label={drop ? `Set ${setIndex} drop ${name}` : `Set ${setIndex} ${name}`}
+                measurementType={measurementType}
+                weight={values[key].weight}
+                reps={values[key].reps}
+                duration={values[key].duration ?? ''}
+                completed={false}
+                onChangeWeight={(_, text) => onChangeWeight(key, text)}
+                onChangeReps={(_, text) => onChangeReps(key, text)}
+                onChangeDuration={(_, text) => onChangeDuration?.(key, text)}
                 testID={testID ? `${testID}-${key}` : undefined}
               />
-            ) : null}
-            <SetValueFields
-              setId=""
-              label={drop ? `Set ${setIndex} drop ${name}` : `Set ${setIndex} ${name}`}
-              measurementType={measurementType}
-              weight={values[key].weight}
-              reps={values[key].reps}
-              duration={values[key].duration ?? ''}
-              completed={false}
-              onChangeWeight={(_, text) => onChangeWeight(key, text)}
-              onChangeReps={(_, text) => onChangeReps(key, text)}
-              onChangeDuration={(_, text) => onChangeDuration?.(key, text)}
-              testID={testID ? `${testID}-${key}` : undefined}
-            />
-          </View>
-        ))}
-      </View>
+            </View>
+          ))}
+        </View>
 
-      <PastSetRemoveButton testID={testID} setIndex={setIndex} onRemove={onRemove} drop={drop} />
-    </View>
+        <View style={styles.setLights}>
+          <Lights
+            testID={testID ? `${testID}-lights` : undefined}
+            done={filled}
+            accessibilityLabel={`${drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}, ${
+              filled ? 'done' : 'not done'
+            }`}
+            removeLabel={removeLabel(setIndex, drop)}
+            onRemove={onRemove}
+          />
+        </View>
+      </View>
+    </SwipeToRemove>
   );
 }
 

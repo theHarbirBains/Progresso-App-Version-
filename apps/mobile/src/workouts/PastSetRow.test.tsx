@@ -35,11 +35,13 @@ describe('PastSetRow', () => {
     expect(onChangeReps).toHaveBeenCalledWith('6');
   });
 
-  it('calls onRemove when the remove control is pressed', () => {
+  it('calls onRemove when the row is swiped away (or removed with VoiceOver)', () => {
     const onRemove = jest.fn();
     render(<PastSetRow {...baseProps} onRemove={onRemove} />);
 
-    fireEvent.press(screen.getByTestId('past-set-row-remove'));
+    fireEvent(screen.getByTestId('past-set-row-lights'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'remove' },
+    });
 
     expect(onRemove).toHaveBeenCalled();
   });
@@ -86,9 +88,8 @@ describe('PastSetRow render behaviour', () => {
       'accessibilityLabel',
       'Drop set, set 1',
     );
-    expect(screen.getByTestId('past-set-row-remove')).toHaveProp(
-      'accessibilityLabel',
-      'Remove drop set under set 1',
-    );
+    expect(screen.getByTestId('past-set-row-lights').props.accessibilityActions).toEqual([
+      { name: 'remove', label: 'Remove drop set under set 1' },
+    ]);
   });
 });

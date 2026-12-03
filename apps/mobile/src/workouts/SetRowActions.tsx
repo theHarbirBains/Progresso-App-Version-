@@ -3,10 +3,9 @@ import { TouchableOpacity } from 'react-native';
 import { colors } from '../design/theme';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 
-// The buttons at the end of a set row: a check where a live set has one (SetRow, UnilateralSetRow
-// -- a live set is removed by swiping it away, SwipeToRemove), and a past workout's remove
-// (PastSetRow, PastUnilateralSetRow), which takes the check's place since every set typed in
-// there already happened.
+// The button at the end of a set row: a check where a live set has one (SetRow, UnilateralSetRow).
+// Every set -- live or past -- is removed by swiping it away (SwipeToRemove), or with VoiceOver's
+// Remove on its lights (`removeLabel`).
 
 export const SIDES = [
   { key: 'left', tag: 'L', name: 'left' },
@@ -64,30 +63,5 @@ export function LiveSetActions({
         </TouchableOpacity>
       ) : null}
     </>
-  );
-}
-
-/** A past set's remove button, where a live set has its check. */
-export function PastSetRemoveButton({
-  testID,
-  setIndex,
-  onRemove,
-  drop = false,
-}: {
-  testID?: string;
-  setIndex: number;
-  onRemove: () => void;
-  drop?: boolean;
-}) {
-  return (
-    <TouchableOpacity
-      testID={testID ? `${testID}-remove` : undefined}
-      style={styles.setCompleteButton}
-      onPress={onRemove}
-      accessibilityRole="button"
-      accessibilityLabel={removeLabel(setIndex, drop)}
-    >
-      <Feather name="trash-2" size={18} color={colors.textMuted} />
-    </TouchableOpacity>
   );
 }

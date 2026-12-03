@@ -306,12 +306,14 @@ export function PastExerciseCard({
 
   const setCount = isUnilateral ? unilateralRows.length : orderedSets.length;
 
+  // As the live workout's (Meet Day): a section on a hairline, never a card of its own.
   return (
-    <Card
+    <View
       testID={prefix}
-      style={
-        reorder?.dragged ? [liveWorkoutStyles.cardDragged, { borderColor: accentColor }] : undefined
-      }
+      style={[
+        liveWorkoutStyles.exerciseSection,
+        reorder?.dragged ? [liveWorkoutStyles.cardDragged, { borderColor: accentColor }] : null,
+      ]}
     >
       <View style={liveWorkoutStyles.exerciseHeader}>
         <DragHold hold={reorder?.hold} testID={`${prefix}-title`}>
@@ -374,6 +376,7 @@ export function PastExerciseCard({
               measurementType={exercise.measurementType}
               last={showLast}
               unilateral={isUnilateral}
+              lights
             />
           ) : null}
 
@@ -471,7 +474,7 @@ export function PastExerciseCard({
           </View>
         </>
       )}
-    </Card>
+    </View>
   );
 }
 

@@ -302,7 +302,7 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
     expect(screen.queryByTestId(`${EX}-set-2-weight`)).toBeNull();
   });
 
-  it('Add Set appends another row; its remove button takes it back out', async () => {
+  it('Add Set appends another row; removing it (a swipe, or the VoiceOver action) takes it back out', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
     await screen.findByTestId('log-past-workout-when');
@@ -312,7 +312,9 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
 
     expect(await screen.findByTestId(`${EX}-set-2-weight`)).toBeTruthy();
 
-    fireEvent.press(screen.getByTestId(`${EX}-set-2-remove`));
+    fireEvent(screen.getByTestId(`${EX}-set-2-lights`), 'accessibilityAction', {
+      nativeEvent: { actionName: 'remove' },
+    });
 
     await waitFor(() => expect(screen.queryByTestId(`${EX}-set-2-weight`)).toBeNull());
     expect(screen.getByTestId(`${EX}-set-1-weight`)).toBeTruthy();
@@ -342,7 +344,9 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
     expect(screen.getByTestId(`${EX}-set-1-right-weight`)).toBeTruthy();
     expect(screen.getByText('Weight is per side')).toBeTruthy();
 
-    fireEvent.press(screen.getByTestId(`${EX}-set-1-remove`));
+    fireEvent(screen.getByTestId(`${EX}-set-1-lights`), 'accessibilityAction', {
+      nativeEvent: { actionName: 'remove' },
+    });
     await waitFor(() => expect(screen.queryByTestId(`${EX}-set-1-left-weight`)).toBeNull());
   });
 });

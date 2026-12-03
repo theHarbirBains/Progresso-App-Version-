@@ -41,11 +41,13 @@ describe('PastUnilateralSetRow', () => {
     expect(onChangeReps).toHaveBeenCalledWith('right', '8');
   });
 
-  it('calls onRemove (removing both sides together) when the remove control is pressed', () => {
+  it('calls onRemove (removing both sides together) when the row is swiped away (or removed with VoiceOver)', () => {
     const onRemove = jest.fn();
     render(<PastUnilateralSetRow {...baseProps} onRemove={onRemove} />);
 
-    fireEvent.press(screen.getByTestId('past-unilateral-set-remove'));
+    fireEvent(screen.getByTestId('past-unilateral-set-lights'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'remove' },
+    });
 
     expect(onRemove).toHaveBeenCalled();
   });
@@ -99,9 +101,8 @@ describe('PastUnilateralSetRow render behaviour', () => {
       'accessibilityLabel',
       'Drop set, set 1',
     );
-    expect(screen.getByTestId('past-unilateral-set-remove')).toHaveProp(
-      'accessibilityLabel',
-      'Remove drop set under set 1',
-    );
+    expect(screen.getByTestId('past-unilateral-set-lights').props.accessibilityActions).toEqual([
+      { name: 'remove', label: 'Remove drop set under set 1' },
+    ]);
   });
 });
