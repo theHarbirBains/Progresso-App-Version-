@@ -57,9 +57,9 @@ export const onboardingStyles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: spacing.xl,
   },
-  wheelArea: {
-    alignItems: 'center',
-    paddingVertical: spacing.xl,
+  // The birthday and height wheels on the page, no card; each picker centres what it holds itself.
+  wheels: {
+    paddingTop: spacing.sm,
   },
   errorText: {
     ...typeScale.footnote,

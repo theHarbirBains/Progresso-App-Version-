@@ -19,7 +19,7 @@ import {
 } from '../onboarding/onboardingOptions';
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
 import { useProfile } from '../profile/ProfileProvider';
-import { onboardingStyles as styles } from './onboardingStyles';
+import { onboardingStyles as styles } from '../onboarding/onboardingStyles';
 
 /** How long a tapped answer shows as chosen before the next question -- onboarding's pause. */
 const CHOSEN_PAUSE_MS = 250;
