@@ -76,6 +76,19 @@ describe('rankForPoints', () => {
     expect(nextRankLabel(rankForPoints(39_000))).toBe('Legacy I · 2');
   });
 
+  it('never ranks anyone lower for more AP: going up only ever keeps or raises the rank', () => {
+    const order = (points: number) => {
+      const rank = rankForPoints(points);
+      return rank.tierIndex * 1_000_000 + rank.divisionIndex * 10_000 + (rank.legacyLevel ?? 0);
+    };
+    let previous = order(0);
+    for (let points = 1; points <= 80_000; points += 1) {
+      const next = order(points);
+      expect(next).toBeGreaterThanOrEqual(previous);
+      previous = next;
+    }
+  });
+
   it('never goes below Bronze V, and reads nonsense as nothing', () => {
     expect(rankForPoints(-50).label).toBe('Bronze V');
     expect(rankForPoints(Number.NaN).label).toBe('Bronze V');

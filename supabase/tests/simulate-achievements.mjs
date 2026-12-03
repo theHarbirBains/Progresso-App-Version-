@@ -25,6 +25,9 @@ const pgInstance = new EmbeddedPostgres({
   password: 'postgres',
   port: PORT,
   persistent: false,
+  // UTF-8, like Supabase's databases (and run.mjs): a machine's own default (WIN1252 on Windows)
+  // can't hold text such as Health Canada's "≤18 y".
+  initdbFlags: ['--encoding=UTF8'],
 });
 
 // The ranks, as apps/mobile/src/achievements/ranks.ts works them out.

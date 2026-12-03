@@ -7712,6 +7712,184 @@ async function main() {
     );
   }
 
+  // ---- rule changes never take AP (20261228100000) ----
+  {
+    const keeper = randomUUID();
+    const corrected = randomUUID();
+    const returner = randomUUID();
+    await admin.query(
+      `insert into auth.users (id, email) values
+         ($1, 'rc-keeper@test.local'), ($2, 'rc-corrected@test.local'),
+         ($3, 'rc-returner@test.local')`,
+      [keeper, corrected, returner],
+    );
+    const exercise = async (owner, name) =>
+      (
+        await admin.query(
+          "insert into public.exercises (name, muscle_group, created_by, measurement_type) values ($1, 'chest', $2, 'weight_reps') returning id",
+          [name, owner],
+        )
+      ).rows[0].id;
+    // A finished workout at `at` (ISO) with sets of [weight, reps] on one exercise; its set ids.
+    const workout = async (owner, exerciseId, at, sets) => {
+      const w = (
+        await admin.query(
+          `insert into public.workouts (user_id, name, performed_at, completed_at)
+           values ($1, 'RC Check', $2, $2) returning id`,
+          [owner, at],
+        )
+      ).rows[0].id;
+      const we = (
+        await admin.query(
+          'insert into public.workout_exercises (workout_id, exercise_id, order_index) values ($1, $2, 1) returning id',
+          [w, exerciseId],
+        )
+      ).rows[0].id;
+      const setIds = [];
+      for (const [index, [weight, reps]] of sets.entries()) {
+        setIds.push(
+          (
+            await admin.query(
+              'insert into public.sets (workout_exercise_id, set_index, weight_kg, reps, completed_at) values ($1, $2, $3, $4, $5) returning id',
+              [we, index + 1, weight, reps, at],
+            )
+          ).rows[0].id,
+        );
+      }
+      return { id: w, setIds };
+    };
+    const award = (user) =>
+      asUserCommitted(
+        user,
+        async (c) => (await c.query("select * from public.award_my_achievements('UTC')")).rows,
+      );
+    const held = async (user) =>
+      (
+        await admin.query(
+          `select achievement_id || '@' || level as id, awarded_at from public.achievement_awards
+           where user_id = $1 and achievement_id in ('first-pr', 'record-breaker')
+           order by achievement_id, level`,
+          [user],
+        )
+      ).rows;
+    const changedAt = (
+      await admin.query(
+        "select changed_at from public.achievement_rule_changes where achievement_id = 'first-pr'",
+      )
+    ).rows[0]?.changed_at;
+    record(
+      'The 1RM-only PR rule is a rule change for First PR and Record Breaker, from the old PR count',
+      changedAt !== undefined &&
+        (
+          await admin.query(
+            "select array_agg(achievement_id order by achievement_id) as ids, bool_and(old_metric = 'prs_with_rep_records') as old from public.achievement_rule_changes",
+          )
+        ).rows[0].old === true,
+    );
+
+    // Earned under the old rule: a set of five was a PR then, though no single is now.
+    const press = await exercise(keeper, 'RC Press');
+    const kept = await workout(keeper, press, '2026-11-01T10:00:00Z', [[100, 5]]);
+    await admin.query(
+      `insert into public.achievement_awards (user_id, achievement_id, level, ap, awarded_at)
+       values ($1, 'first-pr', 1, 20, $2::timestamptz - interval '1 day')`,
+      [keeper, changedAt],
+    );
+    await award(keeper);
+    record(
+      'A level earned under the old PR rule stays while that rule still reaches it',
+      (await held(keeper)).some((a) => a.id === 'first-pr@1'),
+      JSON.stringify(await held(keeper)),
+    );
+    const audit = (await admin.query('select * from public.audit_achievements($1)', [keeper])).rows;
+    record(
+      "Support's audit says it's still reached",
+      audit.some((a) => a.achievement_id === 'first-pr' && a.still_reached === true),
+      JSON.stringify(audit),
+    );
+    // What's logged still decides: delete the workout behind it, and it goes.
+    await admin.query('update public.workouts set deleted_at = now() where id = $1', [kept.id]);
+    await award(keeper);
+    record(
+      'Deleting the workout behind it still takes it back, with its AP',
+      !(await held(keeper)).some((a) => a.id === 'first-pr@1'),
+      JSON.stringify(await held(keeper)),
+    );
+
+    // Earned under today's rule: a single, corrected to two reps, leaves no 1RM -- and a level
+    // awarded since the change answers to today's rule alone.
+    const bench = await exercise(corrected, 'RC Bench');
+    const single = await workout(corrected, bench, '2026-11-02T10:00:00Z', [[120, 1]]);
+    const firstAward = (await award(corrected)).map((r) => `${r.achievement_id}@${r.level}`);
+    await admin.query('update public.sets set reps = 2 where id = $1', [single.setIds[0]]);
+    await award(corrected);
+    record(
+      "A level earned under today's rule follows it: a single corrected to two takes First PR back",
+      firstAward.includes('first-pr@1') &&
+        !(await held(corrected)).some((a) => a.id === 'first-pr@1'),
+      JSON.stringify(firstAward),
+    );
+
+    // Giving back what the change took: five rep records before the cut-off (Record Breaker's
+    // first level, and First PR), five more after it, which don't count.
+    const row = await exercise(returner, 'RC Row');
+    const curl = await exercise(returner, 'RC Curl');
+    await workout(returner, row, '2026-11-01T10:00:00Z', [
+      [100, 5],
+      [95, 6],
+      [90, 7],
+      [85, 8],
+      [80, 9],
+    ]);
+    await workout(returner, curl, '2026-11-20T10:00:00Z', [
+      [30, 5],
+      [28, 6],
+      [26, 7],
+      [24, 8],
+      [22, 9],
+    ]);
+    await admin.query(
+      "update public.users set achievements_seen_at = '2026-11-05T00:00:00Z' where id = $1",
+      [returner],
+    );
+    // In a transaction rolled back after, so no other block's people are given anything.
+    await admin.query('begin');
+    try {
+      const restored = (
+        await admin.query(
+          "select public.restore_levels_lost_to_rule_changes('2026-11-10T00:00:00Z') as n",
+        )
+      ).rows[0].n;
+      const back = await held(returner);
+      record(
+        'Levels a rule change took are given back: those the old rule reached before the cut-off',
+        restored > 0 &&
+          back.map((a) => a.id).join(',') === 'first-pr@1,record-breaker@1' &&
+          back.every((a) => new Date(a.awarded_at) < new Date('2026-11-05T00:00:00Z')),
+        JSON.stringify(back),
+      );
+      const again = (
+        await admin.query(
+          "select public.restore_levels_lost_to_rule_changes('2026-11-10T00:00:00Z') as n",
+        )
+      ).rows[0].n;
+      record('Giving them back twice gives nothing more', again === 0);
+      const progress = (
+        await admin.query(
+          "select level from public.achievement_progress where user_id = $1 and achievement_id = 'record-breaker'",
+          [returner],
+        )
+      ).rows[0];
+      record(
+        'No progress row is made by it (the next award run writes one)',
+        progress === undefined || progress.level >= 1,
+        JSON.stringify(progress),
+      );
+    } finally {
+      await admin.query('rollback');
+    }
+  }
+
   // ---- the built-in library (20261128100000, completed by 20261129100000) ----
   {
     const builtins = (
