@@ -118,7 +118,8 @@ describe('SettingsPersonalInfoScreen', () => {
     fireEvent.press(screen.getByTestId('account-height-unit-ft_in'));
     fireEvent.press(screen.getByTestId('account-save'));
 
-    expect(await screen.findByTestId('account-saved')).toBeTruthy();
+    // The saved tick: Save Changes says Saved as the save lands.
+    await waitFor(() => expect(screen.getByTestId('account-save')).toHaveTextContent(/Saved/));
     expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', {
       displayName: 'New Name',
       lastName: 'One',
@@ -149,7 +150,8 @@ describe('SettingsPersonalInfoScreen', () => {
     fireEvent.changeText(screen.getByTestId('account-last-name'), '  Bains ');
     fireEvent.press(screen.getByTestId('account-save'));
 
-    expect(await screen.findByTestId('account-saved')).toBeTruthy();
+    // The saved tick: Save Changes says Saved as the save lands.
+    await waitFor(() => expect(screen.getByTestId('account-save')).toHaveTextContent(/Saved/));
     expect(mockUpdateMyProfile).toHaveBeenCalledWith(
       'token-123',
       expect.objectContaining({ displayName: 'Athlete', lastName: 'Bains' }),
@@ -178,7 +180,8 @@ describe('SettingsPersonalInfoScreen', () => {
     fireEvent.changeText(screen.getByTestId('account-phone'), '604-555-9876');
     fireEvent.press(screen.getByTestId('account-save'));
 
-    expect(await screen.findByTestId('account-saved')).toBeTruthy();
+    // The saved tick: Save Changes says Saved as the save lands.
+    await waitFor(() => expect(screen.getByTestId('account-save')).toHaveTextContent(/Saved/));
     expect(mockUpdateMyProfile).toHaveBeenCalledWith(
       'token-123',
       expect.objectContaining({ phoneNumber: '+16045559876' }),
@@ -195,7 +198,8 @@ describe('SettingsPersonalInfoScreen', () => {
     fireEvent.changeText(screen.getByTestId('account-bio'), '  Chasing progress.  ');
     fireEvent.press(screen.getByTestId('account-save'));
 
-    expect(await screen.findByTestId('account-saved')).toBeTruthy();
+    // The saved tick: Save Changes says Saved as the save lands.
+    await waitFor(() => expect(screen.getByTestId('account-save')).toHaveTextContent(/Saved/));
     expect(mockUpdateMyProfile).toHaveBeenCalledWith(
       'token-123',
       expect.objectContaining({ bio: 'Chasing progress.' }),
@@ -213,7 +217,7 @@ describe('SettingsPersonalInfoScreen', () => {
     expect(await screen.findByTestId('account-save-error')).toHaveTextContent(
       'Username is already taken',
     );
-    expect(screen.queryByTestId('account-saved')).toBeNull();
+    expect(screen.getByTestId('account-save')).toHaveTextContent('Save Changes');
   });
 
   it('opens the "Choose Photo"/"Remove Photo" sheet when the avatar is tapped', async () => {

@@ -5,7 +5,7 @@ import { AppHeader } from '../design/AppHeader';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import {
   getClientRepRanges,
   setClientExerciseRange,
@@ -13,6 +13,7 @@ import {
   type ClientRangeException,
 } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
+import { settingsListStyles } from '../settings/SettingsList';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { RepRangeSheet } from '../settings/RepRangeSheet';
 import type { RepRange } from '../workouts/progression';
@@ -76,7 +77,7 @@ export function TrainerClientRepRangesScreen({ navigation, route }: Props) {
   return (
     <>
       <Screen
-        contentContainerStyle={styles.content}
+        contentContainerStyle={settingsListStyles.page}
         header={
           <AppHeader
             testID="trainer-client-rep-ranges-header"
@@ -131,11 +132,9 @@ export function TrainerClientRepRangesScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: widgetGap,
-  },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
+    paddingHorizontal: spacing.lg,
   },
 });

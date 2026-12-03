@@ -4,11 +4,10 @@ import { Text } from '../design/Text';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
-import { PrimaryButton } from '../design/Button';
-import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
+import { Part } from '../design/Part';
+import { SaveButton, useSavedFlash } from '../design/SaveButton';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { TextInput } from '../design/TextInput';
 import { colors, radii, spacing, typeScale } from '../design/theme';
@@ -19,6 +18,7 @@ import { useProfile } from '../profile/ProfileProvider';
 import { useAvatarPhoto } from '../profile/useAvatarPhoto';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { formatPhone, phoneCountry, toE164 } from '../lib/phoneNumbers';
+import { SettingsRow, settingsListStyles } from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 
 type Props = RootStackScreenProps<'SettingsPersonalInfo'>;
@@ -50,7 +50,8 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  // The saved tick (Harbir's pick): Save Changes says Saved, with a tick, as a save lands.
+  const { saved, flash } = useSavedFlash();
 
   const avatar = useAvatarPhoto(userId);
 
@@ -76,7 +77,6 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
 
   async function handleSave() {
     setSaveError(null);
-    setSavedMessage(null);
     // Both names, as at sign-up -- someone who signed up before the last name was asked for adds
     // theirs here.
     if (!displayName.trim()) {
@@ -110,7 +110,7 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
       }
       setUsername(updated.username ?? '');
       setBio(updated.bio ?? '');
-      setSavedMessage('Saved');
+      flash();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save');
     } finally {
@@ -129,7 +129,7 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
       <Screen
         testID="settings-personal-info-screen"
         scrollTestID="settings-personal-info-scroll"
-        contentContainerStyle={styles.categoryGap}
+        contentContainerStyle={settingsListStyles.form}
         header={
           <AppHeader
             testID="settings-personal-info-header"
@@ -144,7 +144,7 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
           </Text>
         ) : null}
 
-        <Section title="Personal Details">
+        <Part title="Personal Details" first>
           <View style={localStyles.form}>
             <TouchableOpacity
               testID="settings-personal-info-avatar"
@@ -185,9 +185,10 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
               </Text>
             ) : null}
 
-            <ListRow
+            <SettingsRow
+              bleed
               testID="settings-personal-info-montage"
-              icon="film"
+              glyph="film"
               title="Profile Montage"
               subtitle="Up to four photos or videos on your profile"
               onPress={() => navigation.navigate('ProfileMontage')}
@@ -246,19 +247,21 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
               maxLength={80}
             />
           </View>
-        </Section>
+        </Part>
 
-        <Section title="Body Measurements">
-          <ListRow
+        <Part title="Body Measurements">
+          <SettingsRow
+            bleed
+            first
             testID="open-body-measurements"
-            icon="user"
+            glyph="user"
             title="Gender, Age, Height & Weight"
             subtitle="Used for your personalized calorie targets"
             onPress={() => navigation.navigate('CalorieEstimation')}
           />
-        </Section>
+        </Part>
 
-        <Section title="Measurement Units">
+        <Part title="Measurement Units">
           <View style={localStyles.form}>
             <View>
               <Text style={localStyles.fieldLabel}>Weight</Text>
@@ -272,6 +275,8 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
                 onChange={setWeightUnit}
                 accentColor={theme.accent}
                 onAccentColor={theme.onAccent}
+                sliding
+                stretch
               />
             </View>
             <View>
@@ -286,25 +291,22 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
                 onChange={setHeightUnit}
                 accentColor={theme.accent}
                 onAccentColor={theme.onAccent}
+                sliding
+                stretch
               />
             </View>
           </View>
-        </Section>
+        </Part>
 
         {saveError ? (
           <Text testID="account-save-error" style={styles.errorText}>
             {saveError}
           </Text>
         ) : null}
-        {savedMessage ? (
-          <Text testID="account-saved" style={styles.rowSubtitle}>
-            {savedMessage}
-          </Text>
-        ) : null}
-
-        <PrimaryButton
+        <SaveButton
           testID="account-save"
           label="Save Changes"
+          saved={saved}
           onPress={handleSave}
           loading={saving}
           accentColor={theme.accent}
@@ -318,19 +320,21 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
         testID="settings-personal-info-avatar-sheet"
       >
         <Text style={localStyles.avatarSheetTitle}>Profile Picture</Text>
-        <ListRow
+        <SettingsRow
+          bleed
+          first
           testID="settings-personal-info-choose-photo"
-          icon="image"
+          glyph="image"
           title="Choose Photo"
           onPress={avatar.choosePhoto}
         />
         {profile?.avatarUrl ? (
-          <ListRow
+          <SettingsRow
+            bleed
             testID="settings-personal-info-remove-photo"
-            icon="trash-2"
+            glyph="trash-2"
             title="Remove Photo"
             destructive
-            divider
             onPress={avatar.removePhoto}
           />
         ) : null}
@@ -357,18 +361,18 @@ const localStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   avatarInitial: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
   },
   identityBody: {
     flex: 1,
   },
   fieldLabel: {
-    ...typeScale.label,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginBottom: spacing.sm,
   },
   avatarSheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
     marginBottom: spacing.md,
   },

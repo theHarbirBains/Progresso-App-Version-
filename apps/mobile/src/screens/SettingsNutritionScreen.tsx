@@ -1,9 +1,7 @@
 import { AppHeader } from '../design/AppHeader';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import type { RootStackScreenProps } from '../navigation/types';
-import { settingsStyles as styles } from '../settings/settingsStyles';
+import { SettingsGroup, SettingsRow, settingsListStyles } from '../settings/SettingsList';
 
 type Props = RootStackScreenProps<'SettingsNutrition'>;
 
@@ -21,7 +19,7 @@ export function SettingsNutritionScreen({ navigation }: Props) {
     <Screen
       testID="settings-nutrition-screen"
       scrollTestID="settings-nutrition-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-nutrition-header"
@@ -30,15 +28,16 @@ export function SettingsNutritionScreen({ navigation }: Props) {
         />
       }
     >
-      <Section title="Goals">
-        <ListRow
+      <SettingsGroup title="Goals">
+        <SettingsRow
+          first
           testID="open-nutrition-goals"
-          icon="target"
+          glyph="target"
           title="Nutrition Goals"
           subtitle="Calorie target, macro targets, and the calorie-estimation calculator"
           onPress={() => navigation.navigate('NutritionGoals')}
         />
-      </Section>
+      </SettingsGroup>
     </Screen>
   );
 }

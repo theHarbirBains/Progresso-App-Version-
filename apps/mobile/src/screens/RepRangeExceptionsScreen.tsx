@@ -5,8 +5,9 @@ import { AppHeader } from '../design/AppHeader';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
+import { settingsListStyles } from '../settings/SettingsList';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { RepRangeSheet } from '../settings/RepRangeSheet';
@@ -67,7 +68,7 @@ export function RepRangeExceptionsScreen({ navigation }: Props) {
   return (
     <>
       <Screen
-        contentContainerStyle={styles.content}
+        contentContainerStyle={settingsListStyles.page}
         header={
           <AppHeader
             testID="rep-range-exceptions-header"
@@ -112,11 +113,9 @@ export function RepRangeExceptionsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: widgetGap,
-  },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
+    paddingHorizontal: spacing.lg,
   },
 });

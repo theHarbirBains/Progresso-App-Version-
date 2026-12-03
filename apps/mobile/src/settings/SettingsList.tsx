@@ -44,11 +44,14 @@ export function SettingsNote({ children }: { children: ReactNode }) {
 export function SettingsRow({
   glyph,
   first = false,
+  bleed = false,
   style,
   ...row
 }: Omit<ListRowProps, 'icon' | 'divider'> & {
   glyph?: keyof typeof Feather.glyphMap;
   first?: boolean;
+  /** Inside a page's 16pt gutter (a Part on a form page): it reaches out to the screen's edges. */
+  bleed?: boolean;
 }) {
   return (
     <ListRow
@@ -66,7 +69,7 @@ export function SettingsRow({
           row.leading
         )
       }
-      style={[styles.row, !first && styles.divider, style]}
+      style={[styles.row, bleed && styles.bleed, !first && styles.divider, style]}
     />
   );
 }
@@ -75,6 +78,12 @@ export const settingsListStyles = StyleSheet.create({
   // The rhythm of a Settings page whose rows reach its edges: groups apart, no gutter of its own.
   page: {
     gap: spacing.xl,
+    paddingBottom: spacing.xxl,
+  },
+  // A Settings page of Parts (a form): the 16pt gutter, its Parts apart; rows inside `bleed`.
+  form: {
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
 });
@@ -93,6 +102,9 @@ const styles = StyleSheet.create({
   },
   row: {
     paddingHorizontal: spacing.lg,
+  },
+  bleed: {
+    marginHorizontal: -spacing.lg,
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,

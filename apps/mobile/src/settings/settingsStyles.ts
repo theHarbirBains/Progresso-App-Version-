@@ -1,40 +1,32 @@
 import { StyleSheet } from 'react-native';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 
-// Shared styles for the Settings hub (root list + every subpage). Settings
-// is app-level/global, not a per-mode screen, so unlike Dashboard/Progress
-// it has no independent theme concept of its own -- the one dynamic color
-// used here (primary buttons) is always the user's Workout accent, passed
-// in as a prop.
+// Shared styles for the Settings hub's subpages (Meet Day, section 8). A page of rows uses
+// settings/SettingsList.tsx (rows to the edges under quiet headings); a form page keeps this
+// 16pt gutter (`categoryGap`) with its groups as Parts. Settings is app-level, so its one dynamic
+// colour (the primary button) is always the theme's accent, passed in.
 export const settingsStyles = StyleSheet.create({
-  // Vertical rhythm between a subpage's sections, plus the screen gutter
-  // every subpage needs -- Settings deliberately stays flat rows, not
-  // AppCard widgets (see DESIGN.md's own Settings entry), so unlike a
-  // card's own spacing.lg internal padding, nothing else in the chain
-  // (Screen's intentionally edge-to-edge body, Section, ListRow) was ever
-  // giving row text/icons a gutter of their own -- same class of bug as
-  // AppHeader's, fixed the same way: spacing.xxl on both sides.
   categoryGap: {
-    gap: spacing.xxl,
-    paddingHorizontal: spacing.xxl,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
   },
-  // Settings' Feedback & Suggestions card: a line on what it's for, then Send Feedback.
+  // Settings' Feedback & Suggestions: a line on what it's for, then Send Feedback.
   feedback: {
     gap: spacing.md,
     paddingBottom: spacing.md,
   },
-  // A plain line on what a card is for, above its rows or choices.
+  // A plain line on what a group is for, above its rows or choices.
   intro: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
-    marginBottom: spacing.md,
   },
 
-  // Rows shared by every Settings subpage
+  // A row drawn by hand on a Settings page (most use SettingsRow).
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -42,28 +34,29 @@ export const settingsStyles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   rowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   rowIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.md,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceLift,
   },
   rowBody: {
     flex: 1,
   },
   rowTitle: {
-    ...typeScale.body,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   rowSubtitle: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  // A sheet's own title.
+  sheetTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
   },
 });

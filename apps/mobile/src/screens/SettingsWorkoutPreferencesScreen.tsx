@@ -9,7 +9,6 @@ import { PrimaryButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { Toggle } from '../design/Toggle';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { TrainingComfort, UpdateProfileInput } from '../lib/api';
@@ -21,6 +20,12 @@ import {
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
 import { useProfile } from '../profile/ProfileProvider';
 import { RepRangeSheet } from '../settings/RepRangeSheet';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
 import {
   fetchExerciseSettings,
@@ -171,7 +176,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
     <Screen
       testID="settings-workout-preferences-screen"
       scrollTestID="settings-workout-preferences-scroll"
-      contentContainerStyle={styles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="settings-workout-preferences-header"
@@ -180,52 +185,51 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         />
       }
     >
-      <Section title="Goal">
-        <ListRow
+      <SettingsGroup title="Goal">
+        <SettingsRow
+          first
           testID="open-weekly-workout-goal"
-          icon="target"
+          glyph="target"
           title="Weekly Workout Goal"
           value={selected ? selected.label : 'Not set'}
           onPress={() => setSheetOpen(true)}
           disabled={saving}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Progression">
-        <ListRow
+      <SettingsGroup title="Progression">
+        <SettingsRow
+          first
           testID="open-training-comfort"
-          icon="compass"
+          glyph="compass"
           title="Training Comfort"
           subtitle={comfort ? comfort.label : 'Not set'}
           onPress={() => setComfortSheetOpen(true)}
           disabled={saving}
         />
-        <ListRow
+        <SettingsRow
           testID="open-rep-range"
-          icon="repeat"
+          glyph="repeat"
           title="Rep Range"
           subtitle="Unless an exercise has its own"
           value={formatRepRange(range)}
           onPress={() => setRangeDraft(range)}
           disabled={saving}
-          divider
         />
-        <ListRow
+        <SettingsRow
           testID="open-exercise-ranges"
-          icon="sliders"
+          glyph="sliders"
           title="Rep Range Exceptions"
           subtitle="Exercises you train outside your range"
           value={String(exerciseSettings.length)}
           onPress={() => navigation.navigate('RepRangeExceptions')}
           chevron
-          divider
         />
-        <ListRow
+        <SettingsRow
           testID="progression-tips-row"
-          icon="trending-up"
+          glyph="trending-up"
           title="Progression Tips"
           subtitle="Say when to go heavier or make an exercise harder"
-          divider
           trailing={
             <Toggle
               testID="progression-tips-toggle"
@@ -236,12 +240,13 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
             />
           }
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Program Recommendations">
-        <ListRow
+      <SettingsGroup title="Program Recommendations">
+        <SettingsRow
+          first
           testID="open-training-priorities"
-          icon="crosshair"
+          glyph="crosshair"
           title="Training Priorities"
           subtitle={
             priorities.length > 0
@@ -251,18 +256,17 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
           onPress={() => setPrioritiesDraft(priorities)}
           disabled={saving}
         />
-        <ListRow
+        <SettingsRow
           testID="open-equipment-access"
-          icon="map-pin"
+          glyph="map-pin"
           title="Where You Train"
           value={equipment ? equipment.label : 'Not set'}
           onPress={() => setEquipmentSheetOpen(true)}
           disabled={saving}
-          divider
         />
-        <ListRow
+        <SettingsRow
           testID="open-home-equipment"
-          icon="home"
+          glyph="home"
           title="Home Equipment"
           subtitle={
             homeEquipment.length > 0
@@ -271,11 +275,10 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
           }
           onPress={() => setHomeDraft(homeEquipment)}
           disabled={saving}
-          divider
         />
-        <ListRow
+        <SettingsRow
           testID="open-training-exclusions"
-          icon="slash"
+          glyph="slash"
           title="Leave Out"
           subtitle={
             exclusions.length > 0
@@ -284,14 +287,15 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
           }
           onPress={() => setExclusionsDraft(exclusions)}
           disabled={saving}
-          divider
         />
-      </Section>
+      </SettingsGroup>
 
       {saveError ? (
-        <Text testID="settings-workout-preferences-error" style={styles.errorText}>
-          {saveError}
-        </Text>
+        <SettingsNote>
+          <Text testID="settings-workout-preferences-error" style={styles.errorText}>
+            {saveError}
+          </Text>
+        </SettingsNote>
       ) : null}
 
       <BottomSheet

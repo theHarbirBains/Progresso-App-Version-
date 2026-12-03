@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { SecondaryButton, TextButton } from '../design/Button';
-import { ListRow } from '../design/ListRow';
-import { Section } from '../design/Section';
+import { SettingsGroup, SettingsNote, SettingsRow } from '../settings/SettingsList';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { MeasurementType } from '../exercises/movementTypes';
@@ -134,56 +133,60 @@ export function RepRangeExceptions({
 
   return (
     <>
-      <Section title="Rep Range" testID={`${testIDPrefix}-range`}>
-        <ListRow
+      <SettingsGroup title="Rep Range" testID={`${testIDPrefix}-range`}>
+        <SettingsRow
+          first
           testID={`${testIDPrefix}-range-row`}
-          icon="repeat"
+          glyph="repeat"
           title={yours ? 'Your rep range' : 'Their rep range'}
           subtitle="Every exercise without an exception"
           value={formatRepRange(range)}
           onPress={onEditRange}
           chevron
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Exceptions" testID={`${testIDPrefix}-exceptions`}>
-        <Text style={styles.help}>
-          {yours
-            ? 'Exercises you train outside your range, or that go up by their own weight step.'
-            : 'Exercises they train outside their range, or that go up by their own weight step.'}
-        </Text>
-        {exceptions.length === 0 ? (
-          <Text testID={`${testIDPrefix}-empty`} style={styles.empty}>
-            No exceptions yet: every exercise follows {formatRepRange(range)}.
+      <SettingsGroup title="Exceptions" testID={`${testIDPrefix}-exceptions`}>
+        <SettingsNote>
+          <Text style={styles.help}>
+            {yours
+              ? 'Exercises you train outside your range, each with a range of its own.'
+              : 'Exercises they train outside their range, each with a range of its own.'}
           </Text>
-        ) : (
-          exceptions.map((exception, index) => (
-            <ListRow
-              key={exception.exerciseId}
-              testID={`${testIDPrefix}-exception-${exception.exerciseId}`}
-              title={exception.exerciseName}
-              subtitle={describe(exception)}
-              onPress={() => open(exception)}
-              divider={index > 0}
-              trailing={
-                <TextButton
-                  testID={`${testIDPrefix}-remove-${exception.exerciseId}`}
-                  label="Remove"
-                  accessibilityLabel={`Put ${exception.exerciseName} back on the range`}
-                  onPress={() =>
-                    void save(exception, { range: null, incrementKg: null }, () => undefined)
-                  }
-                />
-              }
-            />
-          ))
-        )}
-        {error && !editing ? (
-          <Text testID={`${testIDPrefix}-error`} style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        <View style={styles.add}>
+          {exceptions.length === 0 ? (
+            <Text testID={`${testIDPrefix}-empty`} style={styles.empty}>
+              No exceptions yet: every exercise follows {formatRepRange(range)}.
+            </Text>
+          ) : null}
+        </SettingsNote>
+        {exceptions.length === 0
+          ? null
+          : exceptions.map((exception, index) => (
+              <SettingsRow
+                key={exception.exerciseId}
+                first={index === 0}
+                testID={`${testIDPrefix}-exception-${exception.exerciseId}`}
+                title={exception.exerciseName}
+                subtitle={describe(exception)}
+                onPress={() => open(exception)}
+                trailing={
+                  <TextButton
+                    testID={`${testIDPrefix}-remove-${exception.exerciseId}`}
+                    label="Remove"
+                    accessibilityLabel={`Put ${exception.exerciseName} back on the range`}
+                    onPress={() =>
+                      void save(exception, { range: null, incrementKg: null }, () => undefined)
+                    }
+                  />
+                }
+              />
+            ))}
+        <SettingsNote>
+          {error && !editing ? (
+            <Text testID={`${testIDPrefix}-error`} style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
           <SecondaryButton
             testID={`${testIDPrefix}-add`}
             icon="plus"
@@ -193,8 +196,8 @@ export function RepRangeExceptions({
               setPicking(true);
             }}
           />
-        </View>
-      </Section>
+        </SettingsNote>
+      </SettingsGroup>
 
       <ExercisePickerModal
         visible={picking}
@@ -243,21 +246,15 @@ export function RepRangeExceptions({
 
 const styles = StyleSheet.create({
   help: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    marginBottom: spacing.sm,
   },
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textMuted,
-    paddingVertical: spacing.sm,
   },
   error: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.destructive,
-    marginTop: spacing.sm,
-  },
-  add: {
-    marginTop: spacing.md,
   },
 });
