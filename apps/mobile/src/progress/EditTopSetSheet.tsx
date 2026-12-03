@@ -100,7 +100,12 @@ export function EditTopSetSheet({
     : '';
 
   return (
-    <BottomSheet visible={target !== null} onClose={onClose} testID="edit-top-set-sheet">
+    <BottomSheet
+      visible={target !== null}
+      onClose={onClose}
+      swipeToDismiss
+      testID="edit-top-set-sheet"
+    >
       <View style={styles.content}>
         <Text style={styles.title}>Edit Top Set</Text>
         <Text testID="edit-top-set-summary" style={styles.summary}>

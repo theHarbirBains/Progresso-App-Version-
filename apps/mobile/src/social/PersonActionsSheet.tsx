@@ -122,7 +122,7 @@ export function PersonActionsSheet({
   }
 
   return (
-    <BottomSheet visible onClose={onClose} testID={testID}>
+    <BottomSheet visible onClose={onClose} swipeToDismiss testID={testID}>
       <View style={styles.header}>
         <Avatar
           uri={person.avatarUrl}

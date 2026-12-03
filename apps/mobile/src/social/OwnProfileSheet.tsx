@@ -24,7 +24,7 @@ export function OwnProfileSheet({
   testID = 'own-profile-sheet',
 }: Props) {
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID={testID}>
+    <BottomSheet visible={visible} onClose={onClose} swipeToDismiss testID={testID}>
       <Text style={styles.title}>Your Profile</Text>
       <ListRow
         testID={`${testID}-edit`}

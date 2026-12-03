@@ -15,10 +15,12 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
@@ -38,6 +40,25 @@ interface Props {
    */
   swipeToDismiss?: boolean;
   testID?: string;
+}
+
+/**
+ * A list inside a sheet that swipes down to close: it scrolls as ever, and a drag down moves the
+ * sheet only once the list is at its top (useSheetScrollHandler, wired in).
+ */
+export function SheetScrollView({ onScroll, ...props }: ScrollViewProps) {
+  const report = useSheetScrollHandler();
+  return (
+    <ScrollView
+      keyboardDismissMode="on-drag"
+      scrollEventThrottle={16}
+      {...props}
+      onScroll={(event) => {
+        report(event);
+        onScroll?.(event);
+      }}
+    />
+  );
 }
 
 /** Whether a drag let go here closes the sheet: pulled a good way down, or flicked down. */

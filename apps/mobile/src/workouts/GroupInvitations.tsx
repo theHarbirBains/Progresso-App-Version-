@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Avatar } from '../design/Avatar';
-import { BottomSheet } from '../design/BottomSheet';
+import { BottomSheet, SheetScrollView } from '../design/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
@@ -227,7 +227,12 @@ export function GroupInvitations({
         ) : null}
       </Part>
 
-      <BottomSheet visible={picking} onClose={() => setPicking(false)} testID={`${testID}-picker`}>
+      <BottomSheet
+        visible={picking}
+        onClose={() => setPicking(false)}
+        swipeToDismiss
+        testID={`${testID}-picker`}
+      >
         <Text style={styles.sheetTitle}>Invite Friends</Text>
         <Text style={styles.sheetNote}>
           They&apos;ll get an invite to join this live workout, and can accept or decline.
@@ -239,7 +244,7 @@ export function GroupInvitations({
             Everyone you follow is in this workout or invited already.
           </Text>
         ) : (
-          <ScrollView keyboardDismissMode="on-drag" style={styles.list}>
+          <SheetScrollView style={styles.list}>
             {offered.map((friend, index) => {
               const on = chosen.has(friend.id);
               return (
@@ -271,7 +276,7 @@ export function GroupInvitations({
                 />
               );
             })}
-          </ScrollView>
+          </SheetScrollView>
         )}
         <View style={styles.send}>
           <PrimaryButton

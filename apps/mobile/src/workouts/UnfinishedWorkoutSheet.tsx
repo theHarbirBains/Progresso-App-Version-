@@ -33,7 +33,12 @@ export function UnfinishedWorkoutSheet({
   const canFinish = assessment.suggestedDurationMinutes !== null;
 
   return (
-    <BottomSheet visible={visible} onClose={onNotNow} testID="unfinished-workout-sheet">
+    <BottomSheet
+      visible={visible}
+      onClose={onNotNow}
+      swipeToDismiss
+      testID="unfinished-workout-sheet"
+    >
       <View style={styles.content}>
         <Text style={styles.title}>Did you finish this workout?</Text>
         <Text style={styles.name} numberOfLines={1}>

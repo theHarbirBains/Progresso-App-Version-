@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { BottomSheet } from '../design/BottomSheet';
+import { BottomSheet, SheetScrollView } from '../design/BottomSheet';
 import { PrimaryButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { Text } from '../design/Text';
@@ -36,11 +36,7 @@ function LogChecklist({
   testIDPrefix: string;
 }) {
   return (
-    <ScrollView
-      keyboardDismissMode="on-drag"
-      style={styles.list}
-      showsVerticalScrollIndicator={false}
-    >
+    <SheetScrollView style={styles.list} showsVerticalScrollIndicator={false}>
       {logs.map((log, index) => {
         const ticked = selected.has(log.id);
         return (
@@ -63,7 +59,7 @@ function LogChecklist({
           />
         );
       })}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 
@@ -131,7 +127,7 @@ export function CopyYesterdaySheet({
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="copy-yesterday-sheet">
+    <BottomSheet visible={visible} onClose={onClose} swipeToDismiss testID="copy-yesterday-sheet">
       <View style={styles.content}>
         <Text style={styles.title}>Copy Yesterday</Text>
         <Text style={styles.summary}>Untick anything you didn&apos;t have again.</Text>

@@ -1,6 +1,6 @@
 import { KeyboardAvoidingView, Platform, StyleSheet, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { BottomSheet, swipeDismisses } from './BottomSheet';
+import { BottomSheet, SheetScrollView, swipeDismisses } from './BottomSheet';
 
 describe('BottomSheet', () => {
   it('renders children when visible', () => {
@@ -113,5 +113,22 @@ describe('BottomSheet -- swiped down to tuck away', () => {
     expect(swipeDismisses(10, 2, 500)).toBe(false);
     // A short sheet needs less of a pull.
     expect(swipeDismisses(70, 0, 200)).toBe(true);
+  });
+});
+
+describe('SheetScrollView', () => {
+  it('scrolls inside a swipeable sheet, still telling its own onScroll where it is', () => {
+    const onScroll = jest.fn();
+    render(
+      <BottomSheet visible onClose={jest.fn()} swipeToDismiss testID="sheet">
+        <SheetScrollView testID="list" onScroll={onScroll}>
+          <Text>Row</Text>
+        </SheetScrollView>
+      </BottomSheet>,
+    );
+    const list = screen.getByTestId('list');
+    expect(list.props.keyboardDismissMode).toBe('on-drag');
+    fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });
+    expect(onScroll).toHaveBeenCalledTimes(1);
   });
 });

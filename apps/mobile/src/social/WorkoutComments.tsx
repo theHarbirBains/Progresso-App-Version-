@@ -304,6 +304,7 @@ export function WorkoutComments({
       </View>
 
       <BottomSheet
+        swipeToDismiss
         visible={likersOpen}
         onClose={() => setLikersOpen(false)}
         testID={`${testID}-likers`}

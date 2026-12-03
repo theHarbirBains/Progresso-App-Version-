@@ -54,7 +54,12 @@ export function ReferenceSheet({
   onAccentColor,
 }: Props) {
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="micronutrients-reference-sheet">
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      swipeToDismiss
+      testID="micronutrients-reference-sheet"
+    >
       <View style={styles.sheetBody}>
         <Text style={styles.cardTitle}>Your Recommendations</Text>
         <Text style={styles.body}>
