@@ -605,78 +605,69 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'birthday' ? (
             <>
               <Text style={styles.stepTitle}>When&apos;s your birthday?</Text>
-              <RiseIn>
-                <AppCard style={local.wheelCard}>
-                  {/* The date the wheels give, and the age it makes, above them. */}
-                  <View style={local.birthdayHead}>
-                    <View style={local.birthdayHeadText}>
-                      <Text style={local.kicker}>YOUR BIRTHDAY</Text>
-                      <Text testID="onboarding-birthday-date" style={local.birthdayDate}>
-                        {MONTH_NAMES[birthdayMonth]} {birthdayDay}, {birthdayYear}
+              <View style={local.wheels}>
+                {/* The date the wheels give, and the age it makes, above them. */}
+                <View style={local.birthdayHead}>
+                  <View style={local.birthdayHeadText}>
+                    <Text testID="onboarding-birthday-date" style={local.birthdayDate}>
+                      {MONTH_NAMES[birthdayMonth]} {birthdayDay}, {birthdayYear}
+                    </Text>
+                  </View>
+                  {age !== null ? (
+                    <View
+                      testID="onboarding-birthday-age"
+                      style={[local.agePill, { backgroundColor: withAlpha(accent.accent, 0.14) }]}
+                    >
+                      <Text style={[local.agePillText, { color: accent.accent }]}>
+                        <Text style={local.ageFigure}>{age}</Text> years old
                       </Text>
                     </View>
-                    {age !== null ? (
-                      <View
-                        testID="onboarding-birthday-age"
-                        style={[local.agePill, { backgroundColor: withAlpha(accent.accent, 0.14) }]}
-                      >
-                        <Text style={[local.agePillText, { color: accent.accent }]}>
-                          {age} years old
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <DateWheelPicker
-                    testID="onboarding-step-birthday"
-                    month={birthdayMonth}
-                    day={birthdayDay}
-                    year={birthdayYear}
-                    // Nobody younger than 13: the wheels end on their 13th birthday's date.
-                    latest={latestBirthday(MIN_SIGNUP_AGE)}
-                    showPreview={false}
-                    onChange={({ month, day, year }) => {
-                      setBirthdayMonth(month);
-                      setBirthdayDay(day);
-                      setBirthdayYear(year);
-                      updateDraft({ birthday: toDateStringUTC(month, day, year) });
-                    }}
-                  />
-                </AppCard>
-              </RiseIn>
+                  ) : null}
+                </View>
+                <DateWheelPicker
+                  testID="onboarding-step-birthday"
+                  month={birthdayMonth}
+                  day={birthdayDay}
+                  year={birthdayYear}
+                  // Nobody younger than 13: the wheels end on their 13th birthday's date.
+                  latest={latestBirthday(MIN_SIGNUP_AGE)}
+                  showPreview={false}
+                  onChange={({ month, day, year }) => {
+                    setBirthdayMonth(month);
+                    setBirthdayDay(day);
+                    setBirthdayYear(year);
+                    updateDraft({ birthday: toDateStringUTC(month, day, year) });
+                  }}
+                />
+              </View>
             </>
           ) : null}
 
           {step === 'weight' ? (
             <>
               <Text style={styles.stepTitle}>What&apos;s your weight?</Text>
-              <RiseIn>
-                <AppCard>
-                  <WeightField
-                    testID="onboarding-step-weight"
-                    unit={draft.weightUnit}
-                    weightKg={draft.weightValue}
-                    onChangeUnit={(weightUnit) => updateDraft({ weightUnit })}
-                    onChangeWeightKg={(weightValue) => updateDraft({ weightValue })}
-                  />
-                </AppCard>
-              </RiseIn>
+              <WeightField
+                testID="onboarding-step-weight"
+                unit={draft.weightUnit}
+                weightKg={draft.weightValue}
+                onChangeUnit={(weightUnit) => updateDraft({ weightUnit })}
+                onChangeWeightKg={(weightValue) => updateDraft({ weightValue })}
+              />
             </>
           ) : null}
 
           {step === 'height' ? (
             <>
               <Text style={styles.stepTitle}>What&apos;s your height?</Text>
-              <RiseIn>
-                <AppCard style={local.wheelCard}>
-                  <HeightWheelPicker
-                    testID="onboarding-step-height"
-                    unit={draft.heightUnit}
-                    heightCm={draft.heightValue ?? 170}
-                    onChangeUnit={(heightUnit) => updateDraft({ heightUnit })}
-                    onChangeHeightCm={(heightValue) => updateDraft({ heightValue })}
-                  />
-                </AppCard>
-              </RiseIn>
+              <View style={local.wheels}>
+                <HeightWheelPicker
+                  testID="onboarding-step-height"
+                  unit={draft.heightUnit}
+                  heightCm={draft.heightValue ?? 170}
+                  onChangeUnit={(heightUnit) => updateDraft({ heightUnit })}
+                  onChangeHeightCm={(heightValue) => updateDraft({ heightValue })}
+                />
+              </View>
             </>
           ) : null}
 
@@ -1320,10 +1311,11 @@ const local = StyleSheet.create({
   cards: {
     gap: spacing.sm,
   },
-  // The wheels take the card's whole width; each picker centres what it holds itself.
-  wheelCard: {
-    paddingVertical: spacing.xl,
+  // The wheels on the page, no card; each picker centres what it holds itself.
+  wheels: {
+    paddingTop: spacing.sm,
   },
+  // The date the wheels give, in Barlow, and the age it makes in a pill, over a hairline.
   birthdayHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1331,19 +1323,13 @@ const local = StyleSheet.create({
     paddingBottom: spacing.lg,
     marginBottom: spacing.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
+    borderBottomColor: colors.hairlineStrong,
   },
   birthdayHeadText: {
     flex: 1,
-    gap: 2,
-  },
-  kicker: {
-    ...typeScale.caption,
-    letterSpacing: 1.5,
-    color: colors.textSecondary,
   },
   birthdayDate: {
-    ...typeScale.cardTitle,
+    ...typeScale.title2,
     color: colors.textPrimary,
   },
   agePill: {
@@ -1352,7 +1338,10 @@ const local = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   agePillText: {
-    ...typeScale.label,
+    ...typeScale.footnote,
+  },
+  ageFigure: {
+    ...typeScale.figureS,
   },
   programsEntry: {
     marginBottom: spacing.lg,

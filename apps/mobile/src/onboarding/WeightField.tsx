@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   unit: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 });

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   FlatList,
   StyleSheet,
@@ -7,6 +7,7 @@ import {
   type NativeSyntheticEvent,
   type NativeScrollEvent,
 } from 'react-native';
+import { haptic } from './haptics';
 import { Text } from './Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 
@@ -29,10 +30,32 @@ interface Props {
  * dependency: no wheel-picker library exists in this project yet, and this
  * gives full control over styling to match the app's theme (see the
  * onboarding architecture inspection/approval).
+ *
+ * Every value it passes gives a soft tick, as iPhone's own pickers do (Harbir's pick, section 9 --
+ * wheel ticks), and so does a value tapped.
  */
 export function WheelPicker({ testID, values, selectedValue, onChange }: Props) {
   const listRef = useRef<FlatList<string>>(null);
   const selectedIndex = Math.max(0, values.indexOf(selectedValue));
+  // The value last ticked for: the one under the highlight as it turns.
+  const ticked = useRef(selectedIndex);
+  useEffect(() => {
+    ticked.current = selectedIndex;
+  }, [selectedIndex]);
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const index = Math.min(
+        values.length - 1,
+        Math.max(0, Math.round(event.nativeEvent.contentOffset.y / ITEM_HEIGHT)),
+      );
+      if (index !== ticked.current) {
+        ticked.current = index;
+        haptic('selection');
+      }
+    },
+    [values.length],
+  );
 
   const handleMomentumEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -66,6 +89,8 @@ export function WheelPicker({ testID, values, selectedValue, onChange }: Props) 
         contentContainerStyle={{
           paddingVertical: (CONTAINER_HEIGHT - ITEM_HEIGHT) / 2,
         }}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         onMomentumScrollEnd={handleMomentumEnd}
         renderItem={({ item }) => (
           <TouchableOpacity
@@ -73,7 +98,9 @@ export function WheelPicker({ testID, values, selectedValue, onChange }: Props) 
             style={styles.item}
             activeOpacity={0.7}
             onPress={() => {
-              if (item !== selectedValue) onChange(item);
+              if (item === selectedValue) return;
+              haptic('selection');
+              onChange(item);
             }}
           >
             <Text style={[styles.itemText, item === selectedValue && styles.itemTextSelected]}>
@@ -101,8 +128,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderCurve: 'continuous',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
   },
   item: {
     height: ITEM_HEIGHT,
@@ -110,9 +137,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   itemText: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     color: colors.textMuted,
-    fontFamily: fonts.mono,
     paddingHorizontal: spacing.md,
   },
   itemTextSelected: {

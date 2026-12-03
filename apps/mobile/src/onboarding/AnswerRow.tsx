@@ -17,6 +17,8 @@ export interface AnswerRowProps {
   description?: string;
   /** A short fact in an accent pill under the name ("7,500-10,000 steps a day"). */
   pill?: string;
+  /** Anything else under its name (a country's "Your location"). */
+  extra?: ReactNode;
   /** A plain glyph at its left. */
   glyph?: Glyph;
   /** Any other mark in the glyph's place (a sex's symbol, a level meter). */
@@ -52,6 +54,7 @@ export function AnswerRow({
   title,
   description,
   pill,
+  extra,
   glyph,
   leading,
   selected,
@@ -101,6 +104,7 @@ export function AnswerRow({
           </View>
         ) : null}
         {description ? <Text style={styles.description}>{description}</Text> : null}
+        {extra}
       </View>
       <AnswerCheck selected={selected} color={accent.accent} onColor={accent.onAccent} />
     </Pressable>

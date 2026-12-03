@@ -1,7 +1,6 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Text } from '../design/Text';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
-import { useAppTheme } from '../theme/appThemeContext';
+import { StyleSheet, View } from 'react-native';
+import { SegmentedControl } from '../design/SegmentedControl';
+import { colors, spacing, typeScale } from '../design/theme';
 
 interface Props<T extends string> {
   /** The picker's testID; each option is `${testID}-unit-${value}`. */
@@ -12,28 +11,20 @@ interface Props<T extends string> {
 }
 
 /**
- * The unit switch above a wheel picker (kg/lb, cm/ft-in): a pill track with the chosen unit
- * filled in the app theme's accent.
+ * The unit switch above a wheel picker or a weight (kg/lb, cm/ft-in): the app's sliding switch
+ * (Meet Day), centred. Each option is `${testID}-unit-${value}`.
  */
 export function UnitToggle<T extends string>({ testID, options, value, onChange }: Props<T>) {
-  const { accent } = useAppTheme();
   return (
     <View style={styles.unitToggle}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <TouchableOpacity
-            key={option.value}
-            testID={`${testID}-unit-${option.value}`}
-            style={[styles.unitOption, selected && { backgroundColor: accent.accent }]}
-            onPress={() => onChange(option.value)}
-          >
-            <Text style={[styles.unitText, selected && { color: accent.onAccent }]}>
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+      <SegmentedControl
+        sliding
+        stretch
+        testID={`${testID}-unit`}
+        options={options.map((option) => ({ value: option.value, label: option.label }))}
+        value={value}
+        onChange={onChange}
+      />
     </View>
   );
 }
@@ -44,31 +35,16 @@ export const wheelPickerStyles = StyleSheet.create({
     alignItems: 'center',
   },
   preview: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     marginTop: spacing.md,
     color: colors.textSecondary,
-    fontFamily: fonts.displayMedium,
   },
 });
 
 const styles = StyleSheet.create({
   unitToggle: {
-    flexDirection: 'row',
+    width: 200,
+    alignSelf: 'center',
     marginBottom: spacing.lg,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 4,
-  },
-  unitOption: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.pill,
-  },
-  unitText: {
-    ...typeScale.callout,
-    color: colors.textSecondary,
-    fontFamily: fonts.display,
   },
 });

@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
-import { AppCard } from '../design/AppCard';
 import { TextInput } from '../design/TextInput';
-import { colors, radii, spacing, typeScale } from '../design/theme';
-import { withAlpha } from '../theme/accentColor';
+import { spacing, typeScale } from '../design/theme';
+import { AnswerRow } from './AnswerRow';
 import { COUNTRIES, countryFlagEmoji, type Country } from './countries';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -23,9 +22,10 @@ interface Props {
 // same-orientation ScrollView trips React Native's own warning and its
 // real windowing cost). ~195 countries, alphabetical, filtered by name as
 // the user types; no image assets -- each flag is the two-letter code's
-// own Unicode regional-indicator glyph (see countries.ts). The list is one
-// widget; the country the phone is in, when Find your country found it,
-// comes first, marked "Your location".
+// own Unicode regional-indicator glyph (see countries.ts). Each country is
+// an answer row (Meet Day, section 9) reaching the screen's edges, its flag
+// at the left and a check lit when it's chosen; the country the phone is in,
+// when Find your country found it, comes first, marked "Your location".
 export function CountryStep({ testID, value, onChange, located = null }: Props) {
   const [query, setQuery] = useState('');
 
@@ -39,33 +39,26 @@ export function CountryStep({ testID, value, onChange, located = null }: Props) 
   const accent = useAppTheme().accent.accent;
 
   function renderItem({ item, index }: { item: Country; index: number }) {
-    const selected = item.code === value;
     const isHere = item.code === located;
     return (
-      <TouchableOpacity
+      <AnswerRow
         testID={`${testID}-option-${item.code}`}
-        style={[
-          styles.row,
-          index > 0 && styles.divided,
-          selected && { backgroundColor: withAlpha(accent, 0.14) },
-        ]}
-        onPress={() => onChange(item.code)}
-        accessibilityRole="button"
-        accessibilityLabel={isHere ? `${item.name}, your location` : item.name}
-        accessibilityState={{ selected }}
-      >
-        <Text style={styles.flag}>{countryFlagEmoji(item.code)}</Text>
-        <View style={styles.nameColumn}>
-          <Text style={[styles.name, selected && { color: accent }]}>{item.name}</Text>
-          {isHere ? (
+        first={index === 0}
+        edge={spacing.lg}
+        leading={<Text style={styles.flag}>{countryFlagEmoji(item.code)}</Text>}
+        title={item.name}
+        extra={
+          isHere ? (
             <View testID={`${testID}-located`} style={styles.here}>
-              <Feather name="map-pin" size={11} color={accent} />
+              <Feather name="map-pin" size={12} color={accent} />
               <Text style={[styles.hereText, { color: accent }]}>Your location</Text>
             </View>
-          ) : null}
-        </View>
-        {selected ? <Feather name="check" size={18} color={accent} /> : null}
-      </TouchableOpacity>
+          ) : null
+        }
+        selected={item.code === value}
+        onPress={() => onChange(item.code)}
+        accessibilityLabel={isHere ? `${item.name}, your location` : item.name}
+      />
     );
   }
 
@@ -78,17 +71,17 @@ export function CountryStep({ testID, value, onChange, located = null }: Props) 
         onChangeText={setQuery}
         accessibilityLabel="Search country"
       />
-      <AppCard style={styles.card}>
-        <FlatList
-          keyboardDismissMode="on-drag"
-          testID={`${testID}-list`}
-          data={filtered}
-          keyExtractor={(item) => item.code}
-          renderItem={renderItem}
-          keyboardShouldPersistTaps="handled"
-          style={styles.list}
-        />
-      </AppCard>
+      {/* The list reaches the screen's edges, its rows' gutters inside. */}
+      <FlatList
+        keyboardDismissMode="on-drag"
+        testID={`${testID}-list`}
+        data={filtered}
+        keyExtractor={(item) => item.code}
+        renderItem={renderItem}
+        keyboardShouldPersistTaps="handled"
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+      />
     </View>
   );
 }
@@ -97,44 +90,23 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  card: {
-    flex: 1,
-    marginTop: spacing.md,
-    padding: 0,
-    overflow: 'hidden',
-  },
   list: {
     flex: 1,
+    marginTop: spacing.md,
+    marginHorizontal: -spacing.lg,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
+  listContent: {
     paddingHorizontal: spacing.lg,
-    borderRadius: radii.sm,
-  },
-  divided: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
   },
   flag: {
     fontSize: 22,
-  },
-  nameColumn: {
-    flex: 1,
-  },
-  name: {
-    ...typeScale.callout,
-    color: colors.textPrimary,
   },
   here: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginTop: 2,
   },
   hereText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
   },
 });

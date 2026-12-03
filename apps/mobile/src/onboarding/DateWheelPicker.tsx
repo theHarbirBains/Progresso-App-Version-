@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   dayColumn: { flex: 2 },
   yearColumn: { flex: 2 },
   preview: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     position: 'absolute',
     bottom: -spacing.xl,
     left: 0,
