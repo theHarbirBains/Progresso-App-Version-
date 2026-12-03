@@ -66,6 +66,18 @@ export interface ProfileStats {
   bestMonthWorkouts: number;
 }
 
+/** A person's workout figures for Stats: yours worked out on the phone, a friend's by the API. */
+export interface ProfileTraining {
+  /** This week, from Monday: workouts, working sets and volume (kg). */
+  thisWeek: { workouts: number; sets: number; volumeKg: number };
+  /** Every working set -- never a warm-up, a drop being part of its set. */
+  totalSets: number;
+  /** Time trained: each workout start to finish, or with cardio its total. */
+  totalMinutes: number;
+  /** The most-trained muscle groups, most first, each with its working sets. */
+  muscleGroups: { group: string; sets: number }[];
+}
+
 export interface PersonProfile {
   user: FollowUser;
   isSelf: boolean;
@@ -89,6 +101,12 @@ export interface PersonProfile {
   /** Whether you can see their workouts, stats and lifts: yours, or they accepted your follow. */
   canSeeActivity: boolean;
   stats: ProfileStats | null;
+  /**
+   * What their Stats tab shows -- this week, all time and their most-trained muscle groups, as your
+   * own app works yours out (social/TrainingFigures.tsx). Null when hidden or it couldn't be read;
+   * absent from an API from before it.
+   */
+  training?: ProfileTraining | null;
   /** Every exercise they've done, with its best set, the most-done first. */
   exercises: ExerciseBest[] | null;
   /** Their lifetime AP -- null when they hide their rank (never on your own). */

@@ -96,6 +96,7 @@ function queueFullProfile(
   client: ReturnType<typeof createMockClient>,
   award = true,
   showRank = true,
+  figuresRead = true,
 ) {
   queueRelationship(client, [
     { id: 'f1', follower_id: ME, followee_id: SAM, status: 'accepted' },
@@ -147,6 +148,41 @@ function queueFullProfile(
     ],
     error: null,
   });
+  client.queue(
+    'rpc:person_training_figures',
+    figuresRead
+      ? {
+          data: {
+            this_week_workouts: 2,
+            this_week_sets: 31,
+            this_week_volume_kg: '8400.5',
+            total_sets: 900,
+            plain_minutes: '2100',
+            // 48 minutes with 40 of lifting and an hour of treadmill: 1h 40m in all.
+            cardio_workouts: [
+              {
+                performed_at: '2026-11-01T10:00:00Z',
+                completed_at: '2026-11-01T10:48:00Z',
+                cardio_seconds: 3600,
+                has_strength: true,
+                set_times: [
+                  '2026-11-01T10:04:00Z',
+                  '2026-11-01T10:14:00Z',
+                  '2026-11-01T10:24:00Z',
+                  '2026-11-01T10:34:00Z',
+                  '2026-11-01T10:44:00Z',
+                ],
+              },
+            ],
+            muscle_groups: [
+              { group: 'chest', sets: '310' },
+              { group: 'back', sets: 280 },
+            ],
+          },
+          error: null,
+        }
+      : { data: null, error: { message: 'function does not exist' } },
+  );
   client.queue('rpc:person_exercise_bests', {
     data: [
       {
@@ -318,6 +354,16 @@ describe('PeopleService', () => {
           likesReceived: 31,
           likesGiven: 27,
         },
+        // What their Stats tab shows, as their own app works it out.
+        training: {
+          thisWeek: { workouts: 2, sets: 31, volumeKg: 8400.5 },
+          totalSets: 900,
+          totalMinutes: 2100 + 100,
+          muscleGroups: [
+            { group: 'chest', sets: 310 },
+            { group: 'back', sets: 280 },
+          ],
+        },
         // App versions before every exercise: the heaviest weighted lifts alone.
         bestLifts: [
           {
@@ -446,6 +492,12 @@ describe('PeopleService', () => {
         p_owner: SAM,
         p_include_trainer_logged: false,
       });
+      // In their own time zone (none saved: UTC), never a trainer's logging for them.
+      expect(client.rpc).toHaveBeenCalledWith('person_training_figures', {
+        p_owner: SAM,
+        p_include_trainer_logged: false,
+        p_zone: 'UTC',
+      });
       // Their achievements as of now, before they're read.
       expect(client.rpc).toHaveBeenCalledWith('award_achievements', { p_user: SAM, p_zone: 'UTC' });
     });
@@ -474,6 +526,7 @@ describe('PeopleService', () => {
         mutuals: { count: 0, people: [] },
         canSeeActivity: false,
         stats: null,
+        training: null,
         bestLifts: null,
         exercises: null,
         rank: null,
@@ -485,6 +538,18 @@ describe('PeopleService', () => {
       expect(client.from).not.toHaveBeenCalledWith('achievement_awards');
       expect(client.from).not.toHaveBeenCalledWith('profile_montage_items');
       expect(client.storage.from).not.toHaveBeenCalled();
+    });
+
+    it("leaves the Stats tab's figures out when they can't be read -- the profile still opens", async () => {
+      const client = createMockClient();
+      queueFullProfile(client, true, true, false);
+      const service = serviceWith(client);
+
+      const profile = await service.getProfile(ME, SAM);
+
+      expect(profile.canSeeActivity).toBe(true);
+      expect(profile.training).toBeNull();
+      expect(profile.stats).not.toBeNull();
     });
 
     it('shows a public profile in full to anyone, no follow needed', async () => {
@@ -559,6 +624,18 @@ describe('PeopleService', () => {
       client.queue('workouts', { data: null, error: null, count: 3 });
       client.queue('workouts', { data: null, error: null, count: 1 });
       client.queue('rpc:person_profile_totals', { data: [], error: null });
+      client.queue('rpc:person_training_figures', {
+        data: {
+          this_week_workouts: 0,
+          this_week_sets: 0,
+          this_week_volume_kg: 0,
+          total_sets: 0,
+          plain_minutes: 0,
+          cardio_workouts: [],
+          muscle_groups: [],
+        },
+        error: null,
+      });
       client.queue('rpc:person_exercise_bests', { data: [], error: null });
       client.queue('achievement_definitions', { data: [], error: null });
       client.queue('achievement_levels', { data: [], error: null });
@@ -590,6 +667,18 @@ describe('PeopleService', () => {
       expect(client.rpc).toHaveBeenCalledWith('person_profile_totals', {
         p_owner: ME,
         p_include_trainer_logged: true,
+      });
+      // Your own figures in your own zone, a trainer's logging for you included.
+      expect(client.rpc).toHaveBeenCalledWith('person_training_figures', {
+        p_owner: ME,
+        p_include_trainer_logged: true,
+        p_zone: 'America/Toronto',
+      });
+      expect(profile.training).toEqual({
+        thisWeek: { workouts: 0, sets: 0, volumeKg: 0 },
+        totalSets: 0,
+        totalMinutes: 0,
+        muscleGroups: [],
       });
     });
 

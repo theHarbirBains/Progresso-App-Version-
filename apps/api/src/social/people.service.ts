@@ -15,6 +15,11 @@ import {
 import { isBlockedEitherWay, loadBlocks } from '../safety/blocks';
 import { SupabaseService } from '../supabase/supabase.service';
 import { canSeeActivity, relationshipWith } from './relationship';
+import {
+  toProfileTraining,
+  type ProfileTraining,
+  type TrainingFiguresRow,
+} from './training-figures';
 import { numberOrNull } from '../common/values/number-or-null';
 
 /** How many heaviest lifts a profile's `bestLifts` holds (app versions before every exercise). */
@@ -192,6 +197,11 @@ export interface PersonProfile {
   canSeeActivity: boolean;
   /** Their workout figures. Null when the viewer can't see them. */
   stats: ProfileStats | null;
+  /**
+   * What their Stats tab shows -- this week, all time and their most-trained muscle groups, as
+   * their own app works them out. Null when the viewer can't see them, or they couldn't be read.
+   */
+  training: ProfileTraining | null;
   /** The heaviest few weighted lifts, heaviest first -- for app versions before `exercises`. */
   bestLifts: BestLift[] | null;
   /** Every exercise they've done, with its best set, the most-done first. Null when hidden. */
@@ -269,8 +279,11 @@ export class PeopleService {
     const showsRank = relationship.isSelf || (visible && aboutRow?.show_rank !== false);
     // Their rank and achievements as of now, whether or not their own app has asked lately.
     if (showsRank || visible) await this.awardAchievements(personId, aboutRow?.time_zone ?? null);
-    const [stats, exercises, achievements, rank, montage] = await Promise.all([
+    const [stats, training, exercises, achievements, rank, montage] = await Promise.all([
       visible ? this.workoutStats(personId, relationship.isSelf) : null,
+      visible
+        ? this.trainingFigures(personId, relationship.isSelf, aboutRow?.time_zone ?? null)
+        : null,
       visible ? this.exerciseBests(personId, relationship.isSelf) : null,
       visible ? this.earnedAchievements(personId) : null,
       showsRank ? this.rankOf(personId) : null,
@@ -287,6 +300,7 @@ export class PeopleService {
       mutuals,
       canSeeActivity: visible,
       stats,
+      training,
       bestLifts: exercises ? heaviestLifts(exercises) : null,
       exercises,
       rank,
@@ -597,6 +611,33 @@ export class PeopleService {
         .map((id) => users.get(id))
         .filter((user): user is FollowUserSummary => user !== undefined),
     };
+  }
+
+  /**
+   * What their Stats tab shows (person_training_figures, 20261229100000), in their own time zone.
+   * Never worth a profile that won't open: figures that can't be read are left out (and logged).
+   */
+  private async trainingFigures(
+    personId: string,
+    includeTrainerLogged: boolean,
+    timeZone: string | null,
+  ): Promise<ProfileTraining | null> {
+    try {
+      const { data, error } = await this.supabaseService
+        .getClient()
+        .rpc('person_training_figures', {
+          p_owner: personId,
+          p_include_trainer_logged: includeTrainerLogged,
+          p_zone: timeZone ?? 'UTC',
+        });
+      if (error) throw new Error(error.message);
+      return toProfileTraining(data as TrainingFiguresRow);
+    } catch (err) {
+      this.logger.warn(
+        `Could not load training figures: ${err instanceof Error ? err.message : err}`,
+      );
+      return null;
+    }
   }
 
   private async workoutStats(

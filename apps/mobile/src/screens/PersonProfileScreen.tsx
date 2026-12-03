@@ -55,6 +55,7 @@ import { ProfileFollowActions } from '../social/ProfileFollowActions';
 import { ProfileFollowCounts } from '../social/ProfileFollowCounts';
 import { ProfileLifts } from '../social/ProfileLifts';
 import { shareProfile } from '../social/shareProfile';
+import { TrainingFigures } from '../social/TrainingFigures';
 import { MontageViewer } from '../profile/montage/MontageViewer';
 import { ProfileMontage } from '../profile/montage/ProfileMontage';
 import { usePersonProfile } from '../social/usePersonProfile';
@@ -434,6 +435,17 @@ export function PersonProfilePage({
               ]}
             />
           </View>
+        ) : null}
+        {/* Someone else's workout figures, as their own Stats tab shows them -- yours, from the
+            You tab, are worked out on the phone (own.stats). */}
+        {!own && target.training ? (
+          <TrainingFigures
+            testID="person-profile-training"
+            idPrefix="person-profile"
+            figures={target.training}
+            weightUnit={weightUnit}
+            isSelf={target.isSelf}
+          />
         ) : null}
         {own?.stats}
       </>

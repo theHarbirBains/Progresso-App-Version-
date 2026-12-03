@@ -14,35 +14,9 @@ export const profileStyles = StyleSheet.create({
     ...typeScale.footnote,
     color: colors.destructive,
   },
-  // Meet Day (section 7): your parts of Stats -- today's calories and macros, this week, all time,
-  // your most-trained groups -- each a Part on a hairline with its figures as a mono strip.
-  parts: {
-    gap: spacing.xl,
-  },
+  // Your workout parts of Stats are social/TrainingFigures' (a friend's show the same).
   pressed: {
     opacity: 0.7,
-  },
-  emptyText: {
-    ...typeScale.subhead,
-    color: colors.textMuted,
-  },
-  muscleGroupRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: 44,
-  },
-  divider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairlineStrong,
-  },
-  muscleGroupLabel: {
-    ...typeScale.subhead,
-    color: colors.textPrimary,
-  },
-  muscleGroupCount: {
-    ...typeScale.figureS,
-    color: colors.textSecondary,
   },
 
   // Profile picture BottomSheet (Choose Photo / Remove Photo).

@@ -7890,6 +7890,135 @@ async function main() {
     }
   }
 
+  // ---- a person's workout figures for their Stats tab (20261229100000) ----
+  {
+    const lifter = randomUUID();
+    await admin.query("insert into auth.users (id, email) values ($1, 'tf-lifter@test.local')", [
+      lifter,
+    ]);
+    const exercise = async (name, muscle, type) =>
+      (
+        await admin.query(
+          'insert into public.exercises (name, muscle_group, created_by, measurement_type) values ($1, $2, $3, $4) returning id',
+          [name, muscle, lifter, type],
+        )
+      ).rows[0].id;
+    const press = await exercise('TF Press', 'chest', 'weight_reps');
+    const crunch = await exercise('TF Crunch', 'core', 'bodyweight');
+    const plank = await exercise('TF Plank', 'core', 'timed');
+    const zone = 'America/Toronto';
+    // This week's Monday in their zone, an hour in.
+    const weekStart = (
+      await admin.query(
+        "select (date_trunc('week', now() at time zone $1) + interval '1 hour') at time zone $1 as at",
+        [zone],
+      )
+    ).rows[0].at.toISOString();
+    const plus = (iso, minutes) => new Date(Date.parse(iso) + minutes * 60_000).toISOString();
+    // A finished workout from `at` for `minutes`, its sets [exercise, weight, reps, seconds, mark].
+    const workout = async (at, minutes, sets, { deleted = false } = {}) => {
+      const w = (
+        await admin.query(
+          `insert into public.workouts (user_id, name, performed_at, completed_at, deleted_at)
+           values ($1, 'TF', $2, $3, $4) returning id`,
+          [lifter, at, plus(at, minutes), deleted ? at : null],
+        )
+      ).rows[0].id;
+      for (const [index, [exerciseId, weight, reps, seconds, mark, doneAt]] of sets.entries()) {
+        const we = (
+          await admin.query(
+            'insert into public.workout_exercises (workout_id, exercise_id, order_index) values ($1, $2, $3) returning id',
+            [w, exerciseId, index + 1],
+          )
+        ).rows[0].id;
+        await admin.query(
+          `insert into public.sets (workout_exercise_id, set_index, weight_kg, reps, duration_seconds,
+             completed_at, is_warmup, is_drop) values ($1, 1, $2, $3, $4, $5, $6, $7)`,
+          [we, weight, reps, seconds, doneAt ?? at, mark === 'warmup', mark === 'drop'],
+        );
+      }
+      return w;
+    };
+    // This week: a warm-up (counts for nothing), a set of five, a drop under it (volume only), a
+    // crunch and a plank -- three sets, 100x5 + 80x8 = 1,140 kg, an hour.
+    await workout(weekStart, 60, [
+      [press, 100, 5, null, 'warmup'],
+      [press, 100, 5, null],
+      [press, 80, 8, null, 'drop'],
+      [crunch, null, 20, null],
+      [plank, null, null, 60],
+    ]);
+    // Weeks ago: three presses, 45 minutes.
+    await workout('2026-10-01T10:00:00Z', 45, [
+      [press, 90, 5, null],
+      [press, 90, 5, null],
+      [press, 90, 5, null],
+    ]);
+    // With cardio: two presses five minutes apart in a 48-minute workout, and an hour's treadmill.
+    const withCardio = await workout('2026-10-05T10:00:00Z', 48, [
+      [press, 90, 5, null, null, '2026-10-05T10:05:00Z'],
+      [press, 90, 5, null, null, '2026-10-05T10:10:00Z'],
+    ]);
+    await admin.query(
+      "insert into public.workout_cardio (workout_id, user_id, activity, duration_seconds) values ($1, $2, 'treadmill', 3600)",
+      [withCardio, lifter],
+    );
+    // Deleted: nothing of it counts.
+    await workout('2026-10-08T10:00:00Z', 30, [[press, 200, 5, null]], { deleted: true });
+
+    const figures = (
+      await admin.query('select public.person_training_figures($1, false, $2) as f', [lifter, zone])
+    ).rows[0].f;
+    record(
+      "This week's workouts, sets (no warm-up or drop) and volume (the drop's in it), in their zone",
+      figures.this_week_workouts === 1 &&
+        figures.this_week_sets === 3 &&
+        Number(figures.this_week_volume_kg) === 1140,
+      JSON.stringify(figures),
+    );
+    record(
+      'All-time sets, and start-to-finish minutes for the workouts without cardio',
+      figures.total_sets === 8 && Number(figures.plain_minutes) === 105,
+      JSON.stringify(figures),
+    );
+    const cardio = figures.cardio_workouts;
+    record(
+      "A workout with cardio is handed over whole for the API's time rule",
+      cardio.length === 1 &&
+        Number(cardio[0].cardio_seconds) === 3600 &&
+        cardio[0].has_strength === true &&
+        cardio[0].set_times.length === 2,
+      JSON.stringify(cardio),
+    );
+    record(
+      "Most-trained muscle groups: each set its exercise's own, the most first",
+      figures.muscle_groups.map((m) => `${m.group}:${m.sets}`).join(',') === 'chest:6,core:2',
+      JSON.stringify(figures.muscle_groups),
+    );
+    const none = (
+      await admin.query('select public.person_training_figures($1, false, $2) as f', [
+        randomUUID(),
+        'Not/AZone',
+      ])
+    ).rows[0].f;
+    record(
+      'Someone with nothing logged has all zeros and no lists (an unknown zone reads as UTC)',
+      none.this_week_workouts === 0 &&
+        none.total_sets === 0 &&
+        Number(none.plain_minutes) === 0 &&
+        none.cardio_workouts.length === 0 &&
+        none.muscle_groups.length === 0,
+      JSON.stringify(none),
+    );
+    await expectThrows(
+      asUser(lifter, (c) =>
+        c.query('select public.person_training_figures($1, false, $2)', [lifter, zone]),
+      ),
+      "Nobody signed in reads anyone's figures straight from the database (the API checks first)",
+      /permission denied/i,
+    );
+  }
+
   // ---- the built-in library (20261128100000, completed by 20261129100000) ----
   {
     const builtins = (

@@ -465,6 +465,68 @@ describe('PersonProfileScreen', () => {
     expect(screen.getByTestId('person-profile-stats')).not.toHaveTextContent(/Total Volume/);
   });
 
+  it("shows a friend's workout figures in full on Stats, as their own Stats tab does", async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(
+      profile({
+        training: {
+          thisWeek: { workouts: 3, sets: 42, volumeKg: 10250.4 },
+          totalSets: 1500,
+          totalMinutes: 125,
+          muscleGroups: [
+            { group: 'back', sets: 410 },
+            { group: 'chest', sets: 1 },
+          ],
+        },
+      }),
+    );
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+
+    // Stats is where a profile opens.
+    expect(screen.getByTestId('person-profile-training')).toBeTruthy();
+    expect(screen.getByTestId('person-profile-this-week-workouts')).toHaveTextContent(/^3/);
+    expect(screen.getByTestId('person-profile-this-week-sets')).toHaveTextContent(/^42/);
+    expect(screen.getByTestId('person-profile-this-week-volume')).toHaveTextContent(
+      /10,250.*Volume \(kg\)/,
+    );
+    expect(screen.getByTestId('person-profile-stat-tile-sets')).toHaveTextContent(/1,500/);
+    expect(screen.getByTestId('person-profile-stat-tile-time')).toHaveTextContent(/Training Time/);
+    expect(screen.getByTestId('person-profile-muscle-group-back')).toHaveTextContent(
+      /Back.*410 sets/,
+    );
+    expect(screen.getByTestId('person-profile-muscle-group-chest')).toHaveTextContent(
+      /Chest.*1 set$/,
+    );
+    // Workout figures only: nothing about food.
+    expect(screen.queryByText(/Calories|Protein/)).toBeNull();
+  });
+
+  it("says when a friend hasn't trained a muscle group yet, and shows nothing more for an older API", async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(
+      profile({
+        training: {
+          thisWeek: { workouts: 0, sets: 0, volumeKg: 0 },
+          totalSets: 0,
+          totalMinutes: 0,
+          muscleGroups: [],
+        },
+      }),
+    );
+    const view = renderScreen();
+    await screen.findByTestId('person-profile-name');
+    expect(screen.getByTestId('person-profile-training')).toHaveTextContent(
+      /Their most-trained muscle groups will appear here\./,
+    );
+    view.unmount();
+
+    // An API from before these figures: the strip alone, as before.
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile());
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+    expect(screen.getByTestId('person-profile-stats-month')).toBeTruthy();
+    expect(screen.queryByTestId('person-profile-training')).toBeNull();
+  });
+
   it('searches their exercises once there are more than a few', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
       profile({

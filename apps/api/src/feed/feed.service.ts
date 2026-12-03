@@ -4,6 +4,7 @@ import type { MeasurementType } from '../exercises/movement-type';
 import { FollowsService, type FollowUserSummary } from '../follows/follows.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
+  computeDurationMinutes,
   totalMinutes,
   CARDIO_COLUMNS,
   cardioByWorkout,
@@ -82,13 +83,6 @@ export type FeedItem = {
 export interface FeedPage {
   items: FeedItem[];
   hasMore: boolean;
-}
-
-function computeDurationMinutes(performedAt: string, completedAt: string | null): number | null {
-  if (!completedAt) return null;
-  const ms = new Date(completedAt).getTime() - new Date(performedAt).getTime();
-  if (!Number.isFinite(ms) || ms <= 0) return null;
-  return Math.round(ms / 60000);
 }
 
 /**

@@ -8,8 +8,8 @@ import { ListRow } from '../design/ListRow';
 import { SkeletonCards } from '../design/Skeleton';
 import { Part } from '../design/Part';
 import { StatStrip } from '../design/StatStrip';
-import { fromKg } from '../lib/units';
 import { useMembership } from '../membership/useMembership';
+import type { ProfileTraining } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useFoodLog } from '../nutrition/FoodLogProvider';
 import { sumDailyTotals } from '../nutrition/nutritionCalculations';
@@ -27,9 +27,9 @@ import {
 } from '../progress/trainingOverTime';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { workingSets } from '../workouts/exerciseHistoryGrouping';
-import { formatTotalTime } from '../workouts/workoutMonthSummary';
 import { OwnProfileSheet } from '../social/OwnProfileSheet';
 import { shareProfile } from '../social/shareProfile';
+import { TrainingFigures } from '../social/TrainingFigures';
 import { PersonProfilePage } from './PersonProfileScreen';
 import { profileStyles as styles } from './profileStyles';
 import { wholeFigureText } from '../nutrition/wholeFigures';
@@ -37,10 +37,6 @@ import { wholeFigureText } from '../nutrition/wholeFigures';
 type Props = RootStackScreenProps<'Profile'>;
 
 const TOP_MUSCLE_GROUPS_LIMIT = 5;
-
-function formatCount(n: number): string {
-  return Math.round(n).toLocaleString();
-}
 
 // Today's calories and macros against your targets, atop Stats -- real data
 // from the shared food log and goals, the same NutritionToday itself uses.
@@ -98,88 +94,40 @@ function YourTraining() {
   const { weightUnit } = useProgressTheme();
   const { allWorkouts, allSetHistory, statsLoading, statsError } = useAllTimeStats();
 
-  const figures = useMemo(
+  const figures = useMemo<ProfileTraining>(
     () => ({
-      totalMinutes: computeLifetimeStats(allWorkouts).totalMinutes,
-      muscleGroupCounts: computeMuscleGroupSetCounts(allSetHistory).slice(
-        0,
-        TOP_MUSCLE_GROUPS_LIMIT,
-      ),
       // computeWeekly*'s own contract: one week asked for is this week.
-      thisWeekWorkouts: computeWeeklyWorkoutCounts(allWorkouts, 1)[0]?.value ?? 0,
-      thisWeekSets: computeWeeklySetCounts(allSetHistory, 1)[0]?.value ?? 0,
-      thisWeekVolume: fromKg(computeWeeklyVolumeKg(allSetHistory, 1)[0]?.value ?? 0, weightUnit),
+      thisWeek: {
+        workouts: computeWeeklyWorkoutCounts(allWorkouts, 1)[0]?.value ?? 0,
+        sets: computeWeeklySetCounts(allSetHistory, 1)[0]?.value ?? 0,
+        volumeKg: computeWeeklyVolumeKg(allSetHistory, 1)[0]?.value ?? 0,
+      },
+      totalSets: workingSets(allSetHistory).length,
+      totalMinutes: computeLifetimeStats(allWorkouts).totalMinutes,
+      muscleGroups: computeMuscleGroupSetCounts(allSetHistory)
+        .slice(0, TOP_MUSCLE_GROUPS_LIMIT)
+        .map((mg) => ({ group: mg.group, sets: mg.count })),
     }),
-    [allWorkouts, allSetHistory, weightUnit],
+    [allWorkouts, allSetHistory],
   );
 
   if (statsLoading) return <SkeletonCards heights={[320]} />;
 
   return (
-    <View testID="profile-training" style={styles.parts}>
-      {statsError ? (
-        <Text testID="profile-stats-error" style={styles.errorText}>
-          {statsError}
-        </Text>
-      ) : null}
-      <Part title="This Week">
-        <StatStrip
-          figures={[
-            {
-              testID: 'profile-this-week-workouts',
-              value: formatCount(figures.thisWeekWorkouts),
-              label: 'Workouts',
-            },
-            {
-              testID: 'profile-this-week-sets',
-              value: formatCount(figures.thisWeekSets),
-              label: 'Sets',
-            },
-            {
-              testID: 'profile-this-week-volume',
-              value: formatCount(figures.thisWeekVolume),
-              label: `Volume (${weightUnit})`,
-            },
-          ]}
-        />
-      </Part>
-      <Part title="All Time">
-        <StatStrip
-          figures={[
-            {
-              testID: 'profile-stat-tile-sets',
-              value: formatCount(workingSets(allSetHistory).length),
-              label: 'Total Sets',
-            },
-            {
-              testID: 'profile-stat-tile-time',
-              value: formatTotalTime(figures.totalMinutes),
-              label: 'Training Time',
-            },
-          ]}
-        />
-      </Part>
-      <Part title="Most Trained Muscle Groups">
-        {figures.muscleGroupCounts.length === 0 ? (
-          <Text style={styles.emptyText}>Your most-trained muscle groups will appear here.</Text>
-        ) : (
-          <View>
-            {figures.muscleGroupCounts.map((mg, index) => (
-              <View
-                key={mg.group}
-                testID={`profile-muscle-group-${mg.group}`}
-                style={[styles.muscleGroupRow, index > 0 && styles.divider]}
-              >
-                <Text style={styles.muscleGroupLabel}>{mg.label}</Text>
-                <Text style={styles.muscleGroupCount}>
-                  {mg.count} {mg.count === 1 ? 'set' : 'sets'}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-      </Part>
-    </View>
+    <TrainingFigures
+      testID="profile-training"
+      idPrefix="profile"
+      figures={figures}
+      weightUnit={weightUnit}
+      isSelf
+      notice={
+        statsError ? (
+          <Text testID="profile-stats-error" style={styles.errorText}>
+            {statsError}
+          </Text>
+        ) : null
+      }
+    />
   );
 }
 

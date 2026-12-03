@@ -98,6 +98,17 @@ export function cardioByWorkout(rows: CardioRow[]): Map<string, WorkoutCardio[]>
   return byWorkout;
 }
 
+/** A workout start to finish, to the minute -- the app's computeDurationMinutes. Null unfinished. */
+export function computeDurationMinutes(
+  performedAt: string,
+  completedAt: string | null,
+): number | null {
+  if (!completedAt) return null;
+  const ms = new Date(completedAt).getTime() - new Date(performedAt).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  return Math.round(ms / 60000);
+}
+
 const secondsBetween = (from: string, to: string) =>
   Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 1000));
 
@@ -135,7 +146,8 @@ export function totalMinutes(workout: {
   hasStrength: boolean;
   /** When each finished set was finished, warm-ups and drops too. */
   setTimes?: readonly string[];
-  cardio: WorkoutCardio[];
+  /** Its activities -- only their times are read. */
+  cardio: readonly Pick<WorkoutCardio, 'durationSeconds'>[];
 }): number | null {
   if (workout.cardio.length === 0) return null;
   const cardioSeconds = workout.cardio.reduce((sum, c) => sum + c.durationSeconds, 0);
