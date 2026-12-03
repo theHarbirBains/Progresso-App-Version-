@@ -1,3 +1,5 @@
+import { fetchRangeBooks } from '../workouts/topSetRanges';
+import { NO_RANGES, rangeForBook, topLoggedSet } from '../workouts/topSetRule';
 import { finishedSetTimes, totalMinutesOf } from '../cardio/workoutTime';
 import {
   CARDIO_INFO,
@@ -13,7 +15,7 @@ import {
   fetchRepPRs,
   fetchRepRecord,
 } from '../workouts/prQueries';
-import { bestLoggedSet, loggedSets, setValuesOf } from '../workouts/setValues';
+import { loggedSets, setValuesOf } from '../workouts/setValues';
 import {
   computeDurationMinutes,
   isLiveRecord,
@@ -30,7 +32,7 @@ import { shareDisplayNames, shareTitle } from './shareNames';
 
 // Pure data assembly for the workout share card. Every value here comes from
 // an existing query/definition (workoutQueries.ts, prQueries.ts,
-// muscleGroups.ts) -- the same top-set (bestLoggedSet), record (isLiveRecord,
+// muscleGroups.ts) -- the same top-set (topLoggedSet), record (isLiveRecord,
 // source_set_id match) and duration definitions WorkoutDetailScreen uses
 // (workouts/topSetSummary.ts). No new PR logic, no estimated 1RM, no invented
 // metrics. Rendering (ShareCard.tsx) and native capture/share
@@ -138,12 +140,16 @@ export async function fetchShareCardData(
   const muscles = Array.from(
     new Set(detail.exercises.map((e) => MUSCLE_GROUP_LABELS[e.muscleGroup])),
   );
+  // Each top set is the heaviest within your rep range for it, else the heaviest (topSetRanges.ts).
+  const rangeFor = await fetchRangeBooks([userId])
+    .then((books) => rangeForBook(books.get(userId)))
+    .catch(() => NO_RANGES);
 
   const done = (
     await Promise.all(
       detail.exercises.map(async (exercise) => {
         const type = measurementTypeOf(exercise);
-        const topSet = bestLoggedSet(exercise.sets, type);
+        const topSet = topLoggedSet(exercise.sets, type, rangeFor(exercise.exerciseId));
         if (!topSet) return null;
         const records = await recordsFor(userId, exercise.exerciseId, type);
         const prLabel =

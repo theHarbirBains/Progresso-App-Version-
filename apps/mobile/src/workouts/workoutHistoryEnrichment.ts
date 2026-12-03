@@ -11,6 +11,8 @@ import {
   type WorkoutTopSet,
 } from './recentWorkoutTopSets';
 import type { SplitMuscleGroup } from './splitMuscleGroups';
+import { fetchRangeBooks } from './topSetRanges';
+import { NO_RANGES, rangeForBook, type RangeFor } from './topSetRule';
 import { computeDurationMinutes } from './topSetSummary';
 import type { SetRecord, WorkoutSummary } from './workoutQueries';
 
@@ -49,8 +51,16 @@ export interface EnrichedWorkoutSummary extends WorkoutSummary {
  */
 export async function enrichWorkoutSummaries(
   workouts: WorkoutSummary[],
+  /** Whose workouts these are: their top sets are judged in that person's rep ranges. */
+  ownerId?: string,
 ): Promise<EnrichedWorkoutSummary[]> {
   if (workouts.length === 0) return [];
+  // Read alongside the rest; a failure leaves every top set the heaviest.
+  const rangesRead: Promise<RangeFor> = ownerId
+    ? fetchRangeBooks([ownerId])
+        .then((books) => rangeForBook(books.get(ownerId)))
+        .catch(() => NO_RANGES)
+    : Promise.resolve(NO_RANGES);
 
   const splitDayIds = Array.from(
     new Set(workouts.map((w) => w.workoutSplitDayId).filter((id): id is string => id !== null)),
@@ -218,6 +228,7 @@ export async function enrichWorkoutSummaries(
 
   const cardioByWorkout = await cardioRead;
 
+  const rangeFor = await rangesRead;
   return workouts.map((workout) => {
     const day = workout.workoutSplitDayId ? splitDayInfo.get(workout.workoutSplitDayId) : undefined;
     const cardio = cardioByWorkout.get(workout.id) ?? [];
@@ -233,7 +244,7 @@ export async function enrichWorkoutSummaries(
       durationMinutes: computeDurationMinutes(workout.performedAt, workout.completedAt),
       exerciseCount: exerciseCountByWorkoutId.get(workout.id) ?? 0,
       completedExerciseCount: countCompletedExercises(exerciseRows),
-      topSets: computeWorkoutTopSets(exerciseRows),
+      topSets: computeWorkoutTopSets(exerciseRows, rangeFor),
       cardio,
       totalMinutes:
         cardio.length > 0

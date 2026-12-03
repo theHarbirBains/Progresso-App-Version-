@@ -1,4 +1,4 @@
-import { computeTopSets, TOP_SET_MIN_REPS } from './topSets';
+import { computeTopSets } from './topSets';
 import type { HistoricalSetWithExercise } from '../workouts/allExerciseHistoryQueries';
 
 function set(overrides: Partial<HistoricalSetWithExercise> = {}): HistoricalSetWithExercise {
@@ -21,7 +21,7 @@ describe('computeTopSets', () => {
     expect(computeTopSets([])).toEqual([]);
   });
 
-  it('picks the heaviest qualifying set for an exercise', () => {
+  it('picks the heaviest set for an exercise when no range is known', () => {
     const rows = computeTopSets([
       set({ weightKg: 100, reps: 8 }),
       set({ weightKg: 120, reps: 6 }),
@@ -31,23 +31,44 @@ describe('computeTopSets', () => {
     expect(rows).toEqual([expect.objectContaining({ weightKg: 120, reps: 6 })]);
   });
 
-  it(`excludes sets under ${TOP_SET_MIN_REPS} reps entirely, even if heavier`, () => {
-    const rows = computeTopSets([set({ weightKg: 100, reps: 8 }), set({ weightKg: 150, reps: 3 })]);
+  it('picks the heaviest set within the rep range, even with a heavier one outside it', () => {
+    const range = () => ({ min: 8, max: 12 });
+    const rows = computeTopSets(
+      [set({ weightKg: 100, reps: 8 }), set({ weightKg: 150, reps: 3 })],
+      range,
+    );
 
     expect(rows).toEqual([expect.objectContaining({ weightKg: 100, reps: 8 })]);
   });
 
-  it('omits an exercise entirely when it has no qualifying set at all', () => {
-    const rows = computeTopSets([
-      set({ exerciseId: 'ex-1', reps: 3 }),
-      set({ exerciseId: 'ex-1', reps: 2 }),
-    ]);
+  it("judges each exercise in its own range: an exception, else the person's", () => {
+    const rangeFor = (exerciseId: string) =>
+      exerciseId === 'ex-2' ? { min: 3, max: 5 } : { min: 8, max: 12 };
+    const rows = computeTopSets(
+      [
+        set({ exerciseId: 'ex-1', exerciseName: 'Bench Press', weightKg: 100, reps: 8 }),
+        set({ exerciseId: 'ex-1', exerciseName: 'Bench Press', weightKg: 120, reps: 4 }),
+        set({ exerciseId: 'ex-2', exerciseName: 'Squat', weightKg: 160, reps: 4 }),
+        set({ exerciseId: 'ex-2', exerciseName: 'Squat', weightKg: 140, reps: 10 }),
+      ],
+      rangeFor,
+    );
 
-    expect(rows).toEqual([]);
+    expect(rows.find((r) => r.exerciseId === 'ex-1')).toEqual(
+      expect.objectContaining({ weightKg: 100, reps: 8 }),
+    );
+    expect(rows.find((r) => r.exerciseId === 'ex-2')).toEqual(
+      expect.objectContaining({ weightKg: 160, reps: 4 }),
+    );
   });
 
-  it('never fabricates a row for an exercise with zero history', () => {
-    expect(computeTopSets([set({ reps: 3 })])).toEqual([]);
+  it('falls back to the heaviest set when none lands in the range', () => {
+    const rows = computeTopSets(
+      [set({ weightKg: 150, reps: 3 }), set({ weightKg: 140, reps: 2 })],
+      () => ({ min: 8, max: 12 }),
+    );
+
+    expect(rows).toEqual([expect.objectContaining({ weightKg: 150, reps: 3 })]);
   });
 
   it('breaks a weight tie toward the higher rep count', () => {

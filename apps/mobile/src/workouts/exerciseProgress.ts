@@ -1,3 +1,4 @@
+import type { RepRange } from './progression';
 import { workingSets } from './exerciseHistoryGrouping';
 import type { HistoricalSet } from './exerciseHistoryQueries';
 
@@ -39,14 +40,24 @@ export function filterByTimeRange(
 }
 
 /** One heaviest set per workout occurrence, chronologically ascending -- never a drop set. */
-function bestSetPerOccurrence(sets: HistoricalSet[]): HistoricalSet[] {
+/**
+ * Each workout's top set of the exercise: the heaviest with its reps in `range` (the person's
+ * for it), and where none is, the heaviest (Harbir's call, 2026-12-03). No range: the heaviest.
+ */
+function bestSetPerOccurrence(sets: HistoricalSet[], range: RepRange | null): HistoricalSet[] {
   const bestByOccurrence = new Map<string, HistoricalSet>();
+  const inRangeByOccurrence = new Map<string, HistoricalSet>();
   for (const s of workingSets(sets)) {
     const current = bestByOccurrence.get(s.workoutExerciseId);
     if (!current || s.weightKg > current.weightKg) {
       bestByOccurrence.set(s.workoutExerciseId, s);
     }
+    if (range && s.reps >= range.min && s.reps <= range.max) {
+      const held = inRangeByOccurrence.get(s.workoutExerciseId);
+      if (!held || s.weightKg > held.weightKg) inRangeByOccurrence.set(s.workoutExerciseId, s);
+    }
   }
+  for (const [occurrence, set] of inRangeByOccurrence) bestByOccurrence.set(occurrence, set);
   return Array.from(bestByOccurrence.values()).sort(
     (a, b) => new Date(a.performedAt).getTime() - new Date(b.performedAt).getTime(),
   );
@@ -57,8 +68,11 @@ function bestSetPerOccurrence(sets: HistoricalSet[]): HistoricalSet[] {
  * session's heaviest set. Input does not need to be pre-sorted; output is
  * chronological ascending.
  */
-export function topSetProgression(sets: HistoricalSet[]): ChartPoint[] {
-  return bestSetPerOccurrence(sets).map((s) => ({
+export function topSetProgression(
+  sets: HistoricalSet[],
+  range: RepRange | null = null,
+): ChartPoint[] {
+  return bestSetPerOccurrence(sets, range).map((s) => ({
     performedAt: s.performedAt,
     weightKg: s.weightKg,
   }));
@@ -72,8 +86,11 @@ export interface DetailedChartPoint extends ChartPoint {
   setId: string;
 }
 
-export function topSetProgressionDetailed(sets: HistoricalSet[]): DetailedChartPoint[] {
-  return bestSetPerOccurrence(sets).map((s) => ({
+export function topSetProgressionDetailed(
+  sets: HistoricalSet[],
+  range: RepRange | null = null,
+): DetailedChartPoint[] {
+  return bestSetPerOccurrence(sets, range).map((s) => ({
     performedAt: s.performedAt,
     weightKg: s.weightKg,
     reps: s.reps,

@@ -1,3 +1,4 @@
+import { useRangeFor } from '../workouts/topSetRanges';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -114,7 +115,10 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
     return unsubscribe;
   }, [navigation, load]);
 
-  const allTimePoints = useMemo(() => topSetProgressionDetailed(history), [history]);
+  // Each workout's top set: the heaviest within your rep range for this exercise, else the heaviest.
+  const rangeFor = useRangeFor(userId);
+  const range = rangeFor(exerciseId);
+  const allTimePoints = useMemo(() => topSetProgressionDetailed(history, range), [history, range]);
   const summary = useMemo(() => summarizeProgress(allTimePoints), [allTimePoints]);
   const milestones = useMemo(
     () => deriveMilestones(allTimePoints, weightUnit),

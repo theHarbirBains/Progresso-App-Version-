@@ -316,7 +316,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
       setMonthError(null);
       try {
         const raw = await fetchWorkoutsForMonth(userId, targetYear, targetMonth);
-        const enriched = await enrichWorkoutSummaries(raw);
+        const enriched = await enrichWorkoutSummaries(raw, userId);
         setMonthWorkouts(enriched);
         rememberShown(userId, `history.month.${targetYear}-${targetMonth}`, enriched);
       } catch (err) {
@@ -337,7 +337,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
       setRecentError(null);
       try {
         const history = await fetchWorkoutHistory(userId, 0, RECENT_PAGE_SIZE, filter);
-        const rows = await enrichWorkoutSummaries(history.rows);
+        const rows = await enrichWorkoutSummaries(history.rows, userId);
         // A newer read (the filter changed meanwhile) wins.
         if (read !== recentRead.current) return;
         void loadGyms(rows.map((row) => row.id));
@@ -392,7 +392,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
         RECENT_PAGE_SIZE,
         muscleFilterRef.current,
       );
-      const enriched = await enrichWorkoutSummaries(history.rows);
+      const enriched = await enrichWorkoutSummaries(history.rows, userId);
       // The filter changed meanwhile: this page belongs to the list before.
       if (read !== recentRead.current) return;
       void loadGyms(enriched.map((row) => row.id));

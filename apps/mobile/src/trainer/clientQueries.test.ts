@@ -49,7 +49,10 @@ describe('fetchClientsActivity', () => {
       ['s1', 'Sam'],
     ]);
     expect(items[0]).toMatchObject({ clientId: 'sam', workout: { enriched: true } });
-    expect(mockEnrich).toHaveBeenCalledTimes(1);
+    // Each client's workouts in their own rep ranges.
+    expect(mockEnrich).toHaveBeenCalledTimes(2);
+    expect(mockEnrich).toHaveBeenCalledWith(expect.any(Array), 'sam');
+    expect(mockEnrich).toHaveBeenCalledWith(expect.any(Array), 'ana');
   });
 
   it("leaves out a client whose workouts can't be read, and still shows the rest", async () => {

@@ -55,10 +55,14 @@ const history: HistoricalSetWithExercise[] = [
   }),
 ];
 
+// The person's rep range: 6-12.
+const range = () => ({ min: 6, max: 12 });
+
 function renderTopSets(overrideHistory: HistoricalSetWithExercise[] = history) {
   return render(
     <TopSetsSection
       history={overrideHistory}
+      rangeFor={range}
       weightUnit="kg"
       accentColor="#2F80FF"
       onAccentColor="#FFFFFF"
@@ -79,8 +83,8 @@ describe('TopSetsSection', () => {
     expect(screen.getByText('Your best set for each exercise within your rep range.')).toBeTruthy();
   });
 
-  it('shows the empty state with no qualifying top sets at all', () => {
-    renderTopSets([set({ reps: 3 })]);
+  it('shows the empty state with no sets at all', () => {
+    renderTopSets([]);
 
     expect(screen.getByTestId('progress-topsets-empty')).toHaveTextContent(
       'Your best sets will appear here as you train.',
@@ -93,18 +97,18 @@ describe('TopSetsSection', () => {
     expect(screen.getByText('Your best set for each exercise within your rep range.')).toBeTruthy();
   });
 
-  it('shows one row per exercise, alphabetically, using each exercise’s best qualifying set', () => {
+  it('shows one row per exercise, alphabetically, each its heaviest within the rep range', () => {
     renderTopSets();
 
-    // Squat never qualifies (only a 3-rep set) -- Bench Press and Lat
-    // Pulldown only, alphabetical: Bench Press before Lat Pulldown.
+    // Bench Press and Lat Pulldown have sets in 6-12; Squat's only set is a triple, so its top
+    // set falls back to its heaviest. Alphabetical.
     expect(screen.getByTestId('progress-topset-row-ex-bench')).toHaveTextContent(/120kg.*8/);
     expect(screen.getByTestId('progress-topset-row-ex-lat')).toHaveTextContent(/80kg.*7/);
-    expect(screen.queryByTestId('progress-topset-row-ex-squat')).toBeNull();
+    expect(screen.getByTestId('progress-topset-row-ex-squat')).toHaveTextContent(/3/);
 
     const list = screen.getByTestId('progress-topsets-list');
     const names = list.props.data.map((r: { exerciseName: string }) => r.exerciseName);
-    expect(names).toEqual(['Bench Press', 'Lat Pulldown']);
+    expect(names).toEqual(['Bench Press', 'Lat Pulldown', 'Squat']);
   });
 
   it('shows the muscle group under each exercise name', () => {

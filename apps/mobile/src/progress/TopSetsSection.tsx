@@ -1,3 +1,4 @@
+import { NO_RANGES, type RangeFor } from '../workouts/topSetRule';
 import { useMemo, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { Text } from '../design/Text';
@@ -18,6 +19,8 @@ type Navigation = RootStackScreenProps<'ProgressOverview'>['navigation'];
 
 interface Props {
   history: HistoricalSetWithExercise[];
+  /** The person's rep ranges, which each top set is judged in (topSetRanges.ts). */
+  rangeFor?: RangeFor;
   weightUnit: 'kg' | 'lb';
   accentColor: string;
   onAccentColor: string;
@@ -40,6 +43,7 @@ const ItemSeparator = () => <View style={styles.separator} />;
 // qualifying set never appear -- no fabricated rows.
 export function TopSetsSection({
   history,
+  rangeFor = NO_RANGES,
   weightUnit,
   accentColor,
   onAccentColor,
@@ -50,7 +54,7 @@ export function TopSetsSection({
   const [search, setSearch] = useState('');
   const [muscleGroup, setMuscleGroup] = useState<MuscleGroup | null>(null);
 
-  const rows = useMemo(() => computeTopSets(history), [history]);
+  const rows = useMemo(() => computeTopSets(history, rangeFor), [history, rangeFor]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();

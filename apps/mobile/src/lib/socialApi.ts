@@ -239,6 +239,11 @@ export interface FriendWorkout {
     attachment: string | null;
     orderIndex: number;
     sets: FriendWorkoutSet[];
+    /**
+     * Its top set, picked by the server in the author's rep range (their ranges are theirs);
+     * absent from an API from before, when the app works it out as the heaviest.
+     */
+    topSetId?: string | null;
   }[];
   /** Its cardio, in the order added. Absent from an API before cardio. */
   cardio?: (CardioValues & { id: string; afterStrength: boolean })[];

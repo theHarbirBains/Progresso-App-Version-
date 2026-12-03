@@ -23,7 +23,7 @@ export async function fetchClientWorkoutFeed(
   page: number,
 ): Promise<{ workouts: EnrichedWorkoutSummary[]; hasMore: boolean }> {
   const { rows, hasMore } = await fetchWorkoutHistory(clientId, page, CLIENT_WORKOUT_PAGE_SIZE);
-  const enriched = await enrichWorkoutSummaries(rows);
+  const enriched = await enrichWorkoutSummaries(rows, clientId);
   return { workouts: enriched.filter((workout) => workout.completedAt !== null), hasMore };
 }
 
@@ -125,7 +125,16 @@ export async function fetchClientsActivity(
     .slice(0, ACTIVITY_LIMIT);
   if (latest.length === 0) return [];
 
-  const enriched = await enrichWorkoutSummaries(latest.map(({ row }) => row));
+  // Each client's workouts with their own rep ranges, for their top sets.
+  const rowsByClient = new Map<string, (typeof latest)[number]['row'][]>();
+  for (const { client, row } of latest) {
+    rowsByClient.set(client.clientId, [...(rowsByClient.get(client.clientId) ?? []), row]);
+  }
+  const enriched = (
+    await Promise.all(
+      [...rowsByClient].map(([clientId, rows]) => enrichWorkoutSummaries(rows, clientId)),
+    )
+  ).flat();
   const byId = new Map(enriched.map((workout) => [workout.id, workout]));
   return latest.flatMap(({ client, row }) => {
     const workout = byId.get(row.id);

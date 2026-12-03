@@ -1,3 +1,4 @@
+import { NO_RANGES, type RangeFor } from '../workouts/topSetRule';
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
@@ -31,6 +32,8 @@ const TOP_EXERCISES_LIMIT = 5;
 
 interface Props {
   groups: ExerciseHistoryGroup[];
+  /** The person's rep ranges, which each top set is judged in (topSetRanges.ts). */
+  rangeFor?: RangeFor;
   history: HistoricalSetWithExercise[];
   completedWorkouts: WorkoutSummary[];
   lifetimeStats: LifetimeStats;
@@ -89,6 +92,7 @@ const BAR = withAlpha(colors.chalk, 0.45);
 // volume as a bar in chalk, the top exercises by volume, and the highlights with their dates.
 export function AllTimeSection({
   groups,
+  rangeFor = NO_RANGES,
   history,
   completedWorkouts,
   lifetimeStats,
@@ -118,10 +122,10 @@ export function AllTimeSection({
   const totalVolumeKg = useMemo(() => computeLifetimeVolumeKg(history), [history]);
   const topRecords = useMemo(
     () =>
-      [...computeTopSets(history)]
+      [...computeTopSets(history, rangeFor)]
         .sort((a, b) => b.weightKg - a.weightKg)
         .slice(0, TOP_RECORDS_LIMIT),
-    [history],
+    [history, rangeFor],
   );
   const muscleGroupVolume = useMemo(() => computeMuscleGroupVolumeKg(history), [history]);
   const maxMuscleGroupVolumeKg = muscleGroupVolume[0]?.volumeKg ?? 0;

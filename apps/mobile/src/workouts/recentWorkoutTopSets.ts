@@ -1,5 +1,6 @@
 import { measurementTypeOf, type MeasurementType } from '../exercises/movementTypes';
-import { bestLoggedSet, loggedSets, setValuesOf } from './setValues';
+import { loggedSets, setValuesOf } from './setValues';
+import { NO_RANGES, topLoggedSet, type RangeFor } from './topSetRule';
 import type { WorkoutExerciseWithSets } from './workoutQueries';
 type ExerciseWithSets = Pick<
   WorkoutExerciseWithSets,
@@ -33,16 +34,20 @@ export interface WorkoutTopSet {
 }
 
 /**
- * One entry per exercise in a workout with a logged set -- its best set for what it measures:
- * the heaviest (the Top Set) for weight and reps, the most reps at bodyweight, the longest
- * when timed (bestLoggedSet). Exercises with no completed set are omitted entirely, never a
- * placeholder. Kept in the workout's own exercise order.
+ * One entry per exercise in a workout with a logged set -- its top set for what it measures:
+ * for weight and reps the heaviest within the owner's rep range, else the heaviest (topLoggedSet,
+ * by `rangeFor`); the most reps at bodyweight, the longest when timed. Exercises with no
+ * completed set are omitted entirely, never a placeholder. Kept in the workout's own exercise
+ * order.
  */
-export function computeWorkoutTopSets(exercises: ExerciseWithSets[]): WorkoutTopSet[] {
+export function computeWorkoutTopSets(
+  exercises: ExerciseWithSets[],
+  rangeFor: RangeFor = NO_RANGES,
+): WorkoutTopSet[] {
   const topSets: WorkoutTopSet[] = [];
   for (const exercise of exercises) {
     const type = measurementTypeOf(exercise);
-    const top = bestLoggedSet(exercise.sets, type);
+    const top = topLoggedSet(exercise.sets, type, rangeFor(exercise.exerciseId));
     if (top) {
       topSets.push({
         exerciseId: exercise.exerciseId,

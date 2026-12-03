@@ -31,22 +31,31 @@ function createMockClient() {
   };
   const next = (table: string): QueuedResult => {
     const result = queues.get(table)?.shift();
+    // Rep ranges are optional: a test that queues none reads none.
+    if (!result && ['users:ranges', 'exercise_progression_settings'].includes(table)) {
+      return { data: [], error: null };
+    }
     if (!result) throw new Error(`No queued result for "${table}"`);
     return result;
   };
   const builder = (table: string) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const b: any = {};
+    // A read of people's rep ranges is its own queue ("users:ranges"), apart from their names.
+    let key = table;
     for (const method of CHAIN) {
       b[method] = jest.fn((...args: unknown[]) => {
         calls.push({ table, method, args });
+        if (method === 'select' && table === 'users' && String(args[0]).includes('rep_range')) {
+          key = 'users:ranges';
+        }
         return b;
       });
     }
-    b.maybeSingle = jest.fn(async () => next(table));
-    b.single = jest.fn(async () => next(table));
+    b.maybeSingle = jest.fn(async () => next(key));
+    b.single = jest.fn(async () => next(key));
     b.then = (ok: (r: QueuedResult) => unknown, fail?: (e: unknown) => unknown) =>
-      Promise.resolve(next(table)).then(ok, fail);
+      Promise.resolve(next(key)).then(ok, fail);
     return b;
   };
   return { from: jest.fn((table: string) => builder(table)), queue, calls };
@@ -483,5 +492,96 @@ describe('WorkoutSocialService -- a group workout, as someone else sees it', () 
     client.queue('users', { data: [person(SAM, 'Sam')], error: null });
 
     expect((await service.getWorkout(ME, W)).group).toBeNull();
+  });
+
+  it("names each exercise's top set, judged in the author's rep range, else the heaviest", async () => {
+    const { client, service } = setup();
+    client.queue('workouts', { data: workout(), error: null });
+    queueFollowing(client);
+    client.queue('workout_cardio', { data: [], error: null });
+    client.queue('workout_exercises', {
+      data: [
+        {
+          id: 'we-bench',
+          exercise_id: 'bench',
+          order_index: 1,
+          measurement_type: 'weight_reps',
+          exercises: null,
+        },
+        {
+          id: 'we-dead',
+          exercise_id: 'dead',
+          order_index: 2,
+          measurement_type: 'weight_reps',
+          exercises: null,
+        },
+      ],
+      error: null,
+    });
+    const done = '2026-11-10T10:30:00Z';
+    client.queue('sets', {
+      data: [
+        {
+          id: 'b0',
+          workout_exercise_id: 'we-bench',
+          set_index: 1,
+          side: null,
+          weight_kg: 140,
+          reps: 10,
+          duration_seconds: null,
+          completed_at: done,
+          is_warmup: true,
+          is_drop: false,
+        },
+        {
+          id: 'b1',
+          workout_exercise_id: 'we-bench',
+          set_index: 2,
+          side: null,
+          weight_kg: 100,
+          reps: 10,
+          duration_seconds: null,
+          completed_at: done,
+          is_warmup: false,
+          is_drop: false,
+        },
+        {
+          id: 'b2',
+          workout_exercise_id: 'we-bench',
+          set_index: 3,
+          side: null,
+          weight_kg: 130,
+          reps: 3,
+          duration_seconds: null,
+          completed_at: done,
+          is_warmup: false,
+          is_drop: false,
+        },
+        {
+          id: 'd1',
+          workout_exercise_id: 'we-dead',
+          set_index: 1,
+          side: null,
+          weight_kg: 200,
+          reps: 2,
+          duration_seconds: null,
+          completed_at: done,
+          is_warmup: false,
+          is_drop: false,
+        },
+      ],
+      error: null,
+    });
+    client.queue('users', { data: [person(SAM, 'Sam')], error: null });
+    client.queue('users:ranges', {
+      data: [{ id: SAM, rep_range_min: 8, rep_range_max: 12 }],
+      error: null,
+    });
+
+    const theirs = await service.getWorkout(ME, W);
+
+    // Bench: the 100 x 10 in 8-12 (never the warm-up, never the heavier triple); Deadlift: nothing
+    // in range, so its heaviest.
+    expect(theirs.exercises.map((exercise) => exercise.topSetId)).toEqual(['b1', 'd1']);
   });
 });

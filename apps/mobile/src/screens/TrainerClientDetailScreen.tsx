@@ -1,3 +1,4 @@
+import { useRangeFor } from '../workouts/topSetRanges';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
@@ -93,6 +94,8 @@ function feetAndInchesText(heightCm: number): string {
  */
 export function TrainerClientDetailScreen({ navigation, route }: Props) {
   const { clientId, clientName } = route.params;
+  // The client's rep ranges: each top set is the heaviest within theirs.
+  const rangeFor = useRangeFor(clientId);
   const { session, user } = useAuth();
   const accessToken = session?.access_token;
   const { theme } = useProgressTheme();
@@ -515,6 +518,7 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
                   {progressSection === 'TopSets' ? (
                     <TopSetsSection
+                      rangeFor={rangeFor}
                       history={data?.allSetHistory ?? []}
                       weightUnit={CLIENT_WEIGHT_UNIT}
                       accentColor={theme.accent}
@@ -527,6 +531,7 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
                   {progressSection === 'AllTime' ? (
                     <AllTimeSection
+                      rangeFor={rangeFor}
                       groups={progressGroups}
                       history={data?.allSetHistory ?? []}
                       completedWorkouts={data?.allWorkouts ?? []}

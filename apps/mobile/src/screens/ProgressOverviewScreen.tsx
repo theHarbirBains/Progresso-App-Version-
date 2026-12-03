@@ -1,3 +1,5 @@
+import { useAuth } from '../auth/AuthProvider';
+import { useRangeFor } from '../workouts/topSetRanges';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -90,7 +92,6 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   const {
     allSetHistory: history,
     allWorkouts: completedWorkouts,
-    repPRs,
     oneRepMaxes,
     exerciseRecords,
     statsLoading,
@@ -99,6 +100,8 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
     prsError,
     refetch,
   } = useAllTimeStats();
+  // Your rep ranges: each top set is the heaviest within yours (topSetRanges.ts).
+  const rangeFor = useRangeFor(useAuth().user?.id);
   const loading = statsLoading || prsLoading;
   const error = statsError ?? prsError;
 
@@ -260,6 +263,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                 />
                 {overviewView === 'allTime' ? (
                   <AllTimeSection
+                    rangeFor={rangeFor}
                     embedded
                     groups={groups}
                     history={history}
@@ -313,6 +317,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
 
             {contentReady && activeSection === 'TopSets' ? (
               <TopSetsSection
+                rangeFor={rangeFor}
                 history={history}
                 weightUnit={weightUnit}
                 accentColor={theme.accent}

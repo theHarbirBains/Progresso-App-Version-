@@ -23,8 +23,13 @@ function createMockClient() {
   function nextResult(table: string): QueuedResult {
     const list = queues.get(table);
     const result = list?.shift();
-    // Cardio is optional: a test that queues none reads none.
-    if (!result && table === 'workout_cardio') return { data: [], error: null };
+    // Cardio and rep ranges are optional: a test that queues none reads none.
+    if (
+      !result &&
+      ['workout_cardio', 'users:ranges', 'exercise_progression_settings'].includes(table)
+    ) {
+      return { data: [], error: null };
+    }
     if (!result) throw new Error(`No queued result for table "${table}"`);
     return result;
   }
@@ -32,13 +37,20 @@ function createMockClient() {
   function makeBuilder(table: string) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const builder: any = {};
+    // A read of people's rep ranges is its own queue ("users:ranges"), apart from their names.
+    let key = table;
     for (const method of CHAIN_METHODS) {
-      builder[method] = jest.fn(() => builder);
+      builder[method] = jest.fn((...args: unknown[]) => {
+        if (method === 'select' && table === 'users' && String(args[0]).includes('rep_range')) {
+          key = 'users:ranges';
+        }
+        return builder;
+      });
     }
     builder.then = (
       onFulfilled: (r: QueuedResult) => unknown,
       onRejected?: (e: unknown) => unknown,
-    ) => Promise.resolve(nextResult(table)).then(onFulfilled, onRejected);
+    ) => Promise.resolve(nextResult(key)).then(onFulfilled, onRejected);
     return builder;
   }
 
@@ -244,6 +256,89 @@ describe('FeedService', () => {
               weightKg: 30,
               reps: 10,
             },
+          ],
+        },
+      });
+    });
+
+    it("picks each top set within the author's rep range -- an exercise's own, else theirs -- else the heaviest", async () => {
+      const client = createMockClient();
+      client.queue('follows', { data: [{ followee_id: 'user-2' }], error: null });
+      client.queue('workouts', {
+        data: [
+          {
+            id: 'w1',
+            user_id: 'user-2',
+            name: 'Push Day',
+            performed_at: '2026-09-20T10:00:00.000Z',
+            completed_at: '2026-09-20T11:00:00.000Z',
+            workout_split_day_id: null,
+          },
+        ],
+        error: null,
+      });
+      client.queue('workout_exercises', {
+        data: [
+          {
+            id: 'we-bench',
+            workout_id: 'w1',
+            exercise_id: 'bench',
+            order_index: 1,
+            exercises: { name: 'Bench Press' },
+          },
+          {
+            id: 'we-squat',
+            workout_id: 'w1',
+            exercise_id: 'squat',
+            order_index: 2,
+            exercises: { name: 'Squat' },
+          },
+          {
+            id: 'we-dead',
+            workout_id: 'w1',
+            exercise_id: 'dead',
+            order_index: 3,
+            exercises: { name: 'Deadlift' },
+          },
+        ],
+        error: null,
+      });
+      client.queue('sets', {
+        data: [
+          // Bench, in Jane's 8-12: the 100 x 10, never the heavier triple.
+          { id: 'b1', workout_exercise_id: 'we-bench', set_index: 1, weight_kg: 100, reps: 10 },
+          { id: 'b2', workout_exercise_id: 'we-bench', set_index: 2, weight_kg: 130, reps: 3 },
+          // Squat, in its own 3-5: the triple.
+          { id: 'q1', workout_exercise_id: 'we-squat', set_index: 1, weight_kg: 120, reps: 10 },
+          { id: 'q2', workout_exercise_id: 'we-squat', set_index: 2, weight_kg: 160, reps: 3 },
+          // Deadlift: nothing in 8-12, so the heaviest.
+          { id: 'd1', workout_exercise_id: 'we-dead', set_index: 1, weight_kg: 200, reps: 2 },
+          { id: 'd2', workout_exercise_id: 'we-dead', set_index: 2, weight_kg: 180, reps: 5 },
+        ],
+        error: null,
+      });
+      client.queue('users:ranges', {
+        data: [{ id: 'user-2', rep_range_min: 8, rep_range_max: 12 }],
+        error: null,
+      });
+      client.queue('exercise_progression_settings', {
+        data: [{ user_id: 'user-2', exercise_id: 'squat', rep_range_min: 3, rep_range_max: 5 }],
+        error: null,
+      });
+      client.queue('users', {
+        data: [{ id: 'user-2', username: 'jane', display_name: 'Jane', avatar_url: null }],
+        error: null,
+      });
+      const service = serviceWith(client);
+
+      const result = await service.getFriendsFeed('user-1', 0);
+
+      expect(result.items[0]).toMatchObject({
+        workout: {
+          topSets: [
+            { exerciseId: 'bench', weightKg: 100, reps: 10 },
+            { exerciseId: 'squat', weightKg: 160, reps: 3 },
+            { exerciseId: 'dead', weightKg: 200, reps: 2 },
           ],
         },
       });

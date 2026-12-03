@@ -3,7 +3,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { SecondaryButton, TextButton } from '../design/Button';
 import { SettingsGroup, SettingsNote, SettingsRow } from '../settings/SettingsList';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, typeScale } from '../design/theme';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { ExerciseProgressionSheet } from './ExerciseProgressionSheet';

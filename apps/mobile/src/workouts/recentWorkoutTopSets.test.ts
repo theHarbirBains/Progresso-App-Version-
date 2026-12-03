@@ -117,3 +117,17 @@ describe('countCompletedExercises', () => {
     ).toBe(2);
   });
 });
+
+describe("computeWorkoutTopSets in the owner's rep range", () => {
+  it('gives each exercise its heaviest set within the range, else its heaviest', () => {
+    const [bench, squat] = computeWorkoutTopSets(
+      [
+        exercise('bench', 'Bench Press', [set('b1', 100, 10), set('b2', 130, 4)]),
+        exercise('squat', 'Squat', [set('s1', 180, 3)]),
+      ],
+      () => ({ min: 8, max: 12 }),
+    );
+    expect(bench).toMatchObject({ weightKg: 100, reps: 10 });
+    expect(squat).toMatchObject({ weightKg: 180, reps: 3 });
+  });
+});

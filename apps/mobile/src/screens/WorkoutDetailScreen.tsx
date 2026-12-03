@@ -1,3 +1,5 @@
+import { useRangeFor } from '../workouts/topSetRanges';
+import { topLoggedSet } from '../workouts/topSetRule';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, TouchableOpacity, View, type ScrollViewInstance } from 'react-native';
 import { Text } from '../design/Text';
@@ -45,13 +47,7 @@ import {
   type OneRepMax,
   type RepPR,
 } from '../workouts/prQueries';
-import {
-  bestLoggedSet,
-  formatSetValues,
-  loggedSets,
-  setValuesOf,
-  shownSets,
-} from '../workouts/setValues';
+import { formatSetValues, loggedSets, setValuesOf, shownSets } from '../workouts/setValues';
 import { computeDurationMinutes, isLiveRecord } from '../workouts/topSetSummary';
 import {
   completedSetsOnly,
@@ -195,6 +191,10 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
   const [clientIds, setClientIds] = useState<Set<string>>(new Set());
   // Records belong to the workout's owner: a trainer looking at a client's reads the client's.
   const ownerId = clientId ?? userId;
+  // Whose rep ranges this workout's top sets are judged in: yours, or your client's. A friend's
+  // top sets come picked by the server, in their ranges (theirs are theirs to read).
+  const rangeFor = useRangeFor(friend ? null : ownerId);
+  const [friendTopSets, setFriendTopSets] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
@@ -207,6 +207,13 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
           const theirs = await getFriendWorkout(accessToken, workoutId);
           if (cancelled) return;
           const detail = friendWorkoutDetail(theirs);
+          setFriendTopSets(
+            new Map(
+              theirs.exercises.flatMap((exercise) =>
+                exercise.topSetId ? [[exercise.id, exercise.topSetId] as const] : [],
+              ),
+            ),
+          );
           setWorkout(detail);
           setAuthor(theirs.author);
           // The rest of the group follows, each as the API lets you see them.
@@ -680,7 +687,10 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
             // A workout's history view only ever shows sets that were actually
             // logged -- a blank/incomplete set left over from a live session
             // that was completed anyway is not real performance data.
-            const topSet = bestLoggedSet(exerciseSets, type);
+            const picked = friendTopSets.get(exercise.id);
+            const topSet =
+              (picked ? exerciseSets.find((set) => set.id === picked) : undefined) ??
+              topLoggedSet(exerciseSets, type, rangeFor(exercise.exerciseId));
             // Each set's label, by its place: a unilateral set's two sides share one, and a drop set
             // sits under the set it drops from with none of its own.
             const logical = [...new Map(exerciseSets.map((set) => [set.setIndex, set])).values()];

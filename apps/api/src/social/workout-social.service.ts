@@ -1,3 +1,4 @@
+import { loadRepRanges, topSetCandidates } from '../feed/top-set';
 import {
   ForbiddenException,
   Injectable,
@@ -88,6 +89,12 @@ export interface WorkoutForViewer {
     attachment: string | null;
     orderIndex: number;
     sets: WorkoutSet[];
+    /**
+     * Its top set (the app's topLoggedSet): for weight and reps the heaviest working set within
+     * the author's rep range for it, else the heaviest; the most reps; the longest. Null with no
+     * working set. Older app versions work it out themselves and ignore this.
+     */
+    topSetId: string | null;
   }[];
   /** Its cardio, in the order added -- never sets or exercises. */
   cardio: WorkoutCardio[];
@@ -218,7 +225,32 @@ export class WorkoutSocialService {
         setsByExercise.set(set.workout_exercise_id, list);
       }
     }
-    const authors = await this.followsService.getUserSummaries([workout.user_id]);
+    const [authors, rangeFor] = await Promise.all([
+      this.followsService.getUserSummaries([workout.user_id]),
+      loadRepRanges(client, [workout.user_id]),
+    ]);
+    // Each exercise's top set, judged in the author's rep range (the app's topLoggedSet).
+    const topSetIdOf = (exerciseId: string, type: string, sets: WorkoutSet[]): string | null => {
+      const working = sets.filter((set) => {
+        if (set.isWarmup || set.isDrop) return false;
+        if (type === 'bodyweight') return set.reps !== null;
+        if (type === 'timed') return set.durationSeconds !== null;
+        return set.weightKg !== null && set.reps !== null;
+      });
+      const candidates =
+        type === 'weight_reps'
+          ? topSetCandidates(working, rangeFor(workout.user_id, exerciseId))
+          : working;
+      const scoreOf = (set: WorkoutSet) =>
+        type === 'bodyweight'
+          ? (set.reps ?? 0)
+          : type === 'timed'
+            ? (set.durationSeconds ?? 0)
+            : (set.weightKg ?? 0);
+      let top: WorkoutSet | null = null;
+      for (const set of candidates) if (!top || scoreOf(set) > scoreOf(top)) top = set;
+      return top?.id ?? null;
+    };
     return {
       id: workout.id,
       name: workout.name,
@@ -238,6 +270,11 @@ export class WorkoutSocialService {
         attachment: row.exercises?.attachment ?? null,
         orderIndex: row.order_index,
         sets: setsByExercise.get(row.id) ?? [],
+        topSetId: topSetIdOf(
+          row.exercise_id,
+          row.measurement_type ?? 'weight_reps',
+          setsByExercise.get(row.id) ?? [],
+        ),
       })),
       cardio: ((cardioRows ?? []) as CardioRow[]).map(toWorkoutCardio),
       strengthEndedAt: workout.strength_ended_at ?? null,

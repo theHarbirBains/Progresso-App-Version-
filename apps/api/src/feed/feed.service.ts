@@ -1,3 +1,4 @@
+import { loadRepRanges, topSetCandidates } from './top-set';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import type { MeasurementType } from '../exercises/movement-type';
 import { FollowsService, type FollowUserSummary } from '../follows/follows.service';
@@ -375,6 +376,12 @@ export class FeedService {
       }
     }
 
+    // Each author's rep ranges: a top set is the heaviest within theirs, else the heaviest.
+    const rangeFor = await loadRepRanges(
+      client,
+      workouts.map((workout) => workout.user_id),
+    );
+
     const exerciseRowIdsByWorkoutId = new Map<string, string[]>();
     for (const [exerciseRowId, workoutId] of workoutIdByExerciseId) {
       const list = exerciseRowIdsByWorkoutId.get(workoutId) ?? [];
@@ -393,10 +400,15 @@ export class FeedService {
         if (completed.length === 0) continue;
         completedExerciseCount += 1;
         const type = row.info.measurementType;
-        // Same rule as the mobile bestLoggedSet: sets in set order, the first best wins.
+        // Same rule as the app's topLoggedSet: sets in set order, the first best wins -- for
+        // weight and reps, among those in the author's rep range for it, if any are.
         const ordered = [...completed].sort((x, y) => x.setIndex - y.setIndex);
-        let top = ordered[0]!;
-        for (const set of ordered) {
+        const candidates =
+          type === 'weight_reps'
+            ? topSetCandidates(ordered, rangeFor(workout.user_id, row.info.exerciseId))
+            : ordered;
+        let top = candidates[0]!;
+        for (const set of candidates) {
           if (score(set, type) > score(top, type)) top = set;
         }
         topSets.push({

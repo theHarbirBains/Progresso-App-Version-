@@ -42,7 +42,7 @@ export async function fetchFeedItems(userId: string, page = 0): Promise<FeedPage
   try {
     const { rows, hasMore: more } = await fetchWorkoutHistory(userId, page, WORKOUT_PAGE_SIZE);
     hasMore = more;
-    const enriched = await enrichWorkoutSummaries(rows);
+    const enriched = await enrichWorkoutSummaries(rows, userId);
     for (const workout of enriched) {
       // A workout only belongs in the feed once it's actually finished --
       // an in-progress one has no completedAt yet and shouldn't appear as
