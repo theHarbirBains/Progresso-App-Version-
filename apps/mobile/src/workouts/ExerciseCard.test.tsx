@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Card } from '../design/Card';
-import { typeScale } from '../design/theme';
+import { colors, typeScale } from '../design/theme';
 import { arePropsEqual, ExerciseCard } from './ExerciseCard';
 
 /** Opens the exercise's menu, where reorder, its own range and remove are. */
@@ -32,6 +32,29 @@ const oneUnilateralSet = [
     right: { id: 'r1', weight: '40', reps: '10', completed: false, canComplete: true },
   },
 ];
+
+/** Last time's sets as logged: weight (kg) and reps, in order. */
+function lastTimeOf(
+  sets: {
+    weightKg: number | null;
+    reps: number | null;
+    side?: 'left' | 'right';
+    durationSeconds?: number;
+  }[],
+) {
+  return {
+    performedAt: '2026-09-01T10:00:00Z',
+    sets: sets.map((set, i) => ({
+      id: `p${i + 1}`,
+      setIndex: set.side ? Math.floor(i / 2) + 1 : i + 1,
+      weightKg: set.weightKg,
+      reps: set.reps,
+      durationSeconds: set.durationSeconds ?? null,
+      side: set.side ?? null,
+      completedAt: '2026-09-01T10:05:00Z',
+    })),
+  } as never;
+}
 
 describe('ExerciseCard', () => {
   it('shows the exercise name and the muscle group from real exercise data (not hardcoded)', () => {
@@ -159,81 +182,69 @@ describe('ExerciseCard', () => {
     expect(screen.queryByTestId('exercise-card-previous-session')).toBeNull();
   });
 
-  it('shows every set from the last session, in order, in a carousel, and its top set', () => {
+  it("shows last time's sets inside today's -- the k-th beside the k-th, warm-ups and drops none -- and copies one in on a tap", () => {
+    const onChangeWeight = jest.fn();
+    const onChangeReps = jest.fn();
     render(
       <ExerciseCard
         {...baseProps}
-        previousSession={{
-          dateDisplay: 'Sep 1, 2026',
-          topSetDisplay: '225 lb × 5',
-          topSetNumber: 1,
-          sets: [
-            {
-              setNumber: 1,
-              weightDisplay: '225',
-              unit: 'lb',
-              reps: 5,
-              side: null,
-            },
-            {
-              setNumber: 2,
-              weightDisplay: '220',
-              unit: 'lb',
-              reps: 5,
-              side: null,
-            },
-            {
-              setNumber: 3,
-              weightDisplay: '215',
-              unit: 'lb',
-              reps: 6,
-              side: null,
-            },
-          ],
-        }}
+        weightUnit="kg"
+        onChangeWeight={onChangeWeight}
+        onChangeReps={onChangeReps}
+        sets={[
+          {
+            id: 'w',
+            setIndex: 1,
+            weight: '',
+            reps: '',
+            completed: false,
+            canComplete: false,
+            isWarmup: true,
+          },
+          { id: 's1', setIndex: 2, weight: '', reps: '', completed: false, canComplete: false },
+          { id: 's2', setIndex: 3, weight: '', reps: '', completed: false, canComplete: false },
+        ]}
+        lastTime={lastTimeOf([
+          { weightKg: 100, reps: 5 },
+          { weightKg: 97.5, reps: 5 },
+          { weightKg: 95, reps: 6 },
+        ])}
       />,
     );
 
     expect(screen.getByTestId('exercise-card-previous-session')).toHaveTextContent(
-      /Last Time's Sets · Sep 1, 2026/,
+      /^Last time · Sep 1, 2026$/,
     );
-    // Only All-Time Best sits above: last session's top set is marked in the carousel instead.
-    expect(screen.queryByTestId('exercise-card-last')).toBeNull();
-    expect(screen.getByTestId('exercise-card-previous-set-1')).toHaveTextContent(
-      /Set 1 of 3.*225 lb × 5.*Top Set/,
-    );
-    expect(screen.getByTestId('exercise-card-previous-set-2')).toHaveTextContent(/220 lb × 5/);
-    expect(screen.getByTestId('exercise-card-previous-set-2')).not.toHaveTextContent(/Top Set/);
-    expect(screen.getByTestId('exercise-card-previous-set-3')).toHaveTextContent(/215 lb × 6/);
-    // One dot per set, the first showing.
-    expect(screen.getByTestId('exercise-card-previous-dot-0').props.accessibilityState).toEqual({
-      selected: true,
-    });
-    expect(screen.getByTestId('exercise-card-previous-dot-2')).toBeTruthy();
+    expect(screen.getByText('Last')).toBeTruthy();
+    // The warm-up has none; the working sets are beside last time's first and second.
+    expect(screen.queryByTestId('exercise-card-set-w-last')).toBeNull();
+    expect(screen.getByTestId('exercise-card-set-s1-last')).toHaveTextContent('100×5');
+    expect(screen.getByTestId('exercise-card-set-s2-last')).toHaveTextContent('97.5×5');
+    // No carousel any more.
+    expect(screen.queryByTestId('exercise-card-previous-dot-0')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('exercise-card-set-s2-last'));
+    expect(onChangeWeight).toHaveBeenCalledWith('s2', '97.5');
+    expect(onChangeReps).toHaveBeenCalledWith('s2', '5');
   });
 
-  it("shows a side tag for a unilateral exercise's previous sets", () => {
+  it("shows a unilateral exercise's last time on each side", () => {
     render(
       <ExerciseCard
         {...baseProps}
-        previousSession={{
-          dateDisplay: 'Sep 1, 2026',
-          sets: [
-            {
-              setNumber: 1,
-              weightDisplay: '42.5',
-              unit: 'lb',
-              reps: 10,
-              side: 'left',
-            },
-          ],
-        }}
+        weightUnit="kg"
+        movementType="unilateral"
+        sets={[]}
+        unilateralSets={oneUnilateralSet}
+        lastTime={lastTimeOf([
+          { weightKg: 20, reps: 10, side: 'left' },
+          { weightKg: 19, reps: 9, side: 'right' },
+        ])}
       />,
     );
 
-    expect(screen.getByTestId('exercise-card-previous-set-1')).toHaveTextContent(
-      /Set 1 of 1 · Left.*42\.5 lb × 10/,
-    );
+    expect(screen.getByTestId('exercise-card-set-1-left-last')).toHaveTextContent('20×10');
+    expect(screen.getByTestId('exercise-card-set-1-right-last')).toHaveTextContent('19×9');
   });
 
   it('calls onViewHistory when View History is pressed', () => {
@@ -241,18 +252,7 @@ describe('ExerciseCard', () => {
     render(
       <ExerciseCard
         {...baseProps}
-        previousSession={{
-          dateDisplay: 'Sep 1, 2026',
-          sets: [
-            {
-              setNumber: 1,
-              weightDisplay: '225',
-              unit: 'lb',
-              reps: 5,
-              side: null,
-            },
-          ],
-        }}
+        lastTime={lastTimeOf([{ weightKg: 100, reps: 5 }])}
         onViewHistory={onViewHistory}
       />,
     );
@@ -395,10 +395,14 @@ describe('ExerciseCard -- a widget, with its records, last time and today', () =
     ],
   };
 
-  it('is one widget, with the muscle group as plain text, not a badge', () => {
+  it('is a section on a hairline -- never a card -- with the muscle group as plain text, not a badge', () => {
     render(<ExerciseCard {...baseProps} />);
 
-    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(1);
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(0);
+    expect(StyleSheet.flatten(screen.getByTestId('exercise-card').props.style)).toMatchObject({
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.hairlineStrong,
+    });
     const muscle = screen.getByTestId('exercise-card-muscle-group');
     expect(StyleSheet.flatten(muscle.props.style).backgroundColor).toBeUndefined();
   });
@@ -455,30 +459,41 @@ describe('ExerciseCard -- a widget, with its records, last time and today', () =
     expect(screen.getByTestId('exercise-card-own-range')).toHaveTextContent('Own range 3–5');
   });
 
-  it("reads each of last time's sets aloud as a whole sentence for assistive tech", () => {
-    render(<ExerciseCard {...baseProps} previousSession={previousSession} />);
+  it("reads last time's set aloud with the set it's beside, and what a tap does", () => {
+    render(
+      <ExerciseCard
+        {...baseProps}
+        weightUnit="kg"
+        lastTime={lastTimeOf([{ weightKg: 100, reps: 5 }])}
+      />,
+    );
 
-    expect(screen.getByTestId('exercise-card-previous-set-1').props.accessibilityLabel).toBe(
-      'Set 1 of 2: 225 lb × 5, top set',
-    );
-    expect(screen.getByTestId('exercise-card-previous-set-2').props.accessibilityLabel).toBe(
-      'Set 2 of 2 · Right: 42.5 lb × 10',
-    );
+    const last = screen.getByTestId('exercise-card-set-s1-last');
+    expect(last.props.accessibilityLabel).toBe('Set 1, last time 100×5');
+    expect(last.props.accessibilityHint).toBe('Copies it into this set');
   });
 
-  it("shows each of last time's sets as a large mono readout", () => {
-    render(<ExerciseCard {...baseProps} previousSession={previousSession} />);
-
-    const value = within(screen.getByTestId('exercise-card-previous-set-1')).getByText(
-      '225 lb × 5',
+  it("shows last time's set faint, in mono, as on an attempt card", () => {
+    render(
+      <ExerciseCard
+        {...baseProps}
+        weightUnit="kg"
+        lastTime={lastTimeOf([{ weightKg: 100, reps: 5 }])}
+      />,
     );
-    expect(StyleSheet.flatten(value.props.style).fontFamily).toBe(typeScale.statLarge.fontFamily);
+
+    const value = within(screen.getByTestId('exercise-card-set-s1-last')).getByText('100×5');
+    expect(StyleSheet.flatten(value.props.style)).toMatchObject({
+      fontFamily: typeScale.figureS.fontFamily,
+      color: colors.textMuted,
+    });
   });
 
-  it("puts today's sets under their own heading", () => {
-    render(<ExerciseCard {...baseProps} previousSession={previousSession} />);
+  it("has no Today heading -- the sets' own columns head them", () => {
+    render(<ExerciseCard {...baseProps} lastTime={lastTimeOf([{ weightKg: 100, reps: 5 }])} />);
 
-    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.queryByText('Today')).toBeNull();
+    expect(screen.getByText('Set')).toBeTruthy();
   });
 
   it('gives Add Set a full-width 44pt secondary button', () => {
@@ -609,26 +624,14 @@ describe('ExerciseCard by what the exercise measures', () => {
             canComplete: false,
           },
         ]}
-        previousSession={{
-          dateDisplay: 'Oct 1, 2026',
-          sets: [
-            {
-              setNumber: 1,
-              weightDisplay: '',
-              unit: 'kg',
-              reps: 0,
-              durationDisplay: '1:15',
-              side: null,
-            },
-          ],
-        }}
+        lastTime={lastTimeOf([{ weightKg: null, reps: null, durationSeconds: 75 }])}
       />,
     );
 
     expect(screen.getAllByText('Time').length).toBeGreaterThan(0);
     expect(screen.queryByText('Weight')).toBeNull();
-    expect(screen.getByTestId('exercise-card-previous-set-1')).toHaveTextContent(/1:15/);
-    expect(screen.getByLabelText('Set 1 of 1: 1:15')).toBeTruthy();
+    expect(screen.getByTestId('exercise-card-set-s1-last')).toHaveTextContent('1:15');
+    expect(screen.getByLabelText('Set 1, last time 1:15')).toBeTruthy();
   });
 
   it("shows a bodyweight exercise's last session as reps", () => {
@@ -637,14 +640,11 @@ describe('ExerciseCard by what the exercise measures', () => {
         {...baseProps}
         exerciseName="Push-Up"
         measurementType="bodyweight"
-        previousSession={{
-          dateDisplay: 'Oct 1, 2026',
-          sets: [{ setNumber: 1, weightDisplay: '', unit: 'kg', reps: 20, side: null }],
-        }}
+        lastTime={lastTimeOf([{ weightKg: null, reps: 20 }])}
       />,
     );
 
-    expect(screen.getByTestId('exercise-card-previous-set-1')).toHaveTextContent(/20 reps/);
+    expect(screen.getByTestId('exercise-card-set-s1-last')).toHaveTextContent('20 reps');
     expect(screen.queryByText('Weight')).toBeNull();
   });
 
@@ -692,36 +692,17 @@ describe('ExerciseCard progression', () => {
 
     // The rep range isn't named: the best is within it by default.
     expect(screen.getByTestId('exercise-card-best')).toHaveTextContent(
-      /^All-Time Best60 lb × 9Sep 2, 2026$/,
+      /^All-time best60 lb × 9Sep 2, 2026$/,
     );
   });
 
-  it('says to go up on the set of last time that reached the top -- and only there', () => {
+  it('says to go up, once, when a set of last time reached the top', () => {
     render(<ExerciseCard {...baseProps} previousSession={lastSession} lastTimeFlags={flags} />);
 
-    expect(screen.getByTestId('exercise-card-previous-set-1-flag')).toHaveTextContent(
-      /Hit 12! Go up to 55 lb today\./,
-    );
-    expect(screen.queryByTestId('exercise-card-previous-set-2-flag')).toBeNull();
-    expect(screen.getByTestId('exercise-card-previous-set-1').props.accessibilityLabel).toBe(
-      'Set 1 of 2: 50 lb × 12, top set. Hit 12! Go up to 55 lb today.',
-    );
-    // No general line under last time any more.
+    const cue = screen.getByTestId('exercise-card-progression-cue');
+    expect(cue).toHaveTextContent(/Hit 12! Go up to 55 lb today\./);
+    expect(cue.props.accessibilityLabel).toBe('Hit 12! Go up to 55 lb today.');
     expect(screen.queryByTestId('exercise-card-cue')).toBeNull();
-  });
-
-  it('opens the carousel on the set with something to do about it', () => {
-    render(
-      <ExerciseCard
-        {...baseProps}
-        previousSession={lastSession}
-        lastTimeFlags={{ 2: 'Hit 10! Go up to 50 lb today.' }}
-      />,
-    );
-
-    expect(screen.getByTestId('exercise-card-previous-dot-1').props.accessibilityState).toEqual({
-      selected: true,
-    });
   });
 
   it("says when today's top set reaches the top of the range", () => {

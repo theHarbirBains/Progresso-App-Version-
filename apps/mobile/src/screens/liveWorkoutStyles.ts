@@ -7,15 +7,22 @@ import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '..
 // is always passed in by the screen as a prop, never referenced here.
 //
 // Design intent: this is the screen used mid-set, one-handed, between sets.
-// So: big numeric inputs (48pt tall, mono readout), a 44pt complete button
-// per set, and exactly one filled button (Finish Workout). Each exercise is its
-// own widget (a `Card`): its photo, its records (All-Time Best, Last Time),
-// last session's sets in a carousel, then today's sets.
+// So: big numeric inputs (48pt tall, mono readout) and exactly one filled
+// button (Finish Workout). Meet Day: the live workout is the lifter's attempt
+// card -- a slim bar on top (the name, the clock, sets done), then each exercise
+// as a section on a hairline: its name, its all-time best, and its sets, each
+// with last time's matching set faint beside it and its three lights.
 export const liveWorkoutStyles = StyleSheet.create({
   // ---- Frame ---------------------------------------------------------------
   // The scrolling body: exercise blocks, then the add-exercise actions.
   flex: {
     flex: 1,
+  },
+  // The live workout's exercises: sections on hairlines, the screen's 16pt gutter.
+  liveContent: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.sm,
   },
   // The exercise widgets, `widgetGap` apart.
   content: {
@@ -54,19 +61,41 @@ export const liveWorkoutStyles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
   },
-  // Pinned under the header: the workout's widget -- its stats and the person's rep range --
-  // stays in view while the exercises scroll.
-  heroWrap: {
-    paddingHorizontal: spacing.xxl,
+  // The live workout's slim bar (LiveWorkoutBar): its name on the left, the clock and the sets
+  // done in mono on the right -- one line, so the exercises get the room.
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
-  // Lifting / Cardio, under the workout's widget.
+  barName: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  barFigures: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.sm,
+  },
+  barClock: {
+    ...typeScale.figureM,
+    color: colors.textPrimary,
+  },
+  barSets: {
+    ...typeScale.figureS,
+    color: colors.textMuted,
+  },
+  // Lifting / Cardio, under the bar.
   pageTabs: {
-    paddingHorizontal: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
   // The Lifting page's muscle tabs, over its exercises, scrolling sideways when they don't fit.
   muscleTabs: {
-    paddingLeft: spacing.xxl,
+    paddingLeft: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
   },
@@ -104,7 +133,14 @@ export const liveWorkoutStyles = StyleSheet.create({
     borderTopColor: colors.divider,
   },
 
-  // ---- Exercise widget ------------------------------------------------------
+  // ---- Exercise section ------------------------------------------------------
+  // One exercise of the live workout: a section on a hairline, never a card of its own.
+  exerciseSection: {
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
   exerciseHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -114,24 +150,24 @@ export const liveWorkoutStyles = StyleSheet.create({
     flex: 1,
   },
   exerciseName: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   exerciseMuscle: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
     marginTop: 2,
   },
   // Only an exercise with a rep range of its own says so, in the accent.
   ownRange: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     marginTop: 2,
   },
   // Explicit "weight is per side" note for a unilateral exercise -- makes the
   // per-side convention obvious rather than leaving it to the Left/Right
   // labels alone.
   perSideNote: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: 2,
   },
@@ -154,8 +190,11 @@ export const liveWorkoutStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // A card held for a drag: lifted, its edge in the accent (set inline).
+  // A section held for a drag: lifted onto the raised surface, its edge in the accent (set inline).
   cardDragged: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.sm,
     borderWidth: 1.5,
     shadowColor: '#000',
     shadowOpacity: 0.35,
@@ -181,44 +220,29 @@ export const liveWorkoutStyles = StyleSheet.create({
     ...typeScale.caption,
   },
 
-  // All-Time Best and Last Time, side by side, `widgetGap` apart like StatBlocks.
-  recordTiles: {
-    flexDirection: 'row',
-    gap: widgetGap,
-    marginTop: spacing.md,
-  },
-  recordTile: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceLift,
-  },
-  recordLabel: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
-  },
-  recordValue: {
-    ...typeScale.statSmall,
-    color: colors.textPrimary,
-    marginTop: 2,
-  },
-  recordMeta: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-
-  // ---- Last Time's sets --------------------------------------------------------
-  // Every set from the last session with this exercise, one at a time in a carousel that
-  // moves on by itself and can be swiped to any set.
-  previousSession: {
-    marginTop: spacing.lg,
-  },
-  previousHeaderRow: {
+  // The exercise's record and last time, each one quiet line over its sets: a muted label, the
+  // figure in mono (the accent once today's beats it), and when.
+  bestLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  lineLabel: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  bestValue: {
+    ...typeScale.figureS,
+    color: colors.textPrimary,
+  },
+  // Last time's date, and View History on the right.
+  lastLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: spacing.xs,
+    minHeight: 28,
   },
   viewHistory: {
     flexDirection: 'row',
@@ -226,47 +250,27 @@ export const liveWorkoutStyles = StyleSheet.create({
     gap: 2,
   },
   viewHistoryText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     fontFamily: typeScale.label.fontFamily,
   },
-  slide: {
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  slideLabel: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-  },
-  slideValue: {
-    ...typeScale.statLarge,
-    color: colors.textPrimary,
-    marginTop: spacing.xs,
-  },
-  slideTag: {
-    ...typeScale.caption,
-    marginTop: spacing.xs,
-  },
-  // On a set that reached the top of the range: an accent alert glyph and one short line.
-  slideFlag: {
+  // A set of last time's that reached the top of the range: one line on what to do today.
+  cueLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginTop: spacing.sm,
   },
-  slideFlagText: {
-    ...typeScale.callout,
+  cueText: {
+    ...typeScale.subhead,
     fontFamily: typeScale.label.fontFamily,
-  },
-  // Today's sets, under their own heading.
-  today: {
-    marginTop: spacing.lg,
+    flex: 1,
   },
 
   // ---- Set rows --------------------------------------------------------------
   setHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     paddingBottom: spacing.xs,
   },
   setHeaderIndex: {
@@ -282,6 +286,10 @@ export const liveWorkoutStyles = StyleSheet.create({
   },
   setHeaderComplete: {
     width: minTouchTarget,
+  },
+  // The live rows' lights and remove, under no heading.
+  setHeaderLights: {
+    width: 36 + 40,
   },
   // Log a Past Workout's and Edit Workout's LAST column: what the set was last time, tapped to
   // copy it in (LastCell). A unilateral exercise's heading leaves room for its rows' L/R tag.
@@ -300,12 +308,13 @@ export const liveWorkoutStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Last time's set, faint, as on an attempt card -- a tap copies it in.
   setLastText: {
-    ...typeScale.label,
-    color: colors.textSecondaryBright,
+    ...typeScale.figureS,
+    color: colors.textMuted,
   },
   setLastNone: {
-    ...typeScale.label,
+    ...typeScale.figureS,
     color: colors.textMuted,
   },
   setRow: {
@@ -318,19 +327,31 @@ export const liveWorkoutStyles = StyleSheet.create({
     ...typeScale.statSmall,
     color: colors.textSecondary,
   },
-  // The number being logged is the hero of the row: a 48pt-tall field with a
-  // large mono readout.
+  // The number being logged is the hero of the row: a 48pt-tall attempt box (Meet Day: 6pt
+  // corners, a hairline edge, the ground's fill) with a large mono readout.
   setInput: {
     flex: 1,
     marginHorizontal: spacing.xs,
     height: minTouchTarget + spacing.xs,
-    borderRadius: radii.md,
+    borderRadius: radii.sm - 2,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.hairlineStrong,
+    backgroundColor: colors.background,
     color: colors.textPrimary,
-    ...typeScale.statMedium,
+    fontFamily: typeScale.figureL.fontFamily,
+    fontSize: 20,
     textAlign: 'center',
+  },
+  // A set done: its boxes fill with the raised surface (Meet Day's attempt box, done).
+  setInputDone: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.hairline,
+  },
+  // A set's three lights, at the row's end: unlit until it's done.
+  setLights: {
+    width: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   // A timed set's one time field, across both columns.
   setInputWide: {

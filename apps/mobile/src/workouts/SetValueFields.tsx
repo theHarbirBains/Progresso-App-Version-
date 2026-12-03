@@ -15,6 +15,8 @@ interface Props {
   duration: string;
   /** A completed set's fields are locked, and drawn as completed. */
   completed: boolean;
+  /** A set done in a live workout (saved as it's typed, never locked): its boxes fill. */
+  done?: boolean;
   onChangeWeight: (setId: string, text: string) => void;
   onChangeReps: (setId: string, text: string) => void;
   onChangeDuration?: (setId: string, text: string) => void;
@@ -40,6 +42,7 @@ export function SetValueFields({
   reps,
   duration,
   completed,
+  done = false,
   onChangeWeight,
   onChangeReps,
   onChangeDuration,
@@ -47,7 +50,11 @@ export function SetValueFields({
   accentColor,
   testID,
 }: Props) {
-  const fieldStyle = [styles.setInput, completed && styles.setInputCompleted];
+  const fieldStyle = [
+    styles.setInput,
+    done && !completed && styles.setInputDone,
+    completed && styles.setInputCompleted,
+  ];
 
   if (measurementType === 'timed') {
     return (

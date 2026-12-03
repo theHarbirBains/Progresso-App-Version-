@@ -19,18 +19,21 @@ export const PER_SIDE_NOTE: Record<MeasurementType, string> = {
 };
 
 /**
- * The heading row above an exercise's sets: Set, then (on Log a Past Workout and Edit Workout,
- * where there's a last time to compare with) Last, then its value columns.
+ * The heading row above an exercise's sets: Set, then (where there's a last time to compare
+ * with) Last, then its value columns.
  */
 export function SetColumnHeader({
   measurementType = 'weight_reps',
   last = false,
   unilateral = false,
+  lights = false,
 }: {
   measurementType?: MeasurementType;
   last?: boolean;
   /** A unilateral exercise's rows, whose L/R tag sits before Last. */
   unilateral?: boolean;
+  /** The live rows' lights and remove at the end, under no heading. */
+  lights?: boolean;
 }) {
   const columns = COLUMN_LABELS[measurementType];
   return (
@@ -46,7 +49,7 @@ export function SetColumnHeader({
           {column}
         </Text>
       ))}
-      <View style={styles.setHeaderComplete} />
+      <View style={lights ? styles.setHeaderLights : styles.setHeaderComplete} />
     </View>
   );
 }

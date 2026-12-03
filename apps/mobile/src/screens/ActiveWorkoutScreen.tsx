@@ -10,7 +10,6 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
-import { Card } from '../design/Card';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
@@ -47,11 +46,7 @@ import { useWarmupHint } from '../workouts/WarmupHint';
 import { FoldedExercises, PlanDone, UpNextCard } from '../workouts/GuidedWorkoutParts';
 import { forgetGuided, isGuided, plannedSetsFor, remainingPlan } from '../workouts/guidedWorkout';
 import { fetchDayPlan, type PlannedExercise } from '../workouts/splitPlanQueries';
-import {
-  LiveProgressionSheets,
-  RepRangeRow,
-  useLiveProgression,
-} from '../workouts/useLiveProgression';
+import { LiveProgressionSheets, useLiveProgression } from '../workouts/useLiveProgression';
 import {
   buildPreviousSessionDisplay,
   computeCardSets,
@@ -93,7 +88,7 @@ import { clearSetTimers, discardSetTimer, openSetTimers } from '../workouts/setT
 import { useSetAutosave, type LiveSet } from '../workouts/useSetAutosave';
 import { useSetInputDrafts } from '../workouts/useSetInputDrafts';
 import { computeTotalSets } from '../workouts/workoutSummary';
-import { WorkoutStats } from '../workouts/WorkoutStats';
+import { LiveWorkoutBar } from '../workouts/LiveWorkoutBar';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
 import { useLiveFooterInset } from '../workouts/useLiveFooterInset';
 import { liveWorkoutStyles as styles } from './liveWorkoutStyles';
@@ -1066,9 +1061,6 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     );
   }
 
-  const muscleGroupsLabel = Array.from(
-    new Set(workout.exercises.map((ex) => MUSCLE_GROUP_LABELS[ex.muscleGroup])),
-  ).join(', ');
   // One tab per primary muscle group trained so far, in the order they were first added; a tab
   // whose last exercise is removed goes, and All shows again.
   const muscleTabs = workoutMuscleTabs(workout.exercises);
@@ -1116,6 +1108,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
             weightUnit,
             measurementTypeOf(exercise),
           )}
+          // Last time's sets, each beside today's matching set.
+          lastTime={previousPerformance[exercise.exerciseId] ?? null}
           // Exercise progress charts weights; a bodyweight or timed exercise has none to show.
           onViewHistory={
             previousPerformance[exercise.exerciseId] &&
@@ -1175,29 +1169,15 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         rollout={false}
         header={
           <View>
-            <AppHeader
+            {/* The slim bar (Harbir's pick): the name, the clock and the sets done -- no stats
+                card, so the exercises get the room. The rep range is in each exercise's menu. */}
+            <LiveWorkoutBar
               testID="active-workout-header"
-              title={workout.name}
-              subtitle={muscleGroupsLabel || undefined}
+              name={workout.name}
+              performedAt={workout.performedAt}
+              active={!workout.completedAt}
+              totalSets={totalSets}
             />
-            <View style={styles.heroWrap}>
-              <Card testID="active-workout-hero">
-                <WorkoutStats
-                  testID="active-workout-summary"
-                  performedAt={workout.performedAt}
-                  active={!workout.completedAt}
-                  totalSets={totalSets}
-                  totalExercises={workout.exercises.length}
-                />
-                {/* The person's one rep range, for every exercise without its own. */}
-                <RepRangeRow
-                  testID="active-workout-rep-range"
-                  progression={progression}
-                  exercises={workout.exercises}
-                  accentColor={theme.accent}
-                />
-              </Card>
-            </View>
             {/* The workout's two pages -- the tabs say it swipes, and go to either. */}
             <View style={styles.pageTabs}>
               <LivePageTabs
@@ -1264,7 +1244,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
             <ScrollView
               keyboardDismissMode="on-drag"
               style={styles.flex}
-              contentContainerStyle={styles.content}
+              contentContainerStyle={styles.liveContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               scrollEnabled={!drag.dragging}

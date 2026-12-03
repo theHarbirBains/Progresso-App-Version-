@@ -1,11 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { memo, useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
-import { AutoCarousel } from '../design/AutoCarousel';
 import { SecondaryButton } from '../design/Button';
-import { Card } from '../design/Card';
 import { RiseIn } from '../design/RiseIn';
-import { SectionHeader } from '../design/SectionHeader';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
@@ -19,6 +16,14 @@ import type { MeasurementType, MovementType } from '../exercises/movementTypes';
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { setLabels } from './dropSets';
+import {
+  lastTimeValue,
+  pairWithLastTime,
+  previousPairs,
+  previousSets,
+  type LastTimeValue,
+  type PreviousSession,
+} from './lastTimePairing';
 import type { AllTimeBest } from './progression';
 import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { SetRow } from './SetRow';
@@ -105,6 +110,13 @@ interface Props {
    * (never today's own in-progress sets) -- null/omitted when there's no
    * prior session yet, in which case Last Time is omitted entirely. */
   previousSession?: PreviousSessionDisplay | null;
+  /**
+   * Last time's sets as logged (the session before today's), each shown faint beside today's
+   * matching set -- the k-th working set beside last time's k-th -- and copied in on a tap.
+   * Null/omitted with nothing before: no Last column. Compared by reference (it's the screen's
+   * own state, unchanged while the workout goes).
+   */
+  lastTime?: PreviousSession | null;
   /** Opens this exercise's full history (Progress > Exercise Detail). Only
    * rendered when a previous session exists to link out from. */
   onViewHistory?: () => void;
@@ -162,40 +174,6 @@ interface Props {
   testID?: string;
 }
 
-/** The exercise's record: what it is, the figure, and when. */
-function RecordTile({
-  testID,
-  label,
-  value,
-  meta,
-  valueColor,
-}: {
-  testID?: string;
-  label: string;
-  value: string;
-  meta: string;
-  valueColor?: string;
-}) {
-  return (
-    <View
-      testID={testID}
-      style={styles.recordTile}
-      accessible
-      accessibilityLabel={`${label}: ${value}, ${meta}`}
-    >
-      <Text style={styles.recordLabel}>{label}</Text>
-      <Text
-        style={[styles.recordValue, valueColor ? { color: valueColor } : null]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        {value}
-      </Text>
-      <Text style={styles.recordMeta}>{meta}</Text>
-    </View>
-  );
-}
-
 /** One action in an exercise's menu: a glyph over a short label, a 44pt target. */
 function MenuAction({
   testID,
@@ -227,25 +205,19 @@ function MenuAction({
   );
 }
 
-function slideValue(set: PreviousSessionSet, type: MeasurementType): string {
-  if (type === 'timed') return set.durationDisplay ?? '—';
-  if (type === 'bodyweight') return `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}`;
-  return `${set.weightDisplay} ${set.unit} × ${set.reps}`;
-}
-
-// One exercise in the live workout, as its own widget (a `Card`):
+// One exercise in the live workout (Meet Day: a section on a hairline, never a card of its own):
 // - its photo (tap for full size) or initial, name, muscle group, and -- only when it has one --
-//   its own rep range; a "more" glyph opens a row of actions inside the widget (Rep Range,
-//   Remove -- and Up and Down in a group workout), so nothing opens over the workout; and a grip
-//   at its right that, held (or the name held), shrinks every card to its row to drag it
+//   its own rep range; a "more" glyph opens a row of actions inside it (Rep Range, Remove -- and
+//   Up and Down in a group workout), so nothing opens over the workout; and a grip at its right
+//   that, held (or the name held), shrinks every exercise to its row to drag it
 //   (`reorder`, useDragReorder);
 // - its record, All-Time Best (the best set ever within the rep range, with its date, or
-//   "Today" in the accent once today's beats it) -- last session's top set isn't repeated beside
-//   it, since it's marked among Last Time's Sets just below;
-// - Last Time's sets, under that session's date, as a carousel that moves on by itself and can be swiped to any set, the
-//   top set marked, with View History. A set that reached the top of the range says what to
-//   do about it today ("Hit 10! Go up to 77.5 lb today."), and the carousel opens on it;
-// - today's sets to log, as rows that never move, and Add Set.
+//   "Today" in the accent once today's beats it), as one line;
+// - Last time's date, with View History, and -- when a set of last time's reached the top of the
+//   range -- what to do about it today ("Hit 10! Go up in weight today."), as one line;
+// - today's sets to log, as rows that never move: each with last time's matching set faint
+//   beside it (Harbir's pick: inside each set, the Last Time carousel gone), a tap copying it in,
+//   and its three lights; then Add Set.
 function ExerciseCardComponent({
   exerciseName,
   exerciseId,
@@ -261,6 +233,7 @@ function ExerciseCardComponent({
   pulley = null,
   weightUnit = 'lb',
   previousSession = null,
+  lastTime = null,
   onViewHistory,
   allTimeBest = null,
   lastTimeFlags = null,
@@ -295,8 +268,37 @@ function ExerciseCardComponent({
   const ownPhoto = useOwnPhoto(builtin ? exerciseId : null);
   const isUnilateral = movementType === 'unilateral';
   const hasRows = isUnilateral ? unilateralSets.length > 0 : sets.length > 0;
-  const previousSets = previousSession?.sets ?? [];
   const id = (suffix: string) => (testID ? `${testID}-${suffix}` : undefined);
+  // Last time, each set beside today's matching one (Log a Past Workout's own pairing): the k-th
+  // working set beside last time's k-th, a warm-up or a drop none.
+  const showLast = (lastTime?.sets.length ?? 0) > 0;
+  const lastRows: (LastTimeValue | null)[] =
+    showLast && !isUnilateral
+      ? pairWithLastTime(sets, previousSets(lastTime!)).map((set) =>
+          set ? lastTimeValue(set, measurementType, weightUnit) : null,
+        )
+      : [];
+  const lastPairs =
+    showLast && isUnilateral
+      ? pairWithLastTime(unilateralSets, previousPairs(lastTime!)).map((pair) =>
+          pair
+            ? {
+                left: lastTimeValue(pair.left, measurementType, weightUnit),
+                right: lastTimeValue(pair.right, measurementType, weightUnit),
+              }
+            : null,
+        )
+      : [];
+  const lastDate =
+    previousSession?.dateDisplay ?? (lastTime ? formatShortDate(lastTime.performedAt) : null);
+  // What to do today, from the first of last time's sets that reached the top of the range.
+  const cue = lastTimeFlags ? (Object.values(lastTimeFlags)[0] ?? null) : null;
+  // A tap on last time's set copies it into today's -- typed in, as if by hand.
+  const copyLast = (setId: string, values: LastTimeValue['values']) => {
+    if (values.weight !== undefined) onChangeWeight(setId, values.weight);
+    if (values.reps !== undefined) onChangeReps(setId, values.reps);
+    if (values.duration !== undefined) onChangeDuration?.(setId, values.duration);
+  };
   // Working sets numbered by position, so removing one never leaves a gap (1, 3); a drop set sits
   // under the set it drops from, with that set's number and none of its own.
   const labels = setLabels(isUnilateral ? unilateralSets : sets);
@@ -323,9 +325,12 @@ function ExerciseCardComponent({
   const setCount = isUnilateral ? unilateralSets.length : sets.length;
 
   return (
-    <Card
+    <View
       testID={testID}
-      style={reorder?.dragged ? [styles.cardDragged, { borderColor: accentColor }] : undefined}
+      style={[
+        styles.exerciseSection,
+        reorder?.dragged ? [styles.cardDragged, { borderColor: accentColor }] : null,
+      ]}
     >
       <View style={styles.exerciseHeader}>
         <ExercisePhoto
@@ -461,85 +466,61 @@ function ExerciseCardComponent({
           ) : null}
 
           {allTimeBest ? (
-            <View style={styles.recordTiles}>
-              <RecordTile
-                testID={id('best')}
-                label="All-Time Best"
-                value={formatSetValues(allTimeBest, weightUnit)}
-                meta={allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'}
-                valueColor={allTimeBest.achievedAt ? undefined : accentColor}
-              />
+            <View
+              testID={id('best')}
+              style={styles.bestLine}
+              accessible
+              accessibilityLabel={`All-Time Best: ${formatSetValues(allTimeBest, weightUnit)}, ${
+                allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'
+              }`}
+            >
+              <Text style={styles.lineLabel}>All-time best</Text>
+              <Text
+                style={[styles.bestValue, allTimeBest.achievedAt ? null : { color: accentColor }]}
+              >
+                {formatSetValues(allTimeBest, weightUnit)}
+              </Text>
+              <Text style={styles.lineLabel}>
+                {allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'}
+              </Text>
             </View>
           ) : null}
 
-          {previousSets.length > 0 ? (
-            <View testID={id('previous-session')} style={styles.previousSession}>
-              <View style={styles.previousHeaderRow}>
-                <SectionHeader label={`Last Time's Sets · ${previousSession!.dateDisplay}`} />
-                {onViewHistory ? (
-                  <TouchableOpacity
-                    testID={id('view-history')}
-                    onPress={onViewHistory}
-                    accessibilityRole="button"
-                    accessibilityLabel="View History"
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 0 }}
-                  >
-                    <View style={styles.viewHistory}>
-                      <Text style={[styles.viewHistoryText, { color: accentColor }]}>
-                        View History
-                      </Text>
-                      <Feather name="chevron-right" size={14} color={accentColor} />
-                    </View>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-              <AutoCarousel
-                testID={id('previous')}
-                items={previousSets}
-                keyOf={(set) => String(set.setNumber)}
-                // It opens on the first set with something to do about it.
-                initialIndex={Math.max(
-                  0,
-                  previousSets.findIndex((set) => lastTimeFlags?.[set.setNumber]),
-                )}
-                renderSlide={(set) => {
-                  const top = set.setNumber === previousSession?.topSetNumber;
-                  const side = set.side ? ` · ${set.side === 'left' ? 'Left' : 'Right'}` : '';
-                  const value = slideValue(set, measurementType);
-                  const flag = lastTimeFlags?.[set.setNumber] ?? null;
-                  return (
-                    <View
-                      testID={id(`previous-set-${set.setNumber}`)}
-                      style={styles.slide}
-                      accessible
-                      accessibilityLabel={`Set ${set.setNumber} of ${previousSets.length}${side}: ${value}${top ? ', top set' : ''}${flag ? `. ${flag}` : ''}`}
-                    >
-                      <Text style={styles.slideLabel}>
-                        Set {set.setNumber} of {previousSets.length}
-                        {side}
-                      </Text>
-                      <Text style={styles.slideValue}>{value}</Text>
-                      {top ? (
-                        <Text style={[styles.slideTag, { color: accentColor }]}>Top Set</Text>
-                      ) : null}
-                      {flag ? (
-                        <View
-                          testID={id(`previous-set-${set.setNumber}-flag`)}
-                          style={styles.slideFlag}
-                        >
-                          <Feather name="alert-circle" size={16} color={accentColor} />
-                          <Text style={[styles.slideFlagText, { color: accentColor }]}>{flag}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                }}
-              />
+          {showLast ? (
+            <View testID={id('previous-session')} style={styles.lastLine}>
+              <Text style={styles.lineLabel}>Last time · {lastDate}</Text>
+              {onViewHistory ? (
+                <TouchableOpacity
+                  testID={id('view-history')}
+                  onPress={onViewHistory}
+                  accessibilityRole="button"
+                  accessibilityLabel="View History"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 0 }}
+                >
+                  <View style={styles.viewHistory}>
+                    <Text style={[styles.viewHistoryText, { color: accentColor }]}>
+                      View History
+                    </Text>
+                    <Feather name="chevron-right" size={14} color={accentColor} />
+                  </View>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : null}
 
-          <View style={styles.today}>
-            <SectionHeader label="Today" />
+          {cue ? (
+            <View
+              testID={id('progression-cue')}
+              style={styles.cueLine}
+              accessible
+              accessibilityLabel={cue}
+            >
+              <Feather name="arrow-up-circle" size={16} color={accentColor} />
+              <Text style={[styles.cueText, { color: accentColor }]}>{cue}</Text>
+            </View>
+          ) : null}
+
+          <View>
             {warmupHint && onToggleWarmup && hasRows ? (
               <WarmupHint
                 testID={id('warmup-hint')}
@@ -547,7 +528,14 @@ function ExerciseCardComponent({
                 onDismiss={warmupHint.onDismiss}
               />
             ) : null}
-            {hasRows ? <SetColumnHeader measurementType={measurementType} /> : null}
+            {hasRows ? (
+              <SetColumnHeader
+                measurementType={measurementType}
+                last={showLast}
+                unilateral={isUnilateral}
+                lights
+              />
+            ) : null}
 
             {isUnilateral
               ? unilateralSets.map((set, position) => (
@@ -567,6 +555,10 @@ function ExerciseCardComponent({
                     onChangeDuration={onChangeDuration}
                     onToggleComplete={onToggleComplete}
                     onRemove={onRemoveSet}
+                    showLast={showLast}
+                    lastLeft={lastPairs[position]?.left ?? null}
+                    lastRight={lastPairs[position]?.right ?? null}
+                    onCopyLast={copyLast}
                     warmup={set.isWarmup}
                     // A drop set is part of the set above it, never a warm-up.
                     onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
@@ -593,6 +585,9 @@ function ExerciseCardComponent({
                     onChangeDuration={onChangeDuration}
                     onToggleComplete={onToggleComplete}
                     onRemove={onRemoveSet}
+                    showLast={showLast}
+                    last={lastRows[position] ?? null}
+                    onCopyLast={copyLast}
                     warmup={set.isWarmup}
                     onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
                     timer={setTimers}
@@ -639,7 +634,7 @@ function ExerciseCardComponent({
           </View>
         </>
       )}
-    </Card>
+    </View>
   );
 }
 
@@ -785,6 +780,7 @@ export function arePropsEqual(prev: Props, next: Props): boolean {
     (prev.onAddDropSet === undefined) === (next.onAddDropSet === undefined) &&
     flagsEqual(prev.lastTimeFlags ?? null, next.lastTimeFlags ?? null) &&
     previousSessionEqual(prev.previousSession, next.previousSession) &&
+    (prev.lastTime ?? null) === (next.lastTime ?? null) &&
     setsEqual(prev.sets, next.sets) &&
     unilateralSetsEqual(prev.unilateralSets, next.unilateralSets)
   );

@@ -693,6 +693,7 @@ export function GroupWorkoutEditor({
               attachment={row.attachment}
               weightUnit={weightUnit}
               previousSession={previousSession}
+              lastTime={prior ?? null}
               sets={
                 row.movementType === 'unilateral' ? [] : computeCardSets(row.sets, setInputs, type)
               }

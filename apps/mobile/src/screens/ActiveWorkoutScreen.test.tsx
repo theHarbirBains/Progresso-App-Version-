@@ -430,7 +430,12 @@ describe('ActiveWorkoutScreen', () => {
     expect(screen.queryByText(/RIR/i)).toBeNull();
     expect(screen.queryByText(/RPE/i)).toBeNull();
     expect(screen.queryByText(/calor/i)).toBeNull();
-    expect(screen.queryByRole('image')).toBeNull();
+    // The only images are each set's three lights -- never an exercise image.
+    expect(
+      screen
+        .queryAllByRole('image')
+        .filter((node) => !String(node.props.testID).endsWith('-lights')),
+    ).toHaveLength(0);
   });
 
   it('shows Total Sets reflecting every set that exists, including an incomplete one', async () => {
@@ -439,15 +444,6 @@ describe('ActiveWorkoutScreen', () => {
     });
 
     expect(await screen.findByTestId('workout-summary-total-sets')).toHaveTextContent('2');
-  });
-
-  it('shows the number of exercises added so far, not total volume', async () => {
-    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: TestProviders,
-    });
-
-    expect(await screen.findByTestId('workout-summary-total-exercises')).toHaveTextContent('1');
-    expect(screen.queryByTestId('workout-summary-total-volume')).toBeNull();
   });
 
   it('marks a set a warm-up from its number -- a W, saved at once -- and a working set again', async () => {
@@ -2407,7 +2403,7 @@ describe('Last Workout', () => {
     expect(screen.queryByTestId('exercise-card-we1-previous-session')).toBeNull();
   });
 
-  it('shows every set from the last completed session for an exercise already in the workout, not just the top one', async () => {
+  it("shows last time's sets inside today's -- the k-th beside the k-th, faint -- and a tap copies one in", async () => {
     mockFetchPreviousPerformance.mockResolvedValue({
       performedAt: '2026-01-05T00:00:00Z',
       sets: [
@@ -2423,15 +2419,18 @@ describe('Last Workout', () => {
     await screen.findByTestId('exercise-card-we1');
 
     const section = await screen.findByTestId('exercise-card-we1-previous-session');
-    expect(section).toHaveTextContent(/Last Time's Sets/);
-    // In logged order, all 3 -- never capped or reduced to a single "top" set.
-    expect(screen.getByTestId('exercise-card-we1-previous-set-1')).toHaveTextContent(
-      /Set 1 of 3.*100 kg × 5.*Top Set/,
-    );
-    expect(screen.getByTestId('exercise-card-we1-previous-set-2')).toHaveTextContent(/97\.5 kg/);
-    expect(screen.getByTestId('exercise-card-we1-previous-set-3')).toHaveTextContent(/95 kg/);
-    // No Last Time tile beside All-Time Best: its top set is marked among the sets above.
-    expect(screen.queryByTestId('exercise-card-we1-last')).toBeNull();
+    expect(section).toHaveTextContent(/Last time · Jan \d+, 2026/);
+    // Each of today's sets beside last time's matching one, in logged order.
+    expect(screen.getByTestId('exercise-card-we1-set-s1-last')).toHaveTextContent('100×5');
+    expect(screen.getByTestId('exercise-card-we1-set-s2-last')).toHaveTextContent('97.5×5');
+    // No carousel of last time's sets any more.
+    expect(screen.queryByTestId('exercise-card-we1-previous-set-1')).toBeNull();
+    expect(screen.queryByTestId('exercise-card-we1-previous-dot-0')).toBeNull();
+
+    // A tap on last time's set types it into today's.
+    fireEvent.press(screen.getByTestId('exercise-card-we1-set-s2-last'));
+    expect(screen.getByTestId('exercise-card-we1-set-s2-weight').props.value).toBe('97.5');
+    expect(screen.getByTestId('exercise-card-we1-set-s2-reps').props.value).toBe('5');
   });
 
   it('fetches and shows the previous session for a newly added exercise too, not just ones already in the workout', async () => {
@@ -2465,7 +2464,8 @@ describe('Last Workout', () => {
       expect(mockFetchPreviousPerformance).toHaveBeenCalledWith('user-1', 'ex2', 'w1'),
     );
     const section = await screen.findByTestId('exercise-card-we2-previous-session');
-    expect(section).toHaveTextContent(/60 kg/);
+    expect(section).toHaveTextContent(/Last time · Jan \d+, 2026/);
+    expect(await screen.findByText('60×8')).toBeTruthy();
   });
 
   it("opens this exercise's Progress detail when View History is pressed", async () => {
@@ -2518,9 +2518,8 @@ describe('Last Workout', () => {
       wrapper: TestProviders,
     });
 
-    expect(await screen.findByTestId('exercise-card-we1-previous-session')).toHaveTextContent(
-      /1:15/,
-    );
+    await screen.findByTestId('exercise-card-we1-previous-session');
+    expect(screen.getByTestId('exercise-card-we1-set-s2-last')).toHaveTextContent('1:15');
     expect(screen.queryByTestId('exercise-card-we1-view-history')).toBeNull();
 
     // A new set starts empty, never from the time typed in the set before it.
@@ -2577,18 +2576,17 @@ describe('Progressive overload', () => {
     );
     renderScreen();
 
-    expect(await screen.findByTestId('exercise-card-we1-previous-set-1-flag')).toHaveTextContent(
+    expect(await screen.findByTestId('exercise-card-we1-progression-cue')).toHaveTextContent(
       /Hit 12! Go up in weight today\./,
     );
-    expect(screen.queryByTestId('exercise-card-we1-previous-set-2-flag')).toBeNull();
   });
 
   it('says nothing under or on last time short of the top of the range', async () => {
     mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 100, reps: 7 }]));
     renderScreen();
 
-    await screen.findByTestId('exercise-card-we1-previous-set-1');
-    expect(screen.queryByTestId('exercise-card-we1-previous-set-1-flag')).toBeNull();
+    await screen.findByTestId('exercise-card-we1-previous-session');
+    expect(screen.queryByTestId('exercise-card-we1-progression-cue')).toBeNull();
     expect(screen.queryByTestId('exercise-card-we1-cue')).toBeNull();
     expect(screen.queryByText(/Keep your top set weight/)).toBeNull();
   });
@@ -2603,7 +2601,7 @@ describe('Progressive overload', () => {
     mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 140, reps: 10 }]));
     renderScreen();
 
-    expect(await screen.findByTestId('exercise-card-we1-previous-set-1-flag')).toHaveTextContent(
+    expect(await screen.findByTestId('exercise-card-we1-progression-cue')).toHaveTextContent(
       /Hit 10! Go up in weight today\./,
     );
   });
@@ -2613,8 +2611,8 @@ describe('Progressive overload', () => {
     mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 100, reps: 12 }]));
     renderScreen();
 
-    await screen.findByTestId('exercise-card-we1-previous-set-1');
-    expect(screen.queryByTestId('exercise-card-we1-previous-set-1-flag')).toBeNull();
+    await screen.findByTestId('exercise-card-we1-previous-session');
+    expect(screen.queryByTestId('exercise-card-we1-progression-cue')).toBeNull();
   });
 
   it('shows the all-time best within the range, with its date, from the PRs already kept', async () => {
@@ -2633,7 +2631,7 @@ describe('Progressive overload', () => {
     renderScreen();
 
     const best = await screen.findByTestId('exercise-card-we1-best');
-    expect(best).toHaveTextContent(/All-Time Best.*105 kg × 9/);
+    expect(best).toHaveTextContent(/All-time best.*105 kg × 9/);
     expect(best).not.toHaveTextContent(/8–12/);
     // When it was set, as a date.
     expect(best).toHaveTextContent(/[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
@@ -2681,7 +2679,7 @@ describe('Progressive overload', () => {
     renderScreen();
 
     await waitFor(() =>
-      expect(screen.getByTestId('exercise-card-we1-previous-set-1-flag')).toHaveTextContent(
+      expect(screen.getByTestId('exercise-card-we1-progression-cue')).toHaveTextContent(
         /Hit 12! Try Weighted Pull-Up today\./,
       ),
     );
@@ -2715,8 +2713,8 @@ describe('Progressive overload', () => {
     });
     renderScreen();
 
-    expect(await screen.findByTestId('exercise-card-we1-previous-set-1')).toHaveTextContent(/1:15/);
-    expect(screen.queryByTestId('exercise-card-we1-previous-set-1-flag')).toBeNull();
+    expect(await screen.findByTestId('exercise-card-we1-set-s2-last')).toHaveTextContent('1:15');
+    expect(screen.queryByTestId('exercise-card-we1-progression-cue')).toBeNull();
   });
 });
 
@@ -2743,36 +2741,37 @@ describe('ActiveWorkoutScreen -- built for one-handed use between sets', () => {
     await screen.findByTestId('exercise-card-we1');
   }
 
-  it("shows each exercise as its own widget, under the workout's own", async () => {
+  it('shows each exercise as a section on a hairline -- no card of its own, no stats card on top', async () => {
     mockFetchWorkoutDetail.mockResolvedValue(twoExercises);
     await renderReady();
 
     expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
-    // The workout's widget (pinned), then one per exercise -- and, a swipe away, the Cardio page.
+    // Only the Cardio page's empty state (a swipe away) is a card.
     expect(screen.UNSAFE_queryAllByType(Card).map((card) => card.props.testID)).toEqual([
-      'active-workout-hero',
-      'exercise-card-we1',
-      'exercise-card-we2',
       'active-workout-cardio-empty',
     ]);
+    const section = StyleSheet.flatten(screen.getByTestId('exercise-card-we2').props.style);
+    expect(section.borderTopWidth).toBe(StyleSheet.hairlineWidth);
+    expect(screen.queryByTestId('active-workout-hero')).toBeNull();
+    expect(screen.queryByTestId('active-workout-rep-range')).toBeNull();
   });
 
-  it('shows the workout name and its muscles in the header', async () => {
+  it('is a slim bar on top: the name, and the clock and sets done in mono -- one line', async () => {
     await renderReady();
 
-    const header = within(screen.getByTestId('active-workout-header'));
-    expect(header.getByText('Push Day')).toBeTruthy();
-    expect(header.getByText('Chest')).toBeTruthy();
+    const header = screen.getByTestId('active-workout-header');
+    expect(header).toHaveTextContent(/^Push Day[\d:]+2 sets$/);
+    expect(within(header).getByRole('header')).toHaveTextContent('Push Day');
+    expect(screen.queryByTestId('workout-summary-total-exercises')).toBeNull();
   });
 
-  it('pins duration, sets and exercise count outside the scrolling list so they stay in view', async () => {
+  it('keeps the clock and the sets done outside the scrolling list so they stay in view', async () => {
     await renderReady();
 
     const scroll = within(exerciseList());
-    expect(scroll.queryByTestId('active-workout-summary')).toBeNull();
+    expect(scroll.queryByTestId('active-workout-header-summary')).toBeNull();
     expect(screen.getByTestId('workout-summary-duration')).toBeTruthy();
-    expect(screen.getByTestId('workout-summary-total-sets')).toBeTruthy();
-    expect(screen.getByTestId('workout-summary-total-exercises')).toBeTruthy();
+    expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
   });
 
   it('offers no way to turn a workout already going into a group', async () => {
@@ -2820,7 +2819,16 @@ describe('ActiveWorkoutScreen -- built for one-handed use between sets', () => {
     const weight = screen.getByTestId('exercise-card-we1-set-s2-weight');
     const flat = StyleSheet.flatten(weight.props.style);
     expect(flat.height).toBeGreaterThanOrEqual(48);
-    expect(flat.fontFamily).toBe(fonts.mono);
+    expect(flat.fontFamily).toBe(fonts.monoBold);
+    // Each set ends in its three lights, unlit until it's done (the first is).
+    expect(screen.getByTestId('exercise-card-we1-set-s2-lights')).toHaveProp(
+      'accessibilityLabel',
+      'Set 2, not done',
+    );
+    expect(screen.getByTestId('exercise-card-we1-set-s1-lights')).toHaveProp(
+      'accessibilityLabel',
+      'Set 1, done',
+    );
     expect(weight.props.accessibilityLabel).toBe('Set 2 weight');
     expect(screen.getByTestId('exercise-card-we1-set-s2-reps').props.accessibilityLabel).toBe(
       'Set 2 reps',
@@ -2832,29 +2840,6 @@ describe('ActiveWorkoutScreen -- built for one-handed use between sets', () => {
     await renderReady();
 
     expect(screen.UNSAFE_getAllByType(KeyboardAvoidingView).length).toBeGreaterThan(0);
-  });
-
-  it("shows last time's sets one at a time, each as its own slide", async () => {
-    mockFetchPreviousPerformance.mockResolvedValue({
-      performedAt: '2026-01-05T00:00:00Z',
-      sets: [
-        { id: 'p1', setIndex: 1, weightKg: 100, reps: 5, completedAt: '...', side: null },
-        { id: 'p2', setIndex: 2, weightKg: 97.5, reps: 5, completedAt: '...', side: null },
-      ],
-    });
-    await renderReady();
-
-    await screen.findByTestId('exercise-card-we1-previous-session');
-    const lastSet1 = within(screen.getByTestId('exercise-card-we1-previous-set-1'));
-    expect(lastSet1.getByText('100 kg × 5')).toBeTruthy();
-    const lastSet2 = within(screen.getByTestId('exercise-card-we1-previous-set-2'));
-    expect(lastSet2.getByText('97.5 kg × 5')).toBeTruthy();
-    // The carousel: one horizontal, paged strip of slides, in the exercise's card.
-    const strips = within(screen.getByTestId('exercise-card-we1'))
-      .UNSAFE_queryAllByType(ScrollView)
-      .filter((node) => node.props.horizontal);
-    expect(strips).toHaveLength(1);
-    expect(strips[0].props.pagingEnabled).toBe(true);
   });
 });
 
@@ -2885,9 +2870,7 @@ describe("ActiveWorkoutScreen -- an exercise's own rep range", () => {
       wrapper: TestProviders,
     });
 
-    expect(await screen.findByTestId('active-workout-rep-range')).toHaveTextContent(
-      /Your rep range 8–12/,
-    );
+    await screen.findByTestId('exercise-card-we1');
     expect(screen.queryByTestId('exercise-card-we1-own-range')).toBeNull();
 
     fireEvent.press(screen.getByTestId('exercise-card-we1-menu'));
@@ -2908,9 +2891,6 @@ describe("ActiveWorkoutScreen -- an exercise's own rep range", () => {
       expect(screen.getByTestId('exercise-card-we1-own-range')).toHaveTextContent(
         'Own range 10–14',
       ),
-    );
-    expect(screen.getByTestId('active-workout-rep-range-own')).toHaveTextContent(
-      '1 exercise here has its own',
     );
   });
 
@@ -2936,47 +2916,6 @@ describe("ActiveWorkoutScreen -- an exercise's own rep range", () => {
       expect(screen.getByTestId('exercise-card-we1-own-range')).toHaveTextContent('Own range 5'),
     );
     expect(fetchExerciseSettings).toHaveBeenCalledWith('user-1');
-  });
-});
-
-describe("ActiveWorkoutScreen -- the person's rep range, at the top", () => {
-  it('shows it once, in the pinned workout widget, and changes it there', async () => {
-    (updateMyProfile as jest.Mock).mockImplementation(async (_token: string, updates: object) => ({
-      id: 'user-1',
-      email: 'a@example.com',
-      role: 'user',
-      displayName: null,
-      username: null,
-      weightUnit: 'kg',
-      workoutAccentColor: null,
-      nutritionAccentColor: null,
-      activeWorkoutSplitId: null,
-      ...updates,
-    }));
-    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
-      wrapper: TestProviders,
-    });
-
-    const row = await screen.findByTestId('active-workout-rep-range');
-    expect(within(exerciseList()).queryByTestId('active-workout-rep-range')).toBeNull();
-    expect(screen.getByTestId('active-workout-rep-range-value')).toHaveTextContent('8–12');
-    expect(row).not.toHaveTextContent(/have their own|has its own/);
-
-    fireEvent.press(screen.getByTestId('active-workout-rep-range-edit'));
-    // The wheels start on 8-12 and show the values from there on.
-    fireEvent.press(screen.getByTestId('rep-range-min-item-10'));
-    fireEvent.press(screen.getByTestId('rep-range-max-item-14'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('rep-range-save'));
-    });
-
-    expect(updateMyProfile).toHaveBeenCalledWith(
-      'token-123',
-      expect.objectContaining({ repRangeMin: 10, repRangeMax: 14 }),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('active-workout-rep-range-value')).toHaveTextContent('10–14'),
-    );
   });
 });
 

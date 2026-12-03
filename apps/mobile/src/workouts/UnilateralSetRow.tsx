@@ -1,9 +1,12 @@
 import { memo } from 'react';
 import { View } from 'react-native';
+import { Lights } from '../design/Lights';
 import { Text } from '../design/Text';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { formatDuration } from '../lib/duration';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
+import { LastCell } from './LastCell';
+import type { LastTimeValue } from './lastTimePairing';
 import { SetNumber } from './SetNumber';
 import { LiveSetActions, SIDES } from './SetRowActions';
 import { stopSetTimer, useSetTimer } from './setTimers';
@@ -53,6 +56,13 @@ interface Props {
   drop?: boolean;
   /** Tapping the set's number marks or unmarks it as a warm-up; receives the left side's id. */
   onToggleWarmup?: (setId: string) => void;
+  /** Shows the LAST column (there's a last time to compare with). */
+  showLast?: boolean;
+  /** Last time's matching set on each side, faint beside it; null where there's none. */
+  lastLeft?: LastTimeValue | null;
+  lastRight?: LastTimeValue | null;
+  /** A tap on last time's set copies it into that side, by its set id. */
+  onCopyLast?: (setId: string, values: LastTimeValue['values']) => void;
   accentColor: string;
   onAccentColor: string;
   testID?: string;
@@ -85,11 +95,16 @@ function UnilateralSetRowComponent({
   drop = false,
   onToggleWarmup,
   timer = false,
+  showLast = false,
+  lastLeft = null,
+  lastRight = null,
+  onCopyLast,
   accentColor,
   onAccentColor,
   testID,
 }: Props) {
   const timed = timer && measurementType === 'timed';
+  const lastOf = { left: lastLeft, right: lastRight };
   // Saved as it's typed: no check, and its fields (and timers) always open to change.
   const autosaved = onToggleComplete === undefined;
   const leftTiming = useSetTimer(left.id);
@@ -127,6 +142,18 @@ function UnilateralSetRowComponent({
         {SIDES.map(({ key, tag, name }) => (
           <View key={key} style={styles.unilateralSideRow}>
             <Text style={styles.unilateralSideLabel}>{tag}</Text>
+            {showLast ? (
+              <LastCell
+                value={lastOf[key]?.display ?? null}
+                onCopy={
+                  lastOf[key] && onCopyLast
+                    ? () => onCopyLast(values[key].id, lastOf[key]!.values)
+                    : undefined
+                }
+                label={drop ? `Set ${setIndex} drop ${name}` : `Set ${setIndex} ${name}`}
+                testID={testID ? `${testID}-${key}` : undefined}
+              />
+            ) : null}
             <SetValueFields
               setId={values[key].id}
               label={drop ? `Set ${setIndex} drop ${name}` : `Set ${setIndex} ${name}`}
@@ -135,6 +162,7 @@ function UnilateralSetRowComponent({
               reps={values[key].reps}
               duration={values[key].duration ?? ''}
               completed={autosaved ? false : completed}
+              done={completed}
               onChangeWeight={onChangeWeight}
               onChangeReps={onChangeReps}
               onChangeDuration={onChangeDuration}
@@ -146,6 +174,15 @@ function UnilateralSetRowComponent({
         ))}
       </View>
 
+      <View style={styles.setLights}>
+        <Lights
+          testID={testID ? `${testID}-lights` : undefined}
+          done={completed}
+          accessibilityLabel={`${drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}, ${
+            completed ? 'done' : 'not done'
+          }`}
+        />
+      </View>
       <LiveSetActions
         testID={testID}
         setIndex={setIndex}

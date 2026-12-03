@@ -206,20 +206,19 @@ describe('GroupWorkoutEditor', () => {
       /Your rep range 3–6/,
     );
     expect(screen.getByTestId('group-workout-exercise-squat-best')).toHaveTextContent(
-      /All-Time Best.*120 kg × 5/,
+      /All-time best.*120 kg × 5/,
     );
     // 5 reps is short of 6: no message on last time.
-    await screen.findByTestId('group-workout-exercise-squat-previous-set-1');
-    expect(screen.queryByTestId('group-workout-exercise-squat-previous-set-1-flag')).toBeNull();
+    await screen.findByTestId('group-workout-exercise-squat-previous-session');
+    expect(screen.queryByTestId('group-workout-exercise-squat-progression-cue')).toBeNull();
     fireEvent.press(screen.getByTestId('group-workout-exercise-squat-menu'));
     expect(screen.getByTestId('group-workout-exercise-squat-range')).toBeTruthy();
 
     fireEvent.press(screen.getByText('Sam'));
 
     // Sam's own last time still shows; nothing from your records or settings does.
-    expect(
-      await screen.findByTestId('group-workout-exercise-squat-previous-set-1'),
-    ).toHaveTextContent(/60 kg × 5/);
+    await screen.findByTestId('group-workout-exercise-squat-previous-session');
+    expect(await screen.findByText('60×5')).toBeTruthy();
     expect(screen.queryByTestId('group-workout-rep-range')).toBeNull();
     expect(screen.queryByTestId('group-workout-exercise-squat-best')).toBeNull();
     expect(screen.queryByTestId('group-workout-exercise-squat-range')).toBeNull();

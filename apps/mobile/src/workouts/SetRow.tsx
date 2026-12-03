@@ -2,7 +2,10 @@ import { memo } from 'react';
 import { View } from 'react-native';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { formatDuration } from '../lib/duration';
+import { Lights } from '../design/Lights';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
+import { LastCell } from './LastCell';
+import type { LastTimeValue } from './lastTimePairing';
 import { SetNumber } from './SetNumber';
 import { LiveSetActions } from './SetRowActions';
 import { stopSetTimer, useSetTimer } from './setTimers';
@@ -44,16 +47,23 @@ interface Props {
   onToggleWarmup?: (setId: string) => void;
   /** A timed set gets a timer (the live workout only); its check then finishes the timer too. */
   timer?: boolean;
+  /** Shows the LAST column (there's a last time to compare with). */
+  showLast?: boolean;
+  /** Last time's matching set, faint beside it; null for a warm-up, a drop or one past it. */
+  last?: LastTimeValue | null;
+  /** A tap on last time's set copies it in, by this set's id. */
+  onCopyLast?: (setId: string, values: LastTimeValue['values']) => void;
+
   accentColor: string;
   onAccentColor: string;
   testID?: string;
 }
 
-// Every exercise's set list. Weight/reps lock once a set is marked complete
-// (un-completing it re-enables editing) -- keeps the common case (glance,
-// tap complete, move on) free of accidental edits mid-workout. Built for
-// one-handed use: 48pt-tall numeric fields with a large mono readout and a
-// 44pt complete button, each field named for assistive tech.
+// Every exercise's set list, as an attempt card's row (Meet Day): its number, last time's
+// matching set faint beside it (a tap copies it in), the fields, and its three lights -- unlit
+// until the set is done, when its boxes fill. Where a set has a check (not the live workouts,
+// which save as they're typed), weight/reps lock once it's marked complete. Built for one-handed
+// use: 48pt-tall numeric fields with a large mono readout, each field named for assistive tech.
 //
 // Memoised: typing into one set re-renders only that set. Every prop here is a
 // value or a stable handler, so the other rows in the same exercise skip.
@@ -75,6 +85,9 @@ function SetRowComponent({
   drop = false,
   onToggleWarmup,
   timer = false,
+  showLast = false,
+  last = null,
+  onCopyLast,
   accentColor,
   onAccentColor,
   testID,
@@ -102,6 +115,14 @@ function SetRowComponent({
         accentColor={accentColor}
         testID={testID}
       />
+      {showLast ? (
+        <LastCell
+          value={last?.display ?? null}
+          onCopy={last && onCopyLast ? () => onCopyLast(setId, last.values) : undefined}
+          label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
+          testID={testID}
+        />
+      ) : null}
       <SetValueFields
         setId={setId}
         label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
@@ -110,6 +131,7 @@ function SetRowComponent({
         reps={reps}
         duration={duration}
         completed={autosaved ? false : completed}
+        done={completed}
         onChangeWeight={onChangeWeight}
         onChangeReps={onChangeReps}
         onChangeDuration={onChangeDuration}
@@ -117,6 +139,15 @@ function SetRowComponent({
         accentColor={accentColor}
         testID={testID}
       />
+      <View style={styles.setLights}>
+        <Lights
+          testID={testID ? `${testID}-lights` : undefined}
+          done={completed}
+          accessibilityLabel={`${drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}, ${
+            completed ? 'done' : 'not done'
+          }`}
+        />
+      </View>
       <LiveSetActions
         testID={testID}
         setIndex={setIndex}
