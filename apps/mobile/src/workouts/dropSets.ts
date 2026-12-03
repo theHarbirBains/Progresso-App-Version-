@@ -4,6 +4,8 @@
 // (`sets.is_drop`, 20261207100000_drop_sets.sql). Pure, so the live workout and Log/Edit Past
 // Workout place and number them the same way.
 
+import { groupUnilateralSets } from './setInputDrafts';
+
 /** One logical set in an exercise's order: a set, or a unilateral set's two sides together. */
 export interface DropSetRow {
   setIndex: number;
@@ -76,4 +78,59 @@ export function rowsRemovedWith<T extends { isDrop?: boolean }>(rows: T[], posit
   if (rows[position]?.isDrop) return removed;
   for (let next = position + 1; rows[next]?.isDrop; next += 1) removed.push(rows[next]);
   return removed;
+}
+
+/** A logged set as Drop Set and removal read it -- the live workout's and a group workout's. */
+interface LoggedSetRow {
+  id: string;
+  setIndex: number;
+  side: 'left' | 'right' | null;
+  isWarmup?: boolean;
+  isDrop?: boolean;
+}
+
+/**
+ * A logged exercise's sets as Drop Set reads them: in order, a unilateral set's two sides one row,
+ * filled only when both are.
+ */
+export function dropSetRowsFor<T extends LoggedSetRow>(
+  exercise: { movementType: string; sets: T[] },
+  filled: (set: T) => boolean,
+): DropSetRow[] {
+  return exercise.movementType === 'unilateral'
+    ? groupUnilateralSets(exercise.sets).map(({ setIndex, left, right }) => ({
+        setIndex,
+        ids: [left.id, right.id],
+        isWarmup: left.isWarmup,
+        isDrop: left.isDrop,
+        filled: filled(left) && filled(right),
+      }))
+    : [...exercise.sets]
+        .sort((a, b) => a.setIndex - b.setIndex)
+        .map((set) => ({
+          setIndex: set.setIndex,
+          ids: [set.id],
+          isWarmup: set.isWarmup,
+          isDrop: set.isDrop,
+          filled: filled(set),
+        }));
+}
+
+/**
+ * The logged sets that go when one is removed: a unilateral set's two sides together, and a
+ * working set's drops with it. `sets` are one exercise's, in any order; none when it isn't there.
+ */
+export function setsRemovedWith<T extends { id: string; setIndex: number; isDrop?: boolean }>(
+  sets: T[],
+  setId: string,
+): T[] {
+  const logical = Array.from(new Set(sets.map((row) => row.setIndex)))
+    .sort((a, b) => a - b)
+    .map((setIndex) => sets.filter((row) => row.setIndex === setIndex));
+  const position = logical.findIndex((group) => group.some((row) => row.id === setId));
+  if (position < 0) return [];
+  return rowsRemovedWith(
+    logical.map((group) => ({ rows: group, isDrop: group[0].isDrop })),
+    position,
+  ).flatMap((group) => group.rows);
 }

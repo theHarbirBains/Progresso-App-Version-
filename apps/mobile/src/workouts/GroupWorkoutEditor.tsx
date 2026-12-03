@@ -32,11 +32,10 @@ import {
   computeCardSets,
   computeUnilateralSets,
   draftFromSet,
-  groupUnilateralSets,
   isValidDraft,
   type SetInputDraft,
 } from './setInputDrafts';
-import { dropSetSlot, rowsRemovedWith, type DropSetRow } from './dropSets';
+import { dropSetRowsFor, dropSetSlot, setsRemovedWith } from './dropSets';
 import { useWarmupHint } from './WarmupHint';
 import { LiveProgressionSheets, RepRangeRow, useLiveProgression } from './useLiveProgression';
 import { useSetInputDrafts } from './useSetInputDrafts';
@@ -462,15 +461,7 @@ export function GroupWorkoutEditor({
   async function removeSet(setId: string): Promise<string[]> {
     const exercise = exerciseHolding(setId);
     if (!exercise) return [];
-    // The exercise's sets in order, a unilateral set's two sides together.
-    const logical = Array.from(new Set(exercise.sets.map((row) => row.setIndex)))
-      .sort((a, b) => a - b)
-      .map((setIndex) => exercise.sets.filter((row) => row.setIndex === setIndex));
-    const position = logical.findIndex((group) => group.some((row) => row.id === setId));
-    const ids = rowsRemovedWith(
-      logical.map((group) => ({ rows: group, isDrop: group[0].isDrop })),
-      position,
-    ).flatMap((group) => group.rows.map((row) => row.id));
+    const ids = setsRemovedWith(exercise.sets, setId).map((row) => row.id);
     try {
       await removeSetRows(ids);
       return ids;
@@ -533,27 +524,12 @@ export function GroupWorkoutEditor({
       .find((ex) => ex.id === workoutExerciseId);
     if (!exercise) return;
     const type = measurementTypeOf(exercise);
-    const filled = (set: SetRecord) =>
-      set.completedAt !== null || isValidDraft(setInputsRef.current[set.id], type);
-    const rows: DropSetRow[] =
-      exercise.movementType === 'unilateral'
-        ? groupUnilateralSets(exercise.sets).map(({ setIndex, left, right }) => ({
-            setIndex,
-            ids: [left.id, right.id],
-            isWarmup: left.isWarmup,
-            isDrop: left.isDrop,
-            filled: filled(left) && filled(right),
-          }))
-        : [...exercise.sets]
-            .sort((a, b) => a.setIndex - b.setIndex)
-            .map((set) => ({
-              setIndex: set.setIndex,
-              ids: [set.id],
-              isWarmup: set.isWarmup,
-              isDrop: set.isDrop,
-              filled: filled(set),
-            }));
-    const slot = dropSetSlot(rows);
+    const slot = dropSetSlot(
+      dropSetRowsFor(
+        exercise,
+        (set) => set.completedAt !== null || isValidDraft(setInputsRef.current[set.id], type),
+      ),
+    );
     if (!slot) return;
     await change(async () => {
       await moveSets(slot.moves);

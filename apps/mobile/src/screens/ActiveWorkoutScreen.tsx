@@ -1,22 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Animated,
-  ScrollView,
-  useWindowDimensions,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
-} from 'react-native';
+import { Alert, Animated, ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { rememberLiveWorkout } from '../feed/liveWorkoutMemory';
-import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
-import { showNextWorkoutWidget } from '../widgets/widgetUpdates';
-import { endWorkoutActivities, showWorkoutActivity } from '../widgets/workoutActivity';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { EmptyState } from '../design/EmptyState';
@@ -46,7 +32,7 @@ import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
 import { useWarmupHint } from '../workouts/WarmupHint';
 import { FoldedExercises, PlanDone, UpNextCard } from '../workouts/GuidedWorkoutParts';
-import { forgetGuided, isGuided, plannedSetsFor, remainingPlan } from '../workouts/guidedWorkout';
+import { isGuided, plannedSetsFor, remainingPlan } from '../workouts/guidedWorkout';
 import { fetchDayPlan, type PlannedExercise } from '../workouts/splitPlanQueries';
 import { LiveProgressionSheets, useLiveProgression } from '../workouts/useLiveProgression';
 import {
@@ -54,20 +40,17 @@ import {
   computeCardSets,
   computeUnilateralSets,
   draftFromSet,
-  groupUnilateralSets,
   hasDraftInput,
   isValidDraft,
   type SetInputDraft,
 } from '../workouts/setInputDrafts';
-import { dropSetSlot, rowsRemovedWith, type DropSetRow } from '../workouts/dropSets';
+import { dropSetRowsFor, dropSetSlot, setsRemovedWith } from '../workouts/dropSets';
 import { reassignOrder } from '../workouts/exerciseOrder';
 import { DragRow } from '../workouts/DragRow';
 import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import {
   addExerciseToWorkout,
   fetchNextExerciseOrderIndex,
-  cancelWorkout,
-  completeWorkout,
   createSet,
   deleteSet,
   fetchPreviousPerformance,
@@ -81,13 +64,32 @@ import {
   type WorkoutExerciseWithSets,
 } from '../workouts/workoutQueries';
 import {
-  clearLiveWorkoutDraft,
   loadLiveWorkoutDraft,
   mergeLiveWorkoutDrafts,
   pendingDraftsFor,
   saveLiveWorkoutDraft,
 } from '../workouts/liveWorkoutDraft';
-import { clearSetTimers, discardSetTimer, openSetTimers } from '../workouts/setTimers';
+import {
+  announceLiveWorkout,
+  fetchPreviousPerformances,
+  type PreviousPerformance,
+} from '../workouts/liveWorkoutSession';
+import {
+  withAddedExercise,
+  withCardio,
+  withDropSet,
+  withoutCardio,
+  withoutExercise,
+  withoutExerciseSets,
+  withoutSets,
+  withOrder,
+  withSavedSet,
+  withSetsAdded,
+  withWarmup,
+} from '../workouts/liveWorkoutState';
+import { useEndLiveWorkout } from '../workouts/useEndLiveWorkout';
+import { CARDIO_PAGE, LIFTING_PAGE, useLivePager } from '../workouts/useLivePager';
+import { discardSetTimer, openSetTimers } from '../workouts/setTimers';
 import { useSetAutosave, type LiveSet } from '../workouts/useSetAutosave';
 import { useSetInputDrafts } from '../workouts/useSetInputDrafts';
 import { computeTotalSets } from '../workouts/workoutSummary';
@@ -97,13 +99,6 @@ import { useLiveFooterInset } from '../workouts/useLiveFooterInset';
 import { liveWorkoutStyles as styles } from './liveWorkoutStyles';
 
 type Props = RootStackScreenProps<'ActiveWorkout'>;
-
-// The live workout's two pages, swiped between: the lifting, and the cardio.
-const LIFTING_PAGE = 0;
-const CARDIO_PAGE = 1;
-// The first live workout on a phone nudges toward the Cardio page and back, once.
-const SWIPE_HINT_KEY = '@progresso/liveCardioSwipeHint';
-const SWIPE_HINT_DISTANCE = 72;
 
 // The live-tracking half of the Start Workout experience (see
 // NewWorkoutScreen.tsx for the pre-start planning half), sharing the same
@@ -136,6 +131,12 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   const { refetch: refetchAllTimeStats } = useAllTimeStats();
 
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null);
+  // Every change to the workout on the screen, once it's loaded (liveWorkoutState.ts).
+  const updateWorkout = useCallback(
+    (change: (current: WorkoutDetail) => WorkoutDetail) =>
+      setWorkout((prev) => (prev ? change(prev) : prev)),
+    [],
+  );
   // The muscle tab chosen along the top: every exercise, or one primary muscle group's.
   const [muscleTab, setMuscleTab] = useState<MuscleTab>('all');
   const [loading, setLoading] = useState(true);
@@ -146,8 +147,6 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   // Starting a planned day says here if not all of its plan made it into the workout. Kept apart
   // from `error`, which loading clears.
   const planError = route.params.planError ?? null;
-  const [completing, setCompleting] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   // The cardio sheet: open on an activity to change, or on none to add one -- from scratch, or
   // from a recent one's figures (the Cardio page's Do It Again).
@@ -158,20 +157,11 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   // The last time each activity was done, offered first when cardio is added and shown on the
   // Cardio page as Last Time -- read once as it opens.
   const recentCardio = useRecentCardio(workoutId);
-  // The page in view -- Lifting or Cardio -- and the pages' sideways scroll, which the tabs'
-  // underline follows.
-  const { width: pageWidth } = useWindowDimensions();
+  // The page in view -- Lifting or Cardio -- with the first live workout's swipe hint.
   const reduceMotion = useReduceMotionPreference();
-  const [page, setPage] = useState(LIFTING_PAGE);
-  const pagerRef = useRef<ScrollViewInstance>(null);
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const onPagerScroll = useMemo(
-    () =>
-      Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
-        useNativeDriver: true,
-      }),
-    [scrollX],
-  );
+  const loaded = workout !== null && !loading;
+  const { pageWidth, page, pagerRef, scrollX, onPagerScroll, goToPage, onPageSettled } =
+    useLivePager({ ready: loaded, reduceMotion });
   // Add Exercise's previous exercises: read as the workout opens, with its split day's muscles.
   const previousExercises = usePreviousExercises(
     userId,
@@ -211,41 +201,41 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     setInputs,
     weightUnit,
     save: (setId, update) => updateSet(setId, update),
-    onSaved: (saved) =>
-      setWorkout((prev) =>
-        prev
-          ? {
-              ...prev,
-              exercises: prev.exercises.map((exercise) =>
-                exercise.sets.some((set) => set.id === saved.id)
-                  ? {
-                      ...exercise,
-                      sets: exercise.sets.map((set) => (set.id === saved.id ? saved : set)),
-                    }
-                  : exercise,
-              ),
-            }
-          : prev,
-      ),
+    onSaved: (saved) => updateWorkout((current) => withSavedSet(current, saved)),
     remove: async (setIds) => {
       await Promise.all(setIds.map((setId) => deleteSet(setId)));
-      const gone = new Set(setIds);
-      setWorkout((prev) =>
-        prev
-          ? {
-              ...prev,
-              exercises: prev.exercises.map((exercise) => ({
-                ...exercise,
-                sets: exercise.sets.filter((set) => !gone.has(set.id)),
-              })),
-            }
-          : prev,
-      );
+      updateWorkout((current) => withoutSets(current, setIds));
       dropSetInputs(...setIds);
       for (const setId of setIds) discardSetTimer(setId);
     },
     onTimersStopped: (drafts) => setSetInputs((prev) => ({ ...prev, ...drafts })),
     onError: setError,
+  });
+  // Finish and Cancel Workout, each asked first (useEndLiveWorkout).
+  const { completing, cancelling, confirmComplete, confirmCancel } = useEndLiveWorkout({
+    workout,
+    userId,
+    activeWorkoutSplitId,
+    readyToFinish: () => autosave.readyToFinish(),
+    setError,
+    onFinished: (finishedId) => {
+      // The only thing that changes what AllTimeStatsProvider's cache holds
+      // -- refreshes it now so Profile/Progress already have this workout's
+      // stats and PRs the moment they're next visited, instead of a stale
+      // cache from before it was completed. Not awaited: the provider
+      // outlives this screen, so the fetch keeps going after the reset below.
+      void refetchAllTimeStats();
+      // Land on the Share screen -- the natural moment to share -- with Workout
+      // History underneath, so Back (or finishing there) still ends in History.
+      navigation.reset({
+        index: 1,
+        routes: [
+          { name: 'WorkoutHistory' },
+          { name: 'ShareWorkout', params: { workoutId: finishedId, justFinished: true } },
+        ],
+      });
+    },
+    onCancelled: () => navigation.reset({ index: 0, routes: [{ name: 'Feed' }] }),
   });
   // A timed set's timer carries on across a remount or an app close (workouts/setTimers.ts).
   const timersWorkoutId = workout?.id;
@@ -274,9 +264,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   // this never includes today's own not-yet-completed sets. Purely
   // informational context; failing to load it never blocks or errors the
   // workout itself.
-  const [previousPerformance, setPreviousPerformance] = useState<
-    Record<string, { performedAt: string; sets: SetRecord[] }>
-  >({});
+  const [previousPerformance, setPreviousPerformance] = useState<PreviousPerformance>({});
 
   async function loadPreviousPerformance(exerciseId: string) {
     if (!userId) return null;
@@ -313,31 +301,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           return;
         }
         setWorkout(detail);
-        // Feed shows this workout going the moment it's opened, not "start your next workout"
-        // until its own check comes back (feed/liveWorkoutMemory.ts).
-        rememberLiveWorkout(userId, {
-          id: detail.id,
-          name: detail.name,
-          performedAt: detail.performedAt,
-          completedAt: null,
-          workoutSplitDayId: detail.workoutSplitDayId,
-        });
-        // On the Lock Screen and the Next Workout widget while it's going.
-        const liveUrl = `progresso://workouts/${detail.id}/live`;
-        void showWorkoutActivity(
-          `workout:${detail.id}`,
-          { title: detail.name, kind: 'Your workout', startedAt: Date.parse(detail.performedAt) },
-          liveUrl,
-        );
-        void showNextWorkoutWidget(
-          {
-            title: detail.name,
-            kind: 'Your workout',
-            startedAt: detail.performedAt,
-            url: liveUrl,
-          },
-          null,
-        );
+        // On Feed, the Lock Screen and the Next Workout widget while it's going.
+        announceLiveWorkout(userId, detail);
 
         // A planned day started guided: one exercise at a time, the rest of its plan in Up Next.
         if (detail.workoutSplitDayId && (await isGuided(workoutId))) {
@@ -365,28 +330,12 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         // Last completed session per exercise already in this workout --
         // see previousPerformance's own comment. A failure for one
         // exercise's history never blocks the others or the workout load.
-        const uniqueExerciseIds = Array.from(new Set(detail.exercises.map((ex) => ex.exerciseId)));
-        const previousEntries = await Promise.all(
-          uniqueExerciseIds.map(async (exerciseId) => {
-            try {
-              const previous = await fetchPreviousPerformance(userId, exerciseId, workoutId);
-              return [exerciseId, previous] as const;
-            } catch {
-              return [exerciseId, null] as const;
-            }
-          }),
+        const previous = await fetchPreviousPerformances(
+          userId,
+          detail.exercises.map((ex) => ex.exerciseId),
+          workoutId,
         );
-        if (!cancelled) {
-          const nextPreviousPerformance: Record<
-            string,
-            { performedAt: string; sets: SetRecord[] }
-          > = {};
-          for (const [exerciseId, previous] of previousEntries) {
-            if (previous && previous.sets.length > 0)
-              nextPreviousPerformance[exerciseId] = previous;
-          }
-          setPreviousPerformance(nextPreviousPerformance);
-        }
+        if (!cancelled) setPreviousPerformance(previous);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load workout');
       } finally {
@@ -402,20 +351,6 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     // (both stable for the life of the screen); listed for the linter, not because they change.
   }, [workoutId, planned, themeLoading, weightUnit, userId, setSetInputs, navigation]);
 
-  function updateExerciseSets(
-    exerciseId: string,
-    updater: (exercise: WorkoutExerciseWithSets) => WorkoutExerciseWithSets,
-  ) {
-    setWorkout((prev) =>
-      prev
-        ? {
-            ...prev,
-            exercises: prev.exercises.map((ex) => (ex.id === exerciseId ? updater(ex) : ex)),
-          }
-        : prev,
-    );
-  }
-
   async function handleAddSet(exercise: WorkoutExerciseWithSets) {
     setError(null);
     try {
@@ -428,11 +363,11 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           createSet(exercise.id, nextIndex, 'left'),
           createSet(exercise.id, nextIndex, 'right'),
         ]);
-        updateExerciseSets(exercise.id, (ex) => ({ ...ex, sets: [...ex.sets, left, right] }));
+        updateWorkout((current) => withSetsAdded(current, exercise.id, [left, right]));
         return;
       }
       const created = await createSet(exercise.id, nextIndex);
-      updateExerciseSets(exercise.id, (ex) => ({ ...ex, sets: [...ex.sets, created] }));
+      updateWorkout((current) => withSetsAdded(current, exercise.id, [created]));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add set');
     }
@@ -447,26 +382,12 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     setError(null);
     const type = measurementTypeOf(exercise);
     const unilateral = exercise.movementType === 'unilateral';
-    const filled = (set: SetRecord) =>
-      set.completedAt !== null || isValidDraft(setInputsRef.current[set.id], type);
-    const rows: DropSetRow[] = unilateral
-      ? groupUnilateralSets(exercise.sets).map(({ setIndex, left, right }) => ({
-          setIndex,
-          ids: [left.id, right.id],
-          isWarmup: left.isWarmup,
-          isDrop: left.isDrop,
-          filled: filled(left) && filled(right),
-        }))
-      : [...exercise.sets]
-          .sort((a, b) => a.setIndex - b.setIndex)
-          .map((set) => ({
-            setIndex: set.setIndex,
-            ids: [set.id],
-            isWarmup: set.isWarmup,
-            isDrop: set.isDrop,
-            filled: filled(set),
-          }));
-    const slot = dropSetSlot(rows);
+    const slot = dropSetSlot(
+      dropSetRowsFor(
+        exercise,
+        (set) => set.completedAt !== null || isValidDraft(setInputsRef.current[set.id], type),
+      ),
+    );
     if (!slot) return;
     try {
       await moveSets(slot.moves);
@@ -476,16 +397,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
             createSet(exercise.id, slot.setIndex, 'right', { isDrop: true }),
           ])
         : [await createSet(exercise.id, slot.setIndex, undefined, { isDrop: true })];
-      const moved = new Map(slot.moves.map((move) => [move.id, move.setIndex]));
-      updateExerciseSets(exercise.id, (ex) => ({
-        ...ex,
-        sets: [
-          ...ex.sets.map((set) =>
-            moved.has(set.id) ? { ...set, setIndex: moved.get(set.id)! } : set,
-          ),
-          ...created,
-        ].sort((a, b) => a.setIndex - b.setIndex),
-      }));
+      updateWorkout((current) => withDropSet(current, exercise.id, slot.moves, created));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add the drop set');
     }
@@ -531,11 +443,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     }
     try {
       await Promise.all(untouched.map((set) => deleteSet(set.id)));
-      const gone = new Set(untouched.map((set) => set.id));
-      updateExerciseSets(exercise.id, (ex) => ({
-        ...ex,
-        sets: ex.sets.filter((set) => !gone.has(set.id)),
-      }));
+      const gone = untouched.map((set) => set.id);
+      updateWorkout((current) => withoutExerciseSets(current, exercise.id, gone));
       dropSetInputs(...gone);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to tidy the sets left blank');
@@ -583,9 +492,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     setError(null);
     try {
       await removeExerciseFromWorkout(exerciseId);
-      setWorkout((prev) =>
-        prev ? { ...prev, exercises: prev.exercises.filter((ex) => ex.id !== exerciseId) } : prev,
-      );
+      updateWorkout((current) => withoutExercise(current, exerciseId));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to remove exercise');
     }
@@ -628,11 +535,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     setError(null);
     try {
       await Promise.all(rows.map((row) => deleteSet(row.id)));
-      const gone = new Set(rows.map((row) => row.id));
-      updateExerciseSets(exerciseId, (ex) => ({
-        ...ex,
-        sets: ex.sets.filter((s) => !gone.has(s.id)),
-      }));
+      const gone = rows.map((row) => row.id);
+      updateWorkout((current) => withoutExerciseSets(current, exerciseId, gone));
       dropSetInputs(...gone);
       for (const id of gone) discardSetTimer(id);
       return true;
@@ -654,20 +558,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     if (changes.length === 0) return;
     setError(null);
     const placeAt = (orderIndexes: Map<string, number>) =>
-      setWorkout((prev) =>
-        prev
-          ? {
-              ...prev,
-              exercises: prev.exercises
-                .map((exercise) =>
-                  orderIndexes.has(exercise.id)
-                    ? { ...exercise, orderIndex: orderIndexes.get(exercise.id)! }
-                    : exercise,
-                )
-                .sort((a, b) => a.orderIndex - b.orderIndex),
-            }
-          : prev,
-      );
+      updateWorkout((current) => withOrder(current, orderIndexes));
     placeAt(new Map(changes.map(({ item, orderIndex }) => [item.id, orderIndex])));
     try {
       await reorderExercises(
@@ -715,17 +606,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     if (!current) return [];
     for (const exercise of current.exercises) {
       if (!exercise.sets.some((candidate) => candidate.id === setId)) continue;
-      // The exercise's sets in order, a unilateral set's two sides together -- one unit, same as
-      // completion above.
-      const logical = Array.from(new Set(exercise.sets.map((row) => row.setIndex)))
-        .sort((a, b) => a - b)
-        .map((setIndex) => exercise.sets.filter((row) => row.setIndex === setIndex));
-      const position = logical.findIndex((group) => group.some((row) => row.id === setId));
-      // A working set goes with the drop sets under it: they're part of it.
-      const rows = rowsRemovedWith(
-        logical.map((group) => ({ rows: group, isDrop: group[0].isDrop })),
-        position,
-      ).flatMap((group) => group.rows);
+      // A unilateral set's two sides together, and a working set with the drop sets under it.
+      const rows = setsRemovedWith(exercise.sets, setId);
       return (await removeSetsRef.current(exercise.id, rows)) ? rows.map((row) => row.id) : [];
     }
     return [];
@@ -753,21 +635,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         const ids = new Set(rows.map((row) => row.id));
         const next = !set.isWarmup;
         const mark = (value: boolean) =>
-          setWorkout((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  exercises: prev.exercises.map((ex) =>
-                    ex.id === exercise.id
-                      ? {
-                          ...ex,
-                          sets: ex.sets.map((s) => (ids.has(s.id) ? { ...s, isWarmup: value } : s)),
-                        }
-                      : ex,
-                  ),
-                }
-              : prev,
-          );
+          updateWorkout((current) => withWarmup(current, exercise.id, ids, value));
         mark(next);
         void Promise.all(rows.map((row) => updateSet(row.id, { isWarmup: next }))).catch(
           (err: unknown) => {
@@ -778,7 +646,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         return;
       }
     },
-    [dismissWarmupHint],
+    [dismissWarmupHint, updateWorkout],
   );
 
   async function handleSelectExercise(exercise: ExerciseRow) {
@@ -801,30 +669,12 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           ])
         : [await createSet(workoutExerciseId, 1)];
 
-      setWorkout((prev) =>
-        prev
-          ? {
-              ...prev,
-              exercises: [
-                ...prev.exercises,
-                {
-                  id: workoutExerciseId,
-                  exerciseId: exercise.id,
-                  exerciseName: exercise.name,
-                  photoUrl: exercise.photoUrl,
-                  gym: exercise.gym ?? null,
-                  grip: exercise.grip ?? null,
-                  attachment: exercise.attachment ?? null,
-                  muscleGroup: exercise.muscleGroup,
-                  movementType: exercise.movementType,
-                  loggingStyle: exercise.loggingStyle,
-                  measurementType: exercise.measurementType,
-                  orderIndex: nextOrderIndex,
-                  sets: createdSets,
-                },
-              ],
-            }
-          : prev,
+      updateWorkout((current) =>
+        withAddedExercise(current, exercise, {
+          id: workoutExerciseId,
+          orderIndex: nextOrderIndex,
+          sets: createdSets,
+        }),
       );
       // On a muscle tab, the new exercise's own tab, so it's never added out of sight.
       setMuscleTab((tab) => (tab === 'all' ? tab : exercise.muscleGroup));
@@ -843,171 +693,16 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     const saved = entry
       ? await updateCardio(entry.id, values)
       : await addCardio(workout.id, values);
-    setWorkout((prev) =>
-      prev
-        ? {
-            ...prev,
-            cardio: entry
-              ? (prev.cardio ?? []).map((c) => (c.id === saved.id ? saved : c))
-              : [...(prev.cardio ?? []), saved],
-          }
-        : prev,
-    );
+    updateWorkout((current) => withCardio(current, saved, entry !== null));
   }
 
   async function removeCardio(entry: CardioEntry) {
     await deleteCardio(entry.id);
-    setWorkout((prev) =>
-      prev ? { ...prev, cardio: (prev.cardio ?? []).filter((c) => c.id !== entry.id) } : prev,
-    );
+    updateWorkout((current) => withoutCardio(current, entry.id));
   }
 
-  function goToPage(index: number) {
-    setPage(index);
-    pagerRef.current?.scrollTo({ x: index * pageWidth, animated: !reduceMotion });
-  }
-
-  function onPageSettled(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    if (pageWidth > 0) setPage(Math.round(event.nativeEvent.contentOffset.x / pageWidth));
-  }
-
-  // The first time a live workout is seen on this phone, the lifting slides toward the Cardio
-  // page and back: a hint that it's a swipe away. Once only, and never under Reduce Motion.
-  const loaded = workout !== null && !loading;
-  useEffect(() => {
-    if (!loaded || reduceMotion) return undefined;
-    let cancelled = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    void (async () => {
-      try {
-        if (await AsyncStorage.getItem(SWIPE_HINT_KEY)) return;
-        await AsyncStorage.setItem(SWIPE_HINT_KEY, '1');
-      } catch {
-        return;
-      }
-      if (cancelled) return;
-      timers.push(
-        setTimeout(() => {
-          if (cancelled) return;
-          pagerRef.current?.scrollTo({ x: SWIPE_HINT_DISTANCE, animated: true });
-          timers.push(
-            setTimeout(() => {
-              if (!cancelled) pagerRef.current?.scrollTo({ x: 0, animated: true });
-            }, 420),
-          );
-        }, 900),
-      );
-    })();
-    return () => {
-      cancelled = true;
-      timers.forEach(clearTimeout);
-    };
-  }, [loaded, reduceMotion]);
   // The live workout's first-time tutorial: once it's in, after the swipe hint above has been.
   useOfferTutorial('liveWorkout', loaded, 2400);
-
-  // Finish asks first, as a group's and a trainer's session do: a tap meant for something else
-  // never ends the workout. Nothing about cardio -- it's added whenever the person likes.
-  function confirmComplete() {
-    if (!workout || completing) return;
-    Alert.alert('Finish Workout?', 'Are you sure you want to finish this workout?', [
-      { text: 'Keep Going', style: 'cancel' },
-      { text: 'Finish Workout', onPress: () => void handleComplete() },
-    ]);
-  }
-
-  async function handleComplete() {
-    if (!workout || completing) return;
-    setError(null);
-    setCompleting(true);
-    try {
-      // Timers stopped, sets left empty asked about, and everything on the screen saved first.
-      if (!(await autosave.readyToFinish())) {
-        setCompleting(false);
-        return;
-      }
-      // A workout with nothing finished in it is never saved -- it would only be an empty card in
-      // history and in friends' feeds. Discarding it is offered instead.
-      const saved = await fetchWorkoutDetail(workout.id);
-      const finishedSets = saved.exercises.reduce(
-        (count, exercise) => count + exercise.sets.filter((set) => set.completedAt).length,
-        0,
-      );
-      const savedCardio = saved.cardio ?? [];
-      // Cardio alone is a workout too.
-      if (finishedSets === 0 && savedCardio.length === 0) {
-        setCompleting(false);
-        Alert.alert(
-          'Nothing logged yet',
-          "This workout has no finished sets or cardio, so there's nothing to save. Discard it?",
-          [
-            { text: 'Keep Going', style: 'cancel' },
-            { text: 'Discard Workout', style: 'destructive', onPress: () => void performCancel() },
-          ],
-        );
-        return;
-      }
-      await completeWorkout(workout.id);
-      void forgetGuided(workout.id);
-      void clearLiveWorkoutDraft(workout.id);
-      void clearSetTimers(workout.id);
-      rememberLiveWorkout(userId, null);
-      void endWorkoutActivities();
-      void refreshNextWorkout(userId, activeWorkoutSplitId);
-      // The only thing that changes what AllTimeStatsProvider's cache holds
-      // -- refreshes it now so Profile/Progress already have this workout's
-      // stats and PRs the moment they're next visited, instead of a stale
-      // cache from before it was completed. Not awaited: the provider
-      // outlives this screen, so the fetch keeps going after the reset below.
-      void refetchAllTimeStats();
-      // Land on the Share screen -- the natural moment to share -- with Workout
-      // History underneath, so Back (or finishing there) still ends in History.
-      navigation.reset({
-        index: 1,
-        routes: [
-          { name: 'WorkoutHistory' },
-          { name: 'ShareWorkout', params: { workoutId: workout.id, justFinished: true } },
-        ],
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to complete workout');
-      setCompleting(false);
-    }
-  }
-
-  async function performCancel() {
-    if (!workout || cancelling) return;
-    setError(null);
-    setCancelling(true);
-    try {
-      // Soft-delete only -- never sets completed_at, so this workout never
-      // enters history, never advances split progression, and never
-      // affects PR/1RM data. See cancelWorkout's own comment.
-      await cancelWorkout(workout.id);
-      void forgetGuided(workout.id);
-      void clearLiveWorkoutDraft(workout.id);
-      void clearSetTimers(workout.id);
-      rememberLiveWorkout(userId, null);
-      void endWorkoutActivities();
-      void refreshNextWorkout(userId, activeWorkoutSplitId);
-      navigation.reset({ index: 0, routes: [{ name: 'Feed' }] });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to cancel workout');
-      setCancelling(false);
-    }
-  }
-
-  function handleCancelWorkout() {
-    if (!workout || cancelling) return;
-    Alert.alert(
-      'Cancel Workout',
-      'This discards the current workout and everything logged in it. This cannot be undone.',
-      [
-        { text: 'Keep Going', style: 'cancel' },
-        { text: 'Cancel Workout', style: 'destructive', onPress: performCancel },
-      ],
-    );
-  }
 
   if (!loading && error && !workout) {
     return (
@@ -1300,7 +995,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
                     testID="cancel-workout"
                     label={cancelling ? 'Cancelling…' : 'Cancel Workout'}
                     destructive
-                    onPress={handleCancelWorkout}
+                    onPress={confirmCancel}
                     disabled={cancelling || completing}
                   />
                 </View>

@@ -1,4 +1,11 @@
-import { dropSetSlot, rowsRemovedWith, setLabels, type DropSetRow } from './dropSets';
+import {
+  dropSetRowsFor,
+  dropSetSlot,
+  rowsRemovedWith,
+  setLabels,
+  setsRemovedWith,
+  type DropSetRow,
+} from './dropSets';
 import { computeTopSets } from '../progress/topSets';
 import { topSetProgressionDetailed } from './exerciseProgress';
 import type { HistoricalSetWithExercise } from './exerciseHistoryGrouping';
@@ -121,5 +128,49 @@ describe('what a drop set counts toward', () => {
     })) as HistoricalSetWithExercise[];
     expect(computeTopSets(history).map((top) => top.setId)).toEqual(['s1']);
     expect(topSetProgressionDetailed(history).map((point) => point.setId)).toEqual(['s1']);
+  });
+});
+
+describe('dropSetRowsFor', () => {
+  const logged = (id: string, setIndex: number, extra: Partial<SetRecord> = {}) =>
+    ({ id, setIndex, side: null, isWarmup: false, isDrop: false, ...extra }) as SetRecord;
+
+  it("reads an exercise's sets in order, one row a set", () => {
+    const sets = [logged('b', 2, { isDrop: true }), logged('a', 1, { isWarmup: true })];
+    expect(dropSetRowsFor({ movementType: 'bilateral', sets }, (set) => set.id === 'a')).toEqual([
+      { setIndex: 1, ids: ['a'], isWarmup: true, isDrop: false, filled: true },
+      { setIndex: 2, ids: ['b'], isWarmup: false, isDrop: true, filled: false },
+    ]);
+  });
+
+  it("makes a unilateral set's two sides one row, filled only when both are", () => {
+    const sets = [
+      logged('l1', 1, { side: 'left' }),
+      logged('r1', 1, { side: 'right' }),
+      logged('l2', 2, { side: 'left' }),
+      logged('r2', 2, { side: 'right' }),
+    ];
+    expect(dropSetRowsFor({ movementType: 'unilateral', sets }, (set) => set.id !== 'r2')).toEqual([
+      { setIndex: 1, ids: ['l1', 'r1'], isWarmup: false, isDrop: false, filled: true },
+      { setIndex: 2, ids: ['l2', 'r2'], isWarmup: false, isDrop: false, filled: false },
+    ]);
+  });
+});
+
+describe('setsRemovedWith', () => {
+  const logged = (id: string, setIndex: number, isDrop = false) => ({ id, setIndex, isDrop });
+
+  it("takes a working set's drops with it, and a drop alone", () => {
+    const sets = [logged('d', 3, true), logged('a', 1), logged('b', 2), logged('c', 4)];
+    const withDrops = [logged('a', 1), logged('b', 2, true), logged('c', 3, true), logged('e', 4)];
+    expect(setsRemovedWith(withDrops, 'a').map((set) => set.id)).toEqual(['a', 'b', 'c']);
+    expect(setsRemovedWith(withDrops, 'c').map((set) => set.id)).toEqual(['c']);
+    expect(setsRemovedWith(sets, 'b').map((set) => set.id)).toEqual(['b', 'd']);
+  });
+
+  it("takes both sides of a unilateral set, and nothing for a set that isn't there", () => {
+    const sets = [logged('l1', 1), logged('r1', 1), logged('l2', 2)];
+    expect(setsRemovedWith(sets, 'r1').map((set) => set.id)).toEqual(['l1', 'r1']);
+    expect(setsRemovedWith(sets, 'missing')).toEqual([]);
   });
 });
