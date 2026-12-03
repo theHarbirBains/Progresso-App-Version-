@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SecondaryButton } from './Button';
-import { Text } from './Text';
+import { balancedLines, Text } from './Text';
 import { colors, spacing, typeScale } from './theme';
 
 interface Props {
@@ -24,10 +24,14 @@ export function EmptyState({ icon, title, description, action, testID }: Props) 
   return (
     <View style={styles.container}>
       {icon}
-      <Text testID={testID} style={styles.title}>
+      <Text testID={testID} style={styles.title} {...balancedLines}>
         {title}
       </Text>
-      {description ? <Text style={styles.description}>{description}</Text> : null}
+      {description ? (
+        <Text style={styles.description} {...balancedLines}>
+          {description}
+        </Text>
+      ) : null}
       {action ? (
         <View style={styles.action}>
           <SecondaryButton

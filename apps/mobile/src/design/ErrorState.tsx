@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Text } from './Text';
+import { balancedLines, Text } from './Text';
 import { colors, fonts, minTouchTarget, spacing, typeScale } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -29,8 +29,10 @@ export function ErrorState({
   return (
     <View style={styles.container}>
       {icon}
-      <Text style={styles.title}>{title}</Text>
-      <Text testID={testID} style={styles.message}>
+      <Text style={styles.title} {...balancedLines}>
+        {title}
+      </Text>
+      <Text testID={testID} style={styles.message} {...balancedLines}>
         {message}
       </Text>
       {onRetry ? (

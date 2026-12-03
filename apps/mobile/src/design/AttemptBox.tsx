@@ -39,6 +39,7 @@ const styles = StyleSheet.create({
     height: 28,
     paddingHorizontal: 4,
     borderRadius: radii.sm - 2,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.background,

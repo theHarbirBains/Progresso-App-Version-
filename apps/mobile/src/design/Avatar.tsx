@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
 import { Image } from 'expo-image';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { Text } from './Text';
+import { colors } from './theme';
 import { Feather } from '@expo/vector-icons';
 
 interface Props {
@@ -26,8 +28,12 @@ interface Props {
 // exactly as each call site already had them. Falls back to the
 // initial/icon if the image fails to load (a deleted/missing remote file),
 // rather than showing a broken image.
+/** How long a photo takes to fade in once it arrives. */
+export const IMAGE_FADE_MS = 180;
+
 export function Avatar({ uri, initial, size, iconSize, iconColor, initialStyle, testID }: Props) {
   const [failed, setFailed] = useState(false);
+  const reduceMotion = useReduceMotionPreference();
 
   useEffect(() => {
     setFailed(false);
@@ -38,7 +44,15 @@ export function Avatar({ uri, initial, size, iconSize, iconColor, initialStyle, 
       <Image
         testID={testID}
         source={{ uri }}
-        style={{ width: size, height: size, borderRadius: size / 2 }}
+        // Over the raised surface it fades in on, rather than popping in when it arrives (no
+        // BlurHash is stored for a photo); at once under Reduce Motion.
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: colors.surfaceRaised,
+        }}
+        transition={reduceMotion ? 0 : IMAGE_FADE_MS}
         contentFit="cover"
         cachePolicy="memory-disk"
         accessibilityRole="image"

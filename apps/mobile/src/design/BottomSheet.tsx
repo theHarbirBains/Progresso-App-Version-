@@ -241,6 +241,7 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: '90%',
     borderTopLeftRadius: radii.lg,
+    borderCurve: 'continuous',
     borderTopRightRadius: radii.lg,
     borderTopWidth: 1,
     borderTopColor: colors.glassBorderStrong,

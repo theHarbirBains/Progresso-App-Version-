@@ -140,6 +140,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderRadius: radii.md,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.md,
   },
   rowMultiline: {

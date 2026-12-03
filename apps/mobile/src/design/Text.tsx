@@ -71,3 +71,13 @@ export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function 
     </NestedTextContext.Provider>
   );
 });
+
+/**
+ * Balanced headlines: a heading or a short message that wraps never leaves one word alone on its
+ * last line -- iOS's push-out line breaking (UIKit's own for headings) and Android's balanced
+ * breaking. Spread on a heading's Text; a one-line title doesn't need it.
+ */
+export const balancedLines = {
+  lineBreakStrategyIOS: 'push-out',
+  textBreakStrategy: 'balanced',
+} as const;

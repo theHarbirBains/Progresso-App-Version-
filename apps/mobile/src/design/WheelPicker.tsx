@@ -99,6 +99,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: ITEM_HEIGHT,
     borderRadius: radii.sm,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceRaised,
     borderWidth: 1,
     borderColor: colors.border,

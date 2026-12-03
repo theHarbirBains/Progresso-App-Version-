@@ -1,6 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
-import { Text } from './Text';
+import { balancedLines, Text } from './Text';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './IconButton';
@@ -324,7 +324,7 @@ export function AppHeader({
         {titleContent ?? (
           <>
             {title ? (
-              <Text style={styles.title} {...titleFit}>
+              <Text style={styles.title} {...balancedLines} {...titleFit}>
                 {title}
               </Text>
             ) : null}

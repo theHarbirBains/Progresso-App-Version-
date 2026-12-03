@@ -138,6 +138,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.glassBorder,
     borderRadius: radii.md,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceLift,
     padding: spacing.md,
   },
@@ -153,6 +154,7 @@ const styles = StyleSheet.create({
     bottom: -1,
     borderWidth: 1,
     borderRadius: radii.md,
+    borderCurve: 'continuous',
   },
   check: {
     position: 'absolute',

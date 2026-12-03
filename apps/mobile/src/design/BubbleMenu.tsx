@@ -148,6 +148,7 @@ const styles = StyleSheet.create({
     // behind it rather than one clean surface.
     backgroundColor: colors.background,
     borderRadius: radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.glassBorderStrong,
     paddingVertical: spacing.sm,

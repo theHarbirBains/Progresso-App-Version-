@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Avatar } from './Avatar';
+import { Avatar, IMAGE_FADE_MS } from './Avatar';
+import { colors } from './theme';
 
 const baseProps = {
   initial: null,
@@ -15,7 +16,14 @@ describe('Avatar', () => {
 
     const image = screen.getByTestId('avatar');
     expect(image.props.source).toEqual({ uri: 'https://example.test/a.jpg' });
-    expect(image.props.style).toEqual({ width: 72, height: 72, borderRadius: 36 });
+    expect(image.props.style).toEqual({
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.surfaceRaised,
+    });
+    // It fades in over that surface rather than popping in.
+    expect(image.props.transition).toBe(IMAGE_FADE_MS);
   });
 
   it('shows the initial letter when there is no picture', () => {

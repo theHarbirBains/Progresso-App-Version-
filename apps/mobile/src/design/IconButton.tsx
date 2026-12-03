@@ -131,6 +131,8 @@ const styles = StyleSheet.create({
   badgeText: {
     ...typeScale.caption,
     fontSize: 10,
+    // Tabular figures: the unread count changing never shifts its badge.
+    fontVariant: ['tabular-nums'],
     lineHeight: 12,
   },
 });

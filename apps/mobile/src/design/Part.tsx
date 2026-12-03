@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { TextButton } from './Button';
-import { Text } from './Text';
+import { balancedLines, Text } from './Text';
 import { colors, minTouchTarget, spacing, typeScale } from './theme';
 
 interface Props {
@@ -33,6 +33,7 @@ export function Part({ title, titleTestID, action, first, children, style, testI
               accessibilityRole="header"
               style={styles.title}
               numberOfLines={2}
+              {...balancedLines}
             >
               {title}
             </Text>

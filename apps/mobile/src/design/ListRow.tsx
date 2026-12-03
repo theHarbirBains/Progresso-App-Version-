@@ -170,6 +170,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radii.md,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceLift,
     alignItems: 'center',
     justifyContent: 'center',

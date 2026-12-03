@@ -130,6 +130,7 @@ const styles = StyleSheet.create({
     // The surface radius (see theme.radii): a card holds controls, so it
     // sits above the control radius.
     borderRadius: radii.lg,
+    borderCurve: 'continuous',
     padding: spacing.lg,
     overflow: 'hidden',
   },

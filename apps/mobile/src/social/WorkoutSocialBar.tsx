@@ -91,8 +91,10 @@ const styles = StyleSheet.create({
     minWidth: minTouchTarget,
     paddingHorizontal: spacing.sm,
   },
+  // Tabular figures: a count changing (a like) never shifts the bar.
   count: {
     ...typeScale.callout,
     color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
 });

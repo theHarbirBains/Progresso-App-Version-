@@ -36,6 +36,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surfaceLift,
     borderRadius: radii.md,
+    borderCurve: 'continuous',
   },
   value: {
     ...typeScale.statMedium,

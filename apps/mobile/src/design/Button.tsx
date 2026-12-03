@@ -179,6 +179,7 @@ export function TextButton({
 const styles = StyleSheet.create({
   base: {
     borderRadius: radii.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },

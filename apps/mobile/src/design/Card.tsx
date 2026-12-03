@@ -93,6 +93,9 @@ export function Card({
 const styles = StyleSheet.create({
   card: {
     borderRadius: radii.lg,
+    // Apple's continuous corner (a squircle) on every rounded rectangle -- cards, sheets, fields,
+    // buttons, tiles -- never on a circle or a pill, which keep true round ends; ignored off iOS.
+    borderCurve: 'continuous',
     padding: spacing.lg,
     overflow: 'hidden',
   },
@@ -112,6 +115,7 @@ const styles = StyleSheet.create({
   },
   edge: {
     borderRadius: radii.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassBorder,
   },

@@ -76,6 +76,8 @@ function useThumb(sliding: boolean, value: string | null) {
 // the kg/lb and cm/ft-in toggles that were previously hand-rolled three
 // separate times -- generic `options`/`value`/`onChange` rather than any
 // weight/height-specific terminology, so any small choose-one set can use it.
+
+const SEGMENT_HIT_SLOP = { top: 4, bottom: 4, left: 0, right: 0 };
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -128,6 +130,8 @@ export function SegmentedControl<T extends string>({
             onLayout={
               sliding ? (event) => thumb.measure(option.value, event.nativeEvent.layout) : undefined
             }
+            // A 36pt segment, its touch reaching the 44pt minimum (the track's padding is the rest).
+            hitSlop={SEGMENT_HIT_SLOP}
             onPress={() => {
               if (disabled) return;
               if (sliding && !selected) haptic('selection');

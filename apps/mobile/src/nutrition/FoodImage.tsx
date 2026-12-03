@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { IMAGE_FADE_MS } from '../design/Avatar';
 import { ZoomablePhoto } from '../design/PhotoLightbox';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { colors, radii } from '../design/theme';
 import { foodGlyph } from './foodGlyph';
 
@@ -31,6 +33,7 @@ interface Props {
 // it's a button ("View Oreo photo") that opens the photo full screen.
 export function FoodImage({ uri, name, size = 48, zoomable, testID }: Props) {
   const [failed, setFailed] = useState(false);
+  const reduceMotion = useReduceMotionPreference();
   const frame = { width: size, height: size };
   const showPhoto = Boolean(uri) && !failed;
   const canZoom = Boolean(zoomable) && showPhoto;
@@ -47,6 +50,8 @@ export function FoodImage({ uri, name, size = 48, zoomable, testID }: Props) {
           testID={testID ? `${testID}-photo` : undefined}
           source={{ uri: uri as string }}
           style={frame}
+          // Fades in over the frame's own surface rather than popping in.
+          transition={reduceMotion ? 0 : IMAGE_FADE_MS}
           contentFit="cover"
           cachePolicy="memory-disk"
           onError={() => setFailed(true)}
@@ -77,6 +82,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderRadius: radii.md,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceRaised,
   },
 });
