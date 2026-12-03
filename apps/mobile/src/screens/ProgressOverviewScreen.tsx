@@ -290,21 +290,20 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                     navigation={navigation}
                     onViewAllMilestones={() => setOverviewView('allTime')}
                     top={
-                      <>
-                        <WeeklySummaryBlock
-                          summaries={weekSummaries}
-                          error={weekError}
-                          weightUnit={weightUnit}
-                          accentColor={theme.accent}
-                          onAccentColor={theme.onAccent}
-                        />
-                        <ConsistencyBlock
-                          workouts={completedWorkouts}
-                          weeklyGoal={profile?.workoutFrequencyDays ?? null}
-                          accentColor={theme.accent}
-                          onOpenHistory={() => navigation.navigate('WorkoutHistory')}
-                        />
-                      </>
+                      <WeeklySummaryBlock
+                        summaries={weekSummaries}
+                        error={weekError}
+                        weightUnit={weightUnit}
+                        weeks={(weeksAgo) => (
+                          <ConsistencyBlock
+                            workouts={completedWorkouts}
+                            weeklyGoal={profile?.workoutFrequencyDays ?? null}
+                            accentColor={theme.accent}
+                            onOpenHistory={() => navigation.navigate('WorkoutHistory')}
+                            selectedWeeksAgo={weeksAgo}
+                          />
+                        )}
+                      />
                     }
                   />
                 )}

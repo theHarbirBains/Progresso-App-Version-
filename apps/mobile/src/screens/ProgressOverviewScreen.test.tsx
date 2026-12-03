@@ -437,13 +437,14 @@ describe('ProgressOverviewScreen shell', () => {
     expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/2/);
   });
 
-  it('draws no line graph anywhere on Overview', async () => {
+  it('draws no line graph anywhere on Overview -- the weeks are bars', async () => {
     mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
     renderScreen();
     await screen.findByTestId('progress-overview-scroll');
 
     expect(screen.queryByTestId('progress-overview-view-details')).toBeNull();
     expect(screen.queryByTestId('progress-consistency-chart')).toBeNull();
+    expect(screen.getByTestId('progress-consistency-bars')).toBeTruthy();
     expect(screen.getByTestId('progress-consistency-this-week')).toBeTruthy();
   });
 

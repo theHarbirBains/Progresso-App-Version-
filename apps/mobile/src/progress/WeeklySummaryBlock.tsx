@@ -1,35 +1,28 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SectionHeader } from '../design/SectionHeader';
-import { SegmentedControl } from '../design/SegmentedControl';
+import { haptic } from '../design/haptics';
+import { IconButton } from '../design/IconButton';
 import { Skeleton } from '../design/Skeleton';
-import { StatBlock } from '../design/StatBlock';
+import { HeroFigure, StatStrip, type StripFigure } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine } from '../exercises/machineDetails';
 import { formatWeightKg } from '../lib/units';
-import { progressStyles } from './progressStyles';
 import { COMPARISON_WEEKS, type WeeklySummary } from './weeklySummary';
 import type { WeekSummaries } from './useWeeklySummaries';
 import { useMembership } from '../membership/useMembership';
 import { wholeFigureText } from '../nutrition/wholeFigures';
-import { ProgressCardHeader } from './ProgressCardHeader';
 
 type Week = 'thisWeek' | 'lastWeek';
-
-const WEEK_OPTIONS: { label: string; value: Week }[] = [
-  { label: 'This Week', value: 'thisWeek' },
-  { label: 'Last Week', value: 'lastWeek' },
-];
 
 interface Props {
   /** Null while the weeks are read. */
   summaries: WeekSummaries | null;
   error: string | null;
   weightUnit: 'kg' | 'lb';
-  accentColor: string;
-  onAccentColor: string;
+  /** Under the hero: the weeks around the one shown (ConsistencyBlock), given how long ago it was. */
+  weeks?: (weeksAgo: number) => ReactNode;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -51,11 +44,13 @@ function liftText(lift: { weightKg: number; reps: number }, unit: 'kg' | 'lb'): 
   return `${formatWeightKg(lift.weightKg, unit)} ${unit} × ${lift.reps}`;
 }
 
-/** One of the summary's parts: a small heading, then its figures. */
+/** One of the summary's parts: a section on a hairline, its plain title, then its figures. */
 function Part({ title, testID, children }: { title: string; testID: string; children: ReactNode }) {
   return (
     <View testID={testID} style={styles.part}>
-      <SectionHeader label={title} />
+      <Text style={styles.partTitle} accessibilityRole="header">
+        {title}
+      </Text>
       {children}
     </View>
   );
@@ -83,7 +78,7 @@ function Line({
   return (
     <View
       testID={testID}
-      style={styles.line}
+      style={[styles.line, styles.lineRule]}
       // A line holding a photo to open keeps it reachable on its own; otherwise it reads as one.
       accessible={!leading}
       accessibilityLabel={[label, subtitle, value, detail].filter(Boolean).join(', ')}
@@ -124,28 +119,53 @@ function SummaryBody({
     );
   }
   const { training, nutrition, muscleGroups, strength } = summary;
+  const eating: StripFigure[] =
+    nutrition.loggedDays === 0
+      ? []
+      : [
+          {
+            testID: 'weekly-summary-avg-calories',
+            value: nutrition.avgCalories!.toLocaleString(),
+            label: 'Avg calories',
+          },
+          {
+            testID: 'weekly-summary-avg-protein',
+            value: `${nutrition.avgProteinG}g`,
+            label: 'Avg protein',
+          },
+          ...(nutrition.daysWithinCalories !== null
+            ? [
+                {
+                  testID: 'weekly-summary-calorie-days',
+                  value: `${nutrition.daysWithinCalories} of ${nutrition.loggedDays}`,
+                  label: 'On calories',
+                },
+              ]
+            : []),
+          ...(nutrition.daysProteinMet !== null
+            ? [
+                {
+                  testID: 'weekly-summary-protein-days',
+                  value: `${nutrition.daysProteinMet} of ${nutrition.loggedDays}`,
+                  label: 'On protein',
+                },
+              ]
+            : []),
+        ];
 
   return (
     <>
-      <Part title="Training" testID="weekly-summary-training">
-        <View style={styles.blocks}>
-          <StatBlock
-            testID="weekly-summary-workout-days"
-            value={
-              training.goalDays !== null
-                ? `${training.workoutDays} of ${training.goalDays}`
-                : String(training.workoutDays)
-            }
-            label="Workout Days"
-          />
-          <StatBlock
-            testID="weekly-summary-workouts"
-            value={String(training.workouts)}
-            label="Workouts"
-          />
-          <StatBlock testID="weekly-summary-sets" value={String(training.sets)} label="Sets" />
-        </View>
-      </Part>
+      <StatStrip
+        testID="weekly-summary-training"
+        figures={[
+          {
+            testID: 'weekly-summary-workouts',
+            value: String(training.workouts),
+            label: training.workouts === 1 ? 'Workout' : 'Workouts',
+          },
+          { testID: 'weekly-summary-sets', value: String(training.sets), label: 'Sets' },
+        ]}
+      />
 
       {membership.nutrition ? (
         <Part title="Nutrition" testID="weekly-summary-nutrition">
@@ -155,36 +175,7 @@ function SummaryBody({
             </Text>
           ) : (
             <>
-              <View style={styles.blocks}>
-                <StatBlock
-                  testID="weekly-summary-avg-calories"
-                  value={nutrition.avgCalories!.toLocaleString()}
-                  label="Avg Calories"
-                />
-                <StatBlock
-                  testID="weekly-summary-avg-protein"
-                  value={`${nutrition.avgProteinG}g`}
-                  label="Avg Protein"
-                />
-              </View>
-              {nutrition.daysWithinCalories !== null || nutrition.daysProteinMet !== null ? (
-                <View style={[styles.blocks, styles.blocksSpaced]}>
-                  {nutrition.daysWithinCalories !== null ? (
-                    <StatBlock
-                      testID="weekly-summary-calorie-days"
-                      value={`${nutrition.daysWithinCalories} of ${nutrition.loggedDays}`}
-                      label="Days on Calories"
-                    />
-                  ) : null}
-                  {nutrition.daysProteinMet !== null ? (
-                    <StatBlock
-                      testID="weekly-summary-protein-days"
-                      value={`${nutrition.daysProteinMet} of ${nutrition.loggedDays}`}
-                      label="Days on Protein"
-                    />
-                  ) : null}
-                </View>
-              ) : null}
+              <StatStrip figures={eating} />
               <Text testID="weekly-summary-logged-days" style={styles.note}>
                 Out of {count(nutrition.loggedDays, 'day', 'days')} with food logged
                 {nutrition.budget
@@ -241,47 +232,33 @@ function SummaryBody({
 }
 
 /**
- * Progress Overview's Weekly Summary: this week so far, or last week, Monday to Sunday, in
- * plain numbers -- training (workout days against the weekly goal, workouts, sets), nutrition
- * (averages over the days food was logged, the days within the calorie target and on protein,
- * the week's calorie budget), the sets per muscle group against the weeks before, and the main
- * lifts' top sets against their best in the weeks before. It says what happened, never why,
- * and never judges it. Sits inside Progress's section card, so it's a block, not a card.
+ * Progress Overview's This Week (Meet Day -- Harbir's pick, a big figure and 12 weeks of bars):
+ * this week so far, or last week, Monday to Sunday, in plain numbers. It leads with the week's
+ * workout days against the weekly goal as the page's one big figure, with arrows to step between
+ * the two weeks; under it the weeks around it (`weeks`, ConsistencyBlock's bars, the week shown in
+ * the accent); then the workouts and sets in a strip, nutrition (averages over the days food was
+ * logged, the days within the calorie target and on protein, the week's calorie budget), the sets
+ * per muscle group against the weeks before, and the main lifts' top sets against their best in
+ * the weeks before -- each a section on a hairline. It says what happened, never why, and never
+ * judges it. It sits on Progress's page, so it's sections, never cards.
  */
-export function WeeklySummaryBlock({
-  summaries,
-  error,
-  weightUnit,
-  accentColor,
-  onAccentColor,
-}: Props) {
+export function WeeklySummaryBlock({ summaries, error, weightUnit, weeks }: Props) {
   const [week, setWeek] = useState<Week>('thisWeek');
   const shown = summaries?.[week];
+  const step = (to: Week) => {
+    if (to === week) return;
+    haptic('selection');
+    setWeek(to);
+  };
+  const training = shown?.summary.training;
 
   return (
-    <View testID="weekly-summary" style={progressStyles.overviewCard}>
-      <ProgressCardHeader
-        title="Weekly Summary"
-        subtitleTestID="weekly-summary-dates"
-        subtitle={shown ? weekLabel(shown.range) : undefined}
-      />
-
-      <View style={styles.switch}>
-        <SegmentedControl
-          testID="weekly-summary-week"
-          options={WEEK_OPTIONS}
-          value={week}
-          onChange={setWeek}
-          accentColor={accentColor}
-          onAccentColor={onAccentColor}
-        />
-      </View>
-
+    <View testID="weekly-summary" style={styles.block}>
       {error ? (
         <Text testID="weekly-summary-error" style={styles.empty}>
           {error}
         </Text>
-      ) : !shown ? (
+      ) : !shown || !training ? (
         <View
           testID="weekly-summary-loading"
           style={styles.loading}
@@ -289,40 +266,85 @@ export function WeeklySummaryBlock({
           accessibilityRole="progressbar"
           accessibilityLabel="Loading"
         >
-          <Skeleton height={68} radius={radii.md} />
-          <Skeleton height={68} radius={radii.md} />
+          <Skeleton width={132} height={36} radius={radii.sm} />
+          <Skeleton width={180} height={14} radius={radii.sm} />
         </View>
       ) : (
-        <SummaryBody summary={shown.summary} week={week} weightUnit={weightUnit} />
+        <HeroFigure
+          testID="weekly-summary-workout-days"
+          value={String(training.workoutDays)}
+          tail={training.goalDays !== null ? ` of ${training.goalDays}` : undefined}
+          label={
+            <Text style={styles.heroLabel}>
+              {training.workoutDays === 1 ? 'Workout day' : 'Workout days'}
+              {' · '}
+              <Text testID="weekly-summary-dates">{weekLabel(shown.range)}</Text>
+            </Text>
+          }
+          beside={
+            <View style={styles.arrows}>
+              <IconButton
+                bare
+                testID="weekly-summary-week-lastWeek"
+                icon="chevron-left"
+                onPress={() => step('lastWeek')}
+                disabled={week === 'lastWeek'}
+                accessibilityLabel="Last week"
+              />
+              <IconButton
+                bare
+                testID="weekly-summary-week-thisWeek"
+                icon="chevron-right"
+                onPress={() => step('thisWeek')}
+                disabled={week === 'thisWeek'}
+                accessibilityLabel="This week"
+              />
+            </View>
+          }
+        />
       )}
+
+      {weeks ? weeks(week === 'lastWeek' ? 1 : 0) : null}
+
+      {shown && !error ? (
+        <SummaryBody summary={shown.summary} week={week} weightUnit={weightUnit} />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  block: {
+    gap: spacing.lg,
+  },
   loading: {
-    gap: widgetGap,
+    gap: spacing.sm,
   },
-  switch: {
-    marginBottom: spacing.lg,
+  heroLabel: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
   },
-  part: {
-    marginBottom: spacing.lg,
-  },
-  blocks: {
+  arrows: {
     flexDirection: 'row',
-    gap: widgetGap,
+    marginRight: -spacing.sm,
   },
-  blocksSpaced: {
-    marginTop: widgetGap,
+  // A section of the summary on a hairline, its title plain (title3), as Workout Detail's.
+  part: {
+    gap: spacing.sm,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  partTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    marginTop: spacing.sm,
   },
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   line: {
@@ -330,22 +352,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+    minHeight: 52,
     paddingVertical: spacing.sm,
+  },
+  lineRule: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
   },
   lineLabel: {
     flex: 1,
   },
   lineTitle: {
-    ...typeScale.callout,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   lineDetail: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: 2,
   },
   lineValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
 });

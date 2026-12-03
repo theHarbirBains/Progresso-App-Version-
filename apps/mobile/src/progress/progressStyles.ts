@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 
 // Shared styles for the Progress section (Strength/Top Sets/1RM/PRs/
 // Exercises + their reusable components). Layout/spacing/radii/typography
@@ -37,6 +37,32 @@ export const progressStyles = StyleSheet.create({
     color: colors.destructive,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
+  },
+  // A part of a Progress tab (Meet Day): a section on a hairline, 24pt below the one before, its
+  // title plain (title3) with a link beside it where it has one.
+  part: {
+    marginTop: spacing.xxl,
+    paddingTop: spacing.md,
+    gap: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  partFirst: {
+    marginTop: 0,
+    paddingTop: 0,
+    borderTopWidth: 0,
+  },
+  partHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: minTouchTarget,
+  },
+  partTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    flexShrink: 1,
   },
   // Overview's one scroll: its This Week / All Time / Nutrition switch over whichever is chosen.
   overviewPage: {

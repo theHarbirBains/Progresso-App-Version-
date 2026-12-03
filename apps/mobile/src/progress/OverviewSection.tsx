@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
-import { ScrollView, TouchableOpacity, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { TextButton } from '../design/Button';
 import { Text } from '../design/Text';
 import type { RootStackScreenProps } from '../navigation/types';
 import type { ExerciseHistoryGroup } from '../workouts/allExerciseHistoryQueries';
@@ -12,7 +13,6 @@ import { mergeAndSortPRs } from './prFeed';
 import { PRFeedRecordRow } from './PRRow';
 import { ProgressEmptyState } from './ProgressEmptyState';
 import { progressStyles as styles } from './progressStyles';
-import { ProgressCardHeader } from './ProgressCardHeader';
 
 type Navigation = RootStackScreenProps<'ProgressOverview'>['navigation'];
 
@@ -94,18 +94,17 @@ export function OverviewSection({
     <>
       {top}
       {recentMilestones.length > 0 ? (
-        <View style={styles.overviewCard}>
-          <ProgressCardHeader
-            title="Recent Milestones"
-            action={
-              <TouchableOpacity
-                testID="progress-overview-view-all-milestones"
-                onPress={onViewAllMilestones}
-              >
-                <Text style={[styles.viewAllText, { color: accentColor }]}>View All</Text>
-              </TouchableOpacity>
-            }
-          />
+        <View style={[styles.part, !top && styles.partFirst]}>
+          <View style={styles.partHead}>
+            <Text style={styles.partTitle} accessibilityRole="header">
+              Recent Milestones
+            </Text>
+            <TextButton
+              testID="progress-overview-view-all-milestones"
+              label="View All"
+              onPress={onViewAllMilestones}
+            />
+          </View>
           {recentMilestones.map((item, index) => (
             <PRFeedRecordRow
               key={item.key}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ConsistencyBlock } from './ConsistencyBlock';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,5 +44,44 @@ describe('ConsistencyBlock', () => {
     expect(screen.getByTestId('progress-consistency-goal')).toHaveTextContent(
       '0 of the last 12 weeks reached your goal of 3 a week',
     );
+  });
+});
+
+describe('ConsistencyBlock -- the bars', () => {
+  it('draws a bar for each week since the first workout, the week shown in the accent', () => {
+    // Two weeks of training: this week (2) and last week (1).
+    render(
+      <ConsistencyBlock
+        workouts={[daysAgo(0), daysAgo(0), daysAgo(7)]}
+        weeklyGoal={3}
+        accentColor="#D99A50"
+        onOpenHistory={jest.fn()}
+        selectedWeeksAgo={1}
+      />,
+    );
+
+    expect(screen.getByTestId('progress-consistency-bars').props.accessibilityLabel).toMatch(
+      /the last 2 weeks, oldest first: 1, 2$/,
+    );
+    expect(screen.getByTestId('progress-consistency-selected')).toHaveStyle({
+      backgroundColor: '#D99A50',
+    });
+    // The weekly goal is a hairline across them.
+    expect(screen.getByTestId('progress-consistency-goal-line')).toBeTruthy();
+  });
+
+  it('opens Workout History', () => {
+    const onOpenHistory = jest.fn();
+    render(
+      <ConsistencyBlock
+        workouts={[daysAgo(0)]}
+        weeklyGoal={null}
+        accentColor="#D99A50"
+        onOpenHistory={onOpenHistory}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('progress-consistency-history'));
+    expect(onOpenHistory).toHaveBeenCalled();
+    expect(screen.queryByTestId('progress-consistency-goal-line')).toBeNull();
   });
 });

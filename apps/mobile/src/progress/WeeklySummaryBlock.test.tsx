@@ -60,8 +60,6 @@ function renderBlock(props: Partial<Parameters<typeof WeeklySummaryBlock>[0]> = 
       summaries={summaries}
       error={null}
       weightUnit="kg"
-      accentColor="#E8A33D"
-      onAccentColor="#000000"
       {...props}
     />,
   );
@@ -75,13 +73,24 @@ describe('weekLabel', () => {
 });
 
 describe('WeeklySummaryBlock', () => {
-  it('opens on this week, with its dates', () => {
+  it('opens on this week, with its dates, a step back to last week and none forward', () => {
     renderBlock();
 
     expect(screen.getByTestId('weekly-summary-dates')).toHaveTextContent('Oct 19 – 25');
-    expect(
-      screen.getByTestId('weekly-summary-week-thisWeek').props.accessibilityState.selected,
-    ).toBe(true);
+    expect(screen.getByTestId('weekly-summary-week-thisWeek')).toBeDisabled();
+    expect(screen.getByTestId('weekly-summary-week-lastWeek')).not.toBeDisabled();
+  });
+
+  it('leads with the workout days as its one big figure, the weeks around it under it', () => {
+    const weeks = jest.fn(() => null);
+    renderBlock({ weeks });
+
+    expect(screen.getByTestId('weekly-summary-workout-days')).toHaveTextContent('3 of 4');
+    // This week's bar is the one in the accent; stepping back, last week's.
+    expect(weeks).toHaveBeenLastCalledWith(0);
+    fireEvent.press(screen.getByTestId('weekly-summary-week-lastWeek'));
+    expect(weeks).toHaveBeenLastCalledWith(1);
+    expect(screen.getByTestId('weekly-summary-week-thisWeek')).not.toBeDisabled();
   });
 
   it('shows training against the weekly goal, and nutrition over the days food was logged', () => {
