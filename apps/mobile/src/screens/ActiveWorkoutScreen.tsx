@@ -60,6 +60,7 @@ import {
 } from '../workouts/setInputDrafts';
 import { dropSetSlot, rowsRemovedWith, type DropSetRow } from '../workouts/dropSets';
 import { reassignOrder } from '../workouts/exerciseOrder';
+import { DragRow } from '../workouts/DragRow';
 import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import {
   addExerciseToWorkout,
@@ -1059,12 +1060,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   const exerciseCard = (exercise: WorkoutExerciseWithSets) => {
     const dragItem = guidedPlan ? null : drag.item(exercise.id);
     return (
-      <Animated.View
-        key={exercise.id}
-        ref={dragItem?.ref}
-        onLayout={dragItem?.onLayout}
-        style={dragItem?.style}
-      >
+      <DragRow key={exercise.id} item={dragItem}>
         <ExerciseCard
           {...progression.cardPropsFor(exercise, previousPerformance[exercise.exerciseId]?.sets)}
           exerciseId={exercise.exerciseId}
@@ -1123,7 +1119,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           accentColor={theme.accent}
           onAccentColor={theme.onAccent}
         />
-      </Animated.View>
+      </DragRow>
     );
   };
   // Guided: the exercises done before and after the one being done, and what's left of the plan

@@ -44,6 +44,7 @@ import type {
 import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { groupUnilateralSets, isValidDraft } from './setInputDrafts';
 import type { LogSplitDays } from './useLogSplitDays';
+import { DragHold } from './DragHold';
 import type { DragHandle } from './useDragReorder';
 import type { SetRecord } from './workoutQueries';
 import { formatCardDate, formatShortDate } from './workoutFormat';
@@ -313,27 +314,25 @@ export function PastExerciseCard({
       }
     >
       <View style={liveWorkoutStyles.exerciseHeader}>
-        <View
-          testID={`${prefix}-title`}
-          style={liveWorkoutStyles.exerciseTitleBlock}
-          {...reorder?.handlers}
-        >
-          <Text style={liveWorkoutStyles.exerciseName}>{exercise.exerciseName}</Text>
-          <Text style={liveWorkoutStyles.exerciseMuscle}>
-            {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
-            {compact ? ` · ${setCount} ${setCount === 1 ? 'set' : 'sets'}` : ''}
-          </Text>
-          {showLast && !compact ? (
-            <Text testID={`${prefix}-last-done`} style={styles.lastDone}>
-              Last time · {formatShortDate(lastTime.performedAt)}
+        <DragHold hold={reorder?.hold} testID={`${prefix}-title`}>
+          <View testID={`${prefix}-title`} style={liveWorkoutStyles.exerciseTitleBlock}>
+            <Text style={liveWorkoutStyles.exerciseName}>{exercise.exerciseName}</Text>
+            <Text style={liveWorkoutStyles.exerciseMuscle}>
+              {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+              {compact ? ` · ${setCount} ${setCount === 1 ? 'set' : 'sets'}` : ''}
             </Text>
-          ) : null}
-          {isUnilateral && !compact ? (
-            <Text style={liveWorkoutStyles.perSideNote}>
-              {PER_SIDE_NOTE[exercise.measurementType]}
-            </Text>
-          ) : null}
-        </View>
+            {showLast && !compact ? (
+              <Text testID={`${prefix}-last-done`} style={styles.lastDone}>
+                Last time · {formatShortDate(lastTime.performedAt)}
+              </Text>
+            ) : null}
+            {isUnilateral && !compact ? (
+              <Text style={liveWorkoutStyles.perSideNote}>
+                {PER_SIDE_NOTE[exercise.measurementType]}
+              </Text>
+            ) : null}
+          </View>
+        </DragHold>
         {compact ? null : (
           <View style={liveWorkoutStyles.exerciseActions}>
             <TouchableOpacity
@@ -348,22 +347,23 @@ export function PastExerciseCard({
           </View>
         )}
         {reorder ? (
-          <View
-            testID={`${prefix}-grip`}
-            style={liveWorkoutStyles.exerciseGrip}
-            {...reorder.handlers}
-            accessible
-            accessibilityLabel={`Move ${exercise.exerciseName}`}
-            accessibilityHint="Hold and drag to move it"
-            accessibilityActions={reorder.accessibilityActions}
-            onAccessibilityAction={reorder.onAccessibilityAction}
-          >
-            <Feather
-              name="menu"
-              size={18}
-              color={reorder.dragged ? accentColor : colors.textMuted}
-            />
-          </View>
+          <DragHold hold={reorder.hold} testID={`${prefix}-grip`}>
+            <View
+              testID={`${prefix}-grip`}
+              style={liveWorkoutStyles.exerciseGrip}
+              accessible
+              accessibilityLabel={`Move ${exercise.exerciseName}`}
+              accessibilityHint="Hold and drag to move it"
+              accessibilityActions={reorder.accessibilityActions}
+              onAccessibilityAction={reorder.onAccessibilityAction}
+            >
+              <Feather
+                name="menu"
+                size={18}
+                color={reorder.dragged ? accentColor : colors.textMuted}
+              />
+            </View>
+          </DragHold>
         ) : null}
       </View>
 

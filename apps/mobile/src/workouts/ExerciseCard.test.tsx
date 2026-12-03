@@ -1,9 +1,11 @@
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { createGestureController } from 'react-native-gesture-handler/jest-utils';
 import { Card } from '../design/Card';
 import { colors, typeScale } from '../design/theme';
 import { arePropsEqual, ExerciseCard } from './ExerciseCard';
 import { removeWaitingSets, UNDO_MS } from './setRemovals';
+import type { DragHoldTarget } from './useDragReorder';
 
 /** Opens the exercise's menu, where reorder, its own range and remove are. */
 function openMenu() {
@@ -853,8 +855,21 @@ describe('ExerciseCard progression', () => {
 });
 
 describe('ExerciseCard -- drag to reorder', () => {
+  // The card's hold (useDragReorder): what its name and grip pick it up by.
+  const hold = {
+    key: 'we1',
+    controls: {
+      pickUp: jest.fn(),
+      move: jest.fn(),
+      drop: jest.fn(),
+      cancel: jest.fn(),
+      setLayout: jest.fn(),
+    },
+    offset: { value: 0 },
+    center: { value: -1 },
+  } as unknown as DragHoldTarget;
   const handle = (compact: boolean, dragged = false) => ({
-    handlers: {},
+    hold,
     compact,
     dragged,
     accessibilityActions: [{ name: 'moveDown', label: 'Move down' }],
@@ -879,6 +894,22 @@ describe('ExerciseCard -- drag to reorder', () => {
     expect(screen.queryByTestId('exercise-card-menu')).toBeNull();
     expect(screen.queryByTestId('exercise-card-set-s1-weight')).toBeNull();
     expect(screen.queryByTestId('exercise-card-add-set')).toBeNull();
+  });
+
+  it('picks the card up when its name or its grip is held', () => {
+    render(<ExerciseCard {...baseProps} reorder={handle(false)} />);
+
+    for (const part of ['title', 'grip']) {
+      const held = createGestureController(`exercise-card-${part}-hold`);
+      held.begin({ absoluteY: 300 });
+      held.activate({ absoluteY: 300 });
+      held.end({ absoluteY: 300 });
+    }
+    return act(async () => {}).then(() => {
+      expect(hold.controls.pickUp).toHaveBeenCalledTimes(2);
+      expect(hold.controls.pickUp).toHaveBeenCalledWith('we1');
+      expect(hold.controls.drop).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('has no grip where the order is not changed by hand', () => {

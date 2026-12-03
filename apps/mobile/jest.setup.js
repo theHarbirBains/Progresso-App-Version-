@@ -412,7 +412,14 @@ jest.mock('react-native-reanimated', () => {
   const { useState } = require('react');
   // The mock makes a new shared value on every render; a real one lasts as long as its component.
   const useSharedValue = (init) => useState(() => mock.useSharedValue(init))[0];
-  return { ...mock, useSharedValue, default: { ...mock.default, useSharedValue } };
+  // And its makeMutable hands back the bare value, where a real one is a shared value.
+  const makeMutable = (init) => mock.useSharedValue(init);
+  return {
+    ...mock,
+    useSharedValue,
+    makeMutable,
+    default: { ...mock.default, useSharedValue, makeMutable },
+  };
 });
 jest.mock('react-native-worklets', () => require('react-native-worklets/lib/module/mock'));
 // Every test renders as if inside the app's GestureHandlerRootView (App.tsx), which a gesture

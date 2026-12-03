@@ -1,14 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
-import {
-  HOLD_MS,
-  dropIndex,
-  moved,
-  shiftFor,
-  useDragReorder,
-  type RowLayout,
-} from './useDragReorder';
+import { haptic } from '../design/haptics';
+import { dropIndex, moved, shiftFor, useDragReorder, type RowLayout } from './useDragReorder';
 
 // Four rows 60pt tall, 8pt apart, from the top of the screen at 100.
+jest.mock('../design/haptics', () => ({ haptic: jest.fn() }));
+
 const rows: RowLayout[] = [0, 1, 2, 3].map((i) => ({ y: 100 + i * 68, height: 60 }));
 
 describe('dropIndex', () => {
@@ -37,28 +33,32 @@ describe('useDragReorder', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('picks a card up once held, follows the finger, and reorders where it is let go', () => {
+  it('picks a card up, makes room as the finger passes rows, and reorders where it is let go', () => {
     const onReorder = jest.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c', 'd'], onReorder));
     expect(result.current.item('a').compact).toBe(false);
 
-    act(() => result.current.controls.press('a'));
-    // Not yet: a hold, not a tap.
-    act(() => jest.advanceTimersByTime(HOLD_MS - 50));
-    expect(result.current.dragging).toBe(false);
-    act(() => jest.advanceTimersByTime(50));
+    act(() => result.current.controls.pickUp('a'));
+    expect(haptic).toHaveBeenLastCalledWith('medium');
     expect(result.current.dragging).toBe(true);
-    expect(result.current.item('a')).toMatchObject({ compact: true, dragged: true });
-    expect(result.current.item('b')).toMatchObject({ compact: true, dragged: false });
-    expect(result.current.item('a').style.zIndex).toBe(10);
+    expect(result.current.item('a')).toMatchObject({ compact: true, dragged: true, zIndex: 10 });
+    expect(result.current.item('b')).toMatchObject({ compact: true, dragged: false, zIndex: 0 });
 
     ['a', 'b', 'c', 'd'].forEach((key, i) => result.current.controls.setLayout(key, rows[i]));
+    // The held card's middle, measured, is handed to the UI thread: it follows the finger.
+    expect(result.current.item('a').hold.center.value).toBe(rows[0].y + rows[0].height / 2);
     act(() => result.current.controls.move(300));
+    // Past two rows: a tick, and both move up to make room.
+    expect(haptic).toHaveBeenLastCalledWith('selection');
+    expect(result.current.item('b').offset.value).toBeLessThan(0);
+    expect(result.current.item('c').offset.value).toBeLessThan(0);
+    expect(result.current.item('d').offset.value).toBe(0);
     act(() => result.current.controls.drop());
 
     expect(onReorder).toHaveBeenCalledWith(['b', 'c', 'a', 'd']);
     expect(result.current.dragging).toBe(false);
     expect(result.current.item('a').compact).toBe(false);
+    expect(result.current.item('b').offset.value).toBe(0);
   });
 
   it('reorders nothing when let go where it was, or when the touch is taken away', () => {

@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from 'react';
-import { Animated, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
@@ -32,6 +32,7 @@ import {
 } from '../workouts/pastWorkoutDraft';
 import { fetchDayPlan } from '../workouts/splitPlanQueries';
 import { useDiscardDraftGuard } from '../workouts/useDiscardDraftGuard';
+import { DragRow } from '../workouts/DragRow';
 import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import { useLogSplitDays } from '../workouts/useLogSplitDays';
 import {
@@ -319,12 +320,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
               // Each card draggable to reorder (useDragReorder).
               const dragItem = drag.item(exercise.localId);
               return (
-                <Animated.View
-                  key={exercise.localId}
-                  ref={dragItem.ref}
-                  onLayout={dragItem.onLayout}
-                  style={dragItem.style}
-                >
+                <DragRow key={exercise.localId} item={dragItem}>
                   <PastExerciseCard
                     testID="log-past-workout"
                     exercise={exercise}
@@ -334,7 +330,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
                     weightUnit={weightUnit}
                     reorder={dragHandle(dragItem)}
                   />
-                </Animated.View>
+                </DragRow>
               );
             })}
 

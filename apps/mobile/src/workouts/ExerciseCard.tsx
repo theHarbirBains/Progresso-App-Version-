@@ -33,6 +33,7 @@ import { SetRow } from './SetRow';
 import { useUndoableRemoval, type RemoveSetNow } from './setRemovals';
 import { formatSetValues } from './setValues';
 import { UnilateralSetRow, type UnilateralSideInput } from './UnilateralSetRow';
+import { DragHold } from './DragHold';
 import { sameHandle, type DragHandle } from './useDragReorder';
 import { WarmupHint } from './WarmupHint';
 import { formatShortDate } from './workoutFormat';
@@ -435,37 +436,39 @@ function ExerciseCardComponent({
           exerciseId={exerciseId}
         />
         {/* Held, the name picks the card up too (`reorder`). */}
-        <View testID={id('title')} style={styles.exerciseTitleBlock} {...reorder?.handlers}>
-          <Text style={styles.exerciseName}>{exerciseName}</Text>
-          <Text testID={id('muscle-group')} style={styles.exerciseMuscle}>
-            {machineLine(
-              { gym, grip, attachment, loadType, pulleyPosition, pulley },
-              MUSCLE_GROUP_LABELS[muscleGroup],
+        <DragHold hold={reorder?.hold} testID={id('title')}>
+          <View testID={id('title')} style={styles.exerciseTitleBlock}>
+            <Text style={styles.exerciseName}>{exerciseName}</Text>
+            <Text testID={id('muscle-group')} style={styles.exerciseMuscle}>
+              {machineLine(
+                { gym, grip, attachment, loadType, pulleyPosition, pulley },
+                MUSCLE_GROUP_LABELS[muscleGroup],
+              )}
+              {compact ? ` · ${setCount} ${setCount === 1 ? 'set' : 'sets'}` : ''}
+            </Text>
+            {compact ? null : (
+              <>
+                {/* A built-in's guide -- how it's done, its technique and setup -- one tap away. */}
+                <HowToPill
+                  testID={id('how-to')}
+                  exerciseId={exerciseId}
+                  name={exerciseName}
+                  accentColor={accentColor}
+                />
+                {ownRangeText ? (
+                  <Text testID={id('own-range')} style={[styles.ownRange, { color: accentColor }]}>
+                    {ownRangeText}
+                  </Text>
+                ) : null}
+                {isUnilateral ? (
+                  <Text testID={id('per-side-note')} style={styles.perSideNote}>
+                    {PER_SIDE_NOTE[measurementType]}
+                  </Text>
+                ) : null}
+              </>
             )}
-            {compact ? ` · ${setCount} ${setCount === 1 ? 'set' : 'sets'}` : ''}
-          </Text>
-          {compact ? null : (
-            <>
-              {/* A built-in's guide -- how it's done, its technique and setup -- one tap away. */}
-              <HowToPill
-                testID={id('how-to')}
-                exerciseId={exerciseId}
-                name={exerciseName}
-                accentColor={accentColor}
-              />
-              {ownRangeText ? (
-                <Text testID={id('own-range')} style={[styles.ownRange, { color: accentColor }]}>
-                  {ownRangeText}
-                </Text>
-              ) : null}
-              {isUnilateral ? (
-                <Text testID={id('per-side-note')} style={styles.perSideNote}>
-                  {PER_SIDE_NOTE[measurementType]}
-                </Text>
-              ) : null}
-            </>
-          )}
-        </View>
+          </View>
+        </DragHold>
         {compact ? null : (
           <TouchableOpacity
             testID={id('menu')}
@@ -483,22 +486,23 @@ function ExerciseCardComponent({
           </TouchableOpacity>
         )}
         {reorder ? (
-          <View
-            testID={id('grip')}
-            style={styles.exerciseGrip}
-            {...reorder.handlers}
-            accessible
-            accessibilityLabel={`Move ${exerciseName}`}
-            accessibilityHint="Hold and drag to move it"
-            accessibilityActions={reorder.accessibilityActions}
-            onAccessibilityAction={reorder.onAccessibilityAction}
-          >
-            <Feather
-              name="menu"
-              size={18}
-              color={reorder.dragged ? accentColor : colors.textMuted}
-            />
-          </View>
+          <DragHold hold={reorder.hold} testID={id('grip')}>
+            <View
+              testID={id('grip')}
+              style={styles.exerciseGrip}
+              accessible
+              accessibilityLabel={`Move ${exerciseName}`}
+              accessibilityHint="Hold and drag to move it"
+              accessibilityActions={reorder.accessibilityActions}
+              onAccessibilityAction={reorder.onAccessibilityAction}
+            >
+              <Feather
+                name="menu"
+                size={18}
+                color={reorder.dragged ? accentColor : colors.textMuted}
+              />
+            </View>
+          </DragHold>
         ) : null}
       </View>
 

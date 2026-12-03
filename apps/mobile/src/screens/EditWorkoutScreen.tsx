@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { resolveClientExercise } from '../lib/api';
@@ -19,6 +19,7 @@ import { useProgressTheme } from '../progress/useProgressTheme';
 import { reassignOrder } from '../workouts/exerciseOrder';
 import { usePastLastTimes } from '../workouts/pastLastTime';
 import { useDiscardDraftGuard } from '../workouts/useDiscardDraftGuard';
+import { DragRow } from '../workouts/DragRow';
 import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import {
@@ -511,12 +512,7 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
               // Each card draggable to reorder (useDragReorder).
               const dragItem = drag.item(exercise.localId);
               return (
-                <Animated.View
-                  key={exercise.localId}
-                  ref={dragItem.ref}
-                  onLayout={dragItem.onLayout}
-                  style={dragItem.style}
-                >
+                <DragRow key={exercise.localId} item={dragItem}>
                   <PastExerciseCard
                     testID="edit-workout"
                     exercise={exercise}
@@ -526,7 +522,7 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
                     weightUnit={weightUnit}
                     reorder={dragHandle(dragItem)}
                   />
-                </Animated.View>
+                </DragRow>
               );
             })}
 

@@ -2,6 +2,7 @@ import type { PropsWithChildren } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, KeyboardAvoidingView, LayoutAnimation, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { createGestureController } from 'react-native-gesture-handler/jest-utils';
 import { fetchExerciseSettings, saveExerciseSetting } from '../workouts/exerciseSettingsQueries';
 import { useAuth } from '../auth/AuthProvider';
 import { clearLiveWorkoutDraft } from '../workouts/liveWorkoutDraft';
@@ -1419,34 +1420,11 @@ describe('ActiveWorkoutScreen', () => {
     });
     await screen.findByTestId('exercise-card-we1-set-s1-weight');
 
-    // A finger down on Bench Press's name, held.
-    const touch = (pageY: number, timestamp: number) => {
-      const point = { identifier: 0, pageX: 100, pageY, locationX: 0, locationY: 0, timestamp };
-      return {
-        nativeEvent: { ...point, changedTouches: [point], touches: [point] },
-        touchHistory: {
-          numberActiveTouches: 1,
-          indexOfSingleActiveTouch: 0,
-          mostRecentTimeStamp: timestamp,
-          touchBank: [
-            {
-              touchActive: true,
-              startPageX: 100,
-              startPageY: 300,
-              startTimeStamp: 0,
-              currentPageX: 100,
-              currentPageY: pageY,
-              currentTimeStamp: timestamp,
-              previousPageX: 100,
-              previousPageY: pageY,
-              previousTimeStamp: timestamp,
-            },
-          ],
-        },
-      };
-    };
-    fireEvent(screen.getByTestId('exercise-card-we1-title'), 'responderGrant', touch(300, 1));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    // A finger down on Bench Press's name, held until it picks the card up.
+    const held = createGestureController('exercise-card-we1-title-hold');
+    held.begin({ absoluteY: 300 });
+    held.activate({ absoluteY: 300 });
+    await act(async () => {});
 
     // Every card is its row: the sets and the menu go, each says how many sets it has.
     expect(screen.queryByTestId('exercise-card-we1-set-s1-weight')).toBeNull();
@@ -1454,7 +1432,8 @@ describe('ActiveWorkoutScreen', () => {
     expect(screen.getByTestId('exercise-card-we1-muscle-group')).toHaveTextContent(/· 2 sets/);
     expect(screen.getByTestId('exercise-card-we2-muscle-group')).toHaveTextContent(/· 0 sets/);
 
-    fireEvent(screen.getByTestId('exercise-card-we1-title'), 'responderRelease', touch(300, 400));
+    held.end({ absoluteY: 300 });
+    await act(async () => {});
 
     expect(await screen.findByTestId('exercise-card-we1-set-s1-weight')).toBeTruthy();
     // Let go where it was: nothing to save.

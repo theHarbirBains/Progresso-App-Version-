@@ -1,20 +1,19 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  PanResponder,
-  type AccessibilityActionEvent,
-  type AccessibilityActionInfo,
-  type GestureResponderHandlers,
-  type HostInstance,
-} from 'react-native';
+import type { AccessibilityActionEvent, AccessibilityActionInfo, HostInstance } from 'react-native';
+import { makeMutable, withTiming, type SharedValue } from 'react-native-reanimated';
+import { haptic } from '../design/haptics';
 
 // Drag to reorder exercises (Harbir's call, 2026-12-02 -- the live workout, Log a Past Workout and
 // Edit Workout): press and hold an exercise's name or its grip and every card shrinks to a row,
-// the held one follows the finger, the others make room, and letting go puts it there -- the
-// cards open again in the new order. The same touch carries on through the shrink: each card
+// the held one lifts and follows the finger, the others make room, and letting go puts it there --
+// the cards open again in the new order. The same touch carries on through the shrink: each card
 // keeps its header (with the name and the grip under the finger) mounted while its body goes, so
 // the gesture is never lost. VoiceOver moves one up or down instead (accessibility actions).
-// React Native's own PanResponder and Animated, as the app's other gestures -- no gesture library.
+//
+// Gesture Handler and Reanimated (Harbir's trial, kept only if it feels right on his phone -- see
+// DragHold.tsx and DragRow.tsx): the hold is a native gesture, and the held card follows the
+// finger on the UI thread, never waiting on JavaScript. Where it lands, and the cards making room,
+// are worked out here.
 
 /** A row's place on the screen once the list has shrunk. */
 export interface RowLayout {
@@ -61,20 +60,49 @@ function gapBetween(layouts: (RowLayout | undefined)[]): number {
   return 0;
 }
 
-/** How long a hold picks a card up, and how far a finger moves before it's a scroll instead. */
+/** How long a hold picks a card up (a finger moving first is a scroll -- the hold fails). */
 export const HOLD_MS = 300;
-const SLOP = 10;
+/** How long a card takes to move aside for the one held. */
+const MAKE_ROOM_MS = 140;
+/** The held card's middle, not yet measured: it doesn't follow the finger until it is. */
+export const NOT_MEASURED = -1;
 
-/** What one card takes: its handle's touches, its wrapper's place, and VoiceOver's moves. */
+/** The drag's own steps, as the hold gesture takes them -- and as tests drive them. */
+export interface DragControls {
+  /** Picks the card up: every card shrinks to its row. */
+  pickUp: (key: string) => void;
+  /** The finger at `pageY`: where it would land, the others making room. */
+  move: (pageY: number) => void;
+  /** Let go: the card goes where it is, and the cards open again. */
+  drop: () => void;
+  /** The touch was taken away: nothing moves. */
+  cancel: () => void;
+  /** A row's place, as measured (tests give it directly). */
+  setLayout: (key: string, layout: RowLayout) => void;
+}
+
+/** What a card's name and grip take to be held (DragHold). */
+export interface DragHoldTarget {
+  key: string;
+  controls: DragControls;
+  /** The held card's own offset, which the finger moves on the UI thread. */
+  offset: SharedValue<number>;
+  /** The held card's middle as it lies shrunk, once measured (NOT_MEASURED until then). */
+  center: SharedValue<number>;
+}
+
+/** What one card takes: its hold, its wrapper's place, and VoiceOver's moves. */
 export interface DragItem {
-  /** The grip's and the name's touch handlers -- hold to pick it up. */
-  handlers: GestureResponderHandlers;
+  /** Its name's and grip's hold (DragHold) -- held, it picks the card up. */
+  hold: DragHoldTarget;
   /** Whether every card is shrunk to its row for a drag. */
   compact: boolean;
   /** Whether this is the one being dragged. */
   dragged: boolean;
-  /** The wrapper's style: following the finger, or moved to make room; above the rest when held. */
-  style: { transform: { translateY: Animated.Value }[]; zIndex: number };
+  /** The wrapper's offset (DragRow): following the finger, or moved to make room. */
+  offset: SharedValue<number>;
+  /** Above the rest while held. */
+  zIndex: number;
   /** The wrapper's ref and layout, to measure its row once the list has shrunk. */
   ref: (view: HostInstance | null) => void;
   onLayout: () => void;
@@ -83,15 +111,15 @@ export interface DragItem {
   onAccessibilityAction: (event: AccessibilityActionEvent) => void;
 }
 
-/** What a card itself takes: its handle, whether it's shrunk or held, and VoiceOver's moves. */
+/** What a card itself takes: its hold, whether it's shrunk or held, and VoiceOver's moves. */
 export type DragHandle = Pick<
   DragItem,
-  'handlers' | 'compact' | 'dragged' | 'accessibilityActions' | 'onAccessibilityAction'
+  'hold' | 'compact' | 'dragged' | 'accessibilityActions' | 'onAccessibilityAction'
 >;
 
 export function dragHandle(item: DragItem): DragHandle {
   return {
-    handlers: item.handlers,
+    hold: item.hold,
     compact: item.compact,
     dragged: item.dragged,
     accessibilityActions: item.accessibilityActions,
@@ -103,28 +131,12 @@ export function dragHandle(item: DragItem): DragHandle {
 export function sameHandle(a: DragHandle | undefined, b: DragHandle | undefined): boolean {
   if (!a || !b) return a === b;
   return (
-    a.handlers === b.handlers &&
+    a.hold === b.hold &&
     a.compact === b.compact &&
     a.dragged === b.dragged &&
     a.accessibilityActions.map((action) => action.name).join() ===
       b.accessibilityActions.map((action) => action.name).join()
   );
-}
-
-/** The drag's own steps, as the touch handlers take them -- and as tests drive them. */
-export interface DragControls {
-  /** A finger down on a handle: held long enough, it picks the card up. */
-  press: (key: string) => void;
-  /** Picks the card up: every card shrinks to its row. */
-  pickUp: (key: string) => void;
-  /** The finger at `pageY`: the card follows, the others make room. */
-  move: (pageY: number) => void;
-  /** Let go: the card goes where it is, and the cards open again. */
-  drop: () => void;
-  /** The touch was taken away: nothing moves. */
-  cancel: () => void;
-  /** A row's place, as measured (tests give it directly). */
-  setLayout: (key: string, layout: RowLayout) => void;
 }
 
 /**
@@ -142,16 +154,16 @@ export function useDragReorder(
   const onReorderRef = useRef(onReorder);
   onReorderRef.current = onReorder;
 
-  const offsets = useRef(new Map<string, Animated.Value>());
+  const offsets = useRef(new Map<string, SharedValue<number>>());
+  const center = useRef(makeMutable(NOT_MEASURED)).current;
   const views = useRef(new Map<string, HostInstance>());
   const layouts = useRef(new Map<string, RowLayout>());
   const drag = useRef<{ key: string; from: number; to: number } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const perKey = useRef(
     new Map<
       string,
       {
-        handlers: GestureResponderHandlers;
+        hold: DragHoldTarget;
         ref: (view: HostInstance | null) => void;
         onLayout: () => void;
         onAccessibilityAction: (event: AccessibilityActionEvent) => void;
@@ -162,56 +174,57 @@ export function useDragReorder(
   const offset = useCallback((key: string) => {
     let value = offsets.current.get(key);
     if (!value) {
-      value = new Animated.Value(0);
+      value = makeMutable(0);
       offsets.current.set(key, value);
     }
     return value;
   }, []);
 
+  /** A row's place as it lies shrunk -- the held one's middle handed to the UI thread. */
+  const place = useCallback(
+    (key: string, layout: RowLayout) => {
+      layouts.current.set(key, layout);
+      if (drag.current?.key === key) center.value = layout.y + layout.height / 2;
+    },
+    [center],
+  );
+
   // Each row is measured as it lies shrunk: again whenever its layout changes (`settled`, from its
   // onLayout -- the shrink itself), and otherwise once, the frame after it's picked up, for a row
   // whose layout didn't change. Moving rows aside never changes a layout, so never re-measures.
-  const measure = useCallback((key: string, settled: boolean) => {
-    if (!drag.current || (!settled && layouts.current.has(key))) return;
-    views.current.get(key)?.measureInWindow((_x, y, _width, height) => {
-      if (!drag.current || height <= 0) return;
-      if (settled || !layouts.current.has(key)) layouts.current.set(key, { y, height });
-    });
-  }, []);
+  const measure = useCallback(
+    (key: string, settled: boolean) => {
+      if (!drag.current || (!settled && layouts.current.has(key))) return;
+      views.current.get(key)?.measureInWindow((_x, y, _width, height) => {
+        if (!drag.current || height <= 0) return;
+        if (settled || !layouts.current.has(key)) place(key, { y, height });
+      });
+    },
+    [place],
+  );
 
   const controls = useMemo<DragControls>(() => {
-    const clearTimer = () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
-    };
     const finish = (commit: boolean) => {
-      clearTimer();
       const current = drag.current;
       drag.current = null;
+      center.value = NOT_MEASURED;
       if (!current) return;
-      for (const key of keysRef.current) {
-        const value = offset(key);
-        value.stopAnimation();
-        value.setValue(0);
-      }
+      for (const key of keysRef.current) offset(key).value = 0;
       layouts.current.clear();
       setDraggingKey(null);
       if (commit && current.to !== current.from) {
         onReorderRef.current(moved(keysRef.current, current.from, current.to));
       }
     };
-    const self: DragControls = {
-      press(key) {
-        clearTimer();
-        timer.current = setTimeout(() => self.pickUp(key), HOLD_MS);
-      },
+    return {
       pickUp(key) {
-        timer.current = null;
         const from = keysRef.current.indexOf(key);
-        if (from < 0) return;
+        if (from < 0 || drag.current) return;
         layouts.current.clear();
+        center.value = NOT_MEASURED;
         drag.current = { key, from, to: from };
         setDraggingKey(key);
+        haptic('medium');
         // Rows that don't change size measure as the list settles; the rest as they shrink.
         requestAnimationFrame(() => keysRef.current.forEach((each) => measure(each, false)));
       },
@@ -221,61 +234,31 @@ export function useDragReorder(
         const all = keysRef.current.map((key) => layouts.current.get(key));
         const own = layouts.current.get(current.key);
         if (!own) return;
-        offset(current.key).setValue(pageY - (own.y + own.height / 2));
         const to = dropIndex(all, current.from, pageY);
         if (to === current.to) return;
         current.to = to;
+        // A slot passed: a tick, and the cards it passed move aside.
+        haptic('selection');
         const room = own.height + gapBetween(all);
         keysRef.current.forEach((key, index) => {
           if (key === current.key) return;
-          Animated.timing(offset(key), {
-            toValue: shiftFor(index, current.from, to, room),
-            duration: 140,
-            useNativeDriver: true,
-          }).start();
+          offset(key).value = withTiming(shiftFor(index, current.from, to, room), {
+            duration: MAKE_ROOM_MS,
+          });
         });
       },
       drop: () => finish(true),
       cancel: () => finish(false),
-      setLayout(key, layout) {
-        layouts.current.set(key, layout);
-      },
+      setLayout: place,
     };
-    return self;
-  }, [offset, measure]);
+  }, [offset, measure, place, center]);
 
   const item = useCallback(
     (key: string): DragItem => {
       let own = perKey.current.get(key);
       if (!own) {
         own = {
-          handlers: PanResponder.create({
-            onStartShouldSetPanResponder: () => true,
-            onPanResponderGrant: () => controls.press(key),
-            onPanResponderMove: (_event, gesture) => {
-              if (drag.current) {
-                controls.move(gesture.moveY);
-                return;
-              }
-              // Moved before it was picked up: a scroll, not a hold.
-              if (Math.abs(gesture.dx) > SLOP || Math.abs(gesture.dy) > SLOP) {
-                if (timer.current) clearTimeout(timer.current);
-                timer.current = null;
-              }
-            },
-            // Once picked up, the drag keeps the touch; before, a scroll may take it.
-            onPanResponderTerminationRequest: () => !drag.current,
-            onPanResponderRelease: () => {
-              if (timer.current) clearTimeout(timer.current);
-              timer.current = null;
-              controls.drop();
-            },
-            onPanResponderTerminate: () => {
-              if (timer.current) clearTimeout(timer.current);
-              timer.current = null;
-              controls.cancel();
-            },
-          }).panHandlers,
+          hold: { key, controls, offset: offset(key), center },
           ref: (view) => {
             if (view) views.current.set(key, view);
             else views.current.delete(key);
@@ -295,7 +278,8 @@ export function useDragReorder(
         ...own,
         compact: draggingKey !== null,
         dragged: draggingKey === key,
-        style: { transform: [{ translateY: offset(key) }], zIndex: draggingKey === key ? 10 : 0 },
+        offset: offset(key),
+        zIndex: draggingKey === key ? 10 : 0,
         accessibilityActions: [
           ...(index > 0 ? [{ name: 'moveUp', label: 'Move up' }] : []),
           ...(index >= 0 && index < keys.length - 1
@@ -304,7 +288,7 @@ export function useDragReorder(
         ],
       };
     },
-    [controls, draggingKey, keys, measure, offset],
+    [controls, draggingKey, keys, measure, offset, center],
   );
 
   return { dragging: draggingKey !== null, item, controls };
