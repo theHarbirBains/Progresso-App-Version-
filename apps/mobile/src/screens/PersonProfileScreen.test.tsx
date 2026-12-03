@@ -1,7 +1,6 @@
 import { Alert, Share } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { forgetBuiltinExtras, setBuiltinSources } from '../exercises/builtinExtras';
 import {
   getPersonExercise,
   getPersonProfile,
@@ -857,170 +856,77 @@ describe('PersonProfileScreen', () => {
   });
 });
 
-describe('the 1RM display case', () => {
-  const extras = new Map(
-    Object.entries({
-      'ex-squat': 'bb-back-squat',
-      'ex-bench': 'bb-bench-press',
-      'ex-dl': 'bb-deadlift',
-      'ex-sumo': 'bb-sumo-deadlift',
-    }).map(([id, slug]) => [
-      id,
-      {
-        slug,
-        secondaryMuscleGroups: [],
-        searchAliases: [],
-        movementPattern: null,
-        illustrationUrl: null,
-      },
-    ]),
-  );
+describe('the trophy case', () => {
+  const montage = [
+    {
+      id: 'm1',
+      kind: 'photo',
+      url: 'https://cdn.test/m1',
+      width: 10,
+      height: 10,
+      durationSeconds: null,
+    },
+  ];
 
-  /** Their exercise's page, as the API reads it: only its true 1RM matters here. */
-  function exercisePage(exerciseId: string, exerciseName: string, oneRepMaxKg: number | null) {
-    return {
-      exercise: { ...lift(exerciseId, exerciseName) },
-      topSets: [],
-      repPRs: [],
-      oneRepMax:
-        oneRepMaxKg === null ? null : { weightKg: oneRepMaxKg, achievedAt: '2026-11-20T10:00:00Z' },
-      mostReps: null,
-      longest: null,
-    };
-  }
-
-  function maxes(byId: Record<string, [string, number | null]>) {
-    (getPersonExercise as jest.Mock).mockImplementation(async (_token, _person, exerciseId) => {
-      const [name, kg] = byId[exerciseId]!;
-      return exercisePage(exerciseId, name, kg);
-    });
-  }
-
-  beforeEach(() => {
-    forgetBuiltinExtras();
-    setBuiltinSources({ extras: async () => extras, guide: async () => null });
-    (getPersonExercise as jest.Mock).mockReset();
-  });
-
-  afterEach(() => {
-    setBuiltinSources(null);
-    forgetBuiltinExtras();
-  });
-
-  it("tops PRs with a plaque for each of squat, bench and deadlift with a single, in a meet's order", async () => {
+  it("shows the 1RMs they typed under their montage, in a meet's order, the heaviest lit", async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
       profile({
-        exercises: [
-          lift('ex-dl', 'Deadlift'),
-          lift('ex-row', 'Seated Row'),
-          lift('ex-bench', 'Barbell Bench Press'),
-          lift('ex-sumo', 'Sumo Deadlift'),
-          lift('ex-squat', 'Barbell Back Squat'),
+        montage,
+        trophies: [
+          { lift: 'squat', weightKg: 180 },
+          { lift: 'bench', weightKg: 140 },
+          { lift: 'deadlift', weightKg: 230 },
         ],
       }),
     );
-    maxes({
-      'ex-squat': ['Barbell Back Squat', 140],
-      'ex-bench': ['Barbell Bench Press', 100],
-      'ex-dl': ['Deadlift', 180],
-      'ex-sumo': ['Sumo Deadlift', 190],
-    });
     renderScreen();
-    fireEvent.press(await screen.findByTestId('person-profile-tab-prs'));
 
-    const deadlift = await screen.findByTestId('person-profile-showcase-deadlift');
-    expect(testIDsInOrder()).toMatch(
-      /person-profile-showcase .*showcase-squat .*showcase-bench .*showcase-deadlift .*person-profile-lifts /,
+    expect(await screen.findByTestId('person-profile-trophy-case')).toHaveTextContent(
+      /Trophy Case/,
     );
-    // Its heaviest single, from whichever version holds it, edged as the heaviest of the three.
-    expect(deadlift).toHaveTextContent(/1RM.*190.*kg.*Deadlift.*Sumo/);
-    expect(deadlift.props.accessibilityLabel).toMatch(
-      /^Deadlift, Sumo: one rep max 190 kg, .*, the heaviest\. See every top set and record$/,
+    const page = testIDsInOrder();
+    expect(page.indexOf('person-profile-montage')).toBeLessThan(
+      page.indexOf('person-profile-trophy-case'),
     );
-    expect(screen.getByTestId('person-profile-showcase-squat')).toHaveTextContent(/140.*Squat/);
-    expect(
-      screen.getByTestId('person-profile-showcase-squat').props.accessibilityLabel,
-    ).not.toMatch(/heaviest/);
-    // Only their squat, bench and deadlift were read -- never another exercise.
-    expect(getPersonExercise).toHaveBeenCalledTimes(4);
-    expect(getPersonExercise).toHaveBeenCalledWith('token-1', 'sam', 'ex-sumo');
-    expect(getPersonExercise).not.toHaveBeenCalledWith('token-1', 'sam', 'ex-row');
-
-    fireEvent.press(deadlift);
-    expect(mockNavigate).toHaveBeenCalledWith('PersonExercise', {
-      userId: 'sam',
-      exerciseId: 'ex-sumo',
-      name: 'Sumo Deadlift',
-    });
-  });
-
-  it('holds only the lifts they have: a bench single alone is the whole case', async () => {
-    (getPersonProfile as jest.Mock).mockResolvedValue(
-      profile({
-        exercises: [
-          lift('ex-squat', 'Barbell Back Squat'),
-          lift('ex-bench', 'Barbell Bench Press'),
-        ],
-      }),
+    expect(page).toMatch(/trophy-case-squat .*trophy-case-bench .*trophy-case-deadlift /);
+    expect(screen.getByTestId('person-profile-trophy-case-squat')).toHaveTextContent(/180.*Squat/);
+    expect(screen.getByTestId('person-profile-trophy-case-deadlift-sweep')).toBeTruthy();
+    expect(screen.getByTestId('person-profile-trophy-case-deadlift').props.accessibilityLabel).toBe(
+      'Deadlift: one rep max 230 kg, the heaviest',
     );
-    // Squats, but never a single.
-    maxes({ 'ex-squat': ['Barbell Back Squat', null], 'ex-bench': ['Barbell Bench Press', 100] });
-    renderScreen();
-    fireEvent.press(await screen.findByTestId('person-profile-tab-prs'));
-
-    const bench = await screen.findByTestId('person-profile-showcase-bench');
-    expect(bench).toHaveTextContent(/1RM.*100.*kg.*Bench Press/);
-    expect(bench.props.accessibilityLabel).toMatch(/the heaviest/);
-    expect(screen.queryByTestId('person-profile-showcase-squat')).toBeNull();
-    expect(screen.queryByTestId('person-profile-showcase-deadlift')).toBeNull();
-  });
-
-  it('has no case, and reads nothing, without a squat, bench or deadlift', async () => {
-    renderScreen();
-    fireEvent.press(await screen.findByTestId('person-profile-tab-prs'));
-    await act(async () => {});
-
-    expect(screen.getByTestId('person-profile-lifts')).toBeTruthy();
-    expect(screen.queryByTestId('person-profile-showcase')).toBeNull();
+    // Typed, never worked out from what's logged -- and no longer on the PRs tab.
     expect(getPersonExercise).not.toHaveBeenCalled();
-  });
-
-  it('holds a place while it reads, and goes when none of them has a single', async () => {
-    (getPersonProfile as jest.Mock).mockResolvedValue(
-      profile({ exercises: [lift('ex-dl', 'Deadlift')] }),
-    );
-    let answer: (page: unknown) => void = () => {};
-    (getPersonExercise as jest.Mock).mockReturnValue(
-      new Promise((resolve) => {
-        answer = resolve;
-      }),
-    );
-    renderScreen();
-    fireEvent.press(await screen.findByTestId('person-profile-tab-prs'));
-
-    expect(await screen.findByTestId('person-profile-showcase-loading-0')).toBeTruthy();
-    expect(screen.queryByTestId('person-profile-showcase-loading-1')).toBeNull();
-
-    await act(async () => answer(exercisePage('ex-dl', 'Deadlift', null)));
+    fireEvent.press(screen.getByTestId('person-profile-tab-prs'));
     expect(screen.queryByTestId('person-profile-showcase')).toBeNull();
-    expect(screen.getByTestId('person-profile-lifts')).toBeTruthy();
   });
 
-  it('says so when it cannot be read, and reads it again on Try Again', async () => {
+  it('sits right under followers and following with no montage, and holds only what was typed', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
-      profile({ exercises: [lift('ex-bench', 'Barbell Bench Press')] }),
+      profile({ trophies: [{ lift: 'bench', weightKg: 100 }] }),
     );
-    (getPersonExercise as jest.Mock).mockRejectedValueOnce(new Error('Network request failed'));
     renderScreen();
-    fireEvent.press(await screen.findByTestId('person-profile-tab-prs'));
 
-    expect(await screen.findByTestId('person-profile-showcase-error')).toHaveTextContent(
-      "Couldn't load the display case.",
-    );
-    maxes({ 'ex-bench': ['Barbell Bench Press', 100] });
-    fireEvent.press(screen.getByTestId('person-profile-showcase-retry'));
+    await screen.findByTestId('person-profile-trophy-case');
+    const page = testIDsInOrder();
+    const counts = page.indexOf('person-profile-counts');
+    const trophies = page.indexOf('person-profile-trophy-case');
+    expect(counts).toBeLessThan(trophies);
+    // Above the buttons, which come next when there's no montage.
+    expect(trophies).toBeLessThan(page.indexOf('person-profile-following'));
+    expect(screen.getByTestId('person-profile-trophy-case-bench')).toHaveTextContent(/100/);
+    expect(screen.queryByTestId('person-profile-trophy-case-squat')).toBeNull();
+  });
 
-    expect(await screen.findByTestId('person-profile-showcase-bench')).toHaveTextContent(/100/);
-    expect(screen.queryByTestId('person-profile-showcase-error')).toBeNull();
+  it('has no case with nothing typed, or from an API before it', async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile({ trophies: [] }));
+    const view = renderScreen();
+    await screen.findByTestId('person-profile-name');
+    expect(screen.queryByTestId('person-profile-trophy-case')).toBeNull();
+    view.unmount();
+
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile());
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+    expect(screen.queryByTestId('person-profile-trophy-case')).toBeNull();
   });
 });

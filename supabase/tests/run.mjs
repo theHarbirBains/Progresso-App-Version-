@@ -8019,6 +8019,150 @@ async function main() {
     );
   }
 
+  // ---- the trophy case: 1RMs typed in Edit Profile (20261230100000) ----
+  {
+    const owner = randomUUID();
+    const stranger = randomUUID();
+    await admin.query(
+      "insert into auth.users (id, email) values ($1, 'tc-owner@test.local'), ($2, 'tc-stranger@test.local')",
+      [owner, stranger],
+    );
+    const lifts = async (user) =>
+      (
+        await admin.query(
+          'select lift, weight_kg::float as kg from public.profile_trophy_lifts where user_id = $1 order by lift',
+          [user],
+        )
+      ).rows;
+
+    await asUserCommitted(owner, (c) =>
+      c.query(
+        "insert into public.profile_trophy_lifts (user_id, lift, weight_kg) values ($1, 'bench', 140), ($1, 'deadlift', 250)",
+        [owner],
+      ),
+    );
+    record(
+      'Someone types their own 1RMs, any of the three',
+      JSON.stringify(await lifts(owner)) ===
+        JSON.stringify([
+          { lift: 'bench', kg: 140 },
+          { lift: 'deadlift', kg: 250 },
+        ]),
+      JSON.stringify(await lifts(owner)),
+    );
+    const before = (
+      await admin.query(
+        "select updated_at from public.profile_trophy_lifts where user_id = $1 and lift = 'bench'",
+        [owner],
+      )
+    ).rows[0].updated_at;
+    await asUserCommitted(owner, (c) =>
+      c.query(
+        "update public.profile_trophy_lifts set weight_kg = 142.5, updated_at = '2000-01-01' where user_id = $1 and lift = 'bench'",
+        [owner],
+      ),
+    );
+    const bench = (
+      await admin.query(
+        "select weight_kg::float as kg, updated_at from public.profile_trophy_lifts where user_id = $1 and lift = 'bench'",
+        [owner],
+      )
+    ).rows[0];
+    record(
+      'Changing one keeps when it was changed, by the database',
+      bench.kg === 142.5 && bench.updated_at >= before,
+      JSON.stringify(bench),
+    );
+    await asUserCommitted(owner, (c) =>
+      c.query("delete from public.profile_trophy_lifts where user_id = $1 and lift = 'deadlift'", [
+        owner,
+      ]),
+    );
+    record(
+      'Emptying one takes it off',
+      (await lifts(owner)).map((l) => l.lift).join(',') === 'bench',
+    );
+
+    record(
+      "Nobody else reads them straight from the database (the API shows them where it's allowed)",
+      (
+        await asUser(stranger, (c) =>
+          c.query('select * from public.profile_trophy_lifts where user_id = $1', [owner]),
+        )
+      ).rows.length === 0,
+    );
+    await expectThrows(
+      asUser(stranger, (c) =>
+        c.query(
+          "insert into public.profile_trophy_lifts (user_id, lift, weight_kg) values ($1, 'squat', 300)",
+          [owner],
+        ),
+      ),
+      'Nobody types into anyone else’s trophy case',
+      RLS_ERROR,
+    );
+    await asUserCommitted(stranger, (c) =>
+      c.query('update public.profile_trophy_lifts set weight_kg = 1 where user_id = $1', [owner]),
+    );
+    await asUserCommitted(stranger, (c) =>
+      c.query('delete from public.profile_trophy_lifts where user_id = $1', [owner]),
+    );
+    record(
+      'Nor changes or empties it',
+      JSON.stringify(await lifts(owner)) === JSON.stringify([{ lift: 'bench', kg: 142.5 }]),
+    );
+    await expectThrows(
+      asUser(owner, (c) =>
+        c.query(
+          "insert into public.profile_trophy_lifts (user_id, lift, weight_kg) values ($1, 'curl', 50)",
+          [owner],
+        ),
+      ),
+      'Only the squat, bench and deadlift',
+      /check constraint/i,
+    );
+    await expectThrows(
+      asUser(owner, (c) =>
+        c.query(
+          "insert into public.profile_trophy_lifts (user_id, lift, weight_kg) values ($1, 'squat', 0)",
+          [owner],
+        ),
+      ),
+      'A 1RM is more than nothing',
+      /check constraint/i,
+    );
+    await expectThrows(
+      asUser(owner, (c) =>
+        c.query(
+          "insert into public.profile_trophy_lifts (user_id, lift, weight_kg) values ($1, 'squat', 701)",
+          [owner],
+        ),
+      ),
+      'And never past 700 kg',
+      /check constraint/i,
+    );
+    await expectThrows(
+      (async () => {
+        const c = connect();
+        await c.connect();
+        try {
+          await c.query('begin');
+          await c.query('set local role anon');
+          await c.query('select * from public.profile_trophy_lifts');
+        } finally {
+          await c.query('rollback').catch(() => {});
+          await c.end();
+        }
+      })(),
+      'Signed out, nothing is read',
+      /permission denied/i,
+    );
+
+    // Account deletion ends with the auth user going (the API, after delete_account).
+    await admin.query('delete from auth.users where id = $1', [owner]);
+    record('Deleting an account deletes its trophy case', (await lifts(owner)).length === 0);
+  }
+
   // ---- the built-in library (20261128100000, completed by 20261129100000) ----
   {
     const builtins = (

@@ -194,6 +194,15 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
               onPress={() => navigation.navigate('ProfileMontage')}
             />
 
+            <SettingsRow
+              bleed
+              testID="settings-personal-info-trophy-case"
+              glyph="award"
+              title="Trophy Case"
+              subtitle="Your squat, bench and deadlift 1RMs on your profile"
+              onPress={() => navigation.navigate('ProfileTrophyCase')}
+            />
+
             <TextInput
               testID="account-display-name"
               label="First Name"

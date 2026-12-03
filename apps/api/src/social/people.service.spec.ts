@@ -97,6 +97,7 @@ function queueFullProfile(
   award = true,
   showRank = true,
   figuresRead = true,
+  trophiesRead = true,
 ) {
   queueRelationship(client, [
     { id: 'f1', follower_id: ME, followee_id: SAM, status: 'accepted' },
@@ -182,6 +183,19 @@ function queueFullProfile(
           error: null,
         }
       : { data: null, error: { message: 'function does not exist' } },
+  );
+  client.queue(
+    'profile_trophy_lifts',
+    trophiesRead
+      ? {
+          // As stored, in any order: shown in a meet's.
+          data: [
+            { lift: 'deadlift', weight_kg: '250.00' },
+            { lift: 'bench', weight_kg: 140 },
+          ],
+          error: null,
+        }
+      : { data: null, error: { message: 'relation "profile_trophy_lifts" does not exist' } },
   );
   client.queue('rpc:person_exercise_bests', {
     data: [
@@ -364,6 +378,11 @@ describe('PeopleService', () => {
             { group: 'back', sets: 280 },
           ],
         },
+        // Their trophy case, as they typed it, in a meet's order.
+        trophies: [
+          { lift: 'bench', weightKg: 140 },
+          { lift: 'deadlift', weightKg: 250 },
+        ],
         // App versions before every exercise: the heaviest weighted lifts alone.
         bestLifts: [
           {
@@ -527,6 +546,7 @@ describe('PeopleService', () => {
         canSeeActivity: false,
         stats: null,
         training: null,
+        trophies: null,
         bestLifts: null,
         exercises: null,
         rank: null,
@@ -537,6 +557,7 @@ describe('PeopleService', () => {
       expect(client.from).not.toHaveBeenCalledWith('workouts');
       expect(client.from).not.toHaveBeenCalledWith('achievement_awards');
       expect(client.from).not.toHaveBeenCalledWith('profile_montage_items');
+      expect(client.from).not.toHaveBeenCalledWith('profile_trophy_lifts');
       expect(client.storage.from).not.toHaveBeenCalled();
     });
 
@@ -550,6 +571,18 @@ describe('PeopleService', () => {
       expect(profile.canSeeActivity).toBe(true);
       expect(profile.training).toBeNull();
       expect(profile.stats).not.toBeNull();
+    });
+
+    it("leaves the trophy case out when it can't be read -- the profile still opens", async () => {
+      const client = createMockClient();
+      queueFullProfile(client, true, true, true, false);
+      const service = serviceWith(client);
+
+      const profile = await service.getProfile(ME, SAM);
+
+      expect(profile.canSeeActivity).toBe(true);
+      expect(profile.trophies).toBeNull();
+      expect(profile.training).not.toBeNull();
     });
 
     it('shows a public profile in full to anyone, no follow needed', async () => {

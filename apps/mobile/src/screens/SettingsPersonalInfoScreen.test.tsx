@@ -295,6 +295,15 @@ describe('SettingsPersonalInfoScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('ProfileMontage');
   });
 
+  it('opens your trophy case, under the montage', async () => {
+    renderScreen();
+    await screen.findByTestId('account-display-name');
+
+    fireEvent.press(screen.getByTestId('settings-personal-info-trophy-case'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('ProfileTrophyCase');
+  });
+
   it('renders no bare text outside <Text>', async () => {
     renderScreen();
     await screen.findByTestId('account-display-name');

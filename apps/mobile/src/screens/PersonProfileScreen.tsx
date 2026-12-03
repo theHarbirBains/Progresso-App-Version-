@@ -56,13 +56,12 @@ import { ProfileFollowCounts } from '../social/ProfileFollowCounts';
 import { ProfileLifts } from '../social/ProfileLifts';
 import { shareProfile } from '../social/shareProfile';
 import { TrainingFigures } from '../social/TrainingFigures';
+import { TrophyCase } from '../social/TrophyCase';
 import { MontageViewer } from '../profile/montage/MontageViewer';
 import { ProfileMontage } from '../profile/montage/ProfileMontage';
 import { usePersonProfile } from '../social/usePersonProfile';
 import { useSocialSummaries } from '../social/useSocialSummaries';
-import { MaxShowcase } from '../social/MaxShowcase';
 import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
-import { useMaxShowcase } from '../social/useMaxShowcase';
 import { personProfileStyles as styles } from '../social/personProfileStyles';
 import { confirmUnfollow } from '../social/confirmUnfollow';
 
@@ -210,13 +209,20 @@ export function PersonProfilePage({
   const showPage = useShowAllAtOnce(settled);
   // Your profile's first-time tutorial (the You tab), once it's in.
   useOfferTutorial('you', isOwn && showPage && profile !== null);
-  // The 1RM display case, read as the PRs tab opens.
-  const showcase = useMaxShowcase({
-    accessToken,
-    personId: userId,
-    exercises: profile?.canSeeActivity ? (profile.exercises ?? null) : null,
-    active: tab === 'prs',
-  });
+  /**
+   * The trophy case: the 1RMs they typed in Edit Profile, under their montage -- or, with none,
+   * under followers and following (Harbir's call). Nothing with none typed.
+   */
+  function renderTrophies(target: PersonProfile) {
+    return target.trophies && target.trophies.length > 0 ? (
+      <TrophyCase
+        testID="person-profile-trophy-case"
+        lifts={target.trophies}
+        weightUnit={weightUnit}
+        accent={theme.accent}
+      />
+    ) : null;
+  }
 
   function handleUnfollow(target: PersonProfile) {
     if (target.followStatus === 'pending') {
@@ -374,27 +380,12 @@ export function PersonProfilePage({
       );
     }
     if (tab === 'prs') {
-      const showsCase = showcase.state.status !== 'none';
       return (
         <>
-          <MaxShowcase
-            testID="person-profile-showcase"
-            state={showcase.state}
-            weightUnit={weightUnit}
-            accent={theme.accent}
-            onRetry={showcase.retry}
-            onOpen={(entry) =>
-              navigation.navigate('PersonExercise', {
-                userId,
-                exerciseId: entry.exerciseId,
-                name: entry.exerciseName,
-              })
-            }
-          />
           <ProfileLifts
             exercises={target.exercises ?? []}
             isSelf={target.isSelf}
-            first={!showsCase}
+            first
             query={liftQuery}
             onQueryChange={setLiftQuery}
             weightUnit={weightUnit}
@@ -597,6 +588,8 @@ export function PersonProfilePage({
               onOpenMutuals={() => setMutualsOpen(true)}
             />
 
+            {profile.montage && profile.montage.length > 0 ? null : renderTrophies(profile)}
+
             <ProfileFollowActions
               profile={profile}
               name={firstName(profile)}
@@ -638,6 +631,7 @@ export function PersonProfilePage({
                   onClose={() => setMontageOpen(false)}
                   accent={theme.accent}
                 />
+                {renderTrophies(profile)}
               </>
             ) : null}
           </View>

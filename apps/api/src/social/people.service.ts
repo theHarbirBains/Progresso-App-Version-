@@ -34,6 +34,15 @@ const MONTAGE_BUCKET = 'profile-montage';
 /** How long a montage's links work: the profile is read again each time it opens. */
 const MONTAGE_LINK_SECONDS = 60 * 60;
 
+/** One lift of the trophy case: a 1RM its owner typed in Edit Profile, in kilograms. */
+export interface TrophyLift {
+  lift: 'squat' | 'bench' | 'deadlift';
+  weightKg: number;
+}
+
+/** The trophy case's lifts, in a meet's order. */
+const TROPHY_ORDER: TrophyLift['lift'][] = ['squat', 'bench', 'deadlift'];
+
 export interface ProfileStats {
   /** Finished workouts in all, and in the last 30 days. */
   workouts: number;
@@ -202,6 +211,11 @@ export interface PersonProfile {
    * their own app works them out. Null when the viewer can't see them, or they couldn't be read.
    */
   training: ProfileTraining | null;
+  /**
+   * Their trophy case: the 1RMs they typed in Edit Profile (never worked out from what's logged),
+   * in a meet's order. Null when the viewer can't see their activity, or it couldn't be read.
+   */
+  trophies: TrophyLift[] | null;
   /** The heaviest few weighted lifts, heaviest first -- for app versions before `exercises`. */
   bestLifts: BestLift[] | null;
   /** Every exercise they've done, with its best set, the most-done first. Null when hidden. */
@@ -279,11 +293,12 @@ export class PeopleService {
     const showsRank = relationship.isSelf || (visible && aboutRow?.show_rank !== false);
     // Their rank and achievements as of now, whether or not their own app has asked lately.
     if (showsRank || visible) await this.awardAchievements(personId, aboutRow?.time_zone ?? null);
-    const [stats, training, exercises, achievements, rank, montage] = await Promise.all([
+    const [stats, training, trophies, exercises, achievements, rank, montage] = await Promise.all([
       visible ? this.workoutStats(personId, relationship.isSelf) : null,
       visible
         ? this.trainingFigures(personId, relationship.isSelf, aboutRow?.time_zone ?? null)
         : null,
+      visible ? this.trophies(personId) : null,
       visible ? this.exerciseBests(personId, relationship.isSelf) : null,
       visible ? this.earnedAchievements(personId) : null,
       showsRank ? this.rankOf(personId) : null,
@@ -301,6 +316,7 @@ export class PeopleService {
       canSeeActivity: visible,
       stats,
       training,
+      trophies,
       bestLifts: exercises ? heaviestLifts(exercises) : null,
       exercises,
       rank,
@@ -636,6 +652,29 @@ export class PeopleService {
       this.logger.warn(
         `Could not load training figures: ${err instanceof Error ? err.message : err}`,
       );
+      return null;
+    }
+  }
+
+  /**
+   * Their trophy case (20261230100000), in a meet's order. Never worth a profile that won't open:
+   * one that can't be read is left out (and logged).
+   */
+  private async trophies(personId: string): Promise<TrophyLift[] | null> {
+    try {
+      const { data, error } = await this.supabaseService
+        .getClient()
+        .from('profile_trophy_lifts')
+        .select('lift, weight_kg')
+        .eq('user_id', personId);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as { lift: TrophyLift['lift']; weight_kg: number | string }[];
+      return TROPHY_ORDER.flatMap((lift) => {
+        const row = rows.find((candidate) => candidate.lift === lift);
+        return row ? [{ lift, weightKg: Number(row.weight_kg) }] : [];
+      });
+    } catch (err) {
+      this.logger.warn(`Could not load a trophy case: ${err instanceof Error ? err.message : err}`);
       return null;
     }
   }

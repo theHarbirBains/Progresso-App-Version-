@@ -78,6 +78,15 @@ export interface ProfileTraining {
   muscleGroups: { group: string; sets: number }[];
 }
 
+/** One lift of a profile's trophy case. */
+export type TrophyLiftKey = 'squat' | 'bench' | 'deadlift';
+
+/** A 1RM as its owner typed it in Edit Profile (social/trophyLifts.ts), in kilograms. */
+export interface TrophyLift {
+  lift: TrophyLiftKey;
+  weightKg: number;
+}
+
 export interface PersonProfile {
   user: FollowUser;
   isSelf: boolean;
@@ -107,6 +116,11 @@ export interface PersonProfile {
    * absent from an API from before it.
    */
   training?: ProfileTraining | null;
+  /**
+   * Their trophy case: the 1RMs they typed in Edit Profile, in a meet's order -- once their
+   * activity can be seen (null otherwise). Absent from an API from before it.
+   */
+  trophies?: TrophyLift[] | null;
   /** Every exercise they've done, with its best set, the most-done first. */
   exercises: ExerciseBest[] | null;
   /** Their lifetime AP -- null when they hide their rank (never on your own). */
