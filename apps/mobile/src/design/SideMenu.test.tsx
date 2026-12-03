@@ -81,17 +81,26 @@ describe('SideMenu', () => {
     expect(props.onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('pops its rows out from the button: rising from it as they grow', () => {
+  it('rolls each button in from beyond the left edge, turning as it travels, from the start', () => {
     renderMenu();
-    const row = screen.getByTestId('side-menu-row-Achievements');
-    expect(StyleSheet.flatten(row.props.style).transform).toHaveLength(2);
+    const circle = screen.getByTestId('side-menu-circle-Achievements');
+    const [slide, turn] = StyleSheet.flatten(circle.props.style).transform as Record<
+      string,
+      unknown
+    >[];
+    // Closed values: off the screen to the left, turned back.
+    expect(slide!.translateX).toBeLessThan(0);
+    expect(String(turn!.rotate)).toMatch(/^-\d+deg$/);
   });
 
-  it('only fades them under Reduce Motion', () => {
+  it('only fades its rows under Reduce Motion -- nothing rolls', () => {
     jest.spyOn(navigationTransitions, 'useReduceMotionPreference').mockReturnValue(true);
     renderMenu();
-    const row = screen.getByTestId('side-menu-row-Achievements');
-    expect(StyleSheet.flatten(row.props.style).transform).toEqual([]);
+    const circle = screen.getByTestId('side-menu-circle-Achievements');
+    expect(StyleSheet.flatten(circle.props.style).transform).toBeUndefined();
+    expect(
+      StyleSheet.flatten(screen.getByTestId('side-menu-row-Achievements').props.style),
+    ).toHaveProperty('opacity');
   });
 });
 

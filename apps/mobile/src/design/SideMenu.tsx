@@ -83,8 +83,8 @@ export function MenuButton({
 const CIRCLE = 44;
 const ROW_GAP = spacing.sm;
 const GROUP_GAP = spacing.md;
-/** How far each row waits after the one above it as they pop out. */
-const STAGGER_MS = 16;
+/** How far each row waits after the one above it as they roll out. */
+const STAGGER_MS = 34;
 
 interface Props {
   visible: boolean;
@@ -101,9 +101,10 @@ interface Props {
 
 /**
  * The side menu (back at Harbir's request, 2026-12-03, in the style of the reference he sent): the
- * page dims, the menu button becomes a close, and the destinations pop out of the side -- a
- * column of round buttons down the left edge under the button, each with its name beside it,
- * springing out from the button one after another. The page showing is lit in the accent. A tap
+ * page dims, the menu button becomes a close, and the destinations roll out of the side (his
+ * call): a column of round buttons down the left edge under the button, each rolling in from
+ * beyond the screen's edge -- turning as it travels, as a wheel would, one after another top to
+ * bottom -- and its name easing in beside it as it lands. The page showing is lit in the accent. A tap
  * on a row goes there; a tap anywhere else, the close, Android's back or VoiceOver's escape
  * closes it. Mounted once over the whole app (header, page and tab bar), it scrolls on a phone
  * too short for every row. Under Reduce Motion the rows just fade in and out.
@@ -160,10 +161,11 @@ export function SideMenu({
         Animated.stagger(
           STAGGER_MS,
           values.map((value) =>
+            // A wheel rolled in: it arrives with a touch of give, then settles upright.
             Animated.spring(value, {
               toValue: 1,
-              stiffness: 320,
-              damping: 24,
+              stiffness: 260,
+              damping: 21,
               mass: 1,
               useNativeDriver: true,
             }),
@@ -181,10 +183,11 @@ export function SideMenu({
         easing: Easing.in(Easing.quad),
         useNativeDriver: true,
       }),
+      // Rolling back out the way they came, all together.
       ...values.map((value) =>
         Animated.timing(value, {
           toValue: 0,
-          duration: reduceMotion ? 120 : 140,
+          duration: reduceMotion ? 120 : 180,
           easing: Easing.in(Easing.quad),
           useNativeDriver: true,
         }),
@@ -208,7 +211,22 @@ export function SideMenu({
 
   if (!mounted) return null;
 
-  let offset = 0;
+  // How far a circle travels to roll in: from just beyond the screen's left edge.
+  const travel = circleLeft + CIRCLE + spacing.sm;
+  // A wheel turns its travel over its radius: from that far back, to upright as it lands.
+  const turned = `${-Math.round(((travel / (CIRCLE / 2)) * 180) / Math.PI)}deg`;
+  const rollIn = (pop: Animated.Value) => ({
+    transform: [
+      { translateX: pop.interpolate({ inputRange: [0, 1], outputRange: [-travel, 0] }) },
+      { rotate: pop.interpolate({ inputRange: [0, 1], outputRange: [turned, '0deg'] }) },
+    ],
+  });
+  // The name follows once its circle is nearly there.
+  const labelIn = (pop: Animated.Value) => ({
+    opacity: pop.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, 0, 1] }),
+    transform: [{ translateX: pop.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
+  });
+
   return (
     <View
       testID="side-menu"
@@ -256,32 +274,12 @@ export function SideMenu({
         <Pressable style={styles.listFill} onPress={onClose} accessible={false}>
           {rows.map((row, i) => {
             const active = row.route === activeRoute;
-            if (row.groupStart) offset += GROUP_GAP;
-            // How far up to the button this row starts, to pop out from it.
-            const rise = -(offset + CIRCLE / 2 + spacing.sm + from.height / 2);
-            offset += CIRCLE + ROW_GAP;
             const pop = pops.current[i]!;
             return (
               <Animated.View
                 key={row.route}
                 testID={`side-menu-row-${row.route}`}
-                style={[
-                  row.groupStart && styles.groupStart,
-                  {
-                    opacity: pop,
-                    transform: reduceMotion
-                      ? []
-                      : [
-                          {
-                            translateY: pop.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [rise, 0],
-                            }),
-                          },
-                          { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
-                        ],
-                  },
-                ]}
+                style={[row.groupStart && styles.groupStart, reduceMotion && { opacity: pop }]}
               >
                 <Pressable
                   testID={`side-menu-${row.route}`}
@@ -296,11 +294,13 @@ export function SideMenu({
                 >
                   {({ pressed }) => (
                     <>
-                      <View
+                      <Animated.View
+                        testID={`side-menu-circle-${row.route}`}
                         style={[
                           styles.circle,
                           active && { backgroundColor: accentColor, borderColor: accentColor },
                           pressed && !active && styles.circlePressed,
+                          reduceMotion ? null : rollIn(pop),
                         ]}
                       >
                         <Feather
@@ -308,10 +308,12 @@ export function SideMenu({
                           size={20}
                           color={active ? onAccentColor : colors.textPrimary}
                         />
-                      </View>
-                      <Text style={[styles.label, pressed && styles.labelPressed]}>
-                        {row.label}
-                      </Text>
+                      </Animated.View>
+                      <Animated.View style={reduceMotion ? null : labelIn(pop)}>
+                        <Text style={[styles.label, pressed && styles.labelPressed]}>
+                          {row.label}
+                        </Text>
+                      </Animated.View>
                     </>
                   )}
                 </Pressable>
