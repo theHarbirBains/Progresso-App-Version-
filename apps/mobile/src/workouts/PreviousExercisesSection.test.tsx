@@ -73,7 +73,6 @@ function renderSection(over: Partial<Parameters<typeof PreviousExercisesSection>
       weightUnit="lb"
       onSelect={jest.fn()}
       sessionName="Lower Body"
-      accentColor="#D99A50"
       {...over}
     />,
   );
@@ -83,7 +82,7 @@ describe('PreviousExercisesSection -- Last Time, after Harbir’s reference', ()
   it('leads with the session: its name, when it was done, and what is below it, counted', () => {
     renderSection();
     expect(screen.getByTestId('previous-exercises-session')).toHaveTextContent(
-      /YOUR PREVIOUS SESSION.*Lower Body/,
+      /Your previous session.*Lower Body/,
     );
     expect(screen.getByTestId('previous-exercises-date')).toHaveTextContent(/November 23, 2026/);
     expect(screen.getByTestId('previous-exercises-stat-groups')).toHaveTextContent(
@@ -98,7 +97,7 @@ describe('PreviousExercisesSection -- Last Time, after Harbir’s reference', ()
   it('lists each muscle group under its heading, with when it was last trained', () => {
     renderSection();
     expect(screen.getByTestId('previous-exercises-group-quadriceps')).toHaveTextContent(
-      /QUADRICEPS.*Last trained Nov 23/,
+      /Quadriceps.*Last trained Nov 23/,
     );
     expect(screen.getByTestId('previous-exercises-group-quadriceps-press')).toHaveTextContent(
       /Leg Press.*Quadriceps · Machine · Plate loaded.*2 sets · Top set 440.*× 7/,

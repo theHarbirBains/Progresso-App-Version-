@@ -1,18 +1,16 @@
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { Avatar } from '../design/Avatar';
 import { TextButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { Skeleton, SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, fonts, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, radii, spacing, typeScale, widgetGap } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import type { ExerciseRow } from '../exercises/exerciseQueries';
 import { machineLine } from '../exercises/machineDetails';
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups';
 import { useProfileIfAny } from '../profile/profileContext';
-import { withAlpha } from '../theme/accentColor';
 import { formatRecentDate } from './workoutFormat';
 import {
   muscleGroupList,
@@ -34,7 +32,6 @@ interface Props {
   onSelect: (exercise: ExerciseRow) => void;
   /** The session's own name -- the split day's ("Lower Body") -- for its card's title. */
   sessionName?: string | null;
-  accentColor: string;
   testID?: string;
 }
 
@@ -69,15 +66,13 @@ function availableIn(section: PreviousSection, library: Map<string, ExerciseRow>
   });
 }
 
-/** One of the session card's figures: its glyph in the accent, the number, and what it counts. */
+/** One of the session card's figures (Meet Day): the number in mono over what it counts. */
 function Stat({
-  icon,
   value,
   label,
   divider,
   testID,
 }: {
-  icon: ReactNode;
   value: number;
   label: string;
   divider: boolean;
@@ -90,10 +85,7 @@ function Stat({
       accessible
       accessibilityLabel={`${value} ${label}`}
     >
-      <View style={styles.statTop}>
-        {icon}
-        <Text style={styles.statValue}>{value}</Text>
-      </View>
+      <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
@@ -101,12 +93,13 @@ function Stat({
 
 /**
  * The top of a live workout's Add Exercise -- Last Time (previousExercises.ts): what the person
- * did the last time they trained each muscle group, laid out after Harbir's reference. A session
- * card first: YOUR PREVIOUS SESSION, the split day's name (or, without one, their recent
- * training), the day it was last done, how many muscle groups, exercises and sets there are below,
- * and their profile picture (their initials without one). Then one card of the muscle groups,
- * each under an accent bar with when it was last trained, and its exercises -- each the very one
- * they did, with its photo, its setup and how it went, a tap from being added.
+ * did the last time they trained each muscle group, laid out after Harbir's reference, in Meet Day
+ * (section 3 step 2). The session as an attempt card first: "Your previous session", the split
+ * day's name (or, without one, their recent training), the day it was last done and their profile
+ * picture (their initials without one), then how many muscle groups, exercises and sets there are
+ * below as mono figures. Then the muscle groups, each a section on a hairline -- its name, when it
+ * was last trained -- and its exercises, each the very one they did, with its photo, its setup and
+ * how it went in mono, a tap from being added.
  */
 export function PreviousExercisesSection({
   previous,
@@ -116,7 +109,6 @@ export function PreviousExercisesSection({
   weightUnit,
   onSelect,
   sessionName,
-  accentColor,
   testID = 'previous-exercises',
 }: Props) {
   const profile = useProfileIfAny();
@@ -132,10 +124,8 @@ export function PreviousExercisesSection({
     return (
       <View testID={testID} style={styles.stack}>
         <View testID={`${testID}-loading`} style={styles.stack}>
-          <Skeleton height={196} radius={radii.xl} />
-          <AppCard>
-            <SkeletonRows count={4} />
-          </AppCard>
+          <Skeleton height={176} radius={radii.lg} />
+          <SkeletonRows count={4} />
         </View>
       </View>
     );
@@ -144,12 +134,10 @@ export function PreviousExercisesSection({
   if (previous.status === 'error') {
     return (
       <View testID={testID} style={styles.stack}>
-        <AppCard>
-          <View testID={`${testID}-error`} style={styles.errorRow}>
-            <Text style={styles.muted}>Couldn’t load your previous exercises.</Text>
-            <TextButton testID={`${testID}-retry`} label="Try Again" onPress={previous.retry} />
-          </View>
-        </AppCard>
+        <View testID={`${testID}-error`} style={styles.errorRow}>
+          <Text style={styles.muted}>Couldn’t load your previous exercises.</Text>
+          <TextButton testID={`${testID}-retry`} label="Try Again" onPress={previous.retry} />
+        </View>
       </View>
     );
   }
@@ -157,12 +145,10 @@ export function PreviousExercisesSection({
   if (plan.sections.length === 0) {
     return (
       <View testID={testID} style={styles.stack}>
-        <AppCard>
-          <Text testID={`${testID}-first`} style={styles.muted}>
-            Finish a workout and what you did for each muscle group shows here, so you can pick up
-            where you left off.
-          </Text>
-        </AppCard>
+        <Text testID={`${testID}-first`} style={styles.muted}>
+          Finish a workout and what you did for each muscle group shows here, so you can pick up
+          where you left off.
+        </Text>
       </View>
     );
   }
@@ -186,88 +172,66 @@ export function PreviousExercisesSection({
 
   return (
     <View testID={testID} style={styles.stack}>
-      <AppCard hero testID={`${testID}-session`}>
-        {/* Their own sessions: their profile picture, or their initials without one. */}
-        <View
-          testID={`${testID}-avatar`}
-          style={[
-            styles.avatar,
-            { borderColor: accentColor, backgroundColor: withAlpha(accentColor, 0.14) },
-          ]}
-          pointerEvents="none"
-        >
-          <Avatar
-            uri={profile?.avatarUrl ?? null}
-            initial={profileInitials(profile)}
-            size={AVATAR}
-            iconSize={30}
-            iconColor={accentColor}
-            initialStyle={[styles.initials, { color: accentColor }]}
-            testID={`${testID}-avatar-content`}
-          />
-        </View>
-        <View style={styles.sessionWords}>
-          <Text style={styles.kicker}>
-            {plan.mode === 'day' ? 'YOUR PREVIOUS SESSION' : 'YOUR PREVIOUS SESSIONS'}
-          </Text>
-          <Text
-            testID={`${testID}-title`}
-            style={styles.sessionTitle}
-            numberOfLines={2}
-            accessibilityRole="header"
-          >
-            {title}
-          </Text>
-          {lastDone ? (
-            <View style={styles.dateRow}>
-              <Feather name="calendar" size={15} color={colors.textSecondary} />
+      <Card hero testID={`${testID}-session`}>
+        <View style={styles.sessionTop}>
+          <View style={styles.sessionWords}>
+            <Text style={styles.kicker}>
+              {plan.mode === 'day' ? 'Your previous session' : 'Your previous sessions'}
+            </Text>
+            <Text
+              testID={`${testID}-title`}
+              style={styles.sessionTitle}
+              numberOfLines={2}
+              accessibilityRole="header"
+            >
+              {title}
+            </Text>
+            {lastDone ? (
               <Text testID={`${testID}-date`} style={styles.date}>
                 {longDate(lastDone)}
               </Text>
-            </View>
-          ) : null}
+            ) : null}
+          </View>
+          {/* Their own sessions: their profile picture, or their initials without one. */}
+          <View testID={`${testID}-avatar`} style={styles.avatar} pointerEvents="none">
+            <Avatar
+              uri={profile?.avatarUrl ?? null}
+              initial={profileInitials(profile)}
+              size={AVATAR}
+              iconSize={24}
+              iconColor={colors.textSecondary}
+              initialStyle={styles.initials}
+              testID={`${testID}-avatar-content`}
+            />
+          </View>
         </View>
-        <View style={styles.rule} />
         <View style={styles.stats}>
           <Stat
             testID={`${testID}-stat-groups`}
-            icon={<Feather name="layers" size={20} color={accentColor} />}
             value={withExercises.length}
             label={withExercises.length === 1 ? 'Muscle Group' : 'Muscle Groups'}
             divider={false}
           />
           <Stat
             testID={`${testID}-stat-exercises`}
-            icon={<MaterialCommunityIcons name="dumbbell" size={20} color={accentColor} />}
             value={exerciseCount}
             label={exerciseCount === 1 ? 'Exercise' : 'Exercises'}
             divider
           />
-          <Stat
-            testID={`${testID}-stat-sets`}
-            icon={<Feather name="list" size={20} color={accentColor} />}
-            value={setCount}
-            label="Total Sets"
-            divider
-          />
+          <Stat testID={`${testID}-stat-sets`} value={setCount} label="Total Sets" divider />
         </View>
-      </AppCard>
+      </Card>
 
-      <AppCard testID={`${testID}-list`}>
-        {shown.map((section, sectionIndex) => {
+      <View testID={`${testID}-list`}>
+        {shown.map((section) => {
           const label = MUSCLE_GROUP_LABELS[section.muscleGroup];
           const available = availableIn(section, library);
           const groupID = `${testID}-group-${section.muscleGroup}`;
           return (
-            <View
-              key={section.muscleGroup}
-              testID={groupID}
-              style={[styles.group, sectionIndex > 0 && styles.groupGap]}
-            >
+            <View key={section.muscleGroup} testID={groupID} style={styles.group}>
               <View style={styles.groupHeading}>
-                <View style={[styles.groupBar, { backgroundColor: accentColor }]} />
                 <Text style={styles.groupName} accessibilityRole="header">
-                  {label.toUpperCase()}
+                  {label}
                 </Text>
                 {section.lastTrainedAt ? (
                   <Text testID={`${groupID}-date`} style={styles.groupDate}>
@@ -316,7 +280,7 @@ export function PreviousExercisesSection({
                       <ExercisePhoto
                         uri={exercise.photoUrl}
                         name={exercise.name}
-                        size={56}
+                        size={48}
                         exerciseId={exercise.createdBy === null ? exercise.id : undefined}
                         slug={exercise.slug}
                       />
@@ -348,13 +312,13 @@ export function PreviousExercisesSection({
             onPress={() => setExpanded((open) => !open)}
           />
         ) : null}
-      </AppCard>
+      </View>
     </View>
   );
 }
 
 /** The profile picture's size, top right of the session card. */
-const AVATAR = 76;
+const AVATAR = 52;
 
 /**
  * A person's initials: their first and last names' first letters ("Harbir Bains" -> "HB"), one
@@ -382,113 +346,87 @@ const styles = StyleSheet.create({
   stack: {
     gap: widgetGap * 2,
   },
-  // The profile picture, top right, in a ring of the accent.
+  sessionTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  sessionWords: {
+    flex: 1,
+    gap: 2,
+  },
+  // Their picture, top right, on a hairline ring.
   avatar: {
-    position: 'absolute',
-    top: spacing.lg,
-    right: spacing.lg,
-    width: AVATAR + 4,
-    height: AVATAR + 4,
-    borderRadius: (AVATAR + 4) / 2,
-    borderWidth: 2,
+    width: AVATAR + 2,
+    height: AVATAR + 2,
+    borderRadius: (AVATAR + 2) / 2,
+    borderWidth: 1,
+    borderColor: colors.hairlineStrong,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   initials: {
-    fontFamily: fonts.displayHeavy,
-    fontSize: 28,
-    letterSpacing: 1,
-  },
-  sessionWords: {
-    paddingRight: AVATAR + spacing.lg,
-    gap: spacing.xs,
-    minHeight: 120,
-    justifyContent: 'center',
+    ...typeScale.headline,
+    color: colors.textSecondary,
   },
   kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.display,
-    color: colors.textSecondary,
-    letterSpacing: 1.6,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   sessionTitle: {
-    fontFamily: fonts.displayHeavy,
-    fontSize: 30,
-    lineHeight: 36,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
-  dateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
   date: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  rule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
-    marginTop: spacing.lg,
-    marginBottom: spacing.md,
-  },
+  // What's below, as Workout Detail's strip: mono figures on a hairline.
   stats: {
     flexDirection: 'row',
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
   },
   stat: {
     flex: 1,
-    alignItems: 'center',
-    gap: spacing.xs,
+    gap: 2,
   },
   statDivider: {
+    paddingLeft: spacing.md,
     borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: colors.divider,
-  },
-  statTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    borderLeftColor: colors.hairline,
   },
   statValue: {
-    fontFamily: fonts.displayHeavy,
-    fontSize: 28,
-    lineHeight: 34,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   statLabel: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
+  // A muscle group: a section on a hairline, its exercises under it.
   group: {
-    gap: 0,
-  },
-  groupGap: {
-    marginTop: spacing.xl,
+    paddingTop: spacing.md,
+    marginBottom: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   groupHeading: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: spacing.md,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-  },
-  groupBar: {
-    width: 3,
-    height: 18,
-    borderRadius: 2,
+    paddingBottom: spacing.xs,
   },
   groupName: {
-    ...typeScale.label,
-    fontFamily: fonts.display,
-    letterSpacing: 1.6,
-    color: colors.textSecondaryBright,
+    ...typeScale.title3,
+    color: colors.textPrimary,
     flex: 1,
   },
   groupDate: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   row: {
@@ -499,10 +437,10 @@ const styles = StyleSheet.create({
   },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   rowPressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfaceRaised,
   },
   rowAdded: {
     opacity: 0.5,
@@ -513,21 +451,20 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowName: {
-    ...typeScale.body,
-    fontFamily: fonts.semibold,
-    fontSize: 16,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   rowSetup: {
-    ...typeScale.callout,
-    color: colors.textSecondary,
-  },
-  rowDetail: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
+  // "3 sets · Top set 80 kg × 8": how it went, its figures in mono.
+  rowDetail: {
+    ...typeScale.figureS,
+    color: colors.textSecondary,
+  },
   muted: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
     paddingVertical: spacing.sm,
   },

@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { updateExercise } from '../lib/api';
+import { Feather } from '@expo/vector-icons';
 import { Alert, Modal, ScrollView, View } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
 import { TextButton } from '../design/Button';
@@ -318,7 +319,6 @@ export function ExercisePickerModal({
                   alreadyAddedIds={alreadyAddedIdSet}
                   weightUnit={previous.weightUnit}
                   sessionName={previous.sessionName}
-                  accentColor={accentColor}
                   onSelect={(exercise) => void choose(exercise)}
                 />
                 <TextButton
@@ -368,7 +368,7 @@ export function ExercisePickerModal({
               onCreateCustom ? (
                 <ListRow
                   testID="exercise-picker-create-custom"
-                  icon="plus"
+                  leading={<Feather name="plus" size={22} color={accentColor} />}
                   title="Create Custom Exercise"
                   subtitle="Can't find the exercise? Create your own."
                   onPress={onCreateCustom}

@@ -3321,7 +3321,7 @@ describe('ActiveWorkoutScreen -- previous exercises in Add Exercise', () => {
       'Push Day',
     );
     expect(screen.getByTestId('exercise-picker-previous-session')).toHaveTextContent(
-      /YOUR PREVIOUS SESSION/,
+      /Your previous session/,
     );
     expect(fetchSplitDayMuscleGroups).toHaveBeenCalledWith('day-push');
     expect(fetchPreviousExercises).toHaveBeenCalledWith('user-1');
@@ -3353,7 +3353,7 @@ describe('ActiveWorkoutScreen -- previous exercises in Add Exercise', () => {
     expect(fetchSplitDayMuscleGroups).not.toHaveBeenCalled();
     // Bench Press (chest) is already in the workout, so Chest leads.
     expect(screen.getByTestId('exercise-picker-previous-list')).toHaveTextContent(
-      /^CHEST.*TRICEPS.*BACK/,
+      /^Chest.*Triceps.*Back/,
     );
   });
 });

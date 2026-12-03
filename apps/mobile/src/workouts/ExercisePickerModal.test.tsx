@@ -213,7 +213,7 @@ describe('ExercisePickerModal -- previous exercises', () => {
     const section = await screen.findByTestId('exercise-picker-previous');
     // The session card: what's below it, counted.
     expect(screen.getByTestId('exercise-picker-previous-session')).toHaveTextContent(
-      /YOUR PREVIOUS SESSIONS.*Recent Training/,
+      /Your previous sessions.*Recent Training/,
     );
     expect(screen.getByTestId('exercise-picker-previous-stat-groups')).toHaveTextContent(
       /1.*Muscle Group/,
@@ -224,7 +224,7 @@ describe('ExercisePickerModal -- previous exercises', () => {
     expect(screen.getByTestId('exercise-picker-previous-stat-sets')).toHaveTextContent(
       /3.*Total Sets/,
     );
-    expect(section).toHaveTextContent(/CHEST/);
+    expect(section).toHaveTextContent(/Chest/);
     expect(screen.getByTestId('exercise-picker-previous-group-chest-date')).toHaveTextContent(
       /Last trained Nov 18/,
     );
