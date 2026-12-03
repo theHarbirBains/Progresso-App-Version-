@@ -15,6 +15,7 @@ import {
 } from './workoutQueries';
 import { GroupWorkoutEditor, type LiveWorkoutFinish } from './GroupWorkoutEditor';
 import { clearLiveWorkoutDraft } from './liveWorkoutDraft';
+import { removeWaitingSets } from './setRemovals';
 import { colors } from '../design/theme';
 
 jest.mock('./workoutQueries', () => ({
@@ -465,25 +466,28 @@ describe('GroupWorkoutEditor -- sets save as they are typed', () => {
   });
 });
 
+/**
+ * A set swiped away (VoiceOver's Remove on its lights does the same -- SwipeToRemove.test.tsx),
+ * then Undo's time up (ExerciseCard.test.tsx times it): removed.
+ */
+async function swipeAway(rowTestID: string) {
+  fireEvent(await screen.findByTestId(`${rowTestID}-lights`), 'accessibilityAction', {
+    nativeEvent: { actionName: 'remove' },
+  });
+  await act(async () => {
+    await removeWaitingSets();
+  });
+}
+
 describe('GroupWorkoutEditor -- removing a set, and muscle tabs', () => {
-  it("removes one of the shown person's sets, asking first when it holds anything", async () => {
+  it("removes one of the shown person's sets once its Undo is up -- nothing asked", async () => {
     renderEditor();
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 
-    fireEvent.press(
-      await screen.findByTestId('group-workout-exercise-squat-set-w-me-set-1-remove'),
-    );
-    expect(alertSpy).toHaveBeenCalledWith(
-      'Remove set 1?',
-      expect.stringMatching(/only set of Back Squat/),
-      expect.any(Array),
-    );
-    const buttons = alertSpy.mock.calls[0][2] ?? [];
-    await act(async () => {
-      buttons.find((button) => button.text === 'Remove Set')?.onPress?.();
-    });
-    alertSpy.mockRestore();
+    await swipeAway('group-workout-exercise-squat-set-w-me-set-1');
 
+    expect(alertSpy).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
     expect(deleteSet).toHaveBeenCalledWith('w-me-set-1');
     await waitFor(() =>
       expect(screen.queryByTestId('group-workout-exercise-squat-set-w-me-set-1')).toBeNull(),
@@ -492,7 +496,7 @@ describe('GroupWorkoutEditor -- removing a set, and muscle tabs', () => {
     expect(deleteSet).toHaveBeenCalledTimes(1);
   });
 
-  it('removes an empty set straight away', async () => {
+  it('removes an empty set the same way', async () => {
     renderEditor();
     await screen.findByTestId('group-workout-exercise-squat');
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -500,11 +504,9 @@ describe('GroupWorkoutEditor -- removing a set, and muscle tabs', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId('group-workout-exercise-squat-add-set'));
     });
-    fireEvent.press(
-      await screen.findByTestId('group-workout-exercise-squat-set-w-me-we-1-set-2-remove'),
-    );
+    await swipeAway('group-workout-exercise-squat-set-w-me-we-1-set-2');
 
-    await waitFor(() => expect(deleteSet).toHaveBeenCalledWith('w-me-we-1-set-2'));
+    expect(deleteSet).toHaveBeenCalledWith('w-me-we-1-set-2');
     expect(alertSpy).not.toHaveBeenCalled();
     alertSpy.mockRestore();
   });
@@ -604,7 +606,7 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
     ).toBeTruthy();
   });
 
-  it('removes a working set with its drop sets, asking first', async () => {
+  it('removes a working set with its drop sets', async () => {
     addedSets = {
       'w-me-we-1': [
         {
@@ -619,21 +621,8 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
       ],
     };
     renderEditor({ warmupsAndDrops: true });
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 
-    fireEvent.press(
-      await screen.findByTestId('group-workout-exercise-squat-set-w-me-set-1-remove'),
-    );
-    expect(alertSpy).toHaveBeenCalledWith(
-      'Remove set 1 and its drop sets?',
-      expect.stringMatching(/only set of Back Squat/),
-      expect.any(Array),
-    );
-    const buttons = alertSpy.mock.calls[0][2] ?? [];
-    await act(async () => {
-      buttons.find((button) => button.text === 'Remove Set')?.onPress?.();
-    });
-    alertSpy.mockRestore();
+    await swipeAway('group-workout-exercise-squat-set-w-me-set-1');
 
     expect(deleteSet).toHaveBeenCalledWith('w-me-set-1');
     expect(deleteSet).toHaveBeenCalledWith('w-me-drop');

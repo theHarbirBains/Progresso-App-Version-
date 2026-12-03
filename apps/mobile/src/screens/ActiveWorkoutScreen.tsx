@@ -58,7 +58,7 @@ import {
   isValidDraft,
   type SetInputDraft,
 } from '../workouts/setInputDrafts';
-import { dropSetSlot, rowsRemovedWith, setLabels, type DropSetRow } from '../workouts/dropSets';
+import { dropSetSlot, rowsRemovedWith, type DropSetRow } from '../workouts/dropSets';
 import { reassignOrder } from '../workouts/exerciseOrder';
 import { dragHandle, useDragReorder } from '../workouts/useDragReorder';
 import {
@@ -620,9 +620,9 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
 
   /**
    * Removes sets together: a unilateral set's two sides (one unit, same as completion), and a
-   * working set's drop sets with it.
+   * working set's drop sets with it. Resolves whether they went.
    */
-  async function handleRemoveSets(exerciseId: string, rows: SetRecord[]) {
+  async function handleRemoveSets(exerciseId: string, rows: SetRecord[]): Promise<boolean> {
     setError(null);
     try {
       await Promise.all(rows.map((row) => deleteSet(row.id)));
@@ -633,8 +633,10 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
       }));
       dropSetInputs(...gone);
       for (const id of gone) discardSetTimer(id);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to remove set');
+      return false;
     }
   }
 
@@ -704,55 +706,27 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   removeSetsRef.current = handleRemoveSets;
   const setInputsRef = useRef(setInputs);
   setInputsRef.current = setInputs;
-  const removeSet = useCallback((setId: string) => {
+  // A set swiped away has already waited with Undo (the card's, setRemovals.ts) -- Undo is how a
+  // slip is taken back, so nothing asks first. Resolves the ids removed.
+  const removeSet = useCallback(async (setId: string): Promise<string[]> => {
     const current = workoutRef.current;
-    if (!current) return;
+    if (!current) return [];
     for (const exercise of current.exercises) {
-      const set = exercise.sets.find((candidate) => candidate.id === setId);
-      if (set) {
-        // The exercise's sets in order, a unilateral set's two sides together -- one unit, same
-        // as completion above.
-        const logical = Array.from(new Set(exercise.sets.map((row) => row.setIndex)))
-          .sort((a, b) => a - b)
-          .map((setIndex) => exercise.sets.filter((row) => row.setIndex === setIndex));
-        const position = logical.findIndex((group) => group.some((row) => row.id === setId));
-        // A working set goes with the drop sets under it: they're part of it.
-        const groups = rowsRemovedWith(
-          logical.map((group) => ({ rows: group, isDrop: group[0].isDrop })),
-          position,
-        );
-        const rows = groups.flatMap((group) => group.rows);
-        const remove = () => void removeSetsRef.current(exercise.id, rows);
-        // A set with nothing in it goes straight away; one with numbers in it, or ticked, is
-        // asked about first, so a stray tap never loses a logged set.
-        const hasData = rows.some(
-          (row) => row.completedAt !== null || hasDraftInput(setInputsRef.current[row.id]),
-        );
-        if (!hasData) {
-          remove();
-          return;
-        }
-        const label = setLabels(logical.map((group) => ({ isDrop: group[0].isDrop })))[position];
-        const workingSets = logical.filter((group) => !group[0].isDrop).length;
-        const lastOne = !label.drop && workingSets === 1;
-        const withDrops = groups.length > 1;
-        Alert.alert(
-          label.drop
-            ? `Remove this drop set?`
-            : withDrops
-              ? `Remove set ${label.number} and its drop sets?`
-              : `Remove set ${label.number}?`,
-          lastOne
-            ? `It's the only set of ${exercise.exerciseName}. The exercise stays in your workout, so you can add a set again.`
-            : `What you entered for ${withDrops ? 'them' : 'it'} is removed from this workout.`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Remove Set', style: 'destructive', onPress: remove },
-          ],
-        );
-        return;
-      }
+      if (!exercise.sets.some((candidate) => candidate.id === setId)) continue;
+      // The exercise's sets in order, a unilateral set's two sides together -- one unit, same as
+      // completion above.
+      const logical = Array.from(new Set(exercise.sets.map((row) => row.setIndex)))
+        .sort((a, b) => a - b)
+        .map((setIndex) => exercise.sets.filter((row) => row.setIndex === setIndex));
+      const position = logical.findIndex((group) => group.some((row) => row.id === setId));
+      // A working set goes with the drop sets under it: they're part of it.
+      const rows = rowsRemovedWith(
+        logical.map((group) => ({ rows: group, isDrop: group[0].isDrop })),
+        position,
+      ).flatMap((group) => group.rows);
+      return (await removeSetsRef.current(exercise.id, rows)) ? rows.map((row) => row.id) : [];
     }
+    return [];
   }, []);
 
   // The one-time tip on how to mark a warm-up, on the first exercise shown (WarmupHint.tsx).

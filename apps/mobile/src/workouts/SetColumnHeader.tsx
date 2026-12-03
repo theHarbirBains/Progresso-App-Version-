@@ -32,7 +32,7 @@ export function SetColumnHeader({
   last?: boolean;
   /** A unilateral exercise's rows, whose L/R tag sits before Last. */
   unilateral?: boolean;
-  /** The live rows' lights and remove at the end, under no heading. */
+  /** The live rows' lights at the end, under no heading. */
   lights?: boolean;
 }) {
   const columns = COLUMN_LABELS[measurementType];

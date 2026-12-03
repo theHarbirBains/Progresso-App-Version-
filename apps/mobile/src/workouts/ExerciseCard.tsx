@@ -1,8 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { memo, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { SecondaryButton } from '../design/Button';
+import { haptic } from '../design/haptics';
 import { RiseIn } from '../design/RiseIn';
+import { foldSmoothly } from '../design/smoothLayout';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
@@ -14,8 +16,9 @@ import { machineLine } from '../exercises/machineDetails';
 import type { LoadType, Pulley, PulleyPosition } from '../exercises/machineLoad';
 import type { MeasurementType, MovementType } from '../exercises/movementTypes';
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
-import { setLabels } from './dropSets';
+import { rowsRemovedWith, setLabels } from './dropSets';
 import {
   lastTimeValue,
   pairWithLastTime,
@@ -27,6 +30,7 @@ import {
 import type { AllTimeBest, RecordMark } from './progression';
 import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { SetRow } from './SetRow';
+import { useUndoableRemoval, type RemoveSetNow } from './setRemovals';
 import { formatSetValues } from './setValues';
 import { UnilateralSetRow, type UnilateralSideInput } from './UnilateralSetRow';
 import { sameHandle, type DragHandle } from './useDragReorder';
@@ -147,8 +151,12 @@ interface Props {
   setTimers?: boolean;
   /** Only used for a unilateral exercise -- completes/uncompletes both sides of one logical set together, since a unilateral set is one unit, not two independent ones. */
   onAddSet: () => void;
-  /** Omitted where removing a set mid-workout isn't offered (see each caller). */
-  onRemoveSet?: (setId: string) => void;
+  /**
+   * Removes a set now -- a working set with the drops under it, a unilateral set's two sides --
+   * resolving the ids removed. A set swiped away waits with Undo first (setRemovals.ts), so this
+   * is only called once it's really going. Omitted where removing a set mid-workout isn't offered.
+   */
+  onRemoveSet?: RemoveSetNow;
   /**
    * Marks or unmarks a set as a warm-up by tapping its number (a unilateral set's left side id
    * stands for both). Omitted where warm-ups aren't offered.
@@ -207,6 +215,34 @@ function MenuAction({
   );
 }
 
+/** Where a set swiped away was, while it waits: what went, and Undo. */
+function UndoLine({
+  label,
+  onUndo,
+  accentColor,
+  testID,
+}: {
+  label: string;
+  onUndo: () => void;
+  accentColor: string;
+  testID?: string;
+}) {
+  return (
+    <View testID={testID} style={styles.undoLine}>
+      <Text style={styles.undoText}>{label}</Text>
+      <TouchableOpacity
+        testID={testID ? `${testID}-undo` : undefined}
+        style={styles.undoButton}
+        onPress={onUndo}
+        accessibilityRole="button"
+        accessibilityLabel={`Undo, ${label}`}
+      >
+        <Text style={[styles.undoButtonText, { color: accentColor }]}>Undo</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 // One exercise in the live workout (Meet Day: a section on a hairline, never a card of its own):
 // - its photo (tap for full size) or initial, name, muscle group, and -- only when it has one --
 //   its own rep range; a "more" glyph opens a row of actions inside it (Rep Range, Remove -- and
@@ -219,7 +255,8 @@ function MenuAction({
 //   range -- what to do about it today ("Hit 10! Go up in weight today."), as one line;
 // - today's sets to log, as rows that never move: each with last time's matching set faint
 //   beside it (Harbir's pick: inside each set, the Last Time carousel gone), a tap copying it in,
-//   and its three lights; then Add Set.
+//   and its three lights -- each swiped left to remove it, Undo waiting where it was for a moment
+//   (VoiceOver: Remove on its lights); then Add Set.
 function ExerciseCardComponent({
   exerciseName,
   exerciseId,
@@ -326,6 +363,60 @@ function ExerciseCardComponent({
   }
 
   const setCount = isUnilateral ? unilateralSets.length : sets.length;
+
+  // A set swiped away: hidden (with the drops under it) behind Undo for a moment, then removed.
+  const reduceMotion = useReduceMotionPreference();
+  const removal = useUndoableRemoval(onRemoveSet);
+  const { hold, undo } = removal;
+  const rowKeys = isUnilateral
+    ? unilateralSets.map((set) => ({ key: set.left.id, isDrop: set.isDrop }))
+    : sets.map((set) => ({ key: set.id, isDrop: set.isDrop }));
+  const latest = useRef({ rowKeys, labels, reduceMotion });
+  latest.current = { rowKeys, labels, reduceMotion };
+  // Stable, so the rows' memo still skips the ones that didn't change.
+  const startRemoval = useCallback(
+    (setId: string) => {
+      const now = latest.current;
+      const position = now.rowKeys.findIndex((row) => row.key === setId);
+      if (position < 0) return;
+      const going = rowsRemovedWith(now.rowKeys, position);
+      const label = now.labels[position];
+      foldSmoothly(now.reduceMotion);
+      hold({
+        key: setId,
+        hidden: going.map((row) => row.key),
+        label: label.drop
+          ? 'Drop set removed'
+          : going.length > 1
+            ? `Set ${label.number} and its drop sets removed`
+            : `Set ${label.number} removed`,
+      });
+    },
+    [hold],
+  );
+  const undoRemoval = () => {
+    foldSmoothly(reduceMotion);
+    haptic('selection');
+    undo();
+  };
+  const removeRow = onRemoveSet ? startRemoval : undefined;
+  // A row waiting on its Undo: the one swiped away shows Undo in its place, the drops with it
+  // nothing (false); a row that isn't waiting, undefined -- it shows as itself.
+  const waitingRow = (key: string) => {
+    const waiting = removal.waiting;
+    if (!waiting?.hidden.includes(key)) return undefined;
+    return waiting.key === key && !waiting.going ? (
+      <UndoLine
+        key={`undo-${key}`}
+        testID={id('removed')}
+        label={waiting.label}
+        onUndo={undoRemoval}
+        accentColor={accentColor}
+      />
+    ) : (
+      false
+    );
+  };
 
   return (
     <View
@@ -541,65 +632,71 @@ function ExerciseCardComponent({
             ) : null}
 
             {isUnilateral
-              ? unilateralSets.map((set, position) => (
-                  <UnilateralSetRow
-                    // Keyed by the set, not its place: a drop set slotted in moves the places after it.
-                    key={set.left.id}
-                    testID={id(`set-${set.setIndex}`)}
-                    setIndex={labels[position].number}
-                    drop={labels[position].drop}
-                    left={set.left}
-                    right={set.right}
-                    completed={set.left.completed && set.right.completed}
-                    canComplete={set.left.canComplete && set.right.canComplete}
-                    measurementType={measurementType}
-                    onChangeWeight={onChangeWeight}
-                    onChangeReps={onChangeReps}
-                    onChangeDuration={onChangeDuration}
-                    onToggleComplete={onToggleComplete}
-                    onRemove={onRemoveSet}
-                    showLast={showLast}
-                    lastLeft={lastPairs[position]?.left ?? null}
-                    lastRight={lastPairs[position]?.right ?? null}
-                    onCopyLast={copyLast}
-                    record={recordMarks?.[set.left.id] ?? recordMarks?.[set.right.id] ?? null}
-                    warmup={set.isWarmup}
-                    // A drop set is part of the set above it, never a warm-up.
-                    onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
-                    timer={setTimers}
-                    accentColor={accentColor}
-                    onAccentColor={onAccentColor}
-                  />
-                ))
-              : sets.map((set, position) => (
-                  <SetRow
-                    key={set.id}
-                    testID={id(`set-${set.id}`)}
-                    setIndex={labels[position].number}
-                    drop={labels[position].drop}
-                    weight={set.weight}
-                    reps={set.reps}
-                    duration={set.duration ?? ''}
-                    measurementType={measurementType}
-                    completed={set.completed}
-                    canComplete={set.canComplete}
-                    setId={set.id}
-                    onChangeWeight={onChangeWeight}
-                    onChangeReps={onChangeReps}
-                    onChangeDuration={onChangeDuration}
-                    onToggleComplete={onToggleComplete}
-                    onRemove={onRemoveSet}
-                    showLast={showLast}
-                    last={lastRows[position] ?? null}
-                    onCopyLast={copyLast}
-                    record={recordMarks?.[set.id] ?? null}
-                    warmup={set.isWarmup}
-                    onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
-                    timer={setTimers}
-                    accentColor={accentColor}
-                    onAccentColor={onAccentColor}
-                  />
-                ))}
+              ? unilateralSets.map(
+                  (set, position) =>
+                    waitingRow(set.left.id) ?? (
+                      <UnilateralSetRow
+                        // Keyed by the set, not its place: a drop set slotted in moves the places after it.
+                        key={set.left.id}
+                        testID={id(`set-${set.setIndex}`)}
+                        setIndex={labels[position].number}
+                        drop={labels[position].drop}
+                        left={set.left}
+                        right={set.right}
+                        completed={set.left.completed && set.right.completed}
+                        canComplete={set.left.canComplete && set.right.canComplete}
+                        measurementType={measurementType}
+                        onChangeWeight={onChangeWeight}
+                        onChangeReps={onChangeReps}
+                        onChangeDuration={onChangeDuration}
+                        onToggleComplete={onToggleComplete}
+                        onRemove={removeRow}
+                        showLast={showLast}
+                        lastLeft={lastPairs[position]?.left ?? null}
+                        lastRight={lastPairs[position]?.right ?? null}
+                        onCopyLast={copyLast}
+                        record={recordMarks?.[set.left.id] ?? recordMarks?.[set.right.id] ?? null}
+                        warmup={set.isWarmup}
+                        // A drop set is part of the set above it, never a warm-up.
+                        onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
+                        timer={setTimers}
+                        accentColor={accentColor}
+                        onAccentColor={onAccentColor}
+                      />
+                    ),
+                )
+              : sets.map(
+                  (set, position) =>
+                    waitingRow(set.id) ?? (
+                      <SetRow
+                        key={set.id}
+                        testID={id(`set-${set.id}`)}
+                        setIndex={labels[position].number}
+                        drop={labels[position].drop}
+                        weight={set.weight}
+                        reps={set.reps}
+                        duration={set.duration ?? ''}
+                        measurementType={measurementType}
+                        completed={set.completed}
+                        canComplete={set.canComplete}
+                        setId={set.id}
+                        onChangeWeight={onChangeWeight}
+                        onChangeReps={onChangeReps}
+                        onChangeDuration={onChangeDuration}
+                        onToggleComplete={onToggleComplete}
+                        onRemove={removeRow}
+                        showLast={showLast}
+                        last={lastRows[position] ?? null}
+                        onCopyLast={copyLast}
+                        record={recordMarks?.[set.id] ?? null}
+                        warmup={set.isWarmup}
+                        onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
+                        timer={setTimers}
+                        accentColor={accentColor}
+                        onAccentColor={onAccentColor}
+                      />
+                    ),
+                )}
 
             {sessionCue ? (
               <View

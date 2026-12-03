@@ -5,13 +5,14 @@ import { formatDuration } from '../lib/duration';
 import { Lights } from '../design/Lights';
 import { RecordMark } from '../design/RecordMark';
 import { RecordSweep } from '../design/RecordSweep';
+import { SwipeToRemove } from '../design/SwipeToRemove';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { LastCell } from './LastCell';
 import type { LastTimeValue } from './lastTimePairing';
 import type { RecordMark as RecordKind } from './progression';
 import { useSetMoments } from './useSetMoments';
 import { SetNumber } from './SetNumber';
-import { LiveSetActions } from './SetRowActions';
+import { LiveSetActions, removeLabel } from './SetRowActions';
 import { stopSetTimer, useSetTimer } from './setTimers';
 import { SetValueFields } from './SetValueFields';
 
@@ -114,77 +115,81 @@ function SetRowComponent({
     else onToggleComplete?.(setId);
   }
 
+  const name = drop ? `Set ${setIndex} drop` : `Set ${setIndex}`;
+  const remove = onRemove ? () => onRemove(setId) : undefined;
+
   return (
-    <View testID={testID} style={styles.setRow}>
-      <SetNumber
-        index={setIndex}
-        warmup={warmup}
-        drop={drop}
-        onToggleWarmup={onToggleWarmup ? () => onToggleWarmup(setId) : undefined}
-        accentColor={accentColor}
-        testID={testID}
-      />
-      {showLast ? (
-        <LastCell
-          value={last?.display ?? null}
-          onCopy={last && onCopyLast ? () => onCopyLast(setId, last.values) : undefined}
-          label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
+    <SwipeToRemove testID={testID ? `${testID}-swipe` : undefined} onRemove={remove}>
+      <View testID={testID} style={styles.setRow}>
+        <SetNumber
+          index={setIndex}
+          warmup={warmup}
+          drop={drop}
+          onToggleWarmup={onToggleWarmup ? () => onToggleWarmup(setId) : undefined}
+          accentColor={accentColor}
           testID={testID}
         />
-      ) : null}
-      <SetValueFields
-        setId={setId}
-        label={drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}
-        measurementType={measurementType}
-        weight={weight}
-        reps={reps}
-        duration={duration}
-        completed={autosaved ? false : completed}
-        done={completed}
-        onChangeWeight={onChangeWeight}
-        onChangeReps={onChangeReps}
-        onChangeDuration={onChangeDuration}
-        timer={timed}
-        accentColor={accentColor}
-        testID={testID}
-      />
-      <View style={styles.setLights}>
-        {record ? (
-          <RecordMark
-            testID={testID ? `${testID}-record` : undefined}
-            kind={record}
-            color={accentColor}
-            pop={fresh}
+        {showLast ? (
+          <LastCell
+            value={last?.display ?? null}
+            onCopy={last && onCopyLast ? () => onCopyLast(setId, last.values) : undefined}
+            label={name}
+            testID={testID}
           />
         ) : null}
-        <Lights
-          testID={testID ? `${testID}-lights` : undefined}
+        <SetValueFields
+          setId={setId}
+          label={name}
+          measurementType={measurementType}
+          weight={weight}
+          reps={reps}
+          duration={duration}
+          completed={autosaved ? false : completed}
           done={completed}
-          accessibilityLabel={`${drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}, ${
-            completed ? 'done' : 'not done'
-          }${record === '1RM' ? ', one rep max' : record ? ', personal record' : ''}`}
+          onChangeWeight={onChangeWeight}
+          onChangeReps={onChangeReps}
+          onChangeDuration={onChangeDuration}
+          timer={timed}
+          accentColor={accentColor}
+          testID={testID}
+        />
+        <View style={styles.setLights}>
+          {record ? (
+            <RecordMark
+              testID={testID ? `${testID}-record` : undefined}
+              kind={record}
+              color={accentColor}
+              pop={fresh}
+            />
+          ) : null}
+          <Lights
+            testID={testID ? `${testID}-lights` : undefined}
+            done={completed}
+            accessibilityLabel={`${name}, ${completed ? 'done' : 'not done'}${
+              record === '1RM' ? ', one rep max' : record ? ', personal record' : ''
+            }`}
+            removeLabel={removeLabel(setIndex, drop)}
+            onRemove={remove}
+          />
+        </View>
+        {/* A record just set: a gold sweep crosses the row, once. */}
+        {flash > 0 ? (
+          <RecordSweep
+            key={flash}
+            testID={testID ? `${testID}-sweep` : undefined}
+            color={accentColor}
+          />
+        ) : null}
+        <LiveSetActions
+          testID={testID}
+          completed={completed}
+          canToggle={canToggle}
+          onComplete={autosaved ? undefined : handleComplete}
+          accentColor={accentColor}
+          onAccentColor={onAccentColor}
         />
       </View>
-      {/* A record just set: a gold sweep crosses the row, once. */}
-      {flash > 0 ? (
-        <RecordSweep
-          key={flash}
-          testID={testID ? `${testID}-sweep` : undefined}
-          color={accentColor}
-        />
-      ) : null}
-      <LiveSetActions
-        testID={testID}
-        setIndex={setIndex}
-        completed={completed}
-        canToggle={canToggle}
-        onComplete={autosaved ? undefined : handleComplete}
-        onRemove={onRemove ? () => onRemove(setId) : undefined}
-        drop={drop}
-        accentColor={accentColor}
-        onAccentColor={onAccentColor}
-      />
-    </View>
+    </SwipeToRemove>
   );
 }
 

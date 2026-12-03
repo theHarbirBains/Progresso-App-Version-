@@ -32,11 +32,10 @@ import {
   computeUnilateralSets,
   draftFromSet,
   groupUnilateralSets,
-  hasDraftInput,
   isValidDraft,
   type SetInputDraft,
 } from './setInputDrafts';
-import { dropSetSlot, rowsRemovedWith, setLabels, type DropSetRow } from './dropSets';
+import { dropSetSlot, rowsRemovedWith, type DropSetRow } from './dropSets';
 import { useWarmupHint } from './WarmupHint';
 import { LiveProgressionSheets, RepRangeRow, useLiveProgression } from './useLiveProgression';
 import { useSetInputDrafts } from './useSetInputDrafts';
@@ -434,55 +433,30 @@ export function GroupWorkoutEditor({
   }
 
   /**
-   * Removes one of the shown person's sets -- a unilateral set's two sides together. An empty set
-   * goes straight away; one with numbers in it, or done, is asked about first, as in Active
-   * Workout, so a stray tap never loses a logged set.
+   * Removes one of the shown person's sets -- a unilateral set's two sides together, a working set
+   * with the drop sets under it -- once it has waited with Undo (the card's, setRemovals.ts), as in
+   * Active Workout: Undo is how a slip is taken back, so nothing asks first. Resolves the ids
+   * removed.
    */
-  function removeSet(setId: string) {
-    const exercise = selectedDetail?.exercises.find((ex) =>
-      ex.sets.some((set) => set.id === setId),
-    );
-    const set = exercise?.sets.find((candidate) => candidate.id === setId);
-    if (!exercise || !set) return;
-    // The exercise's sets in order, a unilateral set's two sides together; a working set goes
-    // with the drop sets under it -- they're part of it.
+  async function removeSet(setId: string): Promise<string[]> {
+    const exercise = exerciseHolding(setId);
+    if (!exercise) return [];
+    // The exercise's sets in order, a unilateral set's two sides together.
     const logical = Array.from(new Set(exercise.sets.map((row) => row.setIndex)))
       .sort((a, b) => a - b)
       .map((setIndex) => exercise.sets.filter((row) => row.setIndex === setIndex));
     const position = logical.findIndex((group) => group.some((row) => row.id === setId));
-    const groups = rowsRemovedWith(
+    const ids = rowsRemovedWith(
       logical.map((group) => ({ rows: group, isDrop: group[0].isDrop })),
       position,
-    );
-    const rows = groups.flatMap((group) => group.rows);
-    const remove = () =>
-      void removeSetRows(rows.map((row) => row.id)).catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : 'Failed to remove set'),
-      );
-    const hasData = rows.some(
-      (row) => row.completedAt !== null || hasDraftInput(setInputs[row.id]),
-    );
-    if (!hasData) {
-      remove();
-      return;
+    ).flatMap((group) => group.rows.map((row) => row.id));
+    try {
+      await removeSetRows(ids);
+      return ids;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove set');
+      return [];
     }
-    const label = setLabels(logical.map((group) => ({ isDrop: group[0].isDrop })))[position];
-    const workingSets = logical.filter((group) => !group[0].isDrop).length;
-    const withDrops = groups.length > 1;
-    Alert.alert(
-      label.drop
-        ? 'Remove this drop set?'
-        : withDrops
-          ? `Remove set ${label.number} and its drop sets?`
-          : `Remove set ${label.number}?`,
-      !label.drop && workingSets === 1
-        ? `It's the only set of ${exercise.exerciseName}. The exercise stays in the workout, so a set can be added again.`
-        : `What was entered for ${withDrops ? 'them' : 'it'} is removed from this workout.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove Set', style: 'destructive', onPress: remove },
-      ],
-    );
   }
 
   /** The workout exercise a set belongs to, from the latest workouts, whoever's it is. */

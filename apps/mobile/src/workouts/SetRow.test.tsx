@@ -78,13 +78,24 @@ describe('SetRow', () => {
     expect(screen.queryByTestId('set-row-remove')).toBeNull();
   });
 
-  it('removes the set, by id, when onRemove is given', () => {
+  it('swipes away to be removed, by id -- and VoiceOver removes it from its lights', () => {
     const onRemove = jest.fn();
     render(<SetRow {...baseProps} setId="set-9" onRemove={onRemove} />);
 
-    fireEvent.press(screen.getByTestId('set-row-remove'));
+    // No button: the row swipes (SwipeToRemove.test.tsx).
+    expect(screen.queryByTestId('set-row-remove')).toBeNull();
+    expect(screen.getByTestId('set-row-swipe')).toBeTruthy();
+    const lights = screen.getByTestId('set-row-lights');
+    expect(lights.props.accessibilityActions).toEqual([{ name: 'remove', label: 'Remove set 1' }]);
+    fireEvent(lights, 'accessibilityAction', { nativeEvent: { actionName: 'remove' } });
 
     expect(onRemove).toHaveBeenCalledWith('set-9');
+  });
+
+  it("doesn't swipe where removing isn't offered", () => {
+    render(<SetRow {...baseProps} />);
+    expect(screen.queryByTestId('set-row-swipe')).toBeNull();
+    expect(screen.getByTestId('set-row-lights').props.accessibilityActions).toBeUndefined();
   });
 });
 

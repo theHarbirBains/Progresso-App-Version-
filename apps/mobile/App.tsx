@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { AppBackgroundLayer, ScreenBackdrop } from './src/design/AppBackgroundLayer';
@@ -598,35 +599,41 @@ function App() {
   });
 
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <ProfileProvider>
-          <MembershipProvider>
-            <NutritionGoalsProvider>
-              <FoodLogProvider>
-                <AllTimeStatsProvider>
-                  <AchievementsProvider>
-                    <RemindersProvider>
-                      <AppThemeProvider>
-                        <AppShell fontsLoaded={fontsLoaded} />
-                        <WidgetSync />
-                        <PushSync />
-                        <AppleHealthSync />
-                      </AppThemeProvider>
-                    </RemindersProvider>
-                  </AchievementsProvider>
-                  <StatusBar style="light" />
-                </AllTimeStatsProvider>
-              </FoodLogProvider>
-            </NutritionGoalsProvider>
-          </MembershipProvider>
-        </ProfileProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    // Gesture Handler's gestures (a live set swiped away) need its root around the whole app.
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <ProfileProvider>
+            <MembershipProvider>
+              <NutritionGoalsProvider>
+                <FoodLogProvider>
+                  <AllTimeStatsProvider>
+                    <AchievementsProvider>
+                      <RemindersProvider>
+                        <AppThemeProvider>
+                          <AppShell fontsLoaded={fontsLoaded} />
+                          <WidgetSync />
+                          <PushSync />
+                          <AppleHealthSync />
+                        </AppThemeProvider>
+                      </RemindersProvider>
+                    </AchievementsProvider>
+                    <StatusBar style="light" />
+                  </AllTimeStatsProvider>
+                </FoodLogProvider>
+              </NutritionGoalsProvider>
+            </MembershipProvider>
+          </ProfileProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   shell: {
     flex: 1,
   },

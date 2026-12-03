@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { formatDuration } from '../lib/duration';
 import { draftValues, isValidDraft, type SetInputDraft } from './setInputDrafts';
+import { removeWaitingSets } from './setRemovals';
 import { stopSetTimer } from './setTimers';
 import type { SetRecord } from './workoutQueries';
 
@@ -194,13 +195,17 @@ export function useSetAutosave({
   }, []);
 
   /**
-   * Gets the sets on the screen ready to finish the workout: a timer still going stops, its time
+   * Gets the sets on the screen ready to finish the workout: a set swiped away and still waiting
+   * on its Undo is removed first, so it's never saved; a timer still going stops, its time
    * the set's; a set left with an empty field is asked about -- removed (both sides of a
    * one-side-at-a-time set), or Finish is called off for it to be filled in; and everything else
    * on the screen is saved, values filled in for the person included. Resolves whether to finish.
    */
   const readyToFinish = useCallback(async (): Promise<boolean> => {
-    const now = latest.current;
+    // Gone now, though the screen's own copy may not have caught up yet: left out from here on.
+    const swiped = new Set(await removeWaitingSets());
+    const now = { ...latest.current };
+    now.sets = now.sets.filter(({ set }) => !swiped.has(set.id));
     const stopped: Record<string, SetInputDraft> = {};
     for (const { set, type } of now.sets) {
       if (type !== 'timed') continue;

@@ -94,7 +94,11 @@ describe('UnilateralSetRow', () => {
     const onRemove = jest.fn();
     render(<UnilateralSetRow {...baseProps} onRemove={onRemove} />);
 
-    fireEvent.press(screen.getByTestId('unilateral-set-remove'));
+    expect(screen.queryByTestId('unilateral-set-remove')).toBeNull();
+    expect(screen.getByTestId('unilateral-set-swipe')).toBeTruthy();
+    fireEvent(screen.getByTestId('unilateral-set-lights'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'remove' },
+    });
 
     expect(onRemove).toHaveBeenCalledWith('left-set');
   });

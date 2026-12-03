@@ -17,6 +17,7 @@ import { fetchAllExercises } from '../exercises/exerciseQueries';
 import { addCardio, deleteCardio, fetchRecentCardio, updateCardio } from '../cardio/cardioQueries';
 import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';
 import { fetchAllOneRepMaxes, fetchAllRepPRs } from '../workouts/prSummaryQueries';
+import { removeWaitingSets } from '../workouts/setRemovals';
 import {
   addExerciseToWorkout,
   cancelWorkout,
@@ -346,6 +347,23 @@ function confirmFinish() {
 }
 
 /** Waits out a set's save delay (useSetAutosave), for checking nothing was saved. */
+/**
+ * A set swiped away -- VoiceOver's Remove on its lights, which a swipe does too
+ * (SwipeToRemove.test.tsx): it hides behind Undo and nothing is deleted yet.
+ */
+function swipeAway(rowTestID: string) {
+  fireEvent(screen.getByTestId(`${rowTestID}-lights`), 'accessibilityAction', {
+    nativeEvent: { actionName: 'remove' },
+  });
+}
+
+/** Undo's time up for every set waiting (ExerciseCard.test.tsx times it): removed now. */
+async function undoTimeUp() {
+  await act(async () => {
+    await removeWaitingSets();
+  });
+}
+
 async function pastTheSaveDelay() {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 900));
@@ -516,7 +534,7 @@ describe('ActiveWorkoutScreen', () => {
     expect(screen.getByTestId('exercise-card-we1-add-drop-set')).toBeTruthy();
   });
 
-  it('removes a set together with the drop sets under it, asking first', async () => {
+  it('removes a set together with the drop sets under it -- Undo first, never asked', async () => {
     mockFetchWorkoutDetail.mockResolvedValue({
       ...baseWorkout,
       exercises: [
@@ -537,21 +555,26 @@ describe('ActiveWorkoutScreen', () => {
         },
       ],
     });
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
-      buttons?.find((button) => button.style === 'destructive')?.onPress?.();
-    });
+    const alert = jest.spyOn(Alert, 'alert');
     render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
     });
     await screen.findByTestId('exercise-card-we1-set-d1');
 
-    fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-remove'));
+    swipeAway('exercise-card-we1-set-s1');
 
-    expect(alert.mock.calls[0][0]).toBe('Remove set 1 and its drop sets?');
-    await waitFor(() => expect(mockDeleteSet).toHaveBeenCalledWith('d1'));
+    // Hidden behind Undo at once, its drop with it; nothing deleted yet.
+    expect(screen.queryByTestId('exercise-card-we1-set-d1')).toBeNull();
+    expect(screen.getByTestId('exercise-card-we1-removed')).toHaveTextContent(
+      /Set 1 and its drop sets removed/,
+    );
+    expect(mockDeleteSet).not.toHaveBeenCalled();
+
+    await undoTimeUp();
+    expect(mockDeleteSet).toHaveBeenCalledWith('d1');
     expect(mockDeleteSet).toHaveBeenCalledWith('s1');
     expect(mockDeleteSet).not.toHaveBeenCalledWith('s2');
-    await waitFor(() => expect(screen.queryByTestId('exercise-card-we1-set-d1')).toBeNull());
+    expect(alert).not.toHaveBeenCalled();
     alert.mockRestore();
   });
 
@@ -1099,57 +1122,70 @@ describe('ActiveWorkoutScreen', () => {
     await screen.findByTestId('exercise-card-we1-set-s2');
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
 
-    fireEvent.press(screen.getByTestId('exercise-card-we1-set-s2-remove'));
+    swipeAway('exercise-card-we1-set-s2');
+    await undoTimeUp();
 
-    await waitFor(() => expect(mockDeleteSet).toHaveBeenCalledWith('s2'));
+    expect(mockDeleteSet).toHaveBeenCalledWith('s2');
     await waitFor(() => expect(screen.queryByTestId('exercise-card-we1-set-s2')).toBeNull());
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('1');
   });
 
-  it('asks before removing a set that has been logged, and keeps it on Cancel', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  it('puts a logged set swiped away back on Undo -- nothing deleted, nothing asked', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
     render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
     });
     await screen.findByTestId('exercise-card-we1-set-s1');
 
-    fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-remove'));
+    swipeAway('exercise-card-we1-set-s1');
+    expect(screen.queryByTestId('exercise-card-we1-set-s1')).toBeNull();
+    fireEvent.press(screen.getByTestId('exercise-card-we1-removed-undo'));
 
-    expect(alert).toHaveBeenCalledWith(
-      'Remove set 1?',
-      'What you entered for it is removed from this workout.',
-      expect.arrayContaining([
-        expect.objectContaining({ text: 'Cancel' }),
-        expect.objectContaining({ text: 'Remove Set', style: 'destructive' }),
-      ]),
-    );
+    expect(screen.getByTestId('exercise-card-we1-set-s1')).toBeTruthy();
+    await undoTimeUp();
     expect(mockDeleteSet).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
 
-    const buttons = alert.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
-    await act(async () => {
-      buttons.find((button) => button.text === 'Remove Set')!.onPress!();
+  it("removes a set still waiting on its Undo first, at Finish -- it's never saved with the workout", async () => {
+    render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
     });
-    expect(mockDeleteSet).toHaveBeenCalledWith('s1');
+    await screen.findByTestId('exercise-card-we1-set-s2');
+
+    // The empty second set swiped away: Finish has nothing left empty to ask about.
+    swipeAway('exercise-card-we1-set-s2');
+    const alert = confirmFinish();
+    savedWithAFinishedSet();
+    fireEvent.press(screen.getByTestId('complete-workout'));
+
+    await waitFor(() => expect(mockCompleteWorkout).toHaveBeenCalledWith('w1'));
+    expect(mockDeleteSet).toHaveBeenCalledWith('s2');
+    expect(mockDeleteSet.mock.invocationCallOrder[0]).toBeLessThan(
+      mockCompleteWorkout.mock.invocationCallOrder[0],
+    );
+    expect(alert).not.toHaveBeenCalledWith(
+      'Some sets are missing values',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
     alert.mockRestore();
   });
 
   it('numbers the sets left after a removal 1, 2, ... with no gap', async () => {
-    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
-      buttons?.find((button) => button.text === 'Remove Set')?.onPress?.();
-    });
     render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
     });
     await screen.findByTestId('exercise-card-we1-set-s2');
     expect(within(screen.getByTestId('exercise-card-we1-set-s2')).getByText('2')).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-remove'));
-    });
+    swipeAway('exercise-card-we1-set-s1');
+    await undoTimeUp();
 
     await waitFor(() => expect(screen.queryByTestId('exercise-card-we1-set-s1')).toBeNull());
     expect(within(screen.getByTestId('exercise-card-we1-set-s2')).getByText('1')).toBeTruthy();
-    (Alert.alert as jest.Mock).mockRestore();
   });
 
   it('adds an exercise mid-workout, which starts with exactly one blank set', async () => {
@@ -1873,7 +1909,7 @@ describe('ActiveWorkoutScreen unilateral exercises', () => {
     expect(screen.getByTestId('exercise-card-we-bss-add-drop-set')).toBeTruthy();
   });
 
-  it('removes a unilateral set with the drop set under it -- every side -- asking first', async () => {
+  it('removes a unilateral set with the drop set under it -- every side -- after its Undo', async () => {
     mockFetchWorkoutDetail.mockResolvedValue(
       withSets([
         side('s-left', 'left', 1, { weightKg: 20, reps: 10 }),
@@ -1882,27 +1918,19 @@ describe('ActiveWorkoutScreen unilateral exercises', () => {
         side('d-right', 'right', 2, { weightKg: 15, reps: 8, isDrop: true }),
       ]),
     );
-    // Only this set's question is answered: an alert left over from another test is let be.
-    const question = 'Remove set 1 and its drop sets?';
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons) => {
-      if (title === question) {
-        buttons?.find((button) => button.style === 'destructive')?.onPress?.();
-      }
-    });
     render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
     });
     await screen.findByTestId('exercise-card-we-bss-set-2-drop');
 
-    fireEvent.press(screen.getByTestId('exercise-card-we-bss-set-1-remove'));
+    swipeAway('exercise-card-we-bss-set-1');
+    expect(screen.queryByTestId('exercise-card-we-bss-set-2-drop')).toBeNull();
+    await undoTimeUp();
 
-    expect(alert).toHaveBeenCalledWith(question, expect.any(String), expect.any(Array));
-    await waitFor(() => expect(mockDeleteSet).toHaveBeenCalledTimes(4));
+    expect(mockDeleteSet).toHaveBeenCalledTimes(4);
     for (const id of ['s-left', 's-right', 'd-left', 'd-right']) {
       expect(mockDeleteSet).toHaveBeenCalledWith(id);
     }
-    await waitFor(() => expect(screen.queryByTestId('exercise-card-we-bss-set-2-drop')).toBeNull());
-    alert.mockRestore();
   });
 
   it('removes both sides of a unilateral set together, by the left side id', async () => {
@@ -1911,9 +1939,10 @@ describe('ActiveWorkoutScreen unilateral exercises', () => {
     });
     await screen.findByTestId('exercise-card-we-bss-set-1-left-weight');
 
-    fireEvent.press(screen.getByTestId('exercise-card-we-bss-set-1-remove'));
+    swipeAway('exercise-card-we-bss-set-1');
+    await undoTimeUp();
 
-    await waitFor(() => expect(mockDeleteSet).toHaveBeenCalledWith('s-left'));
+    expect(mockDeleteSet).toHaveBeenCalledWith('s-left');
     expect(mockDeleteSet).toHaveBeenCalledWith('s-right');
     await waitFor(() =>
       expect(screen.queryByTestId('exercise-card-we-bss-set-1-left-weight')).toBeNull(),
@@ -1964,11 +1993,14 @@ describe('ActiveWorkoutScreen unilateral exercises', () => {
 
     fireEvent.press(screen.getByTestId('complete-workout'));
 
-    expect(alert).toHaveBeenCalledWith(
-      'Some sets are missing values',
-      expect.any(String),
-      expect.any(Array),
-      expect.anything(),
+    // Asked once any set swiped away has gone (none here).
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        'Some sets are missing values',
+        expect.any(String),
+        expect.any(Array),
+        expect.anything(),
+      ),
     );
     await pastTheSaveDelay();
     expect(mockCompleteWorkout).not.toHaveBeenCalled();

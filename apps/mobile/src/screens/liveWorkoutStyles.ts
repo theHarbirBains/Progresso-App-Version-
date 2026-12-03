@@ -287,9 +287,9 @@ export const liveWorkoutStyles = StyleSheet.create({
   setHeaderComplete: {
     width: minTouchTarget,
   },
-  // The live rows' lights and remove, under no heading.
+  // The live rows' lights, under no heading (a live set swipes away, so there's no remove).
   setHeaderLights: {
-    width: 36 + 40,
+    width: 36,
   },
   // Log a Past Workout's and Edit Workout's LAST column: what the set was last time, tapped to
   // copy it in (LastCell). A unilateral exercise's heading leaves room for its rows' L/R tag.
@@ -399,15 +399,29 @@ export const liveWorkoutStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // A quiet remove action beside the complete button -- only shown where
-  // removing a set mid-workout is actually offered (see SetRow/
-  // UnilateralSetRow's own onRemove prop), so it never widens a row where
-  // it isn't.
-  setRemoveButton: {
-    width: 40,
-    height: minTouchTarget,
+  // A set swiped away waits here with Undo (setRemovals.ts): one quiet line where its row was.
+  undoLine: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: minTouchTarget,
+    paddingLeft: spacing.xs,
+    marginVertical: spacing.xs,
+    borderRadius: radii.sm - 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
+  },
+  undoText: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  undoButton: {
+    minHeight: minTouchTarget,
     justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  undoButtonText: {
+    ...typeScale.buttonLabel,
   },
 
   // A logical unilateral set: a Left and a Right row sharing one set number

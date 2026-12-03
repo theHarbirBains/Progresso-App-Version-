@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { colors } from './theme';
 
@@ -23,11 +23,19 @@ export function Lights({
   done,
   testID,
   accessibilityLabel,
+  removeLabel,
+  onRemove,
 }: {
   done: boolean;
   testID?: string;
   /** Defaults to "Done" / "Not done". */
   accessibilityLabel?: string;
+  /**
+   * VoiceOver's way to remove what they stand for (a live set, which otherwise swipes away): an
+   * action on them, named `removeLabel`.
+   */
+  removeLabel?: string;
+  onRemove?: () => void;
 }) {
   const reduceMotion = useReduceMotionPreference();
   const fills = useRef([0, 1, 2].map(() => new Animated.Value(done ? 1 : 0))).current;
@@ -57,6 +65,16 @@ export function Lights({
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel ?? (done ? 'Done' : 'Not done')}
+      accessibilityActions={
+        onRemove ? [{ name: 'remove', label: removeLabel ?? 'Remove' }] : undefined
+      }
+      onAccessibilityAction={
+        onRemove
+          ? (event: AccessibilityActionEvent) => {
+              if (event.nativeEvent.actionName === 'remove') onRemove();
+            }
+          : undefined
+      }
     >
       {fills.map((fill, i) => (
         <View key={i} style={styles.light}>

@@ -1,8 +1,9 @@
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Card } from '../design/Card';
 import { colors, typeScale } from '../design/theme';
 import { arePropsEqual, ExerciseCard } from './ExerciseCard';
+import { removeWaitingSets, UNDO_MS } from './setRemovals';
 
 /** Opens the exercise's menu, where reorder, its own range and remove are. */
 function openMenu() {
@@ -121,29 +122,110 @@ describe('ExerciseCard', () => {
     expect(screen.queryByTestId('exercise-card-set-s1-remove')).toBeNull();
   });
 
-  it('calls onRemoveSet, by set id, when a set row is removed', () => {
-    const onRemoveSet = jest.fn();
-    render(<ExerciseCard {...baseProps} onRemoveSet={onRemoveSet} />);
+  describe('a set swiped away (or removed with VoiceOver)', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
 
-    fireEvent.press(screen.getByTestId('exercise-card-set-s1-remove'));
+    /** VoiceOver's Remove on a row's lights -- what a swipe does too (SwipeToRemove.test.tsx). */
+    function removeRow(rowTestID: string) {
+      fireEvent(screen.getByTestId(`${rowTestID}-lights`), 'accessibilityAction', {
+        nativeEvent: { actionName: 'remove' },
+      });
+    }
 
-    expect(onRemoveSet).toHaveBeenCalledWith('s1');
-  });
+    const threeSets = [
+      { id: 's1', setIndex: 1, weight: '100', reps: '8', completed: true, canComplete: true },
+      { id: 's2', setIndex: 2, weight: '80', reps: '6', completed: true, canComplete: true },
+      {
+        id: 's3',
+        setIndex: 3,
+        weight: '60',
+        reps: '6',
+        completed: true,
+        canComplete: true,
+        isDrop: true,
+      },
+    ];
 
-  it("calls onRemoveSet with the left side's id when a unilateral set row is removed", () => {
-    const onRemoveSet = jest.fn();
-    render(
-      <ExerciseCard
-        {...baseProps}
-        movementType="unilateral"
-        unilateralSets={oneUnilateralSet}
-        onRemoveSet={onRemoveSet}
-      />,
-    );
+    it('waits with Undo where it was, then removes it by its id -- nothing asked first', async () => {
+      const onRemoveSet = jest.fn().mockResolvedValue(['s1']);
+      render(<ExerciseCard {...baseProps} onRemoveSet={onRemoveSet} />);
+      // No remove button: a live set swipes away.
+      expect(screen.queryByTestId('exercise-card-set-s1-remove')).toBeNull();
 
-    fireEvent.press(screen.getByTestId('exercise-card-set-1-remove'));
+      removeRow('exercise-card-set-s1');
+      expect(screen.queryByTestId('exercise-card-set-s1')).toBeNull();
+      expect(screen.getByTestId('exercise-card-removed')).toHaveTextContent(/Set 1 removed/);
+      expect(onRemoveSet).not.toHaveBeenCalled();
 
-    expect(onRemoveSet).toHaveBeenCalledWith('l1');
+      await act(async () => {
+        jest.advanceTimersByTime(UNDO_MS);
+      });
+      expect(onRemoveSet).toHaveBeenCalledWith('s1');
+      expect(screen.queryByTestId('exercise-card-removed')).toBeNull();
+    });
+
+    it('comes back on Undo, and is never removed', async () => {
+      const onRemoveSet = jest.fn().mockResolvedValue(['s1']);
+      render(<ExerciseCard {...baseProps} onRemoveSet={onRemoveSet} />);
+
+      removeRow('exercise-card-set-s1');
+      fireEvent.press(screen.getByTestId('exercise-card-removed-undo'));
+      expect(screen.getByTestId('exercise-card-set-s1')).toBeTruthy();
+
+      await act(async () => {
+        jest.advanceTimersByTime(UNDO_MS * 4);
+      });
+      expect(onRemoveSet).not.toHaveBeenCalled();
+    });
+
+    it('takes the drops under a working set with it, and says so', () => {
+      render(<ExerciseCard {...baseProps} sets={threeSets} onRemoveSet={jest.fn()} />);
+
+      removeRow('exercise-card-set-s2');
+      expect(screen.getByTestId('exercise-card-removed')).toHaveTextContent(
+        /Set 2 and its drop sets removed/,
+      );
+      expect(screen.queryByTestId('exercise-card-set-s3')).toBeNull();
+      expect(screen.getByTestId('exercise-card-set-s1')).toBeTruthy();
+    });
+
+    it('goes at once when Finish comes first -- one waiting is never saved with the workout', async () => {
+      const onRemoveSet = jest.fn().mockResolvedValue(['s1']);
+      render(<ExerciseCard {...baseProps} onRemoveSet={onRemoveSet} />);
+
+      removeRow('exercise-card-set-s1');
+      let removed: string[] = [];
+      await act(async () => {
+        removed = await removeWaitingSets();
+      });
+      expect(onRemoveSet).toHaveBeenCalledWith('s1');
+      expect(removed).toEqual(['s1']);
+
+      // Its time running out later removes nothing twice.
+      await act(async () => {
+        jest.advanceTimersByTime(UNDO_MS);
+      });
+      expect(onRemoveSet).toHaveBeenCalledTimes(1);
+    });
+
+    it("removes a unilateral set's two sides by the left side's id", async () => {
+      const onRemoveSet = jest.fn().mockResolvedValue(['l1', 'r1']);
+      render(
+        <ExerciseCard
+          {...baseProps}
+          movementType="unilateral"
+          unilateralSets={oneUnilateralSet}
+          onRemoveSet={onRemoveSet}
+        />,
+      );
+
+      removeRow('exercise-card-set-1');
+      await act(async () => {
+        jest.advanceTimersByTime(UNDO_MS);
+      });
+      expect(onRemoveSet).toHaveBeenCalledWith('l1');
+    });
   });
 
   it('does not render reorder controls when onMoveUp/onMoveDown are omitted', () => {

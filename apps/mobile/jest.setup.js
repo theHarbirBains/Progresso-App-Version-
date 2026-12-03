@@ -402,3 +402,24 @@ jest.mock('expo-location', () => ({
   reverseGeocodeAsync: jest.fn().mockResolvedValue([]),
   Accuracy: { Lowest: 1 },
 }));
+
+// Gesture Handler and Reanimated (a live set swiped away, design/SwipeToRemove.tsx): no native
+// side in Jest. Gesture Handler's own stand-ins, and Reanimated's and Worklets' mocks -- animations
+// land at once, and a callback scheduled back onto JS runs a microtask later, as on a phone.
+require('react-native-gesture-handler/jestSetup');
+jest.mock('react-native-reanimated', () => {
+  const mock = require('react-native-reanimated/mock');
+  const { useState } = require('react');
+  // The mock makes a new shared value on every render; a real one lasts as long as its component.
+  const useSharedValue = (init) => useState(() => mock.useSharedValue(init))[0];
+  return { ...mock, useSharedValue, default: { ...mock.default, useSharedValue } };
+});
+jest.mock('react-native-worklets', () => require('react-native-worklets/lib/module/mock'));
+// Every test renders as if inside the app's GestureHandlerRootView (App.tsx), which a gesture
+// otherwise insists on.
+for (const root of ['src', 'lib/module']) {
+  jest.mock(`react-native-gesture-handler/${root}/GestureHandlerRootViewContext`, () => ({
+    __esModule: true,
+    default: require('react').createContext(true),
+  }));
+}
