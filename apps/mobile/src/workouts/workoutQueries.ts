@@ -180,21 +180,40 @@ export async function fetchWorkoutHistory(
   userId: string,
   page: number,
   pageSize: number,
+  /**
+   * Only workouts with at least one exercise (not removed) whose own muscle group this is --
+   * Workout History's muscle filter (Harbir's call, 2026-12-03). An exercise's own group only,
+   * never one it also works, as every muscle filter in the app.
+   */
+  muscleGroup: MuscleGroup | null = null,
 ): Promise<FetchWorkoutHistoryResult> {
   const from = page * pageSize;
   const to = from + pageSize - 1;
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('workouts')
-    .select('id, name, performed_at, completed_at, workout_split_day_id')
+    .select(
+      muscleGroup
+        ? 'id, name, performed_at, completed_at, workout_split_day_id, workout_exercises!inner(id, exercises!inner(muscle_group))'
+        : 'id, name, performed_at, completed_at, workout_split_day_id',
+    )
     .eq('user_id', userId)
     .not('completed_at', 'is', null)
-    .is('deleted_at', null)
-    .order('performed_at', { ascending: false })
-    .range(from, to);
+    .is('deleted_at', null);
+  if (muscleGroup) {
+    // The inner joins keep only the workouts that have such an exercise -- each workout once.
+    query = query
+      .is('workout_exercises.deleted_at', null)
+      .eq('workout_exercises.exercises.muscle_group', muscleGroup);
+  }
+  const { data, error } = await query.order('performed_at', { ascending: false }).range(from, to);
 
   if (error) throw new Error(error.message);
-  const rows = (data ?? []).map(toWorkoutSummary);
+  // The select differs with the filter, which the typed parser can't follow: either way each row
+  // has the workout's own columns (the filter's embedded exercises are only there to filter).
+  const rows = ((data ?? []) as unknown as Parameters<typeof toWorkoutSummary>[0][]).map(
+    toWorkoutSummary,
+  );
   return { rows, hasMore: rows.length === pageSize };
 }
 

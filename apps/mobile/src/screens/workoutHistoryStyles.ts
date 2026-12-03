@@ -8,6 +8,10 @@ import { colors, spacing, typeScale, widgetGap } from '../design/theme';
 // workouts -- `widgetGap` apart, the same rhythm
 // as the dashboards. Workouts themselves are rows as Feed's (WorkoutRow) inside a widget.
 export const workoutHistoryStyles = StyleSheet.create({
+  // Recent Workouts' muscle filter, under its heading, sliding sideways.
+  muscleFilter: {
+    marginBottom: spacing.sm,
+  },
   // ---- A workout, as Feed's row ----------------------------------------------
   row: {
     paddingVertical: spacing.md,

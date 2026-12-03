@@ -412,7 +412,7 @@ describe('WorkoutHistoryScreen', () => {
     fireEvent.press(screen.getByTestId('workout-history-load-more'));
 
     expect(await screen.findByTestId('workout-item-w2')).toBeTruthy();
-    expect(mockFetchWorkoutHistory).toHaveBeenLastCalledWith('user-1', 1, 20);
+    expect(mockFetchWorkoutHistory).toHaveBeenLastCalledWith('user-1', 1, 20, null);
     await settle();
   });
 
@@ -578,6 +578,36 @@ describe('WorkoutHistoryScreen -- a stack of widgets', () => {
     enrichedFixture({ id: 'w1' }),
     enrichedFixture({ id: 'w2', splitDayName: 'Pull', name: 'Pull Day', completedSetCount: 12 }),
   ];
+
+  it('filters the finished workouts by muscle group, read in the database, and back to All', async () => {
+    const Haptics = jest.requireMock<{ selectionAsync: jest.Mock }>('expo-haptics');
+    mockFetchWorkoutHistory.mockResolvedValue({ rows: twoWorkouts, hasMore: false });
+    renderScreen();
+    await screen.findByTestId('workout-item-w1');
+    expect(mockFetchWorkoutHistory).toHaveBeenLastCalledWith('user-1', 0, 20, null);
+
+    // Only Pull Day has an exercise for the back.
+    mockFetchWorkoutHistory.mockResolvedValue({ rows: [twoWorkouts[1]], hasMore: false });
+    Haptics.selectionAsync.mockClear();
+    fireEvent.press(screen.getByTestId('workout-history-muscle-filter-back'));
+    await waitFor(() => expect(screen.queryByTestId('workout-item-w1')).toBeNull());
+    expect(screen.getByTestId('workout-item-w2')).toBeTruthy();
+    expect(mockFetchWorkoutHistory).toHaveBeenLastCalledWith('user-1', 0, 20, 'back');
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+
+    // None with calves: it says so, not that there are no workouts at all.
+    mockFetchWorkoutHistory.mockResolvedValue({ rows: [], hasMore: false });
+    fireEvent.press(screen.getByTestId('workout-history-muscle-filter-calves'));
+    expect(await screen.findByTestId('workout-history-filter-empty')).toHaveTextContent(
+      'No finished workouts with Calves yet.',
+    );
+    expect(screen.queryByTestId('workout-history-empty')).toBeNull();
+
+    mockFetchWorkoutHistory.mockResolvedValue({ rows: twoWorkouts, hasMore: false });
+    fireEvent.press(screen.getByTestId('workout-history-muscle-filter-all'));
+    expect(await screen.findByTestId('workout-item-w1')).toBeTruthy();
+    expect(mockFetchWorkoutHistory).toHaveBeenLastCalledWith('user-1', 0, 20, null);
+  });
 
   it("is a stack of widgets: what's next with the calendar, and recent workouts", async () => {
     mockFetchWorkoutHistory.mockResolvedValue({ rows: twoWorkouts, hasMore: false });

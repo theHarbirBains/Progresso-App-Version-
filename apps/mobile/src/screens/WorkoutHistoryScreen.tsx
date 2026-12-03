@@ -2,6 +2,9 @@ import { Feather } from '@expo/vector-icons';
 import { WORKOUT_GYMS_OPEN } from '../gyms/gymsAvailability';
 import { fetchGymsForWorkouts } from '../gyms/workoutGyms';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FilterChips } from '../design/FilterChips';
+import { haptic } from '../design/haptics';
+import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups';
 import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
@@ -183,6 +186,12 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   const [recentHasMore, setRecentHasMore] = useState(shown.recent?.hasMore ?? false);
   const [recentLoading, setRecentLoading] = useState(!shown.recent);
   const [recentLoadingMore, setRecentLoadingMore] = useState(false);
+  // The recent list's muscle filter (Harbir's call, 2026-12-03): every finished workout with at
+  // least one exercise of that muscle group. Read in the database, so paging still works; held in
+  // a ref too so a read already going knows whether it's still the one wanted.
+  const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | null>(null);
+  const muscleFilterRef = useRef<MuscleGroup | null>(null);
+  const recentRead = useRef(0);
   const [recentError, setRecentError] = useState<string | null>(null);
   // Each listed workout's gym, by workout -- read with the list, never in its way.
   const [gyms, setGyms] = useState<ReadonlyMap<string, string>>(new Map());
@@ -322,20 +331,27 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   const loadRecent = useCallback(
     async (options: { silent?: boolean } = {}) => {
       if (!userId) return;
+      const read = ++recentRead.current;
+      const filter = muscleFilterRef.current;
       if (!options.silent) setRecentLoading(true);
       setRecentError(null);
       try {
-        const history = await fetchWorkoutHistory(userId, 0, RECENT_PAGE_SIZE);
+        const history = await fetchWorkoutHistory(userId, 0, RECENT_PAGE_SIZE, filter);
         const rows = await enrichWorkoutSummaries(history.rows);
+        // A newer read (the filter changed meanwhile) wins.
+        if (read !== recentRead.current) return;
         void loadGyms(rows.map((row) => row.id));
         setRecentWorkouts(rows);
         setRecentHasMore(history.hasMore);
         setRecentPage(0);
-        rememberShown(userId, 'history.recent', { rows, hasMore: history.hasMore });
+        if (filter === null) {
+          rememberShown(userId, 'history.recent', { rows, hasMore: history.hasMore });
+        }
       } catch (err) {
+        if (read !== recentRead.current) return;
         setRecentError(err instanceof Error ? err.message : 'Failed to load workouts');
       } finally {
-        setRecentLoading(false);
+        if (read === recentRead.current) setRecentLoading(false);
       }
     },
     [userId, loadGyms],
@@ -367,10 +383,18 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   async function handleLoadMoreRecent() {
     if (!userId || recentLoadingMore || !recentHasMore) return;
     setRecentLoadingMore(true);
+    const read = recentRead.current;
     try {
       const next = recentPage + 1;
-      const history = await fetchWorkoutHistory(userId, next, RECENT_PAGE_SIZE);
+      const history = await fetchWorkoutHistory(
+        userId,
+        next,
+        RECENT_PAGE_SIZE,
+        muscleFilterRef.current,
+      );
       const enriched = await enrichWorkoutSummaries(history.rows);
+      // The filter changed meanwhile: this page belongs to the list before.
+      if (read !== recentRead.current) return;
       void loadGyms(enriched.map((row) => row.id));
       setRecentWorkouts((prev) => [...prev, ...enriched]);
       setRecentHasMore(history.hasMore);
@@ -408,7 +432,19 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   const recentPending = recentLoading || !showPage;
 
   const hasAnyHistory = recentWorkouts.length > 0;
-  const showEmptyState = !recentPending && !recentError && !activeWorkout && !hasAnyHistory;
+  const showEmptyState =
+    muscleFilter === null && !recentPending && !recentError && !activeWorkout && !hasAnyHistory;
+  const showFilteredEmpty =
+    muscleFilter !== null && !recentPending && !recentError && recentWorkouts.length === 0;
+
+  function chooseMuscle(next: MuscleGroup | 'all') {
+    const filter = next === 'all' ? null : next;
+    if (filter === muscleFilterRef.current) return;
+    haptic('selection');
+    muscleFilterRef.current = filter;
+    setMuscleFilter(filter);
+    void loadRecent();
+  }
 
   return (
     <Screen
@@ -593,6 +629,24 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
 
       <Card testID="workout-history-recent">
         <SectionHeader label="Recent Workouts" />
+        {hasAnyHistory || muscleFilter !== null ? (
+          <View style={styles.muscleFilter}>
+            <FilterChips<MuscleGroup | 'all'>
+              testID="workout-history-muscle-filter"
+              options={[
+                { value: 'all', label: 'All' },
+                ...MUSCLE_GROUPS.filter((group) => group !== 'other').map((group) => ({
+                  value: group,
+                  label: MUSCLE_GROUP_LABELS[group],
+                })),
+              ]}
+              value={muscleFilter ?? 'all'}
+              onChange={chooseMuscle}
+              accentColor={theme.accent}
+              onAccentColor={theme.onAccent}
+            />
+          </View>
+        ) : null}
 
         {recentError ? (
           <ErrorState testID="workout-history-error" message={recentError} onRetry={loadRecent} />
@@ -602,6 +656,11 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
           <EmptyState
             testID="workout-history-empty"
             title="No workouts yet. Complete your first workout and your training history will appear here."
+          />
+        ) : showFilteredEmpty && muscleFilter ? (
+          <EmptyState
+            testID="workout-history-filter-empty"
+            title={`No finished workouts with ${MUSCLE_GROUP_LABELS[muscleFilter]} yet.`}
           />
         ) : (
           recentWorkouts.map((workout, index) => (

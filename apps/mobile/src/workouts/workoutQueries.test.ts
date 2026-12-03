@@ -142,6 +142,19 @@ describe('fetchWorkoutHistory', () => {
     expect(workouts.calls.range).toEqual([[0, 19]]);
   });
 
+  it('keeps only the workouts with an exercise of the muscle group asked for', async () => {
+    const { workouts } = mockTables({ workouts: { data: [], error: null } });
+
+    await fetchWorkoutHistory('user-1', 0, 20, 'chest');
+
+    expect(workouts.calls.eq).toEqual([
+      ['user_id', 'user-1'],
+      ['workout_exercises.exercises.muscle_group', 'chest'],
+    ]);
+    expect(workouts.calls.is).toContainEqual(['workout_exercises.deleted_at', null]);
+    expect(String(workouts.calls.select[0]![0])).toContain('workout_exercises!inner');
+  });
+
   it('reports hasMore=false for a partial page', async () => {
     mockTables({
       workouts: {
