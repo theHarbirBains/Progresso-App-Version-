@@ -58,7 +58,7 @@ interface Props {
 /**
  * One finished workout as a row on Feed (Meet Day: rows on hairlines, not a card each): the
  * person (their initials or photo, name and when), the workout's name, its figures as one mono
- * line, its top sets lit, its cardio, and likes and comments. Pressed, the row lights the iOS way.
+ * line, its top sets (a carousel, an exercise a slide), its cardio, and likes and comments. Pressed, the row lights the iOS way.
  * The Feed and a trainer's view of a client both use it, so they match.
  */
 export function WorkoutFeedCard({
@@ -223,15 +223,17 @@ export function WorkoutFeedCard({
 }
 
 const styles = StyleSheet.create({
+  // Room above and below each workout, and a line a shade firmer than a list's, so one person's
+  // workout reads apart from the next (Harbir asked for a little more separation).
   row: {
     flexDirection: 'row',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.xl,
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairline,
+    borderTopColor: colors.hairlineStrong,
   },
   pressed: {
     backgroundColor: colors.surfaceRaised,

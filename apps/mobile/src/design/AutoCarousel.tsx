@@ -26,8 +26,8 @@ interface Props<T> {
 /**
  * A swipeable strip of slides that also moves on by itself: one slide in view at a time, paged
  * by swipe, advancing every few seconds and wrapping back to the first. It holds still while
- * the person is dragging and while its page isn't the one in view, and under Reduce Motion it
- * jumps rather than slides. A quiet row of dots says which slide is showing. One slide shows
+ * the person is dragging and while its page isn't the one in view, waits a full AUTO_ADVANCE_MS
+ * after they swipe before moving on again, and under Reduce Motion it jumps rather than slides. A quiet row of dots says which slide is showing. One slide shows
  * on its own, with no dots and no advancing. Feed's Top Sets and the live workout's Last Time
  * both use it, so they move the same way.
  */
@@ -41,6 +41,8 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
   const indexRef = useRef(start);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const draggingRef = useRef(false);
+  // Bumped by each swipe, to start the wait for the next advance over.
+  const [swipes, setSwipes] = useState(0);
   const count = items.length;
 
   function goTo(next: number) {
@@ -56,16 +58,20 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
       goTo((indexRef.current + 1) % count);
     }, AUTO_ADVANCE_MS);
     return () => clearInterval(id);
-    // goTo reads width/reduceMotion via closure; restart the timer if either changes.
+    // goTo reads width/reduceMotion via closure; restart the timer if either changes, and after
+    // every swipe.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, width, reduceMotion, inView]);
+  }, [count, width, reduceMotion, inView, swipes]);
 
   function handleMomentumEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    // Only a swipe of theirs restarts the wait -- not the carousel's own advance settling.
+    const swiped = draggingRef.current;
     draggingRef.current = false;
     if (width === 0) return;
     const next = Math.round(event.nativeEvent.contentOffset.x / width);
     indexRef.current = next;
     setIndex(next);
+    if (swiped) setSwipes((n) => n + 1);
   }
 
   return (

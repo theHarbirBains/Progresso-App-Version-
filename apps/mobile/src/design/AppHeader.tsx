@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/appThemeContext';
 import { SantaHat } from './HolidayDecorations';
 import { IconButton } from './IconButton';
-import { colors, spacing, typeScale } from './theme';
+import { colors, minTouchTarget, spacing, typeScale } from './theme';
 
 interface HeaderAction {
   icon: keyof typeof Feather.glyphMap;
@@ -65,7 +65,8 @@ export function AppHeader({
   const { decorating } = useAppTheme();
 
   // A tab's own page (Meet Day): its title large and left-aligned on the screen's one left edge,
-  // every action a bare glyph on the right -- no back arrow, no centring.
+  // every action a bare glyph on the right -- no back arrow. What stands in for the title (a
+  // trainer's workspace switcher) is centred across the whole header instead (Harbir's call).
   if (large) {
     const actions = [leftAction, leftAction2, rightAction2, rightAction].filter(
       (action): action is HeaderAction => Boolean(action),
@@ -76,7 +77,7 @@ export function AppHeader({
         style={[styles.largeRow, safeArea && { paddingTop: insets.top + spacing.sm }]}
       >
         <View style={styles.titleColumn}>
-          {titleContent ?? (
+          {titleContent ? null : (
             <>
               {title ? (
                 <View style={styles.largeHatted}>
@@ -90,6 +91,15 @@ export function AppHeader({
             </>
           )}
         </View>
+        {titleContent ? (
+          <View
+            testID={testID ? `${testID}-centre` : undefined}
+            pointerEvents="box-none"
+            style={styles.largeCentre}
+          >
+            {titleContent}
+          </View>
+        ) : null}
         {loading ? <ActivityIndicator size="small" color={colors.textSecondary} /> : null}
         <View style={styles.largeActions}>
           {actions.map((action) => (
@@ -287,5 +297,15 @@ const styles = StyleSheet.create({
   largeActions: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  // Centred on the screen, level with the actions (their 44pt row), whatever sits either side.
+  largeCentre: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: spacing.sm,
+    height: minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -224,6 +224,30 @@ describe('AppHeader', () => {
     expect(screen.getByTestId('header-bell')).toBeTruthy();
   });
 
+  it("centres what stands in for a large header's title (a workspace switcher) across the whole header", () => {
+    render(
+      <AppHeader
+        testID="h"
+        title="Feed"
+        large
+        titleContent={<Text testID="switcher">Personal</Text>}
+        rightAction={{ icon: 'bell', onPress: jest.fn(), accessibilityLabel: 'Notifications' }}
+      />,
+    );
+
+    expect(screen.queryByText('Feed')).toBeNull();
+    const centre = screen.getByTestId('h-centre');
+    expect(centre).toContainElement(screen.getByTestId('switcher'));
+    expect(StyleSheet.flatten(centre.props.style)).toMatchObject({
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      alignItems: 'center',
+    });
+    expect(centre.props.pointerEvents).toBe('box-none');
+    expect(screen.getByLabelText('Notifications')).toBeTruthy();
+  });
+
   it('prefers a custom leftAction over the default Back button', () => {
     const onPress = jest.fn();
     render(

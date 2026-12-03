@@ -1,4 +1,5 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import { AutoCarousel } from './AutoCarousel';
 import { Text } from './Text';
@@ -42,6 +43,29 @@ describe('AutoCarousel', () => {
       });
       expect(selected()).toBe(next);
     }
+  });
+
+  it('can be swiped by hand at any time, and waits a full turn after a swipe before moving on', () => {
+    renderCarousel(['a', 'b', 'c']);
+    const strip = screen.UNSAFE_getByType(ScrollView);
+    fireEvent(strip, 'layout', { nativeEvent: { layout: { width: 300, height: 80 } } });
+
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    // Swiped to the third, half a second before it would have moved on by itself.
+    fireEvent(strip, 'scrollBeginDrag');
+    fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 600, y: 0 } } });
+    expect(selected()).toBe(2);
+
+    act(() => {
+      jest.advanceTimersByTime(3400);
+    });
+    expect(selected()).toBe(2);
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(selected()).toBe(0);
   });
 
   it('shows one slide on its own, with no dots and no advancing', () => {

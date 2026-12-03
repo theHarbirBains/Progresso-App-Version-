@@ -1,16 +1,13 @@
 import { StyleSheet, View } from 'react-native';
+import { AutoCarousel } from '../design/AutoCarousel';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine } from '../exercises/machineDetails';
-import { Lights } from '../design/Lights';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { WorkoutTopSet } from '../workouts/recentWorkoutTopSets';
 import { formatSetValues } from '../workouts/setValues';
 
-/** How many of a workout's top sets its row lists before "+N more". */
-export const TOP_SETS_SHOWN = 3;
-
-const PHOTO_SIZE = 32;
+const PHOTO_SIZE = 48;
 
 interface Props {
   topSets: WorkoutTopSet[];
@@ -19,11 +16,13 @@ interface Props {
 }
 
 /**
- * A finished workout's top sets on Feed (Meet Day): each a row with its lights lit -- it counted
- * -- the exercise's name (its gym and handle under it, when it has them, as friends see them) and
- * its heaviest set in mono; the first few, then how many more. Still: nothing moves by itself (the
- * auto-advancing carousel went). A machine photo, when there is one, sits small beside its name
- * and opens full size.
+ * A finished workout's top sets on Feed: every exercise with a real top set, one slide each, in
+ * the shared AutoCarousel (Harbir's call, back after Meet Day's first pass dropped it) --
+ * swiped by hand whenever they like, moving on by itself every few seconds (a swipe starts that
+ * wait over), held still while Feed isn't the page in view, jumping rather than sliding under
+ * Reduce Motion, with a quiet row of dots. Each slide is the exercise's name (its gym and handle
+ * under it, when it has them, as friends see them) and its heaviest set in mono; a machine
+ * photo, when there is one, sits beside it and opens full size.
  */
 export function RecentWorkoutTopSets({ topSets, weightUnit, testID }: Props) {
   if (topSets.length === 0) {
@@ -36,75 +35,73 @@ export function RecentWorkoutTopSets({ topSets, weightUnit, testID }: Props) {
     );
   }
 
-  const shown = topSets.slice(0, TOP_SETS_SHOWN);
-  const more = topSets.length - shown.length;
   return (
     <View testID={testID} style={styles.wrap}>
-      {shown.map((topSet) => {
-        const machine = machineLine(topSet);
-        return (
-          <View
-            key={topSet.exerciseId}
-            testID={testID ? `${testID}-${topSet.exerciseId}` : undefined}
-            style={styles.row}
-          >
-            <Lights done accessibilityLabel="Top set" />
-            {topSet.photoUrl ? (
-              <ExercisePhoto
-                testID={testID ? `${testID}-photo-${topSet.exerciseId}` : undefined}
-                uri={topSet.photoUrl}
-                name={topSet.exerciseName}
-                size={PHOTO_SIZE}
-              />
-            ) : null}
-            <View style={styles.name}>
-              <Text style={styles.exercise} numberOfLines={1}>
-                {topSet.exerciseName}
-              </Text>
-              {machine ? (
-                <Text
-                  testID={testID ? `${testID}-machine-${topSet.exerciseId}` : undefined}
-                  style={styles.machine}
-                  numberOfLines={1}
-                >
-                  {machine}
-                </Text>
+      <Text style={styles.heading}>Top sets</Text>
+      <AutoCarousel
+        testID={testID}
+        items={topSets}
+        keyOf={(topSet) => topSet.exerciseId}
+        renderSlide={(topSet) => {
+          const machine = machineLine(topSet);
+          return (
+            <View style={styles.slide}>
+              {topSet.photoUrl ? (
+                <ExercisePhoto
+                  testID={testID ? `${testID}-photo-${topSet.exerciseId}` : undefined}
+                  uri={topSet.photoUrl}
+                  name={topSet.exerciseName}
+                  size={PHOTO_SIZE}
+                />
               ) : null}
+              <View style={styles.slideText}>
+                <Text style={styles.exercise} numberOfLines={1}>
+                  {topSet.exerciseName}
+                </Text>
+                {machine ? (
+                  <Text
+                    testID={testID ? `${testID}-machine-${topSet.exerciseId}` : undefined}
+                    style={styles.machine}
+                    numberOfLines={1}
+                  >
+                    {machine}
+                  </Text>
+                ) : null}
+                <Text style={styles.value}>{formatSetValues(topSet, weightUnit)}</Text>
+              </View>
             </View>
-            <Text style={styles.value}>{formatSetValues(topSet, weightUnit)}</Text>
-          </View>
-        );
-      })}
-      {more > 0 ? (
-        <Text testID={testID ? `${testID}-more` : undefined} style={styles.more}>
-          +{more} more
-        </Text>
-      ) : null}
+          );
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     gap: spacing.xs,
+  },
+  heading: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   empty: {
     ...typeScale.footnote,
     color: colors.textMuted,
   },
-  row: {
+  slide: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 26,
+    gap: spacing.md,
+    paddingRight: spacing.md,
   },
-  name: {
+  slideText: {
     flex: 1,
+    gap: 2,
   },
   exercise: {
     ...typeScale.headline,
-    fontSize: 16,
     color: colors.textPrimary,
   },
   machine: {
@@ -112,12 +109,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   value: {
-    ...typeScale.figureS,
-    fontSize: 14,
+    ...typeScale.figureM,
     color: colors.textPrimary,
-  },
-  more: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
   },
 });

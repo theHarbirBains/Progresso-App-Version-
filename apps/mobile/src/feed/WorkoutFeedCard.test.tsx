@@ -123,7 +123,9 @@ describe('WorkoutFeedCard', () => {
     );
     const next = StyleSheet.flatten(screen.getByTestId('card-w1').props.style);
     expect(next.borderTopWidth).toBe(StyleSheet.hairlineWidth);
-    expect(next.borderTopColor).toBe(colors.hairline);
+    expect(next.borderTopColor).toBe(colors.hairlineStrong);
+    // A little more room either side of each workout than a list row has.
+    expect(next.paddingVertical).toBe(20);
   });
 
   it('names who and when in its byline, and says "set" and "exercise" for one', () => {
