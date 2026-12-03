@@ -53,6 +53,33 @@ describe('TrainerLiveWorkoutScreen', () => {
     expect(screen.getByTestId('trainer-live-finish')).toBeTruthy();
   });
 
+  it('is laid out like the solo live workout: the slim bar with the client name over the slim editor', () => {
+    const { GroupWorkoutEditor } = jest.requireMock('../workouts/GroupWorkoutEditor') as {
+      GroupWorkoutEditor: jest.Mock;
+    };
+    render(
+      <TrainerLiveWorkoutScreen
+        navigation={navigation}
+        route={
+          {
+            params: {
+              workoutId: 'w9',
+              clientId: 'c1',
+              clientName: 'Pat',
+              startedAt: '2026-12-03T10:00:00.000Z',
+            },
+          } as never
+        }
+      />,
+    );
+
+    expect(screen.getByTestId('trainer-live-header')).toHaveTextContent(/Pat/);
+    expect(GroupWorkoutEditor).toHaveBeenLastCalledWith(
+      expect.objectContaining({ slim: true, startedAt: '2026-12-03T10:00:00.000Z' }),
+      undefined,
+    );
+  });
+
   it('discards the session only after the trainer confirms, and then goes back', async () => {
     const { Alert } = jest.requireActual('react-native');
     const { cancelLiveWorkout } = jest.requireMock('../lib/api') as {

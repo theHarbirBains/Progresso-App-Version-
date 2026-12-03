@@ -1,13 +1,13 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { Screen } from '../design/Screen';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { cancelLiveWorkout, finishLiveWorkout, resolveClientExercise } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { GroupWorkoutEditor, type LiveWorkoutFinish } from '../workouts/GroupWorkoutEditor';
+import { LiveWorkoutBar } from '../workouts/LiveWorkoutBar';
 import { useLiveFooterInset } from '../workouts/useLiveFooterInset';
 import { liveWorkoutStyles as styles } from './liveWorkoutStyles';
 
@@ -15,7 +15,8 @@ type Props = RootStackScreenProps<'TrainerLiveWorkout'>;
 
 /**
  * A live session the trainer runs for a client, laid out like the client\'s own live
- * workout: the same header, stats, exercise cards and footer, with only the client in it.
+ * workout (Meet Day, section 8): the slim bar -- their name, the clock and the sets done -- then
+ * the exercise cards, and Finish with Cancel under it, with only the client in it.
  * Changes save as they are made, and the session stays open until the trainer finishes
  * it. Exercises the trainer picks (including their own custom ones) are resolved to the
  * client\'s copies, so the client can read them.
@@ -28,6 +29,9 @@ export function TrainerLiveWorkoutScreen({ navigation, route }: Props) {
   const accessToken = session?.access_token;
   const trainerId = user?.id ?? '';
   const title = clientName ?? 'Client';
+  // The clock starts from the session's own start; one opened without it, from now (once).
+  const [started] = useState(() => startedAt ?? new Date().toISOString());
+  const [shownSets, setShownSets] = useState(0);
   // The editor's Finish step, called before the session is finished.
   const editorFinish = useRef<LiveWorkoutFinish | null>(null);
 
@@ -91,40 +95,35 @@ export function TrainerLiveWorkoutScreen({ navigation, route }: Props) {
       // The editor rolls its own widgets out.
       rollout={false}
       header={
-        <AppHeader
-          title={title}
-          subtitle="Live session"
-          onBack={() => navigation.goBack()}
+        <LiveWorkoutBar
           testID="trainer-live-header"
+          name={title}
+          performedAt={started}
+          active
+          totalSets={shownSets}
+          onBack={() => navigation.goBack()}
         />
       }
     >
       <ScrollView
         keyboardDismissMode="on-drag"
         style={styles.flex}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.liveContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <GroupWorkoutEditor
           members={[{ userId: clientId, displayName: title, workoutId }]}
           finishRef={editorFinish}
-          startedAt={startedAt ?? new Date().toISOString()}
+          startedAt={started}
           userId={trainerId}
           resolveExerciseId={resolveExerciseId}
           accentColor={theme.accent}
           onAccentColor={theme.onAccent}
+          slim
+          onShownSets={setShownSets}
           testID="trainer-live"
         />
-
-        <View style={styles.endActions}>
-          <TextButton
-            testID="trainer-live-cancel"
-            label="Cancel Session"
-            destructive
-            onPress={cancel}
-          />
-        </View>
       </ScrollView>
 
       <View style={[styles.footer, footerInset]}>
@@ -134,6 +133,12 @@ export function TrainerLiveWorkoutScreen({ navigation, route }: Props) {
           onPress={finish}
           accentColor={theme.accent}
           onAccentColor={theme.onAccent}
+        />
+        <TextButton
+          testID="trainer-live-cancel"
+          label="Cancel Session"
+          destructive
+          onPress={cancel}
         />
       </View>
     </Screen>
