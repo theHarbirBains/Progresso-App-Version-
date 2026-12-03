@@ -1,10 +1,10 @@
 import { StyleSheet } from 'react-native';
 import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '../design/theme';
 
-// PersonProfileScreen, and the You tab's own profile on it. Token-only. The top of the page -- photo, name, bio, counts and the follow
-// button -- sits straight on the theme's photo, brightened behind it like Feed's hero, with
-// its words lined up with the cards' own text below; the figures, tabs and what each tab shows are
-// the usual glass cards.
+// PersonProfileScreen, and the You tab's own profile on it (Meet Day, section 7 -- Harbir's
+// layout kept). The top -- photo, name, bio, counts and buttons -- sits on the page 16pt from each
+// side; the four figures are one mono strip on hairlines; the rank is a row on a hairline (its
+// emblem, its name in the tier's colour, the AP in mono, a slim bar) -- no glass anywhere.
 export const personProfileStyles = StyleSheet.create({
   content: {
     gap: widgetGap,
@@ -20,12 +20,6 @@ export const personProfileStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-  },
-  // The photo in a ring of the accent, a hairline of the background between them.
-  avatarRing: {
-    borderWidth: 3,
-    borderRadius: radii.pill,
-    padding: 3,
   },
   avatarInitial: {
     ...typeScale.display,
@@ -55,18 +49,18 @@ export const personProfileStyles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
-  // `screenTitle`, shrinking to fit one line.
+  // `title1`, shrinking to fit.
   name: {
-    ...typeScale.screenTitle,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
   // "@sam · 12 workouts".
   subline: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
   },
   bio: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   // "Private Profile" under the name of someone else's private profile: a quiet outlined pill.
@@ -78,11 +72,11 @@ export const personProfileStyles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorderStrong,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
   },
   privateBadgeText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   // "12 followers • 2 requests • 3 following", on one line (wrapping on a narrow phone).
@@ -98,11 +92,11 @@ export const personProfileStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   countText: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   countDot: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   mutuals: {
@@ -126,7 +120,7 @@ export const personProfileStyles = StyleSheet.create({
     marginLeft: -10,
   },
   mutualText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flexShrink: 1,
   },
@@ -135,7 +129,7 @@ export const personProfileStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   requestText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   requestActions: {
@@ -151,33 +145,14 @@ export const personProfileStyles = StyleSheet.create({
   action: {
     flex: 1,
   },
-  // The four figures, side by side: glass tiles with an accent hairline.
-  tiles: {
-    flexDirection: 'row',
-    gap: widgetGap,
-    marginTop: spacing.sm,
+  // The four figures: one mono strip between hairlines, in the page's gutter.
+  strip: {
+    marginHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
   },
-  tile: {
-    flex: 1,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    gap: spacing.xs,
-    overflow: 'hidden',
-  },
-  tileValueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginTop: spacing.xs,
-  },
-  tileValue: {
-    ...typeScale.statMedium,
-    color: colors.textPrimary,
-  },
-  tileLabel: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
-  },
-
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,14 +192,14 @@ export const personProfileStyles = StyleSheet.create({
   achievementAp: {
     ...typeScale.statSmall,
   },
-  // Their rank, on the photo under the buttons: a glass row edged in the rank's colour.
+  // Their rank, under the buttons: a row on a hairline.
   rank: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.lg,
-    overflow: 'hidden',
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   rankText: {
     flex: 1,
@@ -237,16 +212,20 @@ export const personProfileStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   rankLabel: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
   },
   rankPoints: {
-    ...typeScale.caption,
-    color: colors.textSecondaryBright,
+    ...typeScale.footnote,
+    color: colors.textSecondary,
     flexShrink: 1,
   },
+  rankFigure: {
+    ...typeScale.figureS,
+    color: colors.textPrimary,
+  },
   rankNext: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
 
   lift: {

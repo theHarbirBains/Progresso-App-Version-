@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, ScrollView, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  RefreshControl,
+  ScrollView,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppCard } from '../design/AppCard';
@@ -9,7 +17,11 @@ import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
-import { GlassBackground } from '../design/GlassBackground';
+import {
+  LightsRefreshIndicator,
+  OWN_REFRESH,
+  useLightsRefreshHaptics,
+} from '../design/LightsRefresh';
 import { ZoomablePhoto } from '../design/PhotoLightbox';
 import { Screen } from '../design/Screen';
 import { SectionHeader } from '../design/SectionHeader';
@@ -46,6 +58,9 @@ import { AchievementEmblem } from '../achievements/AchievementEmblem';
 import { RankEmblem } from '../achievements/RankEmblem';
 import { nextRankLabel, rankForPoints } from '../achievements/ranks';
 import { AnimatedBar } from '../design/AnimatedBar';
+import { RingDraw } from '../design/RingDraw';
+import { StatStrip } from '../design/StatStrip';
+import { EmblemGlint } from '../achievements/EmblemGlint';
 import { formatCardDate } from '../workouts/workoutFormat';
 import { setText } from '../social/setText';
 import { PeopleList, personLabel } from '../social/PeopleList';
@@ -108,49 +123,6 @@ function firstName(profile: PersonProfile): string {
   const name = profile.user.displayName?.trim();
   if (name) return name.split(/\s+/)[0] ?? name;
   return profile.user.username ? `@${profile.user.username}` : 'them';
-}
-
-/** One of the four figures: its glyph in the accent, the figure, what it is. */
-function StatTile({
-  icon,
-  value,
-  unit,
-  label,
-  accent,
-  testID,
-}: {
-  icon: keyof typeof Feather.glyphMap;
-  value: string;
-  unit?: string;
-  label: string;
-  accent: string;
-  testID: string;
-}) {
-  return (
-    <View
-      testID={testID}
-      style={styles.tile}
-      accessible
-      accessibilityLabel={`${value}${unit ? ` ${unit}` : ''} ${label}`}
-    >
-      <GlassBackground borderColor={withAlpha(accent, 0.35)} />
-      <Feather name={icon} size={18} color={accent} />
-      <View style={styles.tileValueRow}>
-        <Text
-          style={styles.tileValue}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-        >
-          {value}
-          {unit ? <Text style={styles.tileLabel}>{` ${unit}`}</Text> : null}
-        </Text>
-      </View>
-      <Text style={styles.tileLabel} numberOfLines={1}>
-        {label}
-      </Text>
-    </View>
-  );
 }
 
 /**
@@ -246,6 +218,19 @@ export function PersonProfilePage({
     const unsubscribe = navigation.addListener('focus', () => void load());
     return unsubscribe;
   }, [navigation, load]);
+
+  // Pull to refresh (Harbir's pick): Feed's own three lights, reading the profile again.
+  const [refreshing, setRefreshing] = useState(false);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const pullHaptics = useLightsRefreshHaptics();
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   // On yours, who you are comes from the shared profile, which a save changes at once.
   const identity = own?.identity;
@@ -370,7 +355,8 @@ export function PersonProfilePage({
   /** Their photo in a ring of the accent -- on yours, a spinner in its place while one saves. */
   function renderAvatar(target: PersonProfile, title: string) {
     return (
-      <View style={[styles.avatarRing, { borderColor: theme.accent }]}>
+      // The avatar ring draws in (Harbir's pick): round the photo from the top as the page opens.
+      <RingDraw size={72} color={theme.accent} testID="person-profile-avatar-ring">
         {own?.avatar.saving ? (
           <View style={styles.avatarSaving}>
             <ActivityIndicator testID="profile-avatar-saving" color={theme.accent} />
@@ -385,7 +371,7 @@ export function PersonProfilePage({
             initialStyle={styles.avatarInitial}
           />
         )}
-      </View>
+      </RingDraw>
     );
   }
 
@@ -442,19 +428,21 @@ export function PersonProfilePage({
         accessibilityRole="button"
         accessibilityLabel={`${target.isSelf ? 'Your' : `${title}'s`} rank: ${rank.label}, ${rank.points.toLocaleString('en-US')} AP. See every rank`}
       >
-        <GlassBackground borderColor={withAlpha(rank.tier.palette.primary, 0.35)} />
-        <RankEmblem tierIndex={rank.tierIndex} divisionIndex={rank.divisionIndex} size={48} />
+        {/* The emblem glint (Harbir's pick): one sweep of its tier's colour as the page opens. */}
+        <EmblemGlint size={44} color={rank.tier.palette.primary} testID="person-profile-rank-glint">
+          <RankEmblem tierIndex={rank.tierIndex} divisionIndex={rank.divisionIndex} size={44} />
+        </EmblemGlint>
         <View style={styles.rankText}>
           <View style={styles.rankLine}>
             <Text style={[styles.rankLabel, { color: rank.tier.palette.primary }]}>
               {rank.label}
             </Text>
             <Text style={styles.rankPoints}>
-              {rank.points.toLocaleString('en-US')} AP
+              <Text style={styles.rankFigure}>{rank.points.toLocaleString('en-US')}</Text> AP
               {count !== null ? ` · ${count} ${count === 1 ? 'achievement' : 'achievements'}` : ''}
             </Text>
           </View>
-          <AnimatedBar fraction={rank.progress} color={rank.tier.palette.primary} />
+          <AnimatedBar fraction={rank.progress} color={rank.tier.palette.primary} height={4} />
           <Text style={styles.rankNext}>
             {(rank.to - rank.points).toLocaleString('en-US')} AP to {nextRankLabel(rank)}
           </Text>
@@ -667,6 +655,25 @@ export function PersonProfilePage({
       testID={own ? 'profile-screen' : undefined}
       scrollTestID={own ? 'profile-scroll' : 'person-profile-scroll'}
       contentContainerStyle={styles.content}
+      scrollY={scrollY}
+      scrollHandlers={pullHaptics}
+      pullIndicator={
+        OWN_REFRESH ? (
+          <LightsRefreshIndicator
+            testID="person-profile-refresh-lights"
+            scrollY={scrollY}
+            refreshing={refreshing}
+          />
+        ) : null
+      }
+      refreshControl={
+        <RefreshControl
+          testID="person-profile-refresh"
+          refreshing={refreshing}
+          onRefresh={() => void handleRefresh()}
+          tintColor={OWN_REFRESH ? 'transparent' : colors.textMuted}
+        />
+      }
       header={
         own ? (
           own.header
@@ -993,36 +1000,32 @@ export function PersonProfilePage({
             />
           ) : (
             <>
+              {/* The four figures: one mono strip on hairlines (Meet Day, Harbir's pick). */}
               {profile.stats ? (
-                <View testID="person-profile-tiles" style={styles.tiles}>
-                  <StatTile
-                    testID="person-profile-stat-workouts"
-                    icon="activity"
-                    value={String(profile.stats.workouts)}
-                    label="Workouts"
-                    accent={theme.accent}
-                  />
-                  <StatTile
-                    testID="person-profile-stat-recent"
-                    icon="calendar"
-                    value={String(profile.stats.lastThirtyDays)}
-                    label="Last 30 Days"
-                    accent={theme.accent}
-                  />
-                  <StatTile
-                    testID="person-profile-stat-prs"
-                    icon="award"
-                    value={String(profile.stats.prCount)}
-                    label="PRs"
-                    accent={theme.accent}
-                  />
-                  <StatTile
-                    testID="person-profile-stat-volume"
-                    icon="layers"
-                    value={compactNumber(fromKg(profile.stats.totalVolumeKg, weightUnit))}
-                    unit={weightUnit}
-                    label="Total Volume"
-                    accent={theme.accent}
+                <View testID="person-profile-tiles" style={styles.strip}>
+                  <StatStrip
+                    figures={[
+                      {
+                        testID: 'person-profile-stat-workouts',
+                        value: String(profile.stats.workouts),
+                        label: 'Workouts',
+                      },
+                      {
+                        testID: 'person-profile-stat-recent',
+                        value: String(profile.stats.lastThirtyDays),
+                        label: 'Last 30 Days',
+                      },
+                      {
+                        testID: 'person-profile-stat-prs',
+                        value: String(profile.stats.prCount),
+                        label: 'PRs',
+                      },
+                      {
+                        testID: 'person-profile-stat-volume',
+                        value: `${compactNumber(fromKg(profile.stats.totalVolumeKg, weightUnit))} ${weightUnit}`,
+                        label: 'Total Volume',
+                      },
+                    ]}
                   />
                 </View>
               ) : null}

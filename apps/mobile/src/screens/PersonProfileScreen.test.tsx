@@ -177,6 +177,23 @@ beforeEach(() => {
   mockNavigate.mockClear();
 });
 
+/** Every testID on the page, top to bottom, joined -- to check what comes before what. */
+function testIDsInOrder(): string {
+  const ids: string[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    const element = node as { props?: { testID?: unknown }; children?: unknown };
+    if (typeof element.props?.testID === 'string') ids.push(element.props.testID);
+    walk(element.children);
+  };
+  walk(screen.toJSON());
+  return ids.join(' ');
+}
+
 describe('PersonProfileScreen', () => {
   it('shows who they are: full name, @username heading the page, workouts, bio, counts and mutual friends', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
@@ -238,6 +255,27 @@ describe('PersonProfileScreen', () => {
 
     expect(await screen.findByTestId('person-profile-name')).toHaveTextContent('Sam Lee');
     expect(screen.queryByTestId('person-profile-subline')).toBeNull();
+  });
+
+  it('shows the four figures as one strip, the photo in a ring that draws in', async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile({ followStatus: 'accepted' }));
+    renderScreen();
+
+    const strip = await screen.findByTestId('person-profile-tiles');
+    expect(strip).toHaveTextContent(/Workouts.*Last 30 Days.*PRs.*Total Volume/);
+    expect(screen.getByTestId('person-profile-avatar-ring')).toBeTruthy();
+  });
+
+  it('reads the profile again when pulled down', async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile({ followStatus: 'accepted' }));
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+    (getPersonProfile as jest.Mock).mockClear();
+
+    await act(async () => {
+      screen.getByTestId('person-profile-scroll').props.refreshControl.props.onRefresh();
+    });
+    expect(getPersonProfile).toHaveBeenCalledTimes(1);
   });
 
   it('offers someone you follow a live workout together, and nobody else', async () => {
@@ -507,7 +545,7 @@ describe('PersonProfileScreen', () => {
       'accessibilityLabel',
       "Sam's montage: 1 photo",
     );
-    const page = JSON.stringify(screen.toJSON());
+    const page = testIDsInOrder();
     expect(page.indexOf('person-profile-share')).toBeLessThan(
       page.indexOf('person-profile-montage'),
     );
