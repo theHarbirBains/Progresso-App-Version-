@@ -8,7 +8,7 @@ import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
+import { Part } from '../design/Part';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
@@ -30,6 +30,7 @@ import {
   type FeedbackReview,
 } from '../lib/feedbackApi';
 import type { RootStackScreenProps } from '../navigation/types';
+import { settingsListStyles } from '../settings/SettingsList';
 import { settingsStyles } from '../settings/settingsStyles';
 import { useAppTheme } from '../theme/appThemeContext';
 import { formatShortDate } from '../workouts/workoutFormat';
@@ -116,7 +117,7 @@ export function AdminFeedbackReviewScreen({ navigation, route }: Props) {
       testID="admin-feedback-review-screen"
       scrollTestID="admin-feedback-review-scroll"
       keyboardAvoiding
-      contentContainerStyle={settingsStyles.categoryGap}
+      contentContainerStyle={settingsListStyles.form}
       header={
         <AppHeader
           testID="admin-feedback-review-header"
@@ -177,7 +178,7 @@ export function AdminFeedbackReviewScreen({ navigation, route }: Props) {
 
           <StatusHistory testID="admin-feedback-history" history={review.history} />
 
-          <Section title="Internal Notes">
+          <Part title="Internal Notes">
             <View style={styles.gapMedium}>
               <Text style={styles.caption}>
                 Only admins see these, never the person who sent it.
@@ -210,7 +211,7 @@ export function AdminFeedbackReviewScreen({ navigation, route }: Props) {
                 onAccentColor={accent.onAccent}
               />
             </View>
-          </Section>
+          </Part>
 
           {actionError ? (
             <Text testID="admin-feedback-review-action-error" style={styles.error}>
@@ -223,7 +224,10 @@ export function AdminFeedbackReviewScreen({ navigation, route }: Props) {
             visible={statusOpen}
             onClose={() => setStatusOpen(false)}
           >
-            <Section title="Status">
+            <Text accessibilityRole="header" style={settingsStyles.sheetTitle}>
+              Status
+            </Text>
+            <View>
               {FEEDBACK_STATUSES.map((status, index) => (
                 <ListRow
                   key={status}
@@ -240,7 +244,7 @@ export function AdminFeedbackReviewScreen({ navigation, route }: Props) {
                   accessibilityLabel={`${STATUS_LABELS[status]}${status === review.status ? ', current' : ''}`}
                 />
               ))}
-            </Section>
+            </View>
           </BottomSheet>
         </>
       )}

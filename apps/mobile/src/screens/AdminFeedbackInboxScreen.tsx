@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
@@ -7,9 +6,7 @@ import { TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { FilterChips } from '../design/FilterChips';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
@@ -28,7 +25,12 @@ import { senderName } from '../feedback/senderName';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 import { fetchFeedbackInbox, type FeedbackInbox } from '../lib/feedbackApi';
 import type { RootStackScreenProps } from '../navigation/types';
-import { settingsStyles } from '../settings/settingsStyles';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { useAppTheme } from '../theme/appThemeContext';
 import { formatShortDate } from '../workouts/workoutFormat';
 
@@ -113,7 +115,7 @@ export function AdminFeedbackInboxScreen({ navigation }: Props) {
     <Screen
       testID="admin-feedback-inbox-screen"
       scrollTestID="admin-feedback-inbox-scroll"
-      contentContainerStyle={settingsStyles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="admin-feedback-inbox-header"
@@ -122,7 +124,7 @@ export function AdminFeedbackInboxScreen({ navigation }: Props) {
         />
       }
     >
-      <View style={styles.gapMedium}>
+      <SettingsNote>
         <TextInput
           testID="admin-feedback-search"
           placeholder="Search titles and descriptions"
@@ -157,47 +159,57 @@ export function AdminFeedbackInboxScreen({ navigation }: Props) {
           accentColor={accent.accent}
           onAccentColor={accent.onAccent}
         />
-      </View>
+      </SettingsNote>
 
       {inbox === null && !error ? (
-        <SkeletonRows testID="admin-feedback-loading" count={5} />
+        <SettingsNote>
+          <SkeletonRows testID="admin-feedback-loading" count={5} />
+        </SettingsNote>
       ) : inbox === null ? (
-        <ErrorState testID="admin-feedback-error" message={error!} onRetry={() => void load()} />
+        <SettingsNote>
+          <ErrorState testID="admin-feedback-error" message={error!} onRetry={() => void load()} />
+        </SettingsNote>
       ) : inbox.items.length === 0 ? (
-        <EmptyState
-          testID="admin-feedback-empty"
-          title={
-            search || status !== 'all' || category !== 'all' ? 'Nothing matches' : 'No feedback yet'
-          }
-        />
+        <SettingsNote>
+          <EmptyState
+            testID="admin-feedback-empty"
+            title={
+              search || status !== 'all' || category !== 'all'
+                ? 'Nothing matches'
+                : 'No feedback yet'
+            }
+          />
+        </SettingsNote>
       ) : (
-        <Section title="Feedback">
-          <View>
-            {inbox.items.map((item, index) => (
-              <ListRow
-                key={item.id}
-                testID={`admin-feedback-item-${item.id}`}
-                title={item.title}
-                subtitle={`${CATEGORY_SHORT_LABELS[item.category]} · ${senderName(item.sender)} · ${formatShortDate(item.createdAt)}`}
-                trailing={<FeedbackStatusBadge status={item.status} />}
-                divider={index > 0}
-                onPress={() => navigation.navigate('AdminFeedbackReview', { id: item.id })}
-              />
-            ))}
-          </View>
-          {error ? (
-            <Text testID="admin-feedback-more-error" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
-          {inbox.nextBefore ? (
-            <TextButton
-              testID="admin-feedback-more"
-              label={loadingMore ? 'Loading…' : 'Load More'}
-              onPress={() => void loadMore()}
+        <SettingsGroup title="Feedback">
+          {inbox.items.map((item, index) => (
+            <SettingsRow
+              key={item.id}
+              testID={`admin-feedback-item-${item.id}`}
+              title={item.title}
+              subtitle={`${CATEGORY_SHORT_LABELS[item.category]} · ${senderName(item.sender)} · ${formatShortDate(item.createdAt)}`}
+              trailing={<FeedbackStatusBadge status={item.status} />}
+              first={index === 0}
+              onPress={() => navigation.navigate('AdminFeedbackReview', { id: item.id })}
             />
+          ))}
+          {error || inbox.nextBefore ? (
+            <SettingsNote>
+              {error ? (
+                <Text testID="admin-feedback-more-error" style={styles.error}>
+                  {error}
+                </Text>
+              ) : null}
+              {inbox.nextBefore ? (
+                <TextButton
+                  testID="admin-feedback-more"
+                  label={loadingMore ? 'Loading…' : 'Load More'}
+                  onPress={() => void loadMore()}
+                />
+              ) : null}
+            </SettingsNote>
           ) : null}
-        </Section>
+        </SettingsGroup>
       )}
     </Screen>
   );

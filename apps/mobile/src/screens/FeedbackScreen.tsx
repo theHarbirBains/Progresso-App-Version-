@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { SkeletonRows } from '../design/Skeleton';
 import { FeedbackStatusBadge } from '../feedback/FeedbackStatusBadge';
 import { CATEGORY_LABELS } from '../feedback/feedbackLabels';
 import { fetchMyFeedback } from '../feedback/feedbackQueries';
 import type { FeedbackSubmission } from '../lib/feedbackApi';
 import type { RootStackScreenProps } from '../navigation/types';
-import { settingsStyles } from '../settings/settingsStyles';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { useAppTheme } from '../theme/appThemeContext';
 import { formatShortDate } from '../workouts/workoutFormat';
 
@@ -49,7 +51,7 @@ export function FeedbackScreen({ navigation }: Props) {
     <Screen
       testID="feedback-screen"
       scrollTestID="feedback-scroll"
-      contentContainerStyle={settingsStyles.categoryGap}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="feedback-header"
@@ -58,42 +60,48 @@ export function FeedbackScreen({ navigation }: Props) {
         />
       }
     >
-      <PrimaryButton
-        testID="feedback-send"
-        label="Send Feedback"
-        icon="edit-3"
-        onPress={() => navigation.navigate('FeedbackForm')}
-        accentColor={accent.accent}
-        onAccentColor={accent.onAccent}
-      />
+      <SettingsNote>
+        <PrimaryButton
+          testID="feedback-send"
+          label="Send Feedback"
+          icon="edit-3"
+          onPress={() => navigation.navigate('FeedbackForm')}
+          accentColor={accent.accent}
+          onAccentColor={accent.onAccent}
+        />
+      </SettingsNote>
 
       {items === null && !error ? (
-        <SkeletonRows testID="feedback-loading" count={3} />
+        <SettingsNote>
+          <SkeletonRows testID="feedback-loading" count={3} />
+        </SettingsNote>
       ) : items === null ? (
-        <ErrorState testID="feedback-error" message={error!} onRetry={() => void load()} />
+        <SettingsNote>
+          <ErrorState testID="feedback-error" message={error!} onRetry={() => void load()} />
+        </SettingsNote>
       ) : items.length === 0 ? (
-        <EmptyState
-          testID="feedback-empty"
-          title="Nothing sent yet"
-          description="Report a bug, suggest a feature, or tell us what's hard to use. You'll see what happens to it here."
-        />
+        <SettingsNote>
+          <EmptyState
+            testID="feedback-empty"
+            title="Nothing sent yet"
+            description="Report a bug, suggest a feature, or tell us what's hard to use. You'll see what happens to it here."
+          />
+        </SettingsNote>
       ) : (
-        <Section title="Your Feedback">
-          <View>
-            {items.map((item, index) => (
-              <ListRow
-                key={item.id}
-                testID={`feedback-item-${item.id}`}
-                title={item.title}
-                subtitle={`${CATEGORY_LABELS[item.category]} · ${formatShortDate(item.createdAt)}`}
-                trailing={<FeedbackStatusBadge status={item.status} />}
-                divider={index > 0}
-                onPress={() => navigation.navigate('FeedbackDetail', { id: item.id })}
-                accessibilityLabel={`${item.title}, ${CATEGORY_LABELS[item.category]}, sent ${formatShortDate(item.createdAt)}`}
-              />
-            ))}
-          </View>
-        </Section>
+        <SettingsGroup title="Your Feedback">
+          {items.map((item, index) => (
+            <SettingsRow
+              key={item.id}
+              testID={`feedback-item-${item.id}`}
+              title={item.title}
+              subtitle={`${CATEGORY_LABELS[item.category]} · ${formatShortDate(item.createdAt)}`}
+              trailing={<FeedbackStatusBadge status={item.status} />}
+              first={index === 0}
+              onPress={() => navigation.navigate('FeedbackDetail', { id: item.id })}
+              accessibilityLabel={`${item.title}, ${CATEGORY_LABELS[item.category]}, sent ${formatShortDate(item.createdAt)}`}
+            />
+          ))}
+        </SettingsGroup>
       )}
     </Screen>
   );

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../auth/AuthProvider';
 import { removeUnsentScreenshot, uploadFeedbackScreenshot } from '../feedback/screenshotUpload';
@@ -42,6 +43,7 @@ async function send() {
 }
 
 beforeEach(() => {
+  (Haptics.notificationAsync as jest.Mock).mockClear();
   (useAuth as jest.Mock).mockReturnValue({
     user: { id: 'user-1' },
     session: { access_token: 'token-1' },
@@ -87,6 +89,8 @@ describe('FeedbackFormScreen', () => {
     expect(await screen.findByTestId('feedback-sent')).toHaveTextContent(
       /Thanks for your feedback/,
     );
+    // Sent: a success tick lands with the thanks.
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
     fireEvent.press(screen.getByTestId('feedback-sent-done'));
     expect(navigation.goBack).toHaveBeenCalled();
   });
@@ -148,6 +152,7 @@ describe('FeedbackFormScreen', () => {
     expect(screen.getByTestId('feedback-form-error')).toHaveTextContent(/Try again tomorrow/);
     expect(mockRemove).toHaveBeenCalledWith('user-1/shot.jpg');
     expect(screen.queryByTestId('feedback-sent')).toBeNull();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   });
 
   it('asks for photo access to add a screenshot', async () => {

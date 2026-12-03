@@ -6,7 +6,8 @@ import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
+import { haptic } from '../design/haptics';
+import { Part } from '../design/Part';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
@@ -21,7 +22,7 @@ import { feedbackStyles as styles } from '../feedback/feedbackStyles';
 import { removeUnsentScreenshot, uploadFeedbackScreenshot } from '../feedback/screenshotUpload';
 import { sendFeedback } from '../lib/feedbackApi';
 import type { RootStackScreenProps } from '../navigation/types';
-import { settingsStyles } from '../settings/settingsStyles';
+import { settingsListStyles } from '../settings/SettingsList';
 import { useAppTheme } from '../theme/appThemeContext';
 
 type Props = RootStackScreenProps<'FeedbackForm'>;
@@ -90,6 +91,7 @@ export function FeedbackFormScreen({ navigation, route }: Props) {
         ...(screenshotPath ? { screenshotPath } : {}),
         ...device,
       });
+      haptic('success');
       setSent(true);
     } catch (err) {
       if (screenshotPath) void removeUnsentScreenshot(screenshotPath);
@@ -111,7 +113,7 @@ export function FeedbackFormScreen({ navigation, route }: Props) {
     return (
       <Screen
         testID="feedback-form-screen"
-        contentContainerStyle={settingsStyles.categoryGap}
+        contentContainerStyle={settingsListStyles.form}
         header={header}
       >
         <EmptyState
@@ -137,11 +139,13 @@ export function FeedbackFormScreen({ navigation, route }: Props) {
       testID="feedback-form-screen"
       scrollTestID="feedback-form-scroll"
       keyboardAvoiding
-      contentContainerStyle={settingsStyles.categoryGap}
+      contentContainerStyle={settingsListStyles.form}
       header={header}
     >
-      <Section title="What's it about?">
+      <Part title="What's it about?" first>
         <SegmentedControl
+          sliding
+          stretch
           testID="feedback-category"
           options={FEEDBACK_CATEGORIES.map((value) => ({
             value,
@@ -153,7 +157,7 @@ export function FeedbackFormScreen({ navigation, route }: Props) {
           accentColor={accent.accent}
           onAccentColor={accent.onAccent}
         />
-      </Section>
+      </Part>
 
       <View style={styles.gapMedium}>
         <TextInput
@@ -182,7 +186,7 @@ export function FeedbackFormScreen({ navigation, route }: Props) {
         />
       </View>
 
-      <Section title="Screenshot">
+      <Part title="Screenshot">
         {screenshotUri ? (
           <View style={styles.alignStart}>
             <Image
@@ -209,7 +213,7 @@ export function FeedbackFormScreen({ navigation, route }: Props) {
             />
           </View>
         )}
-      </Section>
+      </Part>
 
       <View style={styles.gapSmall}>
         {deviceText ? (

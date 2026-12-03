@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { Section } from '../design/Section';
+import { Part } from '../design/Part';
 import { Text } from '../design/Text';
 import { STATUS_LABELS, type FeedbackStatus } from './feedbackLabels';
 import { feedbackStyles as styles } from './feedbackStyles';
@@ -23,7 +23,7 @@ export function StatusHistory({
 }) {
   const newestFirst = [...history].reverse();
   return (
-    <Section title="Status">
+    <Part title="Status">
       <View testID={testID}>
         {newestFirst.map((event, index) => (
           <View
@@ -40,6 +40,6 @@ export function StatusHistory({
           </View>
         ))}
       </View>
-    </Section>
+    </Part>
   );
 }

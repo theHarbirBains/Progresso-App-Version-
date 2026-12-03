@@ -12,7 +12,7 @@ import { fetchMyFeedbackDetail, type MyFeedbackDetail } from '../feedback/feedba
 import { feedbackStyles as styles } from '../feedback/feedbackStyles';
 import { StatusHistory } from '../feedback/StatusHistory';
 import type { RootStackScreenProps } from '../navigation/types';
-import { settingsStyles } from '../settings/settingsStyles';
+import { settingsListStyles } from '../settings/SettingsList';
 import { formatShortDate } from '../workouts/workoutFormat';
 
 type Props = RootStackScreenProps<'FeedbackDetail'>;
@@ -53,7 +53,7 @@ export function FeedbackDetailScreen({ navigation, route }: Props) {
     <Screen
       testID="feedback-detail-screen"
       scrollTestID="feedback-detail-scroll"
-      contentContainerStyle={settingsStyles.categoryGap}
+      contentContainerStyle={settingsListStyles.form}
       header={
         <AppHeader
           testID="feedback-detail-header"
