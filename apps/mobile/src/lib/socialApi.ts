@@ -382,3 +382,39 @@ export function deleteComment(accessToken: string, commentId: string): Promise<n
     method: 'DELETE',
   });
 }
+
+/** What a friends leaderboard ranks by: lifetime AP (Rank), weight lifted, sets, workouts or one muscle group's sets. */
+export type LeaderboardMetric = 'ap' | 'volume' | 'sets' | 'workouts' | 'muscle';
+/** The workout boards' window -- Rank is always lifetime. */
+export type LeaderboardPeriod = 'month' | 'all';
+
+export interface LeaderboardEntry {
+  /** Their place, from 1 -- a tie shares it. */
+  place: number;
+  user: FollowUser;
+  /** AP, kilograms lifted, sets or workouts. */
+  value: number;
+  isYou: boolean;
+}
+
+export interface Leaderboard {
+  metric: LeaderboardMetric;
+  period: LeaderboardPeriod;
+  muscle: string | null;
+  entries: LeaderboardEntry[];
+}
+
+/** The friends leaderboard: you and the people you follow, ranked (GET /leaderboard). */
+export function getLeaderboard(
+  accessToken: string,
+  query: { metric: LeaderboardMetric; period: LeaderboardPeriod; muscle?: string | null },
+): Promise<Leaderboard> {
+  const params = [
+    `metric=${encodeURIComponent(query.metric)}`,
+    `period=${encodeURIComponent(query.period)}`,
+    ...(query.metric === 'muscle' && query.muscle
+      ? [`muscle=${encodeURIComponent(query.muscle)}`]
+      : []),
+  ];
+  return request<Leaderboard>(`/api/v1/leaderboard?${params.join('&')}`, accessToken);
+}

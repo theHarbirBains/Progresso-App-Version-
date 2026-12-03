@@ -8251,6 +8251,145 @@ async function main() {
     );
   }
 
+  // ---- the friends leaderboard's figures (20270102100000) ----
+  {
+    const viewer = randomUUID();
+    const friend = randomUUID();
+    const quiet = randomUUID();
+    await admin.query(
+      `insert into auth.users (id, email) values
+         ($1, 'lb-viewer@test.local'), ($2, 'lb-friend@test.local'), ($3, 'lb-quiet@test.local')`,
+      [viewer, friend, quiet],
+    );
+    await admin.query('update public.users set show_rank = false where id = $1', [quiet]);
+    const zone = 'America/Toronto';
+    const monthStart = (
+      await admin.query("select date_trunc('month', now() at time zone $1) at time zone $1 as at", [
+        zone,
+      ])
+    ).rows[0].at;
+    const thisMonth = new Date(monthStart.getTime() + 60_000).toISOString();
+    const lastMonth = new Date(monthStart.getTime() - 24 * 3600_000).toISOString();
+    const exercise = async (owner, muscle) =>
+      (
+        await admin.query(
+          "insert into public.exercises (name, muscle_group, created_by, measurement_type) values ('LB Lift', $1, $2, 'weight_reps') returning id",
+          [muscle, owner],
+        )
+      ).rows[0].id;
+    // A finished workout at `at`, its sets [exercise, weight, reps, mark].
+    const workout = async (owner, at, sets, { deleted = false } = {}) => {
+      const w = (
+        await admin.query(
+          `insert into public.workouts (user_id, name, performed_at, completed_at, deleted_at)
+           values ($1, 'LB', $2, $2, $3) returning id`,
+          [owner, at, deleted ? at : null],
+        )
+      ).rows[0].id;
+      for (const [index, [exerciseId, weight, reps, mark]] of sets.entries()) {
+        const we = (
+          await admin.query(
+            'insert into public.workout_exercises (workout_id, exercise_id, order_index) values ($1, $2, $3) returning id',
+            [w, exerciseId, index + 1],
+          )
+        ).rows[0].id;
+        await admin.query(
+          `insert into public.sets (workout_exercise_id, set_index, weight_kg, reps, completed_at, is_warmup, is_drop)
+           values ($1, 1, $2, $3, $4, $5, $6)`,
+          [we, weight, reps, at, mark === 'warmup', mark === 'drop'],
+        );
+      }
+    };
+    const fChest = await exercise(friend, 'chest');
+    const fLegs = await exercise(friend, 'quadriceps');
+    const vChest = await exercise(viewer, 'chest');
+    // The friend: this month a warm-up, a set, a drop and a squat; last month two sets.
+    await workout(friend, thisMonth, [
+      [fChest, 60, 10, 'warmup'],
+      [fChest, 100, 5],
+      [fChest, 80, 8, 'drop'],
+      [fLegs, 140, 5],
+    ]);
+    await workout(friend, lastMonth, [
+      [fChest, 90, 5],
+      [fChest, 90, 5],
+    ]);
+    await workout(friend, thisMonth, [[fChest, 500, 5]], { deleted: true });
+    // The viewer: one set this month.
+    await workout(viewer, thisMonth, [[vChest, 60, 10]]);
+    await admin.query(
+      "insert into public.achievement_awards (user_id, achievement_id, level, ap) values ($1, 'first-steps', 1, 25)",
+      [friend],
+    );
+
+    const board = async (metric, thisMonthOnly, muscle = null) =>
+      Object.fromEntries(
+        (
+          await admin.query(
+            'select user_id, value::float as value, shows_rank from public.leaderboard_figures($1, $2, $3, $4, $5, $6)',
+            [[viewer, friend, quiet, friend], viewer, metric, thisMonthOnly, zone, muscle],
+          )
+        ).rows.map((r) => [r.user_id, r]),
+      );
+    const all = await board('sets', false);
+    record(
+      'Everyone handed over comes back once, with nothing logged as 0',
+      Object.keys(all).length === 3 && all[quiet].value === 0,
+      JSON.stringify(all),
+    );
+    record(
+      'Sets: working sets only -- no warm-up, no drop, nothing deleted',
+      all[friend].value === 4 && all[viewer].value === 1,
+      JSON.stringify(all),
+    );
+    const month = await board('sets', true);
+    record(
+      "This month: the viewer's calendar month",
+      month[friend].value === 2 && month[viewer].value === 1,
+      JSON.stringify(month),
+    );
+    const volume = await board('volume', true);
+    record(
+      "Weight lifted: weight x reps, a drop's included, a warm-up's never",
+      volume[friend].value === 100 * 5 + 80 * 8 + 140 * 5 && volume[viewer].value === 600,
+      JSON.stringify(volume),
+    );
+    const workouts = await board('workouts', false);
+    record(
+      'Workouts: finished and not deleted',
+      workouts[friend].value === 2 && workouts[viewer].value === 1,
+      JSON.stringify(workouts),
+    );
+    const chest = await board('muscle', false, 'chest');
+    const legs = await board('muscle', true, 'quadriceps');
+    record(
+      "One muscle group: its exercises' own working sets",
+      chest[friend].value === 3 && chest[viewer].value === 1 && legs[friend].value === 1,
+      JSON.stringify({ chest, legs }),
+    );
+    const ap = await board('ap', false);
+    record(
+      'Rank: lifetime AP, with whether each shows their rank',
+      ap[friend].value === 25 &&
+        ap[viewer].value === 0 &&
+        ap[quiet].shows_rank === false &&
+        ap[friend].shows_rank === true,
+      JSON.stringify(ap),
+    );
+    await expectThrows(
+      asUser(viewer, (c) =>
+        c.query('select * from public.leaderboard_figures($1, $2, $3, false, $4, null)', [
+          [viewer],
+          viewer,
+          'sets',
+          zone,
+        ]),
+      ),
+      'Only the API reads the board (it decides who is on it)',
+      /permission denied/i,
+    );
+  }
+
   // ---- the built-in library (20261128100000, completed by 20261129100000) ----
   {
     const builtins = (

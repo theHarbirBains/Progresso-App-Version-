@@ -16,10 +16,12 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '../common/enums/role.enum';
 import {
   CreateCommentDto,
+  LeaderboardDto,
   MatchContactsDto,
   PersonWorkoutsDto,
   SocialSummaryDto,
 } from './dto/social.dto';
+import { LeaderboardService } from './leaderboard.service';
 import { PeopleService } from './people.service';
 import { WorkoutSocialService } from './workout-social.service';
 
@@ -154,5 +156,17 @@ export class WorkoutSocialController {
     @Body() dto: CreateCommentDto,
   ) {
     return this.workoutSocialService.comment(user.id, workoutId, dto.body);
+  }
+}
+
+/** The friends leaderboard: you and the people you follow. */
+@Controller('leaderboard')
+export class LeaderboardController {
+  constructor(private readonly leaderboardService: LeaderboardService) {}
+
+  @Roles(Role.USER, Role.SUPPORT_ADMIN, Role.FULL_ADMIN)
+  @Get()
+  async board(@CurrentUser() user: AuthenticatedUser, @Query() dto: LeaderboardDto) {
+    return this.leaderboardService.board(user.id, dto.metric, dto.period, dto.muscle);
   }
 }

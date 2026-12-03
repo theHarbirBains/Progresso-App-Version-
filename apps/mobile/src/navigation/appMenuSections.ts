@@ -33,6 +33,7 @@ export const APP_MENU_SECTIONS: AppMenuSection[] = [
     items: [
       { route: 'LogPastWorkout', label: 'Log a Past Workout', icon: 'edit-3' },
       { route: 'Achievements', label: 'Achievements', icon: 'award' },
+      { route: 'Leaderboard', label: 'Leaderboard', icon: 'bar-chart' },
       { route: 'WorkoutSplits', label: 'Workout Splits', icon: 'layers' },
       { route: 'ExerciseLibrary', label: 'Exercise Library', icon: 'list' },
     ],

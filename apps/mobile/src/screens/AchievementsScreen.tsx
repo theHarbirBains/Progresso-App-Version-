@@ -215,6 +215,18 @@ export function AchievementsScreen({ navigation }: Props) {
             <Text testID="achievements-count" style={styles.count}>
               {levelsReached} of {levelsInAll} levels reached across {shown.length} achievements
             </Text>
+            {/* How your rank compares with the people you follow. */}
+            <TouchableOpacity
+              testID="achievements-leaderboard"
+              style={styles.noteLink}
+              onPress={() => navigation.navigate('Leaderboard')}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.noteLinkLabel, { color: theme.accent }]}>
+                Friends Leaderboard
+              </Text>
+              <Feather name="arrow-right" size={14} color={theme.accent} />
+            </TouchableOpacity>
           </Card>
 
           {nutrition ? null : (

@@ -1,7 +1,15 @@
 import { Transform, Type } from 'class-transformer';
+import { MUSCLE_GROUPS, type MuscleGroup } from '../../exercises/muscle-group';
+import {
+  LEADERBOARD_METRICS,
+  LEADERBOARD_PERIODS,
+  type LeaderboardMetric,
+  type LeaderboardPeriod,
+} from '../leaderboard.service';
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -51,4 +59,18 @@ export class CreateCommentDto {
   @MinLength(1)
   @MaxLength(500)
   body!: string;
+}
+
+/** A friends leaderboard: what it ranks by, over when, and for a muscle board which muscle. */
+export class LeaderboardDto {
+  @IsIn(LEADERBOARD_METRICS)
+  metric!: LeaderboardMetric;
+
+  @IsOptional()
+  @IsIn(LEADERBOARD_PERIODS)
+  period: LeaderboardPeriod = 'month';
+
+  @IsOptional()
+  @IsIn(MUSCLE_GROUPS)
+  muscle?: MuscleGroup;
 }

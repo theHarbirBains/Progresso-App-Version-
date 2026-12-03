@@ -115,6 +115,7 @@ import { SettingsPersonalInfoScreen } from './src/screens/SettingsPersonalInfoSc
 import { ProfileMontageFrameScreen } from './src/screens/ProfileMontageFrameScreen';
 import { ProfileMontageScreen } from './src/screens/ProfileMontageScreen';
 import { ProfileTrophyCaseScreen } from './src/screens/ProfileTrophyCaseScreen';
+import { LeaderboardScreen } from './src/screens/LeaderboardScreen';
 import { SettingsSupportScreen } from './src/screens/SettingsSupportScreen';
 import { FeedbackScreen } from './src/screens/FeedbackScreen';
 import { FeedbackFormScreen } from './src/screens/FeedbackFormScreen';
@@ -468,6 +469,7 @@ function Root() {
                     />
                     <Stack.Screen name="ProfileMontage" component={ProfileMontageScreen} />
                     <Stack.Screen name="ProfileTrophyCase" component={ProfileTrophyCaseScreen} />
+                    <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
                     <Stack.Screen
                       name="ProfileMontageFrame"
                       component={ProfileMontageFrameScreen}

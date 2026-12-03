@@ -18,6 +18,7 @@ export type RootStackParamList = {
   /** Your profile montage: up to four photos or videos, added, put in order and removed. */
   ProfileMontage: undefined;
   ProfileTrophyCase: undefined;
+  Leaderboard: undefined;
   /** One of your montage's photos, moved and zoomed within its panel. */
   ProfileMontageFrame: { item: MontageItem };
   SettingsWorkoutPreferences: undefined;
