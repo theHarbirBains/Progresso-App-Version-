@@ -17,6 +17,7 @@ import {
   type AppleHealthRead,
 } from './appleHealthRead';
 import { localDayKey } from './sleepNights';
+import { addDays, startOfDay } from '../../lib/dayKey';
 
 // Apple Health sync (Phase 3 of the Health & Wearables brief, development builds only for now --
 // APPLE_HEALTH_SYNC_ENABLED): what's read, when, and what Health shows of it. One store for the
@@ -126,14 +127,6 @@ export function connectedHere(s: AppleHealthSyncState = state): boolean {
     s.connection !== null &&
     s.connection.status !== 'disconnected'
   );
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 /** Where a sync starts reading: 90 days back on connecting, else two days before the last sync. */

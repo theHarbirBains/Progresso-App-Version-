@@ -12,3 +12,13 @@ export function dayFromKey(key: string): Date {
   const [year, month, day] = key.split('-').map(Number);
   return new Date(year!, month! - 1, day!);
 }
+
+/** The start of a date's local day, at midnight. */
+export function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** The local day `days` after a date's (before, for a negative count), at midnight. */
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}

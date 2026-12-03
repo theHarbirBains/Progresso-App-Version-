@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { hasHealthKitNative } from '../lib/nativeModules';
 import { loadHealthKit } from './healthKit';
+import { dayKey } from '../lib/dayKey';
 
 // Today's steps from Apple Health, and it never writes to it. The count is read on the phone each
 // time it's shown and kept nowhere: not in Supabase, not on our server. iPhone only. (Apple Health
@@ -77,9 +78,4 @@ export async function stepsByDay(days: number, now = new Date()): Promise<DaySte
     const day = dayKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
     return { day, steps: byDay.get(day) ?? 0 };
   });
-}
-
-function dayKey(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

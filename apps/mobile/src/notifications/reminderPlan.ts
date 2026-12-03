@@ -1,4 +1,5 @@
 import type { ReminderSettings } from './reminderSettings';
+import { dayKey } from '../lib/dayKey';
 
 // The reminders to schedule on the phone for the next week, worked out from what the app
 // already knows -- the next split day, when they last trained (and each muscle), today's food
@@ -105,11 +106,6 @@ export function trainingNudge(
     : null;
   const first = nudgeIndex % 2 === 0 ? (upNext ?? muscle) : (muscle ?? upNext);
   return first ?? { title: 'Ready when you are', body: `${lastLine} Tap to start one.` };
-}
-
-function dayKey(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function whole(n: number): string {

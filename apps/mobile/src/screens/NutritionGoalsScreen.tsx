@@ -27,7 +27,7 @@ import {
   type TargetDraft,
 } from '../nutrition/targetMath';
 import { CalorieTargetField, MacroTargets } from '../nutrition/TargetsEditor';
-import { feetAndInchesFromCm, formatBodyWeight } from '../onboarding/weightHeightConversion';
+import { formatBodyWeight, formatHeight } from '../onboarding/weightHeightConversion';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { nutritionGoalsStyles as styles } from './nutritionGoalsStyles';
@@ -42,12 +42,6 @@ const SEX_LABELS: Record<string, string> = {
 };
 
 const NO_TARGETS = { calories: null, proteinG: null, carbsG: null, fatG: null };
-
-function formatHeight(heightCm: number, unit: 'cm' | 'ft_in'): string {
-  if (unit === 'cm') return `${Math.round(heightCm)} cm`;
-  const { feet, inches } = feetAndInchesFromCm(heightCm);
-  return `${feet}' ${inches}"`;
-}
 
 // The four estimates, from the most loss to gain, as a 2 x 2 grid of tiles.
 const OPTIONS = [

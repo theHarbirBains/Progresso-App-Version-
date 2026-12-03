@@ -1,3 +1,4 @@
+import { loadLocation } from '../lib/expoLocation';
 import { hasLocationNative } from '../lib/nativeModules';
 import type { Coordinates } from './gymSearch';
 
@@ -6,16 +7,6 @@ import type { Coordinates } from './gymSearch';
 // the app is in use (never Always, never in the background), and used there and then to search
 // Apple Maps. Never kept or sent to Progresso. expo-location is loaded the first time it's needed,
 // not when the app starts.
-
-type ExpoLocation = typeof import('expo-location');
-let location: ExpoLocation | null = null;
-
-function loadLocation(): ExpoLocation {
-  // A require inside a function is what defers loading it to here.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  location ??= require('expo-location') as ExpoLocation;
-  return location;
-}
 
 /** How long to wait for the phone to say where it is. */
 const POSITION_TIMEOUT_MS = 10000;

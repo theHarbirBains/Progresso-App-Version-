@@ -1,5 +1,6 @@
 import { MUSCLE_GROUPS, type MuscleGroup } from '../exercises/muscleGroups';
 import type { ActivityEntry } from './muscleActivityQueries';
+import { addDays, startOfDay } from '../lib/dayKey';
 
 // Muscle Activity: which muscle groups the person has trained lately, and how hard, worked out
 // from the sets they logged alone -- never a recovery estimate. Each exercise counts toward its own muscle group (its
@@ -97,14 +98,6 @@ export interface GroupActivity {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
 
 /** The period's first day, at local midnight: today and the days before it, `period` in all. */
 export function periodStart(period: ActivityPeriod, now: Date): Date {

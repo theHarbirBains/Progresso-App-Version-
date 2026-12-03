@@ -26,7 +26,7 @@ import { formatMonthDayYear, toDateStringUTC } from '../onboarding/dateWheelValu
 import { HeightWheelPicker } from '../onboarding/HeightWheelPicker';
 import { OnboardingOptionCard } from '../onboarding/OnboardingOptionCard';
 import { WeightWheelPicker } from '../onboarding/WeightWheelPicker';
-import { feetAndInchesFromCm, formatBodyWeight } from '../onboarding/weightHeightConversion';
+import { formatBodyWeight, formatHeight } from '../onboarding/weightHeightConversion';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { calorieEstimationStyles as styles } from './calorieEstimationStyles';
@@ -45,12 +45,6 @@ interface FormErrors {
 
 function toFormGender(gender: Gender | null): 'male' | 'female' | null {
   return gender === 'male' || gender === 'female' ? gender : null;
-}
-
-function formatHeight(heightCm: number, unit: HeightUnit): string {
-  if (unit === 'cm') return `${Math.round(heightCm)} cm`;
-  const { feet, inches } = feetAndInchesFromCm(heightCm);
-  return `${feet}' ${inches}"`;
 }
 
 const SEXES = [

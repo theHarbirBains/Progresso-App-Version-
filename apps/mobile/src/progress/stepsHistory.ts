@@ -1,5 +1,6 @@
 import type { DaySteps } from '../health/steps';
 import { weekRange } from './weeklySummary';
+import { dayKey } from '../lib/dayKey';
 
 // What Progress's Health tab shows of steps, worked out from Apple Health's daily counts (read on the
 // phone, kept nowhere): today, the 7 days before it, and the last 4 weeks, Monday to Sunday like
@@ -67,12 +68,6 @@ export function stepsHistory(days: DaySteps[], now: Date): StepsHistory {
     thisWeek: weeks[0].total,
     weeks,
   };
-}
-
-/** "YYYY-MM-DD" in local time, as health/steps.ts keys a day. */
-function dayKey(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /** Whole calendar days from `from` to `to` (both local midnights) -- right across a clock change. */

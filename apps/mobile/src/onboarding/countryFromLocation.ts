@@ -1,3 +1,4 @@
+import { loadLocation } from '../lib/expoLocation';
 import { hasLocationNative } from '../lib/nativeModules';
 
 // The country someone's in, from where their phone is -- for onboarding's country list, which
@@ -7,16 +8,6 @@ import { hasLocationNative } from '../lib/nativeModules';
 // Progresso or kept, and the country isn't saved unless it's the one they pick.
 //
 // expo-location is loaded the first time it's needed, not when the app starts.
-
-type ExpoLocation = typeof import('expo-location');
-let location: ExpoLocation | null = null;
-
-function loadLocation(): ExpoLocation {
-  // A require inside a function is what defers loading it to here.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  location ??= require('expo-location') as ExpoLocation;
-  return location;
-}
 
 /** Whether this copy of the app can ask where the phone is. */
 export function locationAvailable(): boolean {

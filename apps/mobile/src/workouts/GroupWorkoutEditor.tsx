@@ -12,6 +12,7 @@ import type { ExerciseRow } from '../exercises/exerciseQueries';
 import { MUSCLE_GROUP_LABELS } from '../exercises/muscleGroups';
 import { measurementTypeOf, type MeasurementType } from '../exercises/movementTypes';
 import { computeTotalSets } from './workoutSummary';
+import { firstName } from './groupWorkoutHistory';
 import { WorkoutStats } from './WorkoutStats';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { AddExerciseButton } from './AddExerciseButton';
@@ -786,10 +787,6 @@ export function GroupWorkoutEditor({
       </Modal>
     </View>
   );
-}
-
-function firstName(name: string | null): string {
-  return name?.trim().split(/\s+/)[0] || 'Member';
 }
 
 const styles = StyleSheet.create({

@@ -97,3 +97,10 @@ export function feetAndInchesFromCm(cm: number): { feet: number; inches: number 
 export function cmFromFeetAndInches(feet: number, inches: number): number {
   return inchesToCm(feet * 12 + inches);
 }
+
+/** A height as the person reads it: "180 cm", or "5' 11\"" in feet and inches. */
+export function formatHeight(heightCm: number, unit: 'cm' | 'ft_in'): string {
+  if (unit === 'cm') return `${Math.round(heightCm)} cm`;
+  const { feet, inches } = feetAndInchesFromCm(heightCm);
+  return `${feet}' ${inches}"`;
+}
