@@ -17,6 +17,7 @@ import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { STORY_CANVAS, STORY_CAPTURE, ShareStory } from '../sharing/ShareCard';
 import { fetchShareCardData, type ShareCardData } from '../sharing/shareCardData';
+import { FinishMoment } from '../workouts/FinishMoment';
 import { shareCardStyles as styles } from '../sharing/shareCardStyles';
 import { SharePhotoControl } from '../sharing/SharePhotoControl';
 import { useSharePhoto } from '../sharing/useSharePhoto';
@@ -56,6 +57,12 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
   const [stage, setStage] = useState<{ width: number; height: number } | null>(null);
 
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+  // A workout just finished: the finish moment plays over the page first (Harbir's pick) -- and
+  // gives way at once if the workout can't be read, so the error and Retry show.
+  const [finishing, setFinishing] = useState(justFinished);
+  useEffect(() => {
+    if (loadError) setFinishing(false);
+  }, [loadError]);
 
   // The person's own photo on the card, if they want one -- and whether it's drawn yet, so the
   // card is never captured before it's there. One that can't be loaded is left off.
@@ -169,11 +176,25 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
     />
   );
 
+  // The finish moment plays over whatever the page is showing -- it starts as the page opens,
+  // and its totals roll in once the saved workout is read.
+  const moment = finishing ? (
+    <FinishMoment
+      testID="finish-moment"
+      totals={cardData}
+      weightUnit={weightUnit}
+      onDone={() => setFinishing(false)}
+    />
+  ) : null;
+
   if (loading) {
     return (
-      <Screen scroll={false} header={header}>
-        <SkeletonCards testID="share-workout-loading" heights={[480]} />
-      </Screen>
+      <View style={styles.page}>
+        <Screen scroll={false} header={header}>
+          <SkeletonCards testID="share-workout-loading" heights={[480]} />
+        </Screen>
+        {moment}
+      </View>
     );
   }
 
@@ -198,78 +219,81 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
     : 0;
 
   return (
-    <Screen scroll={false} contentContainerStyle={styles.content} header={header}>
-      <View testID="share-card-stage" style={styles.stage} onLayout={handleStageLayout}>
-        {/* Scales the preview only: the story inside keeps its own size, so the captured image is the same on every phone. */}
-        <View
-          testID="share-card-preview"
-          style={{
-            width: STORY_CANVAS.width * scale,
-            height: STORY_CANVAS.height * scale,
-            borderRadius: radii.lg,
-            overflow: 'hidden',
-            opacity: stage === null ? 0 : 1,
-          }}
-        >
+    <View style={styles.page}>
+      <Screen scroll={false} contentContainerStyle={styles.content} header={header}>
+        <View testID="share-card-stage" style={styles.stage} onLayout={handleStageLayout}>
+          {/* Scales the preview only: the story inside keeps its own size, so the captured image is the same on every phone. */}
           <View
+            testID="share-card-preview"
             style={{
-              position: 'absolute',
-              left: (STORY_CANVAS.width * scale - STORY_CANVAS.width) / 2,
-              top: (STORY_CANVAS.height * scale - STORY_CANVAS.height) / 2,
-              transform: [{ scale }],
+              width: STORY_CANVAS.width * scale,
+              height: STORY_CANVAS.height * scale,
+              borderRadius: radii.lg,
+              overflow: 'hidden',
+              opacity: stage === null ? 0 : 1,
             }}
           >
-            <ShareStory
-              storyRef={storyRef}
-              data={cardData}
-              weightUnit={weightUnit}
-              photo={cardPhoto}
-              onPhotoLoad={(key) => setPhotoLoad({ key, ok: true })}
-              onPhotoError={(key) => setPhotoLoad({ key, ok: false })}
-            />
+            <View
+              style={{
+                position: 'absolute',
+                left: (STORY_CANVAS.width * scale - STORY_CANVAS.width) / 2,
+                top: (STORY_CANVAS.height * scale - STORY_CANVAS.height) / 2,
+                transform: [{ scale }],
+              }}
+            >
+              <ShareStory
+                storyRef={storyRef}
+                data={cardData}
+                weightUnit={weightUnit}
+                photo={cardPhoto}
+                onPhotoLoad={(key) => setPhotoLoad({ key, ok: true })}
+                onPhotoError={(key) => setPhotoLoad({ key, ok: false })}
+              />
+            </View>
           </View>
         </View>
-      </View>
 
-      <View style={styles.actions}>
-        <SharePhotoControl
-          state={sharePhoto}
-          accentColor={theme.accent}
-          onAccentColor={theme.onAccent}
-          disabled={busy !== null}
-        />
-        {sharePhoto.error ? (
-          <Text testID="share-photo-error" style={styles.actionError}>
-            {sharePhoto.error}
-          </Text>
-        ) : photoFailed ? (
-          <Text testID="share-photo-failed" style={styles.actionNote}>
-            {"Your photo couldn't be loaded, so it's left off the card."}
-          </Text>
-        ) : null}
-        <PrimaryButton
-          testID="share-workout-share"
-          label="Share"
-          loading={busy === 'share'}
-          disabled={busy !== null || photoWaiting}
-          onPress={handleShare}
-          accentColor={theme.accent}
-          onAccentColor={theme.onAccent}
-        />
-        <SecondaryButton
-          testID="share-workout-save"
-          label={saved ? 'Saved to Photos' : 'Save to Photos'}
-          icon={saved ? 'check' : 'download'}
-          loading={busy === 'save'}
-          disabled={busy !== null || photoWaiting}
-          onPress={handleSave}
-        />
-        {actionError ? (
-          <Text testID="share-workout-share-error" style={styles.actionError}>
-            {actionError}
-          </Text>
-        ) : null}
-      </View>
-    </Screen>
+        <View style={styles.actions}>
+          <SharePhotoControl
+            state={sharePhoto}
+            accentColor={theme.accent}
+            onAccentColor={theme.onAccent}
+            disabled={busy !== null}
+          />
+          {sharePhoto.error ? (
+            <Text testID="share-photo-error" style={styles.actionError}>
+              {sharePhoto.error}
+            </Text>
+          ) : photoFailed ? (
+            <Text testID="share-photo-failed" style={styles.actionNote}>
+              {"Your photo couldn't be loaded, so it's left off the card."}
+            </Text>
+          ) : null}
+          <PrimaryButton
+            testID="share-workout-share"
+            label="Share"
+            loading={busy === 'share'}
+            disabled={busy !== null || photoWaiting}
+            onPress={handleShare}
+            accentColor={theme.accent}
+            onAccentColor={theme.onAccent}
+          />
+          <SecondaryButton
+            testID="share-workout-save"
+            label={saved ? 'Saved to Photos' : 'Save to Photos'}
+            icon={saved ? 'check' : 'download'}
+            loading={busy === 'save'}
+            disabled={busy !== null || photoWaiting}
+            onPress={handleSave}
+          />
+          {actionError ? (
+            <Text testID="share-workout-share-error" style={styles.actionError}>
+              {actionError}
+            </Text>
+          ) : null}
+        </View>
+      </Screen>
+      {moment}
+    </View>
   );
 }

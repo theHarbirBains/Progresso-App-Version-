@@ -321,6 +321,13 @@ describe('ShareWorkoutScreen -- the card, after the reference', () => {
     await settle();
   });
 
+  it('opens on the card at once when opened later -- no finish moment', async () => {
+    renderShare();
+    await screen.findByTestId('share-card');
+    expect(screen.queryByTestId('finish-moment')).toBeNull();
+    await settle();
+  });
+
   it('is never dressed for the holidays -- stars, but no lights or hat', async () => {
     renderShare();
     await screen.findByTestId('share-card');
@@ -563,6 +570,14 @@ describe('ShareWorkoutScreen -- cheering a new PR', () => {
       username: null,
       weightUnit: 'kg',
     });
+  });
+
+  it('plays the finish moment over the page as a workout is finished -- never when opened later', async () => {
+    renderFinished();
+    expect(screen.getByTestId('finish-moment', { includeHiddenElements: true })).toBeTruthy();
+    expect(
+      await screen.findByTestId('finish-moment-totals', { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 
   it('cheers by name as the workout is finished with a new PR', async () => {

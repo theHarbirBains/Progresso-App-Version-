@@ -351,6 +351,10 @@ export const storyStyles: Readonly<Record<StoryDensity, ReturnType<typeof densit
 };
 
 export const shareCardStyles = StyleSheet.create({
+  // The page, holding the finish moment over everything (its header too) as a workout ends.
+  page: {
+    flex: 1,
+  },
   // ---- The screen ----------------------------------------------------------
   content: {
     flex: 1,
