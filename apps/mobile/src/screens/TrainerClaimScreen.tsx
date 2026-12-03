@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
@@ -7,9 +7,9 @@ import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors, spacing, typeScale } from '../design/theme';
-import { Card } from '../design/Card';
 import { claimTrainerHistory } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
+import { settingsListStyles } from '../settings/SettingsList';
 import { useAchievements } from '../achievements/achievementsContext';
 import { invalidateExerciseCache } from '../exercises/exerciseQueries';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
@@ -63,6 +63,7 @@ export function TrainerClaimScreen({ navigation }: Props) {
     <Screen
       scrollTestID="trainer-claim-scroll"
       keyboardAvoiding
+      contentContainerStyle={settingsListStyles.form}
       header={
         <AppHeader
           title="Link Tracked History"
@@ -71,7 +72,7 @@ export function TrainerClaimScreen({ navigation }: Props) {
         />
       }
     >
-      <Card style={styles.body}>
+      <View style={styles.body}>
         <Text style={styles.note}>
           If a trainer tracked you before you had a Progresso account, they can give you a code.
           Enter it here to move that history onto your account.
@@ -94,7 +95,7 @@ export function TrainerClaimScreen({ navigation }: Props) {
           loading={saving}
           disabled={saving}
         />
-      </Card>
+      </View>
     </Screen>
   );
 }
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 });

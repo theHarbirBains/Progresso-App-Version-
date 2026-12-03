@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
+import { CrossFade } from '../design/CrossFade';
+import { haptic } from '../design/haptics';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
-import { StatBlock } from '../design/StatBlock';
+import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { UnderlineTabs } from '../design/UnderlineTabs';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
+import { SettingsGroup, SettingsNote, SettingsRow } from '../settings/SettingsList';
+import { settingsStyles } from '../settings/settingsStyles';
 import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
 import {
   endTrainerClient,
@@ -293,7 +295,7 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
   return (
     <Screen
       scrollTestID="trainer-client-detail-scroll"
-      contentContainerStyle={{ gap: widgetGap }}
+      contentContainerStyle={styles.page}
       header={
         <AppHeader
           title={title}
@@ -315,24 +317,30 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
       {loading ? <LoadingState testID="trainer-client-detail-loading" /> : null}
 
       {!loading && error ? (
-        <ErrorState
-          testID="trainer-client-detail-error"
-          message={error}
-          onRetry={() => void load()}
-        />
+        <SettingsNote>
+          <ErrorState
+            testID="trainer-client-detail-error"
+            message={error}
+            onRetry={() => void load()}
+          />
+        </SettingsNote>
       ) : null}
 
       {!loading && !error && data && !client ? (
-        <EmptyState
-          testID="trainer-client-detail-gone"
-          title="This client is no longer linked"
-          description="You can't see or log workouts for them any more."
-        />
+        <SettingsNote>
+          <EmptyState
+            testID="trainer-client-detail-gone"
+            title="This client is no longer linked"
+            description="You can't see or log workouts for them any more."
+          />
+        </SettingsNote>
       ) : null}
 
       {!loading && !error && client ? (
         <>
-          <AppCard hero topAccent={theme.accent} testID="trainer-client-profile">
+          {/* Who they are, their height and weight, then what to do: in the gutter, as a
+              profile's top is (Meet Day, section 8). */}
+          <View testID="trainer-client-profile" style={styles.profile}>
             <View style={styles.identity}>
               <Avatar
                 initial={initial}
@@ -348,22 +356,23 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                 <Text style={styles.status}>{trainerClientStatusLabel(client)}</Text>
               </View>
             </View>
-            <View style={styles.stats}>
-              <StatBlock
-                testID="trainer-client-height-value"
-                value={client.heightValue === null ? '—' : feetAndInchesText(client.heightValue)}
-                label="Height"
-              />
-              <StatBlock
-                testID="trainer-client-weight-value"
-                value={
-                  client.weightValue === null
-                    ? '—'
-                    : `${formatWeightKg(toKg(client.weightValue, client.weightUnit), CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`
-                }
-                label="Weight"
-              />
-            </View>
+            <StatStrip
+              figures={[
+                {
+                  testID: 'trainer-client-height-value',
+                  value: client.heightValue === null ? '—' : feetAndInchesText(client.heightValue),
+                  label: 'Height',
+                },
+                {
+                  testID: 'trainer-client-weight-value',
+                  value:
+                    client.weightValue === null
+                      ? '—'
+                      : `${formatWeightKg(toKg(client.weightValue, client.weightUnit), CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`,
+                  label: 'Weight',
+                },
+              ]}
+            />
             <PrimaryButton
               testID="trainer-client-log-workout"
               label="Log Workout"
@@ -388,7 +397,7 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                 }
               />
             ) : null}
-          </AppCard>
+          </View>
 
           <UnderlineTabs<Tab>
             categories={[
@@ -397,147 +406,163 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
               { key: 'progress', label: 'Progress', icon: 'bar-chart-2' },
             ]}
             active={tab}
-            onSelect={setTab}
+            onSelect={(next) => {
+              if (next !== tab) haptic('selection');
+              setTab(next);
+            }}
             accentColor={theme.accent}
             testID="trainer-client-tabs"
+            compact
           />
 
-          {tab === 'workouts' ? (
-            <>
-              <SecondaryButton
-                testID="trainer-client-log-past"
-                label="Log Past Workout"
-                onPress={() =>
-                  navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
-                }
-              />
-              {data?.workouts.length === 0 ? (
-                <AppCard testID="trainer-client-no-workouts">
-                  <Text style={styles.empty}>No finished workouts yet.</Text>
-                </AppCard>
-              ) : null}
-              {data?.workouts.map((workout) => (
-                <WorkoutFeedCard
-                  key={workout.id}
-                  idPrefix="trainer-client-workout"
-                  divider
-                  workout={workout}
-                  authorName={title}
-                  timestamp={workout.performedAt}
-                  weightUnit={CLIENT_WEIGHT_UNIT}
-                  onPress={() =>
-                    navigation.navigate('WorkoutDetail', {
-                      workoutId: workout.id,
-                      clientId,
-                      clientName: title,
-                    })
-                  }
-                />
-              ))}
-              {data?.hasMore ? (
-                <SecondaryButton
-                  testID="trainer-client-workouts-more"
-                  label={loadingMore ? 'Loading…' : 'Load More'}
-                  disabled={loadingMore}
-                  onPress={() => void loadMore()}
-                />
-              ) : null}
-            </>
-          ) : null}
-
-          {tab === 'records' ? (
-            <AppCard testID="trainer-client-records">
-              <SectionHeader label="Personal Records" />
-              {data?.records.length === 0 && data.exerciseRecords.length === 0 ? (
-                <ListRow title="No personal records yet" testID="trainer-client-no-records" />
-              ) : null}
-              {data?.records.map((record, index) => (
-                <ListRow
-                  key={record.id}
-                  testID={`trainer-client-record-${record.id}`}
-                  title={record.exerciseName}
-                  subtitle={`${record.reps} ${record.reps === 1 ? 'rep' : 'reps'}`}
-                  value={`${formatWeightKg(record.bestWeightKg, CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`}
-                  divider={index > 0}
-                />
-              ))}
-              {/* Bodyweight and timed exercises: the most reps, the longest time. */}
-              {data?.exerciseRecords.map((record, index) => (
-                <ListRow
-                  key={`${record.measurementType}-${record.exerciseId}`}
-                  testID={`trainer-client-exercise-record-${record.exerciseId}`}
-                  title={record.exerciseName}
-                  subtitle={record.measurementType === 'timed' ? 'Longest' : 'Most Reps'}
-                  value={formatSetValues(
-                    {
-                      measurementType: record.measurementType,
-                      reps: record.value,
-                      durationSeconds: record.value,
-                    },
-                    CLIENT_WEIGHT_UNIT,
-                  )}
-                  divider={index > 0 || (data?.records.length ?? 0) > 0}
-                />
-              ))}
-            </AppCard>
-          ) : null}
-
-          {tab === 'progress' ? (
-            <>
-              <View style={progressStyles.tabsWrap}>
-                <UnderlineTabs
-                  testID="trainer-client-progress-tabs"
-                  categories={CLIENT_PROGRESS_SECTIONS}
-                  active={progressSection}
-                  onSelect={setProgressSection}
-                  accentColor={theme.accent}
-                />
-              </View>
-
-              <AppCard testID="trainer-client-progress-section" style={progressStyles.sectionCard}>
-                {progressSection === 'Overview' ? (
-                  <OverviewSection
-                    groups={progressGroups}
-                    repPRs={data?.repPRs ?? []}
-                    oneRepMaxes={data?.oneRepMaxes ?? []}
-                    exerciseRecords={data?.exerciseRecords}
+          {/* A tab switched to fades up over the last, as a profile's do. */}
+          <CrossFade swapKey={tab}>
+            {tab === 'workouts' ? (
+              <>
+                <SettingsNote>
+                  <SecondaryButton
+                    testID="trainer-client-log-past"
+                    label="Log Past Workout"
+                    onPress={() =>
+                      navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
+                    }
+                  />
+                  {data?.workouts.length === 0 ? (
+                    <Text testID="trainer-client-no-workouts" style={styles.empty}>
+                      No finished workouts yet.
+                    </Text>
+                  ) : null}
+                </SettingsNote>
+                {data?.workouts.map((workout, index) => (
+                  <WorkoutFeedCard
+                    key={workout.id}
+                    idPrefix="trainer-client-workout"
+                    divider={index > 0}
+                    workout={workout}
+                    authorName={title}
+                    timestamp={workout.performedAt}
                     weightUnit={CLIENT_WEIGHT_UNIT}
-                    accentColor={theme.accent}
-                    navigation={progressNavigation}
-                    onViewAllMilestones={() => setProgressSection('AllTime')}
+                    onPress={() =>
+                      navigation.navigate('WorkoutDetail', {
+                        workoutId: workout.id,
+                        clientId,
+                        clientName: title,
+                      })
+                    }
+                  />
+                ))}
+                {data?.hasMore ? (
+                  <SettingsNote>
+                    <SecondaryButton
+                      testID="trainer-client-workouts-more"
+                      label={loadingMore ? 'Loading…' : 'Load More'}
+                      disabled={loadingMore}
+                      onPress={() => void loadMore()}
+                    />
+                  </SettingsNote>
+                ) : null}
+              </>
+            ) : null}
+
+            {tab === 'records' ? (
+              <SettingsGroup testID="trainer-client-records" title="Personal Records">
+                {data?.records.length === 0 && data.exerciseRecords.length === 0 ? (
+                  <SettingsRow
+                    first
+                    title="No personal records yet"
+                    testID="trainer-client-no-records"
                   />
                 ) : null}
-
-                {progressSection === 'TopSets' ? (
-                  <TopSetsSection
-                    history={data?.allSetHistory ?? []}
-                    weightUnit={CLIENT_WEIGHT_UNIT}
-                    accentColor={theme.accent}
-                    onAccentColor={theme.onAccent}
-                    navigation={progressNavigation}
-                    opensExercise={false}
-                    onEdit={canLog ? setEditing : undefined}
+                {data?.records.map((record, index) => (
+                  <SettingsRow
+                    key={record.id}
+                    testID={`trainer-client-record-${record.id}`}
+                    title={record.exerciseName}
+                    subtitle={`${record.reps} ${record.reps === 1 ? 'rep' : 'reps'}`}
+                    value={`${formatWeightKg(record.bestWeightKg, CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`}
+                    first={index === 0}
                   />
-                ) : null}
-
-                {progressSection === 'AllTime' ? (
-                  <AllTimeSection
-                    groups={progressGroups}
-                    history={data?.allSetHistory ?? []}
-                    completedWorkouts={data?.allWorkouts ?? []}
-                    lifetimeStats={lifetimeStats}
-                    totalCompletedSets={workingSets(data?.allSetHistory ?? []).length}
-                    totalPRs={totalPRs}
-                    repPRs={data?.repPRs ?? []}
-                    oneRepMaxes={data?.oneRepMaxes ?? []}
-                    weightUnit={CLIENT_WEIGHT_UNIT}
-                    accentColor={theme.accent}
-                    navigation={progressNavigation}
+                ))}
+                {/* Bodyweight and timed exercises: the most reps, the longest time. */}
+                {data?.exerciseRecords.map((record, index) => (
+                  <SettingsRow
+                    key={`${record.measurementType}-${record.exerciseId}`}
+                    testID={`trainer-client-exercise-record-${record.exerciseId}`}
+                    title={record.exerciseName}
+                    subtitle={record.measurementType === 'timed' ? 'Longest' : 'Most Reps'}
+                    value={formatSetValues(
+                      {
+                        measurementType: record.measurementType,
+                        reps: record.value,
+                        durationSeconds: record.value,
+                      },
+                      CLIENT_WEIGHT_UNIT,
+                    )}
+                    first={index === 0 && (data?.records.length ?? 0) === 0}
                   />
-                ) : null}
-              </AppCard>
-            </>
-          ) : null}
+                ))}
+              </SettingsGroup>
+            ) : null}
+
+            {tab === 'progress' ? (
+              <>
+                <View style={progressStyles.tabsWrap}>
+                  <UnderlineTabs
+                    testID="trainer-client-progress-tabs"
+                    categories={CLIENT_PROGRESS_SECTIONS}
+                    active={progressSection}
+                    onSelect={setProgressSection}
+                    accentColor={theme.accent}
+                    compact
+                  />
+                </View>
+
+                {/* In the gutter, as Progress itself gives its sections. */}
+                <View testID="trainer-client-progress-section" style={styles.gutter}>
+                  {progressSection === 'Overview' ? (
+                    <OverviewSection
+                      groups={progressGroups}
+                      repPRs={data?.repPRs ?? []}
+                      oneRepMaxes={data?.oneRepMaxes ?? []}
+                      exerciseRecords={data?.exerciseRecords}
+                      weightUnit={CLIENT_WEIGHT_UNIT}
+                      accentColor={theme.accent}
+                      navigation={progressNavigation}
+                      onViewAllMilestones={() => setProgressSection('AllTime')}
+                    />
+                  ) : null}
+
+                  {progressSection === 'TopSets' ? (
+                    <TopSetsSection
+                      history={data?.allSetHistory ?? []}
+                      weightUnit={CLIENT_WEIGHT_UNIT}
+                      accentColor={theme.accent}
+                      onAccentColor={theme.onAccent}
+                      navigation={progressNavigation}
+                      opensExercise={false}
+                      onEdit={canLog ? setEditing : undefined}
+                    />
+                  ) : null}
+
+                  {progressSection === 'AllTime' ? (
+                    <AllTimeSection
+                      groups={progressGroups}
+                      history={data?.allSetHistory ?? []}
+                      completedWorkouts={data?.allWorkouts ?? []}
+                      lifetimeStats={lifetimeStats}
+                      totalCompletedSets={workingSets(data?.allSetHistory ?? []).length}
+                      totalPRs={totalPRs}
+                      repPRs={data?.repPRs ?? []}
+                      oneRepMaxes={data?.oneRepMaxes ?? []}
+                      weightUnit={CLIENT_WEIGHT_UNIT}
+                      accentColor={theme.accent}
+                      navigation={progressNavigation}
+                    />
+                  ) : null}
+                </View>
+              </>
+            ) : null}
+          </CrossFade>
         </>
       ) : null}
 
@@ -546,7 +571,9 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
         onClose={() => setManageOpen(false)}
         testID="trainer-client-manage-sheet"
       >
-        <SectionHeader label="Manage" />
+        <Text accessibilityRole="header" style={settingsStyles.sheetTitle}>
+          Manage
+        </Text>
         {client && client.status === 'active' && !liveSession ? (
           <ListRow
             testID="trainer-client-start-live"
@@ -616,35 +643,40 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 }
 
 const styles = {
+  page: {
+    gap: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  gutter: {
+    paddingHorizontal: spacing.lg,
+  },
+  profile: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
   identity: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: spacing.md,
-    marginBottom: spacing.md,
   },
   identityInitial: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
     color: colors.textSecondary,
   },
   identityBody: {
     flex: 1,
   },
   name: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
     color: colors.textPrimary,
   },
   status: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: 2,
   },
-  stats: {
-    flexDirection: 'row' as const,
-    gap: widgetGap,
-    marginBottom: spacing.md,
-  },
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textMuted,
   },
   endAction: {

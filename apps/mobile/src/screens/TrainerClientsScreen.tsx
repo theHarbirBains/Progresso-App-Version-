@@ -1,21 +1,23 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
-import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
-import { StatBlock } from '../design/StatBlock';
+import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, typeScale } from '../design/theme';
 import { getTrainerStatus, listTrainerClients, type TrainerClient } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { clientName } from '../trainer/clientPicker';
 import { trainerClientStatusLabel } from '../trainer/trainerLabels';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -102,7 +104,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
   return (
     <Screen
       scrollTestID="trainer-clients-scroll"
-      contentContainerStyle={{ gap: widgetGap }}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           title="Clients"
@@ -128,51 +130,59 @@ export function TrainerClientsScreen({ navigation }: Props) {
       {state.status === 'loading' ? <LoadingState testID="trainer-clients-loading" /> : null}
 
       {state.status === 'error' ? (
-        <ErrorState
-          testID="trainer-clients-error"
-          message={state.message}
-          onRetry={() => void load()}
-        />
+        <SettingsNote>
+          <ErrorState
+            testID="trainer-clients-error"
+            message={state.message}
+            onRetry={() => void load()}
+          />
+        </SettingsNote>
       ) : null}
 
       {state.status === 'ready' && !state.isTrainer ? (
-        <EmptyState
-          testID="trainer-clients-not-trainer"
-          title="Trainer mode is not available"
-          description="Clients are managed with a Trainer subscription."
-        />
+        <SettingsNote>
+          <EmptyState
+            testID="trainer-clients-not-trainer"
+            title="Trainer mode is not available"
+            description="Clients are managed with a Trainer subscription."
+          />
+        </SettingsNote>
       ) : null}
 
       {state.status === 'ready' && state.isTrainer && clients.length === 0 ? (
-        <EmptyState
-          testID="trainer-clients-empty"
-          title="No clients yet"
-          description="Add someone to your client pool, even if they do not use Progresso yet. Track their workouts from the start."
-          action={{ label: 'Add Client', onPress: goToAdd, testID: 'trainer-clients-empty-add' }}
-        />
+        <SettingsNote>
+          <EmptyState
+            testID="trainer-clients-empty"
+            title="No clients yet"
+            description="Add someone to your client pool, even if they do not use Progresso yet. Track their workouts from the start."
+            action={{ label: 'Add Client', onPress: goToAdd, testID: 'trainer-clients-empty-add' }}
+          />
+        </SettingsNote>
       ) : null}
 
       {state.status === 'ready' && state.isTrainer && clients.length > 0 ? (
         <>
-          <AppCard hero topAccent={theme.accent} testID="trainer-clients-summary">
-            <View style={styles.stats}>
-              <StatBlock
-                testID="trainer-clients-count-active"
-                value={String(activeCount)}
-                label="Active"
-                valueColor={theme.accent}
-              />
-              <StatBlock
-                testID="trainer-clients-count-tracked"
-                value={String(trackedCount)}
-                label="Tracked"
-              />
-              <StatBlock
-                testID="trainer-clients-count-waiting"
-                value={String(waitingCount)}
-                label="Waiting"
-              />
-            </View>
+          {/* The pool at a glance: a strip of figures, then Add Client. */}
+          <SettingsNote testID="trainer-clients-summary">
+            <StatStrip
+              figures={[
+                {
+                  testID: 'trainer-clients-count-active',
+                  value: String(activeCount),
+                  label: 'Active',
+                },
+                {
+                  testID: 'trainer-clients-count-tracked',
+                  value: String(trackedCount),
+                  label: 'Tracked',
+                },
+                {
+                  testID: 'trainer-clients-count-waiting',
+                  value: String(waitingCount),
+                  label: 'Waiting',
+                },
+              ]}
+            />
             <PrimaryButton
               testID="trainer-clients-add-another"
               label="Add Client"
@@ -180,7 +190,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
               accentColor={theme.accent}
               onAccentColor={theme.onAccent}
             />
-          </AppCard>
+          </SettingsNote>
 
           {groups.active.length > 0 ? (
             <ClientGroupCard
@@ -238,18 +248,22 @@ interface GroupCardProps {
 }
 
 /**
- * One widget per group of clients. An invite has no account yet, so its row has nothing
- * to open and is shown without a chevron.
+ * One group of clients under its quiet heading, its rows to the screen's edges (Meet Day,
+ * section 8). An invite has no account yet, so its row has nothing to open and is shown without a
+ * chevron.
  */
 function ClientGroupCard({ title, hint, testID, clients, onOpen }: GroupCardProps) {
   return (
-    <AppCard testID={testID}>
-      <SectionHeader label={title} />
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    <SettingsGroup testID={testID} title={title}>
+      {hint ? (
+        <SettingsNote>
+          <Text style={styles.hint}>{hint}</Text>
+        </SettingsNote>
+      ) : null}
       {clients.map((client, index) => {
         const openable = client.clientId !== null;
         return (
-          <ListRow
+          <SettingsRow
             key={client.clientId ?? client.inviteId ?? `${title}-${index}`}
             testID={
               openable ? `trainer-client-${client.clientId}` : `trainer-invite-${client.inviteId}`
@@ -257,24 +271,18 @@ function ClientGroupCard({ title, hint, testID, clients, onOpen }: GroupCardProp
             title={client.displayName ?? client.email ?? 'Unnamed client'}
             subtitle={trainerClientStatusLabel(client)}
             chevron={openable}
-            divider={index > 0}
+            first={index === 0}
             onPress={openable ? () => onOpen(client) : undefined}
           />
         );
       })}
-    </AppCard>
+    </SettingsGroup>
   );
 }
 
 const styles = {
-  stats: {
-    flexDirection: 'row' as const,
-    gap: widgetGap,
-    marginBottom: spacing.md,
-  },
   hint: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    marginBottom: spacing.sm,
   },
 };

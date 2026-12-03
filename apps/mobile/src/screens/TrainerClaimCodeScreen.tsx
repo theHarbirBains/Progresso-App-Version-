@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
+import { Part } from '../design/Part';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
+import { settingsListStyles } from '../settings/SettingsList';
 
 type Props = RootStackScreenProps<'TrainerClaimCode'>;
 
@@ -20,6 +20,7 @@ export function TrainerClaimCodeScreen({ navigation, route }: Props) {
   return (
     <Screen
       scrollTestID="trainer-claim-code-scroll"
+      contentContainerStyle={settingsListStyles.form}
       header={
         <AppHeader
           title="Claim Code"
@@ -28,8 +29,11 @@ export function TrainerClaimCodeScreen({ navigation, route }: Props) {
         />
       }
     >
-      <AppCard testID="trainer-claim-code-card">
-        <SectionHeader label={clientName ? `For ${clientName}` : 'Client code'} />
+      <Part
+        first
+        testID="trainer-claim-code-card"
+        title={clientName ? `For ${clientName}` : 'Client code'}
+      >
         <Text
           testID="trainer-claim-code"
           style={styles.code}
@@ -42,7 +46,7 @@ export function TrainerClaimCodeScreen({ navigation, route }: Props) {
           and enter it. Their workouts with you then move onto their own account. The code works
           once and for 30 days. Getting a new code replaces this one.
         </Text>
-      </AppCard>
+      </Part>
 
       <PrimaryButton
         testID="trainer-claim-code-done"
@@ -54,14 +58,17 @@ export function TrainerClaimCodeScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  // The code itself, the page's one figure: mono, a touch apart, so it reads out a character at
+  // a time.
   code: {
-    ...typeScale.statLarge,
+    ...typeScale.figureHero,
+    letterSpacing: 1,
     color: colors.textPrimary,
     textAlign: 'center',
     marginVertical: spacing.lg,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 });

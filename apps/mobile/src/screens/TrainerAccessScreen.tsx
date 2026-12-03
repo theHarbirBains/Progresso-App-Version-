@@ -1,17 +1,14 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
-import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
-import { StatBlock } from '../design/StatBlock';
+import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import {
   endTrainerLink,
   listMyTrainers,
@@ -21,6 +18,12 @@ import {
 } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { formatCardDate } from '../workouts/workoutFormat';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
@@ -125,7 +128,7 @@ export function TrainerAccessScreen({ navigation }: Props) {
 
   return (
     <Screen
-      contentContainerStyle={{ gap: widgetGap }}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           title="Trainer Access"
@@ -137,48 +140,53 @@ export function TrainerAccessScreen({ navigation }: Props) {
       {loading ? <LoadingState testID="trainer-access-loading" inline /> : null}
 
       {!loading && error ? (
-        <ErrorState testID="trainer-access-error" message={error} onRetry={() => void load()} />
+        <SettingsNote>
+          <ErrorState testID="trainer-access-error" message={error} onRetry={() => void load()} />
+        </SettingsNote>
       ) : null}
 
       {!loading && !error && data ? (
         <>
-          <AppCard
-            testID="trainer-access-overview"
-            topAccent={theme.accent}
-            hero={data.requests.length === 0}
-          >
-            <Text style={styles.eyebrow}>Overview</Text>
+          {/* Where things stand, in a line and two figures. */}
+          <SettingsNote testID="trainer-access-overview">
             <Text testID="trainer-access-status" style={styles.lede}>
               {statusLine}
             </Text>
-            <View style={styles.stats}>
-              <StatBlock
-                testID="trainer-access-stat-trainers"
-                value={String(trainerCount)}
-                label={trainerCount === 1 ? 'Trainer' : 'Trainers'}
-              />
-              <StatBlock
-                testID="trainer-access-stat-requests"
-                value={String(data.requests.length)}
-                label={data.requests.length === 1 ? 'Request' : 'Requests'}
-                valueColor={data.requests.length > 0 ? theme.accent : undefined}
-              />
-            </View>
-          </AppCard>
+            <StatStrip
+              figures={[
+                {
+                  testID: 'trainer-access-stat-trainers',
+                  value: String(trainerCount),
+                  label: trainerCount === 1 ? 'Trainer' : 'Trainers',
+                },
+                {
+                  testID: 'trainer-access-stat-requests',
+                  value: String(data.requests.length),
+                  label: data.requests.length === 1 ? 'Request' : 'Requests',
+                },
+              ]}
+            />
+          </SettingsNote>
 
           {data.requests.length > 0 ? (
-            <AppCard hero topAccent={theme.accent} testID="trainer-access-requests">
-              <Text style={styles.eyebrow}>Waiting for you</Text>
-              <Text style={styles.lede}>
-                A trainer wants to log workouts for you. You decide whether to accept.
-              </Text>
+            <SettingsGroup testID="trainer-access-requests" title="Waiting for you">
+              <SettingsNote>
+                <Text style={styles.lede}>
+                  A trainer wants to log workouts for you. You decide whether to accept.
+                </Text>
+              </SettingsNote>
+              {/* Each request a row to the edges, its answer under it in the gutter (as a group
+                  invite is). */}
               {data.requests.map((request, index) => (
-                <View key={request.trainerId} style={styles.block}>
-                  <ListRow
+                <View
+                  key={request.trainerId}
+                  style={[styles.request, index > 0 && styles.requestDivider]}
+                >
+                  <SettingsRow
+                    first
                     testID={`trainer-request-${request.trainerId}`}
                     title={request.trainerDisplayName ?? 'A trainer'}
                     subtitle={`Asked ${formatCardDate(request.requestedAt)}`}
-                    divider={index > 0}
                   />
                   <View style={styles.actions}>
                     <SecondaryButton
@@ -201,24 +209,25 @@ export function TrainerAccessScreen({ navigation }: Props) {
                   </View>
                 </View>
               ))}
-            </AppCard>
+            </SettingsGroup>
           ) : null}
 
-          <AppCard testID="trainer-access-trainers">
-            <SectionHeader label="Your trainers" />
+          <SettingsGroup testID="trainer-access-trainers" title="Your trainers">
             {data.trainers.length === 0 ? (
-              <Text testID="trainer-access-empty" style={styles.empty}>
-                A trainer can ask to log workouts for you. Their request will appear here, and you
-                decide whether to accept it.
-              </Text>
+              <SettingsNote>
+                <Text testID="trainer-access-empty" style={styles.empty}>
+                  A trainer can ask to log workouts for you. Their request will appear here, and you
+                  decide whether to accept it.
+                </Text>
+              </SettingsNote>
             ) : (
               data.trainers.map((trainer, index) => (
-                <ListRow
+                <SettingsRow
                   key={trainer.trainerId}
                   testID={`trainer-active-${trainer.trainerId}`}
                   title={trainer.trainerDisplayName ?? 'Your trainer'}
                   subtitle="Can log workouts for you"
-                  divider={index > 0}
+                  first={index === 0}
                   trailing={
                     <TextButton
                       testID={`trainer-end-${trainer.trainerId}`}
@@ -230,85 +239,76 @@ export function TrainerAccessScreen({ navigation }: Props) {
                 />
               ))
             )}
-          </AppCard>
+          </SettingsGroup>
 
           {workspace?.isTrainer ? (
-            <AppCard testID="trainer-access-coaching">
-              <SectionHeader label="Coaching" />
-              <ListRow
+            <SettingsGroup testID="trainer-access-coaching" title="Coaching">
+              <SettingsRow
+                first
                 testID="trainer-access-open-workspace"
-                icon="users"
+                glyph="users"
                 title="Open Trainer Workspace"
                 subtitle="Your clients, adding a client, and logging their workouts."
                 onPress={() => workspace.switchTo('trainer')}
               />
-            </AppCard>
+            </SettingsGroup>
           ) : null}
 
-          <AppCard testID="trainer-access-how">
-            <SectionHeader label="How it works" />
-            <ListRow
-              icon="user-plus"
+          <SettingsGroup testID="trainer-access-how" title="How it works">
+            <SettingsRow
+              first
+              glyph="user-plus"
               title="A trainer asks"
               subtitle="Their request shows up here, waiting for you."
             />
-            <ListRow
-              icon="check-circle"
+            <SettingsRow
+              glyph="check-circle"
               title="You decide"
               subtitle="Accept, and they can log workouts for you and see your training."
-              divider
             />
-            <ListRow
-              icon="x-circle"
+            <SettingsRow
+              glyph="x-circle"
               title="End it any time"
               subtitle="Workouts they already logged stay on your account."
-              divider
             />
-          </AppCard>
+          </SettingsGroup>
 
-          <AppCard testID="trainer-access-claim">
-            <SectionHeader label="Tracked before you joined?" />
-            <ListRow
+          <SettingsGroup testID="trainer-access-claim" title="Tracked before you joined?">
+            <SettingsRow
+              first
               testID="trainer-access-open-claim"
-              icon="link"
+              glyph="link"
               title="Link tracked history"
               subtitle="Enter the code a trainer gave you to move that history onto your account."
               onPress={() => navigation.navigate('TrainerClaim')}
             />
-          </AppCard>
+          </SettingsGroup>
         </>
       ) : null}
     </Screen>
   );
 }
 
-const styles = {
-  eyebrow: {
-    ...typeScale.sectionHeading,
-    color: colors.textSecondary,
-  },
+const styles = StyleSheet.create({
   lede: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
-    marginBottom: spacing.sm,
   },
-  block: {
-    gap: spacing.sm,
+  // A request: its row, then Decline and Accept in the gutter under it.
+  request: {
+    paddingBottom: spacing.md,
+  },
+  requestDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   actions: {
-    flexDirection: 'row' as const,
+    flexDirection: 'row',
     gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    marginVertical: spacing.sm,
   },
-  stats: {
-    flexDirection: 'row' as const,
-    gap: widgetGap,
-  },
-  cardAction: {
-    marginTop: spacing.md,
-  },
-};
+});

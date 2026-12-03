@@ -9,7 +9,6 @@ import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { TextInput } from '../design/TextInput';
 import { spacing } from '../design/theme';
-import { Card } from '../design/Card';
 import {
   addTrainerClient,
   listTrainerClients,
@@ -17,6 +16,7 @@ import {
   updateTrainerClientProfile,
 } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
+import { settingsListStyles } from '../settings/SettingsList';
 import { cmFromFeetAndInches, feetAndInchesFromCm } from '../onboarding/weightHeightConversion';
 
 type Props = RootStackScreenProps<'TrainerClientForm' | 'TrainerEditClient'>;
@@ -259,6 +259,7 @@ export function TrainerClientFormScreen({ navigation, route }: Props) {
     <Screen
       scrollTestID="trainer-client-form-scroll"
       keyboardAvoiding
+      contentContainerStyle={settingsListStyles.form}
       header={
         <AppHeader
           title={isNew ? 'Add Client' : 'Edit Details'}
@@ -274,9 +275,11 @@ export function TrainerClientFormScreen({ navigation, route }: Props) {
       ) : null}
 
       {!loading && !loadError ? (
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           {isNew ? (
             <SegmentedControl
+              sliding
+              stretch
               testID="trainer-client-mode"
               value={values.mode}
               onChange={(mode) => {
@@ -329,6 +332,8 @@ export function TrainerClientFormScreen({ navigation, route }: Props) {
 
           {!isNew || addingNew ? (
             <SegmentedControl
+              sliding
+              stretch
               testID="trainer-client-height-unit"
               value={values.heightUnit}
               onChange={(unit) => update('heightUnit', unit)}
@@ -387,6 +392,8 @@ export function TrainerClientFormScreen({ navigation, route }: Props) {
 
           {!isNew || addingNew ? (
             <SegmentedControl
+              sliding
+              stretch
               testID="trainer-client-weight-unit"
               value={values.weightUnit}
               onChange={(unit) => update('weightUnit', unit)}
@@ -414,7 +421,7 @@ export function TrainerClientFormScreen({ navigation, route }: Props) {
             loading={saving}
             disabled={saving}
           />
-        </Card>
+        </View>
       ) : null}
     </Screen>
   );

@@ -1,16 +1,15 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { Card } from '../design/Card';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
-import { widgetGap } from '../design/theme';
 import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
 import { listTrainerClients } from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import type { RootStackScreenProps } from '../navigation/types';
+import { SettingsNote } from '../settings/SettingsList';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { clientName, pickableClients } from '../trainer/clientPicker';
 import { fetchClientsActivity, type ClientActivityItem } from '../trainer/clientQueries';
@@ -65,7 +64,6 @@ export function TrainerActivityScreen({ navigation }: Props) {
 
   return (
     <Screen
-      contentContainerStyle={{ gap: widgetGap }}
       header={
         <AppHeader
           testID="trainer-activity-header"
@@ -76,27 +74,32 @@ export function TrainerActivityScreen({ navigation }: Props) {
       }
     >
       {error && !items ? (
-        <ErrorState testID="trainer-activity-error" message={error} onRetry={() => void load()} />
+        <SettingsNote>
+          <ErrorState testID="trainer-activity-error" message={error} onRetry={() => void load()} />
+        </SettingsNote>
       ) : null}
 
       {!items && !error ? (
-        <SkeletonCards testID="trainer-activity-loading" heights={[220, 220]} />
+        <SettingsNote>
+          <SkeletonCards testID="trainer-activity-loading" heights={[220, 220]} />
+        </SettingsNote>
       ) : null}
 
       {items && items.length === 0 ? (
-        <Card testID="trainer-activity-empty">
+        <SettingsNote testID="trainer-activity-empty">
           <EmptyState
             title="No client workouts yet"
             description="When a client finishes a workout, or you log one for them, it shows up here, newest first."
           />
-        </Card>
+        </SettingsNote>
       ) : null}
 
-      {items?.map((item) => (
+      {/* As Feed's: each workout a row to the screen's edges, on a hairline after the first. */}
+      {items?.map((item, index) => (
         <WorkoutFeedCard
           key={item.workout.id}
           idPrefix="trainer-activity-workout"
-          divider
+          divider={index > 0}
           workout={item.workout}
           authorName={item.clientName}
           timestamp={item.workout.performedAt}

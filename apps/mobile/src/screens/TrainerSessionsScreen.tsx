@@ -1,20 +1,23 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
-import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { listTrainerClients, startLiveWorkout } from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  settingsListStyles,
+} from '../settings/SettingsList';
 import { clientName, pickableClients } from '../trainer/clientPicker';
 import {
   fetchMyOpenLiveSessions,
@@ -134,7 +137,7 @@ export function TrainerSessionsScreen({ navigation }: Props) {
 
   return (
     <Screen
-      contentContainerStyle={{ gap: widgetGap }}
+      contentContainerStyle={settingsListStyles.page}
       header={
         <AppHeader
           testID="trainer-sessions-header"
@@ -145,33 +148,37 @@ export function TrainerSessionsScreen({ navigation }: Props) {
       }
     >
       {error && !data ? (
-        <ErrorState testID="trainer-sessions-error" message={error} onRetry={() => void load()} />
+        <SettingsNote>
+          <ErrorState testID="trainer-sessions-error" message={error} onRetry={() => void load()} />
+        </SettingsNote>
       ) : null}
 
-      {!data && !error ? <SkeletonCards testID="trainer-sessions-loading" /> : null}
+      {!data && !error ? (
+        <SettingsNote>
+          <SkeletonCards testID="trainer-sessions-loading" />
+        </SettingsNote>
+      ) : null}
 
       {running ? (
-        <AppCard hero topAccent={theme.accent} testID="trainer-sessions-live">
-          <SectionHeader label="Live now" />
+        <SettingsGroup testID="trainer-sessions-live" title="Live now">
           {data?.open.map((open, index) => (
-            <ListRow
+            <SettingsRow
               key={open.workoutId}
               testID={`trainer-sessions-live-${open.workoutId}`}
-              icon="play-circle"
+              glyph="play-circle"
               title={open.clientName}
               subtitle={startedLabel(open.startedAt)}
-              divider={index > 0}
+              first={index === 0}
               onPress={() => resume(open)}
             />
           ))}
-        </AppCard>
+        </SettingsGroup>
       ) : null}
 
       {data ? (
-        <AppCard testID="trainer-sessions-clients">
-          <SectionHeader label="Your clients" />
+        <SettingsGroup testID="trainer-sessions-clients" title="Your clients">
           {data.clients.length === 0 ? (
-            <>
+            <SettingsNote>
               <Text testID="trainer-sessions-no-clients" style={styles.note}>
                 No clients yet. Add someone to start logging their workouts.
               </Text>
@@ -182,22 +189,24 @@ export function TrainerSessionsScreen({ navigation }: Props) {
                 accentColor={theme.accent}
                 onAccentColor={theme.onAccent}
               />
-            </>
+            </SettingsNote>
           ) : (
             <>
-              <Text testID="trainer-sessions-clients-note" style={styles.note}>
-                {running
-                  ? `You run one live session at a time. Finish ${running.clientName}’s to start another, or log a past workout for anyone.`
-                  : 'Start a live session as they train, or log a workout they’ve already done.'}
-              </Text>
+              <SettingsNote>
+                <Text testID="trainer-sessions-clients-note" style={styles.note}>
+                  {running
+                    ? `You run one live session at a time. Finish ${running.clientName}’s to start another, or log a past workout for anyone.`
+                    : 'Start a live session as they train, or log a workout they’ve already done.'}
+                </Text>
+              </SettingsNote>
               {data.clients.map((client, index) => {
                 const open = data.open.find((session) => session.clientId === client.clientId);
                 return (
-                  <ListRow
+                  <SettingsRow
                     key={client.clientId}
                     testID={`trainer-sessions-client-${client.clientId}`}
                     title={client.name}
-                    divider={index > 0}
+                    first={index === 0}
                     trailing={
                       <View style={styles.actions}>
                         <SecondaryButton
@@ -228,7 +237,7 @@ export function TrainerSessionsScreen({ navigation }: Props) {
               })}
             </>
           )}
-        </AppCard>
+        </SettingsGroup>
       ) : null}
     </Screen>
   );
@@ -236,9 +245,8 @@ export function TrainerSessionsScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   note: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    marginBottom: spacing.sm,
   },
   actions: {
     flexDirection: 'row',
