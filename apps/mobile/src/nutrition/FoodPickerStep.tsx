@@ -8,15 +8,13 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { EmptyState } from '../design/EmptyState';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 import { searchFoods } from '../lib/foodsApi';
 import { FoodImage } from './FoodImage';
@@ -162,6 +160,7 @@ export function FoodPickerStep({ title, excludeId, onPick, onCancel }: Props) {
         value={`${wholeFigure(item.calories)} cal`}
         chevron={false}
         divider={index > 0}
+        style={styles.row}
         onPress={() => onPick(item)}
       />
     ),
@@ -186,7 +185,7 @@ export function FoodPickerStep({ title, excludeId, onPick, onCancel }: Props) {
       }
     >
       <View style={styles.page}>
-        <AppCard>
+        <View style={styles.gutter}>
           <TextInput
             testID="food-picker-search"
             placeholder="Search foods..."
@@ -195,16 +194,20 @@ export function FoodPickerStep({ title, excludeId, onPick, onCancel }: Props) {
             autoCapitalize="none"
             leftAccessory={<Feather name="search" size={16} color={colors.textMuted} />}
           />
-        </AppCard>
+        </View>
 
-        <AppCard style={styles.listCard}>
+        <View style={styles.listCard}>
           {own === null ? (
-            <SkeletonRows testID="food-picker-loading" count={5} />
+            <View style={styles.gutter}>
+              <SkeletonRows testID="food-picker-loading" count={5} />
+            </View>
           ) : sections.length === 0 && !searching ? (
-            <EmptyState
-              testID="food-picker-empty"
-              title={search ? `No foods found for "${search}"` : 'Search for a food to add'}
-            />
+            <View style={styles.gutter}>
+              <EmptyState
+                testID="food-picker-empty"
+                title={search ? `No foods found for "${search}"` : 'Search for a food to add'}
+              />
+            </View>
           ) : (
             <SectionList
               keyboardDismissMode="on-drag"
@@ -215,8 +218,15 @@ export function FoodPickerStep({ title, excludeId, onPick, onCancel }: Props) {
               showsVerticalScrollIndicator={false}
               stickySectionHeadersEnabled={false}
               renderSectionHeader={({ section }) => (
-                <View style={section.key === sections[0]?.key ? undefined : styles.laterSection}>
-                  <SectionHeader label={section.title} />
+                <View
+                  style={[
+                    styles.sectionHead,
+                    section.key !== sections[0]?.key && styles.laterSection,
+                  ]}
+                >
+                  <Text style={styles.sectionHeadText} accessibilityRole="header">
+                    {section.title}
+                  </Text>
                 </View>
               )}
               renderItem={renderItem}
@@ -235,21 +245,36 @@ export function FoodPickerStep({ title, excludeId, onPick, onCancel }: Props) {
               }
             />
           )}
-        </AppCard>
+        </View>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  // Edge-to-edge widgets, like the Food Library this opens from.
+  // Meet Day, like the Food Library this opens from: the search in the page's gutter, the foods
+  // as rows reaching the screen's edges under quiet headings -- no cards.
   page: {
     flex: 1,
-    gap: widgetGap,
+    gap: spacing.sm,
     paddingBottom: spacing.lg,
+  },
+  gutter: {
+    paddingHorizontal: spacing.lg,
   },
   listCard: {
     flex: 1,
+  },
+  row: {
+    paddingHorizontal: spacing.lg,
+  },
+  sectionHead: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
+  sectionHeadText: {
+    ...typeScale.headline,
+    color: colors.textMuted,
   },
   laterSection: {
     paddingTop: spacing.lg,
@@ -258,8 +283,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
     marginTop: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
 });

@@ -804,8 +804,11 @@ describe('FoodFormScreen (via Food Library) -- labelled inputs, one primary acti
     );
     expect(screen.getByTestId('food-form-protein').props.accessibilityLabel).toBe('Protein (g)');
     expect(screen.getByTestId('food-form-cancel').props.accessibilityLabel).toBe('Cancel');
-    // Details, Serving and Nutrition per serving.
-    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(3);
+    // Details, Serving and Nutrition per serving: parts on hairlines, no cards (Meet Day).
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
+    expect(screen.getAllByRole('header').map((node) => node.props.children)).toEqual(
+      expect.arrayContaining(['Details', 'Serving', 'Nutrition per serving']),
+    );
   });
 
   it('has one filled Save, disabled until the form is valid, and busy while saving', async () => {

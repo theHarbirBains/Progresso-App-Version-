@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { DestructiveButton, PrimaryButton, SecondaryButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { IconButton } from '../design/IconButton';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
-import { StatValue } from '../design/StatValue';
+import { Part } from '../design/Part';
+import { HeroFigure } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { FoodImage } from '../nutrition/FoodImage';
 import { FoodMacros } from '../nutrition/FoodFacts';
 import { FoodPickerStep } from '../nutrition/FoodPickerStep';
@@ -239,103 +239,103 @@ export function FoodGroupFormScreen(props: Props) {
         />
       }
     >
-      <AppCard>
-        <Section title="Details">
-          <View style={styles.group}>
+      <Part title="Details" first>
+        <View style={styles.group}>
+          <TextInput
+            testID="food-group-name"
+            label="Name"
+            placeholder={isRecipe ? 'e.g. Morning Protein Shake' : 'e.g. Usual Breakfast'}
+            value={name}
+            onChangeText={setName}
+            error={nameError}
+          />
+          {isRecipe ? (
             <TextInput
-              testID="food-group-name"
-              label="Name"
-              placeholder={isRecipe ? 'e.g. Morning Protein Shake' : 'e.g. Usual Breakfast'}
-              value={name}
-              onChangeText={setName}
-              error={nameError}
+              testID="food-group-servings"
+              label="Servings it makes"
+              placeholder="1"
+              keyboardType="decimal-pad"
+              value={servings}
+              onChangeText={setServings}
+              error={servings && !validServings ? 'Enter how many servings it makes' : undefined}
+              helperText="Each time you log it, one serving is logged unless you change it."
             />
-            {isRecipe ? (
-              <TextInput
-                testID="food-group-servings"
-                label="Servings it makes"
-                placeholder="1"
-                keyboardType="decimal-pad"
-                value={servings}
-                onChangeText={setServings}
-                error={servings && !validServings ? 'Enter how many servings it makes' : undefined}
-                helperText="Each time you log it, one serving is logged unless you change it."
-              />
-            ) : null}
-          </View>
-        </Section>
-      </AppCard>
+          ) : null}
+        </View>
+      </Part>
 
-      <AppCard testID="food-group-items">
-        <Section title={itemsTitle}>
-          {loading ? (
-            <SkeletonRows testID="food-group-loading" count={3} />
-          ) : (
-            <View>
-              {items.map((item, index) => {
-                const calories = wholeFigure(calculateLogTotals(item.food, item.quantity).calories);
-                const gone = !item.food.isActive;
-                return (
-                  <View
-                    key={`${item.food.id}-${index}`}
-                    style={[styles.itemRow, index > 0 && styles.itemDivider]}
-                  >
-                    <View style={styles.flex}>
-                      <ListRow
-                        testID={`food-group-item-${index}`}
-                        leading={
-                          <FoodImage uri={item.food.imageUrl} name={item.food.name} size={44} />
-                        }
-                        title={item.food.name}
-                        subtitle={
-                          gone
-                            ? `${itemAmountText(item)} · No longer in your library`
-                            : itemAmountText(item)
-                        }
-                        value={`${calories} cal`}
-                        chevron={false}
-                        accessibilityLabel={`${item.food.name}, ${itemAmountText(item)}, ${calories} calories. Change amount`}
-                        onPress={() => setStep({ type: 'amount', food: item.food, index })}
-                      />
-                    </View>
-                    <IconButton
-                      testID={`food-group-remove-${index}`}
-                      icon="x"
-                      onPress={() => setItems((prev) => prev.filter((_, i) => i !== index))}
-                      accessibilityLabel={`Remove ${item.food.name}`}
-                      color={colors.textSecondary}
+      <Part testID="food-group-items" title={itemsTitle}>
+        {loading ? (
+          <SkeletonRows testID="food-group-loading" count={3} />
+        ) : (
+          <View>
+            {items.map((item, index) => {
+              const calories = wholeFigure(calculateLogTotals(item.food, item.quantity).calories);
+              const gone = !item.food.isActive;
+              return (
+                <View
+                  key={`${item.food.id}-${index}`}
+                  style={[styles.itemRow, index > 0 && styles.itemDivider]}
+                >
+                  <View style={styles.flex}>
+                    <ListRow
+                      testID={`food-group-item-${index}`}
+                      leading={
+                        <FoodImage uri={item.food.imageUrl} name={item.food.name} size={44} />
+                      }
+                      title={item.food.name}
+                      subtitle={
+                        gone
+                          ? `${itemAmountText(item)} · No longer in your library`
+                          : itemAmountText(item)
+                      }
+                      value={`${calories} cal`}
+                      chevron={false}
+                      style={styles.itemInset}
+                      accessibilityLabel={`${item.food.name}, ${itemAmountText(item)}, ${calories} calories. Change amount`}
+                      onPress={() => setStep({ type: 'amount', food: item.food, index })}
                     />
                   </View>
-                );
-              })}
-              <View style={items.length > 0 ? styles.addSpaced : undefined}>
-                <SecondaryButton
-                  testID="food-group-add"
-                  size="md"
-                  icon="plus"
-                  label={isRecipe ? 'Add Ingredient' : 'Add Food'}
-                  onPress={() => setStep({ type: 'pick' })}
-                />
-              </View>
+                  <IconButton
+                    testID={`food-group-remove-${index}`}
+                    icon="x"
+                    onPress={() => setItems((prev) => prev.filter((_, i) => i !== index))}
+                    accessibilityLabel={`Remove ${item.food.name}`}
+                    color={colors.textSecondary}
+                  />
+                </View>
+              );
+            })}
+            <View style={items.length > 0 ? styles.addSpaced : undefined}>
+              <SecondaryButton
+                testID="food-group-add"
+                size="md"
+                icon="plus"
+                label={isRecipe ? 'Add Ingredient' : 'Add Food'}
+                onPress={() => setStep({ type: 'pick' })}
+              />
             </View>
-          )}
-        </Section>
-      </AppCard>
+          </View>
+        )}
+      </Part>
 
-      <AppCard hero testID="food-group-totals">
-        <Text style={styles.totalsLabel}>{isRecipe ? 'Per serving' : 'Total'}</Text>
-        <StatValue
+      <Card hero testID="food-group-totals">
+        <HeroFigure
           testID="food-group-calories"
           value={totals ? String(wholeFigure(totals.calories)) : '—'}
-          unit={totals ? ' cal' : undefined}
-          color={props.accentColor}
+          tail={totals ? ' cal' : undefined}
+          label={
+            <View>
+              <Text style={styles.totalsLabel}>{isRecipe ? 'Per serving' : 'Total'}</Text>
+              {batchCalories !== null ? (
+                <Text testID="food-group-batch" style={styles.batch}>
+                  Whole recipe: {wholeFigure(batchCalories)} cal
+                </Text>
+              ) : null}
+            </View>
+          }
         />
-        {batchCalories !== null ? (
-          <Text testID="food-group-batch" style={styles.batch}>
-            Whole recipe: {wholeFigure(batchCalories)} cal
-          </Text>
-        ) : null}
-      </AppCard>
+      </Card>
 
       <FoodMacros
         testID="food-group-macros"
@@ -380,8 +380,10 @@ export function FoodGroupFormScreen(props: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Meet Day: the form's parts on hairlines, the totals the one hero card, 16pt from each side.
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   group: {
     gap: spacing.lg,
@@ -395,27 +397,30 @@ const styles = StyleSheet.create({
   },
   itemDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
+  },
+  // Its row lights to the page's edge under the finger, past the gutter.
+  itemInset: {
+    marginLeft: -spacing.lg,
+    paddingLeft: spacing.lg,
   },
   addSpaced: {
     marginTop: spacing.md,
   },
   totalsLabel: {
-    ...typeScale.body,
+    ...typeScale.footnote,
     color: colors.textSecondary,
-    marginBottom: spacing.xs,
   },
   batch: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    marginTop: spacing.xs,
   },
   actions: {
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 });

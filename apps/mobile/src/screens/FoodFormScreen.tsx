@@ -3,14 +3,13 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { DestructiveButton, PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
+import { Part } from '../design/Part';
 import { TextInput } from '../design/TextInput';
 import { BottomSheet } from '../design/BottomSheet';
-import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 import { OnboardingOptionCard } from '../onboarding/OnboardingOptionCard';
 import { usePhotoField } from '../lib/usePhotoField';
 import { uploadFoodPhoto } from '../lib/foodPhotoUpload';
@@ -239,84 +238,80 @@ export function FoodFormScreen(props: Props) {
         />
       }
     >
-      <AppCard>
-        <Section title="Details">
-          <View style={styles.group}>
-            <View style={styles.photoRow}>
-              <FoodImage testID="food-form-photo-preview" uri={photo.shown} name={name} size={72} />
-              <View style={styles.photoActions}>
-                <SecondaryButton
-                  testID="food-form-photo-add"
-                  size="sm"
-                  label={photo.shown ? 'Change Photo' : 'Add Photo'}
-                  accessibilityLabel={photo.shown ? 'Change food photo' : 'Add a food photo'}
-                  onPress={photo.pick}
-                />
-                {photo.shown ? (
-                  <TextButton
-                    testID="food-form-photo-remove"
-                    label="Remove Photo"
-                    accessibilityLabel="Remove food photo"
-                    destructive
-                    onPress={photo.remove}
-                  />
-                ) : null}
-              </View>
-            </View>
-            {photo.error ? (
-              <Text testID="food-form-photo-error" style={styles.errorText}>
-                {photo.error}
-              </Text>
-            ) : null}
-            <TextInput
-              testID="food-form-name"
-              label="Name"
-              placeholder="Food name"
-              value={name}
-              onChangeText={setName}
-            />
-            <TextInput
-              testID="food-form-brand"
-              label="Brand (optional)"
-              placeholder="e.g. Kirkland"
-              value={brand}
-              onChangeText={setBrand}
-            />
-          </View>
-        </Section>
-      </AppCard>
-
-      <AppCard>
-        <Section title="Serving">
-          <View style={styles.row}>
-            <View style={styles.cell}>
-              <TextInput
-                testID="food-form-serving-size"
-                label="Serving size"
-                placeholder="100"
-                keyboardType="decimal-pad"
-                value={servingSize}
-                onChangeText={setServingSize}
+      <Part title="Details" first>
+        <View style={styles.group}>
+          <View style={styles.photoRow}>
+            <FoodImage testID="food-form-photo-preview" uri={photo.shown} name={name} size={72} />
+            <View style={styles.photoActions}>
+              <SecondaryButton
+                testID="food-form-photo-add"
+                size="sm"
+                label={photo.shown ? 'Change Photo' : 'Add Photo'}
+                accessibilityLabel={photo.shown ? 'Change food photo' : 'Add a food photo'}
+                onPress={photo.pick}
               />
-            </View>
-            <View style={styles.cell}>
-              <Text style={styles.fieldLabel}>Serving unit</Text>
-              <Pressable
-                testID="food-form-serving-unit"
-                style={styles.unitButton}
-                onPress={() => setUnitSheetOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`Serving unit, ${servingUnitLabel(servingUnit)}`}
-              >
-                <Text style={styles.unitValue} numberOfLines={1}>
-                  {servingUnitLabel(servingUnit)}
-                </Text>
-                <Feather name="chevron-down" size={16} color={colors.textMuted} />
-              </Pressable>
+              {photo.shown ? (
+                <TextButton
+                  testID="food-form-photo-remove"
+                  label="Remove Photo"
+                  accessibilityLabel="Remove food photo"
+                  destructive
+                  onPress={photo.remove}
+                />
+              ) : null}
             </View>
           </View>
-        </Section>
-      </AppCard>
+          {photo.error ? (
+            <Text testID="food-form-photo-error" style={styles.errorText}>
+              {photo.error}
+            </Text>
+          ) : null}
+          <TextInput
+            testID="food-form-name"
+            label="Name"
+            placeholder="Food name"
+            value={name}
+            onChangeText={setName}
+          />
+          <TextInput
+            testID="food-form-brand"
+            label="Brand (optional)"
+            placeholder="e.g. Kirkland"
+            value={brand}
+            onChangeText={setBrand}
+          />
+        </View>
+      </Part>
+
+      <Part title="Serving">
+        <View style={styles.row}>
+          <View style={styles.cell}>
+            <TextInput
+              testID="food-form-serving-size"
+              label="Serving size"
+              placeholder="100"
+              keyboardType="decimal-pad"
+              value={servingSize}
+              onChangeText={setServingSize}
+            />
+          </View>
+          <View style={styles.cell}>
+            <Text style={styles.fieldLabel}>Serving unit</Text>
+            <Pressable
+              testID="food-form-serving-unit"
+              style={styles.unitButton}
+              onPress={() => setUnitSheetOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Serving unit, ${servingUnitLabel(servingUnit)}`}
+            >
+              <Text style={styles.unitValue} numberOfLines={1}>
+                {servingUnitLabel(servingUnit)}
+              </Text>
+              <Feather name="chevron-down" size={16} color={colors.textMuted} />
+            </Pressable>
+          </View>
+        </View>
+      </Part>
 
       <BottomSheet
         visible={unitSheetOpen}
@@ -346,52 +341,50 @@ export function FoodFormScreen(props: Props) {
         </View>
       </BottomSheet>
 
-      <AppCard>
-        <Section title="Nutrition per serving">
-          <View style={styles.group}>
-            <TextInput
-              testID="food-form-calories"
-              label="Calories"
-              placeholder="0"
-              keyboardType="decimal-pad"
-              value={calories}
-              onChangeText={setCalories}
-            />
-            <View style={styles.row}>
-              <View style={styles.cell}>
-                <TextInput
-                  testID="food-form-protein"
-                  label="Protein (g)"
-                  placeholder="0"
-                  keyboardType="decimal-pad"
-                  value={proteinG}
-                  onChangeText={setProteinG}
-                />
-              </View>
-              <View style={styles.cell}>
-                <TextInput
-                  testID="food-form-carbs"
-                  label="Carbs (g)"
-                  placeholder="0"
-                  keyboardType="decimal-pad"
-                  value={carbsG}
-                  onChangeText={setCarbsG}
-                />
-              </View>
-              <View style={styles.cell}>
-                <TextInput
-                  testID="food-form-fat"
-                  label="Fat (g)"
-                  placeholder="0"
-                  keyboardType="decimal-pad"
-                  value={fatG}
-                  onChangeText={setFatG}
-                />
-              </View>
+      <Part title="Nutrition per serving">
+        <View style={styles.group}>
+          <TextInput
+            testID="food-form-calories"
+            label="Calories"
+            placeholder="0"
+            keyboardType="decimal-pad"
+            value={calories}
+            onChangeText={setCalories}
+          />
+          <View style={styles.row}>
+            <View style={styles.cell}>
+              <TextInput
+                testID="food-form-protein"
+                label="Protein (g)"
+                placeholder="0"
+                keyboardType="decimal-pad"
+                value={proteinG}
+                onChangeText={setProteinG}
+              />
+            </View>
+            <View style={styles.cell}>
+              <TextInput
+                testID="food-form-carbs"
+                label="Carbs (g)"
+                placeholder="0"
+                keyboardType="decimal-pad"
+                value={carbsG}
+                onChangeText={setCarbsG}
+              />
+            </View>
+            <View style={styles.cell}>
+              <TextInput
+                testID="food-form-fat"
+                label="Fat (g)"
+                placeholder="0"
+                keyboardType="decimal-pad"
+                value={fatG}
+                onChangeText={setFatG}
+              />
             </View>
           </View>
-        </Section>
-      </AppCard>
+        </View>
+      </Part>
 
       <View style={styles.actions}>
         {error ? (
@@ -433,8 +426,10 @@ export function FoodFormScreen(props: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Meet Day: the form's parts on hairlines, 16pt from each side -- no cards.
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   group: {
     gap: spacing.lg,
@@ -468,8 +463,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.xs,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
   },
@@ -483,7 +478,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   sheetList: {
@@ -494,7 +489,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 });
