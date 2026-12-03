@@ -75,6 +75,29 @@ async function continueToWorkout() {
 }
 
 describe('GroupStartScreen', () => {
+  it('puts each person ticked into the crew stack, with a tick felt each way', async () => {
+    // The faces are hidden from VoiceOver, which reads the line alone.
+    const hidden = { includeHiddenElements: true };
+    const Haptics = jest.requireMock<{ selectionAsync: jest.Mock }>('expo-haptics');
+    render(<GroupStartScreen navigation={navigation} route={{} as never} />);
+    const sam = await screen.findByTestId('group-start-friend-f1');
+    expect(screen.getByTestId('group-start-crew-summary')).toHaveTextContent('Just you');
+    expect(screen.getByTestId('group-start-crew-face-me', hidden)).toBeTruthy();
+    Haptics.selectionAsync.mockClear();
+
+    fireEvent.press(sam);
+    expect(screen.getByTestId('group-start-crew-face-friend-f1', hidden)).toBeTruthy();
+    expect(screen.getByTestId('group-start-crew-summary')).toHaveTextContent('You and 1 other');
+    expect(screen.getByTestId('group-start-crew')).toHaveProp(
+      'accessibilityLabel',
+      'You and 1 other',
+    );
+
+    fireEvent.press(screen.getByTestId('group-start-friend-f1'));
+    expect(screen.queryByTestId('group-start-crew-face-friend-f1', hidden)).toBeNull();
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(2);
+  });
+
   it('asks who is working out today before the workout', async () => {
     render(<GroupStartScreen navigation={navigation} route={{} as never} />);
 
