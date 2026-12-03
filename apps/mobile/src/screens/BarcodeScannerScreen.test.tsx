@@ -3,8 +3,10 @@ import type { PropsWithChildren } from 'react';
 import { Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
+import * as Haptics from 'expo-haptics';
 import { AppCard } from '../design/AppCard';
 import { PrimaryButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { getFoodByBarcode } from '../lib/api';
 import { fetchTodaysFoodLogs, logFood } from '../nutrition/foodLogQueries';
@@ -161,6 +163,28 @@ describe('BarcodeScannerScreen permission states', () => {
     });
 
     expect(await screen.findByTestId('barcode-scanner-camera')).toBeTruthy();
+    // Four corners in the accent, open, waiting for a code.
+    expect(
+      screen.getByTestId('barcode-scanner-frame', { includeHiddenElements: true }),
+    ).toBeTruthy();
+  });
+
+  it('locks on to a code as it is read: the corners close in, felt as a success', async () => {
+    // The lookup is still on its way, so the camera stays with the frame locked.
+    mockGetFoodByBarcode.mockReturnValue(new Promise(() => undefined));
+    render(<BarcodeScannerScreen navigation={navigation} route={route} />, {
+      wrapper: TestProviders,
+    });
+    await screen.findByTestId('barcode-scanner-camera');
+    (Haptics.notificationAsync as jest.Mock).mockClear();
+
+    await scan();
+
+    expect(
+      screen.getByTestId('barcode-scanner-frame-locked', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+    expect(screen.getByText('Looking up product…')).toBeTruthy();
   });
 
   it('closes from the header -- the scanner slides up as a short task, so it shows Close, not Back', async () => {
@@ -431,8 +455,9 @@ describe('BarcodeScannerScreen -- one primary action per state', () => {
     expect(
       screen.getByText("We couldn't find a match for that barcode in our database."),
     ).toBeTruthy();
-    // Two widgets: what happened, and what to do about it.
-    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(2);
+    // What happened, as the one card (Meet Day), and what to do about it under it -- no card.
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(1);
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
     expectNoBareText();
   });
 

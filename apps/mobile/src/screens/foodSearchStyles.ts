@@ -1,21 +1,33 @@
 import { StyleSheet } from 'react-native';
 import { colors, spacing, typeScale } from '../design/theme';
 
-// FoodSearchScreen. Token-only; the frame is the shared `Screen`, results are
-// `ListRow`s and the food's nutrition is the shared `FoodFacts`, so this holds
-// only the search field's spacing, the busy/log blocks and the quiet lines
-// around the results.
+// FoodSearchScreen (Meet Day -- section 5): the search pinned under the header, and the results
+// as rows reaching the screen's edges on hairlines, no card -- as the Food Library's.
 export const foodSearchStyles = StyleSheet.create({
   searchRow: {
-    paddingHorizontal: spacing.xxl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
+  },
+  gutter: {
+    paddingHorizontal: spacing.lg,
+  },
+  // A result: the gutter inside the row, so it lights edge to edge.
+  resultRow: {
+    paddingHorizontal: spacing.lg,
+  },
+  resultsHead: {
+    ...typeScale.headline,
+    color: colors.textMuted,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
   },
   logButtonWrap: {
     marginTop: spacing.xxl,
   },
   correctedText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
+    paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
   footerRow: {
@@ -24,9 +36,10 @@ export const foodSearchStyles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     paddingTop: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   footerText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   noResultsActions: {

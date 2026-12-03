@@ -2,14 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors } from '../design/theme';
@@ -293,22 +291,26 @@ export function FoodSearchScreen({ navigation, route }: Props) {
         </View>
       }
     >
-      <AppCard testID="food-search-results-card">
+      <View testID="food-search-results-card">
         {error ? (
-          <ErrorState
-            testID="food-search-error"
-            message={error}
-            onRetry={() => {
-              void runSearch();
-            }}
-          />
+          <View style={styles.gutter}>
+            <ErrorState
+              testID="food-search-error"
+              message={error}
+              onRetry={() => {
+                void runSearch();
+              }}
+            />
+          </View>
         ) : search === '' ? (
-          <EmptyState
-            testID="food-search-empty-initial"
-            title="Search for a food to see its nutrition info"
-          />
+          <View style={styles.gutter}>
+            <EmptyState
+              testID="food-search-empty-initial"
+              title="Search for a food to see its nutrition info"
+            />
+          </View>
         ) : results.length === 0 && shownFor === search && !loading ? (
-          <View testID="food-search-empty-results">
+          <View testID="food-search-empty-results" style={styles.gutter}>
             <EmptyState
               title={`No foods found for "${search}"`}
               description="Try its plainest name, like “onion” or “chicken breast”."
@@ -328,10 +330,14 @@ export function FoodSearchScreen({ navigation, route }: Props) {
             </View>
           </View>
         ) : results.length === 0 ? (
-          <SkeletonRows testID="food-search-loading" count={6} />
+          <View style={styles.gutter}>
+            <SkeletonRows testID="food-search-loading" count={6} />
+          </View>
         ) : (
           <>
-            <SectionHeader label="Results" />
+            <Text style={styles.resultsHead} accessibilityRole="header">
+              Results
+            </Text>
             {correctedQuery ? (
               <Text testID="food-search-corrected" style={styles.correctedText}>
                 Showing results for “{correctedQuery}”
@@ -346,6 +352,7 @@ export function FoodSearchScreen({ navigation, route }: Props) {
                 subtitle={resultSubtitle(food)}
                 value={`${wholeFigure(food.calories)} cal`}
                 divider={index > 0}
+                style={styles.resultRow}
                 onPress={() => setSelected(food)}
               />
             ))}
@@ -368,7 +375,7 @@ export function FoodSearchScreen({ navigation, route }: Props) {
             ) : null}
           </>
         )}
-      </AppCard>
+      </View>
     </Screen>
   );
 }

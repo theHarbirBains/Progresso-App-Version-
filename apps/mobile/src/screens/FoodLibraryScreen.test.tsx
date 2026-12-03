@@ -730,11 +730,12 @@ describe('FoodLibraryScreen -- Recent', () => {
 });
 
 describe('FoodLibraryScreen -- widgets, "+" in the header', () => {
-  it('is two widgets (search and count, then the list), and puts a named "+" in the header beside the menu', async () => {
+  it('is the search and count, then the list, with no cards, and puts a named "+" in the header beside the menu', async () => {
     renderScreen();
     await screen.findByTestId('food-item-food-apple');
 
-    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(2);
+    // Meet Day: no cards; the rows reach the screen's edges.
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
     expect(
       within(screen.getByTestId('food-library-controls')).getByTestId('food-search'),
     ).toBeTruthy();

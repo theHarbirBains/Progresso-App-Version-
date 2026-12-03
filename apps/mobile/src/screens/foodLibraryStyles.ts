@@ -1,27 +1,32 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 
-// FoodLibraryScreen. Token-only. The frame (safe area, fixed header, transparent
-// root) is the shared `Screen` and each food is a `ListRow`, so this holds only
-// the controls block above the list and the row geometry.
+// FoodLibraryScreen (Meet Day -- section 5): one page with no cards, the search and count in the
+// page's gutter, and the foods as rows reaching the screen's edges, each a `ListRow` with the
+// gutter inside it so a pressed row lights edge to edge, on hairlines under quiet letter headings
+// -- as the Exercise Library's.
 export const foodLibraryStyles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  // The whole page: the mode toggle, the search/count widget and the list
-  // widget (which takes the remaining height and scrolls inside itself),
-  // `widgetGap` apart.
+  // The whole page: the search and count, then the list, which takes the remaining height and
+  // scrolls inside itself.
   page: {
     flex: 1,
-    gap: widgetGap,
-    paddingHorizontal: 0,
+    gap: spacing.xs,
     paddingBottom: spacing.lg,
+  },
+  gutter: {
+    paddingHorizontal: spacing.lg,
+  },
+  controls: {
+    paddingHorizontal: spacing.lg,
   },
   listCard: {
     flex: 1,
   },
   block: {
-    marginBottom: spacing.md,
+    marginBottom: spacing.xs,
   },
   countRow: {
     flexDirection: 'row',
@@ -29,23 +34,43 @@ export const foodLibraryStyles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   countText: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
 
-  // A letter heading after the first: room above it, so the groups read apart.
+  // Saved Meals, Usual, Recent or a letter, over its rows: quiet, never in capitals.
+  sectionHead: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
+  sectionHeadText: {
+    ...typeScale.headline,
+    color: colors.textMuted,
+  },
+  // A heading after the first: room above it, so the groups read apart.
   laterSection: {
     paddingTop: spacing.lg,
   },
-  // A food row: the ListRow (logs it) beside its edit button; consecutive
-  // rows in a section are separated by a hairline across both.
+  // A food row: the ListRow (logs it) beside its edit button; consecutive rows in a section are
+  // separated by a hairline across both, edge to edge.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
   },
+  // With the pencil at its right, the row keeps a little of the gutter after it.
+  rowWithEdit: {
+    paddingRight: spacing.xs,
+  },
+  rowInset: {
+    paddingHorizontal: spacing.lg,
+  },
+  rowInsetBeforeEdit: {
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+  },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairlineStrong,
   },
 
   // A saved meal's sheet: its name, how many foods and calories, the foods, then Log Meal
@@ -55,11 +80,11 @@ export const foodLibraryStyles = StyleSheet.create({
     padding: spacing.lg,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   sheetSummary: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   sheetList: {
@@ -67,7 +92,7 @@ export const foodLibraryStyles = StyleSheet.create({
     marginVertical: spacing.sm,
   },
   sheetError: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 });

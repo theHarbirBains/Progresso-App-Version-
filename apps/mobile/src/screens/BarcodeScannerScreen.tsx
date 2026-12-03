@@ -3,11 +3,12 @@ import { Linking, View } from 'react-native';
 import { Text } from '../design/Text';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
+import { haptic } from '../design/haptics';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
 import { getFoodByBarcode, type FoodSearchResult } from '../lib/api';
@@ -15,6 +16,7 @@ import type { RootStackScreenProps } from '../navigation/types';
 import { goToSection } from '../navigation/sectionNavigation';
 import { foodPageActions } from '../nutrition/foodPageActions';
 import { LogFoodStep } from '../nutrition/LogFoodStep';
+import { ScanFrame } from '../nutrition/ScanFrame';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { barcodeScannerStyles as styles } from './barcodeScannerStyles';
 
@@ -83,6 +85,8 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
   function handleBarcodeScanned(result: BarcodeScanningResult) {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
+    // A code read: felt, as the frame's corners close in on it (Meet Day's scanner lock-on).
+    haptic('success');
     void lookUp(result.data);
   }
 
@@ -116,7 +120,7 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
   if (!permission.granted) {
     return (
       <Screen scroll={false} header={scanHeader} contentContainerStyle={styles.centered}>
-        <AppCard hero>
+        <Card hero>
           <EmptyState
             testID="barcode-scanner-permission-denied"
             title={
@@ -125,8 +129,8 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
                 : 'Camera access is off for Progresso -- turn it on in Settings to scan barcodes'
             }
           />
-        </AppCard>
-        <AppCard style={styles.actions}>
+        </Card>
+        <View style={styles.actions}>
           {permission.canAskAgain ? (
             <PrimaryButton
               testID="barcode-scanner-request-permission"
@@ -149,7 +153,7 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
             label="Search Food Instead"
             onPress={() => navigation.navigate('FoodSearch', { day })}
           />
-        </AppCard>
+        </View>
       </Screen>
     );
   }
@@ -199,7 +203,7 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
   if (state.status === 'not-found') {
     return (
       <Screen scroll={false} header={scanHeader} contentContainerStyle={styles.centered}>
-        <AppCard hero testID="barcode-scanner-not-found-card">
+        <Card hero testID="barcode-scanner-not-found-card">
           <EmptyState
             testID="barcode-scanner-not-found"
             title="Product not found"
@@ -211,8 +215,8 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
           <Text style={styles.manualHint}>
             You can add it yourself: enter its details once and log it straight away.
           </Text>
-        </AppCard>
-        <AppCard style={styles.actions}>
+        </Card>
+        <View style={styles.actions}>
           <PrimaryButton
             testID="barcode-scanner-create-custom"
             label="Enter Manually"
@@ -232,7 +236,7 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
             label="Search Food"
             onPress={() => navigation.navigate('FoodSearch', { day })}
           />
-        </AppCard>
+        </View>
       </Screen>
     );
   }
@@ -240,20 +244,20 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
   if (state.status === 'error') {
     return (
       <Screen scroll={false} header={scanHeader} contentContainerStyle={styles.centered}>
-        <AppCard hero>
+        <Card hero>
           <ErrorState
             testID="barcode-scanner-error"
             message={state.message}
             onRetry={() => void lookUp(state.barcode)}
           />
-        </AppCard>
-        <AppCard style={styles.actions}>
+        </Card>
+        <View style={styles.actions}>
           <SecondaryButton
             testID="barcode-scanner-search-food"
             label="Search Food"
             onPress={() => navigation.navigate('FoodSearch', { day })}
           />
-        </AppCard>
+        </View>
       </Screen>
     );
   }
@@ -273,7 +277,7 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
       <View style={styles.overlay} pointerEvents="box-none">
         {scanHeader}
         <View style={styles.frameWrap} pointerEvents="none">
-          <View style={[styles.frame, { borderColor: theme.accent }]} />
+          <ScanFrame locked={state.status === 'looking-up'} color={theme.accent} />
           <View style={styles.hintPill}>
             <Text style={styles.frameHint}>
               {state.status === 'looking-up'

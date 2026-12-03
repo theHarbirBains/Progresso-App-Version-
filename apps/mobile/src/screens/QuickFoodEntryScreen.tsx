@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
+import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { Toggle } from '../design/Toggle';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useFoodLog } from '../nutrition/FoodLogProvider';
 import { dayLabel, isTodayKey } from '../nutrition/logDay';
@@ -102,7 +102,7 @@ export function QuickFoodEntryScreen({ navigation, route }: Props) {
         />
       }
     >
-      <Section title="What did you eat?">
+      <Part title="What did you eat?" first>
         <TextInput
           testID="quick-entry-name"
           label="Name or description"
@@ -112,9 +112,9 @@ export function QuickFoodEntryScreen({ navigation, route }: Props) {
           error={showErrors && nameMissing ? 'Give it a name' : undefined}
           errorTestID="quick-entry-name-error"
         />
-      </Section>
+      </Part>
 
-      <Section title="Its figures">
+      <Part title="Its figures">
         <View style={styles.grid}>
           {FIELDS.map((f) => (
             <View key={f.key} style={styles.cell}>
@@ -141,9 +141,9 @@ export function QuickFoodEntryScreen({ navigation, route }: Props) {
           These are your own figures. Progresso logs them as you typed them and doesn&apos;t check
           them against any food data.
         </Text>
-      </Section>
+      </Part>
 
-      <Section title="Food Library">
+      <Part title="Food Library">
         <ListRow
           testID="quick-entry-save-row"
           title="Save to Food Library"
@@ -158,7 +158,7 @@ export function QuickFoodEntryScreen({ navigation, route }: Props) {
             />
           }
         />
-      </Section>
+      </Part>
 
       {error ? (
         <Text testID="quick-entry-error" style={styles.error}>
@@ -179,8 +179,10 @@ export function QuickFoodEntryScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Meet Day: the form's parts on hairlines, 16pt from each side -- no cards.
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   grid: {
@@ -193,12 +195,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
-    marginTop: spacing.md,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 });

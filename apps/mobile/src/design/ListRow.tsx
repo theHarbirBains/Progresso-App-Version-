@@ -5,6 +5,8 @@ import {
   View,
   type AccessibilityActionEvent,
   type AccessibilityActionInfo,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from './Text';
@@ -38,6 +40,11 @@ interface Props {
   /** Extra actions for assistive tech -- a swipe's Delete, say, which VoiceOver can't swipe for. */
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
+  /**
+   * The row's own frame, for a list whose rows reach the screen's edges (Meet Day): its gutter
+   * goes inside the row, so a pressed row lights edge to edge.
+   */
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
@@ -63,6 +70,7 @@ export function ListRow({
   accessibilityLabel,
   accessibilityActions,
   onAccessibilityAction,
+  style,
   testID,
 }: Props) {
   const showChevron = chevron ?? Boolean(onPress);
@@ -111,7 +119,7 @@ export function ListRow({
     </>
   );
 
-  const frameStyle = [styles.row, divider && styles.divider, disabled && styles.disabled];
+  const frameStyle = [styles.row, divider && styles.divider, disabled && styles.disabled, style];
 
   if (!onPress) {
     return (

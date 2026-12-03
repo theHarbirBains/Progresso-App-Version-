@@ -386,10 +386,15 @@ describe('FoodSearchScreen -- rows, shared nutrition view, one primary action', 
     await screen.findByTestId('food-search-result-food-2');
   }
 
-  it('shows results as rows in one widget: name, brand · serving, calories as a mono value', async () => {
+  it('shows results as rows reaching the edges, no card: name, brand · serving, calories as a mono value', async () => {
     await searchTwo();
 
-    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(1);
+    // Meet Day: no card around the results; each row has the gutter inside it.
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
+    expect(
+      StyleSheet.flatten(screen.getByTestId('food-search-result-food-2').props.style)
+        .paddingHorizontal,
+    ).toBe(16);
     const row = screen.getByTestId('food-search-result-food-2');
     expect(row.props.accessibilityRole).toBe('button');
     expect(row).toHaveTextContent(/Oreo Original/);

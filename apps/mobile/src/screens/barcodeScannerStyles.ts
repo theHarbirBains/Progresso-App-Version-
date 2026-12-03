@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 
 // BarcodeScannerScreen. Token-only. The live-camera state is the one screen in
 // the app that is genuinely full-bleed (the camera itself, not a Background
@@ -30,12 +30,6 @@ export const barcodeScannerStyles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xl,
   },
-  frame: {
-    width: 240,
-    height: 150,
-    borderRadius: radii.lg,
-    borderWidth: 3,
-  },
   // The hint sits on a solid pill so it stays legible over any live image,
   // instead of a text shadow.
   hintPill: {
@@ -45,27 +39,28 @@ export const barcodeScannerStyles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   frameHint: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     textAlign: 'center',
   },
 
-  // Permission / not-found / error states: content centred in the space under
-  // the header, with the actions beneath it.
+  // Permission / not-found / error states (Meet Day): the one hero card centred in the space
+  // under the header, 16pt from each side, with the actions beneath it, no card of their own.
   centered: {
     justifyContent: 'center',
-    gap: widgetGap,
+    gap: spacing.lg,
+    paddingHorizontal: spacing.lg,
   },
   // The code that had no match, in the mono face, so it can be checked
   // against the packaging.
   scannedCode: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textSecondary,
     textAlign: 'center',
     marginTop: spacing.xs,
   },
   manualHint: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.md,

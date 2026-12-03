@@ -3,7 +3,6 @@ import { Alert, ScrollView, SectionList, View, type SectionListData } from 'reac
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { BottomSheet } from '../design/BottomSheet';
 import { BubbleMenu, BubbleMenuRow } from '../design/BubbleMenu';
@@ -13,7 +12,6 @@ import { ErrorState } from '../design/ErrorState';
 import { IconButton } from '../design/IconButton';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
 import { SwipeToDelete } from '../design/SwipeToDelete';
 import { TextInput } from '../design/TextInput';
 import { colors } from '../design/theme';
@@ -320,9 +318,11 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
     ({ section }: { section: SectionListData<LibraryItem, LibrarySection> }) => (
       <View
         testID={`food-library-section-${section.title}`}
-        style={section.title === firstTitle ? undefined : styles.laterSection}
+        style={[styles.sectionHead, section.title !== firstTitle && styles.laterSection]}
       >
-        <SectionHeader label={section.title} />
+        <Text style={styles.sectionHeadText} accessibilityRole="header">
+          {section.title}
+        </Text>
       </View>
     ),
     [firstTitle],
@@ -358,6 +358,7 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
               <View style={styles.flex}>
                 <ListRow
                   testID={`food-meal-${meal.id}`}
+                  style={styles.rowInset}
                   leading={<FoodImage uri={null} name={meal.name} size={44} />}
                   title={meal.name}
                   subtitle={`${count} ${count === 1 ? 'food' : 'foods'}`}
@@ -384,10 +385,17 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
       const deletable = !shortcut || ownFoodIds.has(food.id);
       const swipeId = `${section.kind}-food-${food.id}`;
       const row = (
-        <View style={[styles.row, !deletable && index > 0 && styles.rowDivider]}>
+        <View
+          style={[
+            styles.row,
+            !shortcut && styles.rowWithEdit,
+            !deletable && index > 0 && styles.rowDivider,
+          ]}
+        >
           <View style={styles.flex}>
             <ListRow
               testID={shortcut ? `food-${section.kind}-${food.id}` : `food-item-${food.id}`}
+              style={shortcut ? styles.rowInset : styles.rowInsetBeforeEdit}
               leading={<FoodImage uri={food.imageUrl} name={food.name} size={44} />}
               title={food.name}
               subtitle={foodSubtitle(food)}
@@ -629,7 +637,7 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
       </BottomSheet>
 
       <View style={styles.page}>
-        <AppCard testID="food-library-controls">
+        <View testID="food-library-controls" style={styles.controls}>
           <View style={styles.block}>
             <TextInput
               testID="food-search"
@@ -652,11 +660,11 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
               onPress={() => setAscending((prev) => !prev)}
             />
           </View>
-        </AppCard>
+        </View>
 
-        <AppCard testID="food-library-list-card" style={styles.listCard}>
+        <View testID="food-library-list-card" style={styles.listCard}>
           {error ? (
-            <View>
+            <View style={styles.gutter}>
               <ErrorState
                 testID="food-library-error"
                 message={error}
@@ -666,9 +674,11 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
               />
             </View>
           ) : loading || shortcuts === null ? (
-            <SkeletonRows testID="food-library-loading" count={8} />
+            <View style={styles.gutter}>
+              <SkeletonRows testID="food-library-loading" count={8} />
+            </View>
           ) : listSections.length === 0 ? (
-            <View>
+            <View style={styles.gutter}>
               <EmptyState
                 testID="food-library-empty"
                 title={search ? `No foods found for "${search}"` : 'No foods yet'}
@@ -701,7 +711,7 @@ export function FoodLibraryScreen({ navigation, route }: Props) {
               />
             </View>
           )}
-        </AppCard>
+        </View>
       </View>
     </Screen>
   );

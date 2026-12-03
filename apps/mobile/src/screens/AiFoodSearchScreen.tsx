@@ -3,7 +3,6 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, TextButton } from '../design/Button';
@@ -257,6 +256,7 @@ export function AiFoodSearchScreen({ navigation, route }: Props) {
       keyboardAvoiding
       // The search card rises here, and the review rolls its own widgets out as they arrive.
       rollout={false}
+      contentContainerStyle={styles.page}
       scrollTestID="ai-food-search-scroll"
       header={
         <AppHeader
@@ -267,7 +267,7 @@ export function AiFoodSearchScreen({ navigation, route }: Props) {
       }
     >
       <RiseIn>
-        <AppCard testID="ai-food-search-card">
+        <View testID="ai-food-search-card">
           <View style={styles.group}>
             <Text style={styles.description}>
               Say how much you had, what it was and how it was made. Progresso works out the
@@ -364,7 +364,7 @@ export function AiFoodSearchScreen({ navigation, route }: Props) {
               />
             ) : null}
           </View>
-        </AppCard>
+        </View>
       </RiseIn>
 
       <BottomSheet
