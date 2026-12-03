@@ -327,9 +327,9 @@ export function SideMenu({
 }
 
 const styles = StyleSheet.create({
-  // The page, dimmed almost to the ground, still faintly there.
+  // The page, dimmed almost to the ground, still faintly there (deeper at Harbir's ask, 2026-12-03).
   dim: {
-    backgroundColor: withAlpha(colors.background, 0.9),
+    backgroundColor: withAlpha(colors.background, 0.96),
   },
   close: {
     position: 'absolute',

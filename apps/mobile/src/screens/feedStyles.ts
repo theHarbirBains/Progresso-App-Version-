@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { spacing, typeScale, widgetGap } from '../design/theme';
 
 // FeedScreen. Token-only. The frame (safe area, header, scrolling body) is
 // the shared `Screen`; the workouts are rows of their own (feed/WorkoutFeedCard.tsx),
@@ -41,18 +41,6 @@ export const feedStyles = StyleSheet.create({
   greetingLine: {
     ...typeScale.subhead,
     marginTop: 2,
-  },
-  // Activity's heading: its title on the left, lined up with the rows' text column's
-  // gutter, and Find People as a quiet link on the right.
-  activityHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-  },
-  activityTitle: {
-    ...typeScale.title2,
-    color: colors.textPrimary,
   },
 
   // The "Next Workout" widget pinned above everything else -- the redesign's

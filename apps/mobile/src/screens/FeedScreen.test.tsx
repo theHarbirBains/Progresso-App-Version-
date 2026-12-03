@@ -238,11 +238,11 @@ describe('FeedScreen', () => {
     expect(await screen.findByTestId('feed-item-workout-w1')).toBeTruthy();
   });
 
-  it('shows the empty actions under Activity, with no other empty-state text, when there is nothing to show', async () => {
+  it('shows the empty actions with no heading or other empty-state text, when there is nothing to show', async () => {
     renderScreen();
 
     expect(await screen.findByTestId('feed-empty-actions')).toBeTruthy();
-    expect(screen.getByTestId('feed-empty')).toHaveTextContent(/^Activity/);
+    expect(screen.getByTestId('feed-empty')).not.toHaveTextContent(/^Activity/);
     expect(screen.queryByText(/ready when you are/i)).toBeNull();
   });
 
@@ -251,7 +251,7 @@ describe('FeedScreen', () => {
     await screen.findByTestId('feed-empty');
 
     expect(screen.queryByTestId('feed-empty-action-start-workout')).toBeNull();
-    // Find People is the empty state's own row, so the heading has no link beside it.
+    // Find People is the empty state's own row, with no link of its own beside it.
     expect(screen.queryByTestId('feed-find-people')).toBeNull();
 
     fireEvent.press(screen.getByTestId('feed-empty-action-log-food'));
@@ -357,7 +357,7 @@ describe('FeedScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutDetail', { workoutId: 'w1' });
   });
 
-  it('heads its workouts Activity, with Find People in the side menu rather than beside it', async () => {
+  it('shows its workouts with no heading over them, and Find People in the side menu', async () => {
     mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem]));
     render(
       <SideMenuContext.Provider value={{ open: jest.fn() }}>
@@ -370,7 +370,8 @@ describe('FeedScreen', () => {
     );
     await screen.findByTestId('feed-item-workout-w1');
 
-    expect(screen.getByTestId('feed-activity')).toHaveTextContent(/^Activity/);
+    // No "Activity" over them: the workouts say what they are (Harbir's call, 2026-12-03).
+    expect(screen.getByTestId('feed-activity')).not.toHaveTextContent(/^Activity/);
     expect(screen.queryByTestId('feed-find-people')).toBeNull();
     // The menu's button on the left of the bar, + and the bell on its right.
     expect(screen.getByTestId('feed-header-menu')).toBeTruthy();

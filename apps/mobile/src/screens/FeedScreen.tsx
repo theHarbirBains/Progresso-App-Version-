@@ -17,7 +17,6 @@ import { Card } from '../design/Card';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
-import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { SkeletonCards } from '../design/Skeleton';
 import { fetchFeedItems, type FeedItem } from '../feed/feedQueries';
@@ -852,11 +851,6 @@ export function FeedScreen({ navigation }: Props) {
       ) : displayItems.length === 0 ? (
         <TutorialTarget id="feed.activity">
           <View testID="feed-empty">
-            <View style={styles.activityHeading}>
-              <Text accessibilityRole="header" style={styles.activityTitle}>
-                Activity
-              </Text>
-            </View>
             <Card testID="feed-empty-actions">
               <ListRow
                 testID="feed-empty-action-find-people"
@@ -881,11 +875,6 @@ export function FeedScreen({ navigation }: Props) {
       ) : (
         <TutorialTarget id="feed.activity">
           <View testID="feed-activity">
-            <View style={styles.activityHeading}>
-              <Text accessibilityRole="header" style={styles.activityTitle}>
-                Activity
-              </Text>
-            </View>
             {displayItems.map((item) => (
               <WorkoutFeedCard
                 key={item.key}
