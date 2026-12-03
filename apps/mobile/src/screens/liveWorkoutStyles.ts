@@ -71,6 +71,11 @@ export const liveWorkoutStyles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
+  // With Back before the name, the button's own room stands in for the gutter.
+  barWithBack: {
+    paddingLeft: spacing.xs,
+    gap: spacing.xs,
+  },
   barName: {
     ...typeScale.title3,
     color: colors.textPrimary,

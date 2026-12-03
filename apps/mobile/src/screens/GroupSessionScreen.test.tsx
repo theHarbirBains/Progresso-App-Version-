@@ -44,6 +44,7 @@ jest.mock('../workouts/previousExerciseQueries', () => ({
 }));
 jest.mock('../workouts/groupWorkoutHistory', () => ({
   hasLoggedSets: (workoutId: string) => mockHasLoggedSets(workoutId),
+  firstName: (name: string | null) => name?.split(' ')[0] || 'Member',
 }));
 
 // The group editor is covered on its own; here it is a marker listing the workouts it was given.
@@ -53,15 +54,18 @@ jest.mock('../workouts/GroupWorkoutEditor', () => {
     GroupWorkoutEditor: ({
       members,
       warmupsAndDrops,
+      selectedPerson,
       testID,
     }: {
       members: { workoutId: string }[];
       warmupsAndDrops?: boolean;
+      selectedPerson?: string;
       testID: string;
     }) => (
       <Text testID={testID}>
         editor {members.map((m) => m.workoutId).join(',')}
         {warmupsAndDrops ? ' with warm-ups and drop sets' : ''}
+        {selectedPerson ? ` showing ${selectedPerson}` : ''}
       </Text>
     ),
   };
@@ -125,6 +129,32 @@ function renderScreen() {
     <GroupSessionScreen navigation={navigation} route={{ params: { groupId: 'g1' } } as never} />,
   );
 }
+
+describe('GroupSessionScreen -- laid out like the solo live workout', () => {
+  it('has the slim bar with Back, and the people pinned under it as tabs', async () => {
+    mockGetGroup.mockResolvedValue(group());
+    renderScreen();
+
+    expect(await screen.findByTestId('group-session-header')).toHaveTextContent(/Thursday legs/);
+    expect(screen.getByTestId('group-workout-tabs-me')).toHaveTextContent(/You$/);
+    expect(screen.getByTestId('group-workout-tabs-pat')).toHaveTextContent(/Pat$/);
+    expect(screen.getByTestId('group-workout')).toHaveTextContent(/showing me/);
+
+    fireEvent.press(screen.getByTestId('group-workout-tabs-pat'));
+    expect(screen.getByTestId('group-workout')).toHaveTextContent(/showing pat/);
+
+    fireEvent.press(screen.getByTestId('group-session-header-back'));
+    expect(mockGoBack).toHaveBeenCalled();
+  });
+
+  it('keeps the plain header once the group has finished', async () => {
+    mockGetGroup.mockResolvedValue(group({ status: 'finished' }));
+    renderScreen();
+
+    expect(await screen.findByTestId('group-session-header')).toHaveTextContent(/Finished/);
+    expect(screen.queryByTestId('group-workout-tabs-me')).toBeNull();
+  });
+});
 
 const mockStartActivity = workoutActivity.start as jest.Mock;
 

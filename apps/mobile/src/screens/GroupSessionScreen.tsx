@@ -14,9 +14,12 @@ import { cancelGroupWorkout, finishGroup, getGroup, type GroupDetail } from '../
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { useLiveFooterInset } from '../workouts/useLiveFooterInset';
+import { LiveWorkoutBar } from '../workouts/LiveWorkoutBar';
+import { PeopleTabs } from '../workouts/PeopleTabs';
+import { useProfileIfAny } from '../profile/profileContext';
 import { liveWorkoutStyles as styles } from './liveWorkoutStyles';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
-import { hasLoggedSets } from '../workouts/groupWorkoutHistory';
+import { firstName, hasLoggedSets } from '../workouts/groupWorkoutHistory';
 import { GroupInvitations } from '../workouts/GroupInvitations';
 import { GroupWorkoutEditor, type LiveWorkoutFinish } from '../workouts/GroupWorkoutEditor';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
@@ -59,6 +62,10 @@ export function GroupSessionScreen({ navigation, route }: Props) {
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The person shown (their tab pinned under the bar), and the sets they've done, for the bar.
+  const [shownPerson, setShownPerson] = useState(userId);
+  const [shownSets, setShownSets] = useState(0);
+  const me = useProfileIfAny();
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -208,6 +215,45 @@ export function GroupSessionScreen({ navigation, route }: Props) {
     return <LoadingState testID="group-session-loading" />;
   }
 
+  // Laid out like the solo live workout (Harbir's pick): the slim bar -- the group's name, the
+  // clock and the sets of whoever's shown -- with the people as photo tabs pinned under it.
+  const training = isLive && editorMembers.length > 0;
+  const people = editorMembers.map((member) => ({
+    key: member.userId,
+    label: member.userId === userId ? 'You' : firstName(member.displayName),
+    avatarUrl: member.userId === userId ? (me?.avatarUrl ?? null) : null,
+  }));
+  const header = training ? (
+    <View>
+      <LiveWorkoutBar
+        testID="group-session-header"
+        name={group.name}
+        performedAt={group.startedAt}
+        active
+        totalSets={shownSets}
+        onBack={() => navigation.goBack()}
+      />
+      {people.length > 1 ? (
+        <PeopleTabs
+          testID="group-workout-tabs"
+          people={people}
+          active={
+            editorMembers.some((m) => m.userId === shownPerson) ? shownPerson : people[0]!.key
+          }
+          onSelect={setShownPerson}
+          accentColor={theme.accent}
+        />
+      ) : null}
+    </View>
+  ) : (
+    <AppHeader
+      title={group.name}
+      subtitle={isLive ? `${joined.length} in the group` : 'Finished'}
+      onBack={() => navigation.goBack()}
+      testID="group-session-header"
+    />
+  );
+
   return (
     <Screen
       scroll={false}
@@ -215,19 +261,12 @@ export function GroupSessionScreen({ navigation, route }: Props) {
       keyboardAvoiding
       // The group editor rolls its own widgets out; the cards around it rise on their own.
       rollout={false}
-      header={
-        <AppHeader
-          title={group.name}
-          subtitle={isLive ? `${joined.length} in the group` : 'Finished'}
-          onBack={() => navigation.goBack()}
-          testID="group-session-header"
-        />
-      }
+      header={header}
     >
       <ScrollView
         keyboardDismissMode="on-drag"
         style={styles.flex}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={training ? styles.liveContent : styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -258,6 +297,10 @@ export function GroupSessionScreen({ navigation, route }: Props) {
             accentColor={theme.accent}
             onAccentColor={theme.onAccent}
             warmupsAndDrops
+            slim
+            selectedPerson={shownPerson}
+            onSelectPerson={setShownPerson}
+            onShownSets={setShownSets}
             testID="group-workout"
           />
         ) : null}

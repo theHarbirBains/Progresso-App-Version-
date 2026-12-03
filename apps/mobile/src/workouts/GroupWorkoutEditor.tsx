@@ -93,6 +93,19 @@ interface Props {
    * sets. A group workout offers them; a trainer's live session doesn't yet.
    */
   warmupsAndDrops?: boolean;
+  /**
+   * Laid out like the solo live workout (Meet Day, Harbir's pick for a group): no stats card or
+   * rep-range row -- the screen's LiveWorkoutBar shows the clock and sets, and the rep range is
+   * in each exercise's menu -- and the people as photo tabs the screen pins over the exercises
+   * (`PeopleTabs`, with `selectedPerson` and `onSelectPerson`). A trainer's live session keeps
+   * the stats card for now.
+   */
+  slim?: boolean;
+  /** The person shown, when the screen holds the tabs (`slim`). */
+  selectedPerson?: string;
+  onSelectPerson?: (userId: string) => void;
+  /** The sets the person shown has done, for the screen's bar (`slim`). */
+  onShownSets?: (count: number) => void;
   testID?: string;
 }
 
@@ -122,11 +135,18 @@ export function GroupWorkoutEditor({
   onAccentColor,
   previousExercises,
   warmupsAndDrops = false,
+  slim = false,
+  selectedPerson,
+  onSelectPerson,
+  onShownSets,
   testID = 'group-workout',
 }: Props) {
   const { weightUnit } = useProgressTheme();
   const [details, setDetails] = useState<Record<string, WorkoutDetail>>({});
-  const [selectedId, setSelectedId] = useState(userId);
+  const [ownSelectedId, setOwnSelectedId] = useState(userId);
+  // The screen holds the people tabs in a slim layout; otherwise the editor does.
+  const selectedId = selectedPerson ?? ownSelectedId;
+  const setSelectedId = onSelectPerson ?? setOwnSelectedId;
   const { setInputs, setSetInputs, changeWeight, changeReps, changeDuration } = useSetInputDrafts();
   const [previous, setPrevious] = useState<
     Record<string, { performedAt: string; sets: SetRecord[] }>
@@ -560,6 +580,14 @@ export function GroupWorkoutEditor({
     );
   }
 
+  // The sets the person shown has done, for the screen's bar (before any early return: a hook).
+  const shownSets = computeTotalSets(selectedDetail?.exercises ?? []);
+  useEffect(() => {
+    onShownSets?.(shownSets);
+    // Only when the count changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownSets]);
+
   if (loading) return <LoadingState testID={`${testID}-loading`} />;
   if (members.length === 0) return null;
 
@@ -586,7 +614,7 @@ export function GroupWorkoutEditor({
   return (
     <View testID={testID} style={styles.root}>
       <RiseInStack>
-        {members.length > 1 ? (
+        {members.length > 1 && !slim ? (
           <UnderlineTabs
             categories={tabs}
             active={selected?.userId ?? userId}
@@ -596,23 +624,25 @@ export function GroupWorkoutEditor({
           />
         ) : null}
 
-        <Card>
-          <WorkoutStats
-            testID={`${testID}-summary`}
-            performedAt={startedAt}
-            active
-            totalSets={computeTotalSets(selectedDetail?.exercises ?? [])}
-            totalExercises={selectedDetail?.exercises.length ?? 0}
-          />
-          {ownTab ? (
-            <RepRangeRow
-              testID={`${testID}-rep-range`}
-              progression={progression}
-              exercises={selectedDetail?.exercises ?? []}
-              accentColor={accentColor}
+        {slim ? null : (
+          <Card>
+            <WorkoutStats
+              testID={`${testID}-summary`}
+              performedAt={startedAt}
+              active
+              totalSets={shownSets}
+              totalExercises={selectedDetail?.exercises.length ?? 0}
             />
-          ) : null}
-        </Card>
+            {ownTab ? (
+              <RepRangeRow
+                testID={`${testID}-rep-range`}
+                progression={progression}
+                exercises={selectedDetail?.exercises ?? []}
+                accentColor={accentColor}
+              />
+            ) : null}
+          </Card>
+        )}
 
         {error ? (
           <Text testID={`${testID}-error`} style={styles.error}>
