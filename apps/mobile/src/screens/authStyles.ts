@@ -23,9 +23,10 @@ export const authStyles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
+  // The cream P (design/brandMark.ts) at its own shape: 96 wide.
   logo: {
     width: 96,
-    height: 96,
+    height: 80,
     marginBottom: spacing.md,
   },
   title: {

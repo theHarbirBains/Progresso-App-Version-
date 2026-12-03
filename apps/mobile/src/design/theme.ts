@@ -68,7 +68,6 @@ export const colors = {
   // The warm brown behind the launch screen's P until the theme's photo eases in: app.json's
   // native splash uses the same, so opening the app goes from the splash to the launch screen
   // without a jump from near-black. (Named for the wood the launch once showed.)
-  launchWood: '#2E1707',
 
   // Meet Day (the design system Harbir approved, 2026-12-02): chalk is the judges' three lights --
   // a set or workout that counted -- and magnitude bars in charts, never text; the hairlines are

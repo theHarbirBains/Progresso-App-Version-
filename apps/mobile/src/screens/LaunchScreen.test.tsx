@@ -1,15 +1,22 @@
 import { StyleSheet } from 'react-native';
 import { act, render, renderHook, screen } from '@testing-library/react-native';
+import { PROGRESSO_MARK } from '../design/brandMark';
 import { colors } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
-import { APP_THEMES } from '../theme/appThemes';
-import { HOLIDAY_LAUNCH_MS, LaunchScreen, useHolidayLaunchHeld } from './LaunchScreen';
+import {
+  HOLIDAY_LAUNCH_MS,
+  LAUNCH_MARK_WIDTH,
+  LaunchScreen,
+  useHolidayLaunchHeld,
+} from './LaunchScreen';
 
 jest.mock('../navigation/navigationTransitions', () => ({
   useReduceMotionPreference: jest.fn(() => false),
 }));
 
-const forest = APP_THEMES.find((theme) => theme.id === 'forest')!;
+const appJson = require('../../app.json') as {
+  expo: { plugins: (string | [string, Record<string, unknown>])[] };
+};
 
 function opacityOf(testID: string): number {
   const style = StyleSheet.flatten(screen.getByTestId(testID).props.style);
@@ -21,23 +28,43 @@ describe('LaunchScreen', () => {
     jest.mocked(useReduceMotionPreference).mockReturnValue(false);
   });
 
-  it("takes over from the native splash: its warm brown and the P, before the theme's read", () => {
-    render(<LaunchScreen ready={false} theme={null} />);
+  it('is the native splash carried on: the same cream P, the same size, the same ground', () => {
+    const splash = appJson.expo.plugins.find(
+      (plugin): plugin is [string, Record<string, unknown>] =>
+        Array.isArray(plugin) && plugin[0] === 'expo-splash-screen',
+    )![1];
+    expect(splash.image).toBe('./assets/progresso-mark-light.png');
+    expect(splash.imageWidth).toBe(LAUNCH_MARK_WIDTH);
+    expect(splash.backgroundColor).toBe(colors.background);
 
-    expect(opacityOf('launch-screen')).toBe(1);
+    render(<LaunchScreen ready={false} />);
+    const logo = screen.getByTestId('launch-logo');
+    expect(logo.props.source).toBe(PROGRESSO_MARK);
+    expect(StyleSheet.flatten(logo.props.style)).toMatchObject({
+      width: LAUNCH_MARK_WIDTH,
+      height: 166,
+    });
     expect(
       StyleSheet.flatten(screen.getByTestId('launch-screen').props.style).backgroundColor,
-    ).toBe(colors.launchWood);
-    expect(screen.getByTestId('launch-logo')).toBeTruthy();
+    ).toBe(colors.background);
+  });
+
+  it('is already whole as it takes over -- nothing fades or grows in -- and shows no photo', () => {
+    render(<LaunchScreen ready={false} />);
+
+    expect(opacityOf('launch-screen')).toBe(1);
+    const logo = StyleSheet.flatten(screen.getByTestId('launch-logo').props.style);
+    expect(logo.opacity).toBeUndefined();
+    expect(logo.transform).toBeUndefined();
     expect(screen.queryByTestId('launch-photo')).toBeNull();
   });
 
-  it('wears the theme on this phone: its photo, full screen behind the P', () => {
-    const { rerender } = render(<LaunchScreen ready={false} theme={null} />);
+  it('shows the holiday gym behind the P only with Holiday Decorations on, easing it in', () => {
+    render(<LaunchScreen ready={false} holiday />);
 
-    rerender(<LaunchScreen ready={false} theme={forest} />);
-
-    expect(screen.getByTestId('launch-photo-image').props.source).toBe(forest.photo);
+    expect(screen.getByTestId('launch-photo-image').props.source).toBe(
+      require('../../assets/launch/holiday-launch.jpg'),
+    );
     expect(screen.getByTestId('launch-photo-image').props.resizeMode).toBe('cover');
     expect(StyleSheet.flatten(screen.getByTestId('launch-photo').props.style)).toMatchObject({
       position: 'absolute',
@@ -46,18 +73,16 @@ describe('LaunchScreen', () => {
       right: 0,
       bottom: 0,
     });
-    // It eases in from nothing (Reduce Motion, below, shows it whole at once).
     expect(opacityOf('launch-photo')).toBe(0);
+    expect(screen.getByTestId('launch-logo')).toBeTruthy();
   });
 
-  it('shows the holiday gym through the holidays, in place of the theme', () => {
-    render(<LaunchScreen ready={false} theme={forest} holiday />);
+  it('shows the holiday gym at once under Reduce Motion', () => {
+    jest.mocked(useReduceMotionPreference).mockReturnValue(true);
 
-    expect(screen.getByTestId('launch-photo-image').props.source).toBe(
-      require('../../assets/launch/holiday-launch.jpg'),
-    );
-    expect(screen.getByTestId('launch-photo-image').props.source).not.toBe(forest.photo);
-    expect(screen.getByTestId('launch-logo')).toBeTruthy();
+    render(<LaunchScreen ready={false} holiday />);
+
+    expect(opacityOf('launch-photo')).toBe(1);
   });
 
   it('holds the holiday launch about three seconds from the start', () => {
@@ -81,27 +106,18 @@ describe('LaunchScreen', () => {
     }
   });
 
-  it('shows the photo at once under Reduce Motion', () => {
-    jest.mocked(useReduceMotionPreference).mockReturnValue(true);
-
-    render(<LaunchScreen ready={false} theme={forest} />);
-
-    expect(opacityOf('launch-photo')).toBe(1);
-    expect(opacityOf('launch-logo')).toBe(1);
-  });
-
   it('takes every touch while it shows, so nothing reaches the app opening behind it, and lets them through once ready', () => {
-    const { rerender } = render(<LaunchScreen ready={false} theme={forest} holiday />);
+    const { rerender } = render(<LaunchScreen ready={false} holiday />);
     expect(screen.getByTestId('launch-screen')).toHaveProp('pointerEvents', 'auto');
 
-    rerender(<LaunchScreen ready theme={forest} holiday />);
+    rerender(<LaunchScreen ready holiday />);
     expect(screen.getByTestId('launch-screen')).toHaveProp('pointerEvents', 'none');
   });
 
   it('still renders once ready (stays mounted through its own exit fade)', () => {
-    const { rerender } = render(<LaunchScreen ready={false} theme={forest} />);
+    const { rerender } = render(<LaunchScreen ready={false} />);
 
-    rerender(<LaunchScreen ready theme={forest} />);
+    rerender(<LaunchScreen ready />);
 
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
   });

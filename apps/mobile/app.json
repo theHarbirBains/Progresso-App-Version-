@@ -35,10 +35,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 360,
+          "image": "./assets/progresso-mark-light.png",
+          "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#2E1707"
+          "backgroundColor": "#12110F"
         }
       ],
       "@sentry/react-native",

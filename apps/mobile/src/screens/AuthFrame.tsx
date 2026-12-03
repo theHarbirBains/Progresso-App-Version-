@@ -1,10 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Image, View } from 'react-native';
+import { PROGRESSO_MARK } from '../design/brandMark';
 import { Text } from '../design/Text';
 import { Screen } from '../design/Screen';
 import { authStyles as styles } from './authStyles';
-
-const logo = require('../../assets/progresso-mark.png');
 
 interface Props {
   title: string;
@@ -51,7 +50,7 @@ export function AuthFrame({ title, subtitle, showLogo, children }: Props) {
           {showLogo ? (
             <Image
               testID="auth-frame-logo"
-              source={logo}
+              source={PROGRESSO_MARK}
               style={styles.logo}
               resizeMode="contain"
             />

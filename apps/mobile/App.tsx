@@ -563,12 +563,12 @@ function Root() {
 // logo up for as long as it actually takes.
 function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { status } = useAuth();
-  // The chosen theme is read before anything shows, so the default never flashes first -- and
-  // the launch screen wears it as soon as it's read.
-  const { loaded: themeLoaded, theme, snowing, decorating } = useAppTheme();
+  // The chosen theme is read before anything shows, so the default accent never flashes first.
+  const { loaded: themeLoaded, snowing, decorating } = useAppTheme();
   const ready = fontsLoaded && status !== 'loading' && themeLoaded;
-  // Through the holidays (with their decorations on) the launch shows a gym dressed for
-  // Christmas, and stays about three seconds from the start -- the app opens behind it meanwhile.
+  // Through the holidays, with Holiday Decorations turned on (they're off unless chosen), the
+  // launch shows a gym dressed for Christmas and stays about three seconds from the start -- the
+  // app opens behind it meanwhile. Otherwise it goes the moment the app is ready.
   const holidayLaunch = themeLoaded && decorating;
   const held = useHolidayLaunchHeld();
 
@@ -586,11 +586,7 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
       {ready && snowing ? <Snowfall /> : null}
       {/* Lights strung across the top of every screen, with Holiday Decorations on. */}
       {ready && decorating ? <HolidayGarland /> : null}
-      <LaunchScreen
-        ready={ready && (!holidayLaunch || held)}
-        theme={themeLoaded ? theme : null}
-        holiday={holidayLaunch}
-      />
+      <LaunchScreen ready={ready && (!holidayLaunch || held)} holiday={holidayLaunch} />
     </View>
   );
 }

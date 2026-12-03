@@ -1,15 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import { markHeight, PROGRESSO_MARK as mark } from '../design/brandMark';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useAppTheme } from '../theme/appThemeContext';
 
-const mark = require('../../assets/progresso-mark-light.png');
-// The mark's own picture is 720 x 598 (the P with room for its shadow).
 const MARK_WIDTH = 132;
-const MARK_HEIGHT = Math.round((MARK_WIDTH * 598) / 720);
+const MARK_HEIGHT = markHeight(MARK_WIDTH);
 const GLOW = 380;
 const RING = 168;
 
