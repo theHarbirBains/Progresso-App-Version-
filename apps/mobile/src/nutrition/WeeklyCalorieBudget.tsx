@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   caption: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: spacing.sm,
   },
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   range: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginBottom: spacing.sm,
   },
@@ -455,24 +455,24 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   detailsTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
     marginBottom: spacing.xs,
   },
-  // What the target is for, and how the week so far sits with it.
+  // What the target is for, and how the week so far sits with it: on a hairline (Meet Day).
   goal: {
     marginTop: spacing.md,
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairlineStrong,
     gap: 2,
   },
   goalLabel: {
-    ...typeScale.label,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   goalNote: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 });

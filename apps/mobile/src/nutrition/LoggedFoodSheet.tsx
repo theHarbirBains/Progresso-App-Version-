@@ -1,9 +1,9 @@
 import { useRef } from 'react';
 import { InputAccessoryView, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { IconButton } from '../design/IconButton';
+import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { FoodImage } from './FoodImage';
@@ -33,9 +33,10 @@ interface Props {
 }
 
 /**
- * A food of the day's, opened from its card: its picture (tapped to see it full screen), its name
- * and when it was logged, its calories, protein, carbs and fat for the amount logged, the amount
- * to change (as typed -- "2" cookies, "150" g; 0 takes it off the day), Done, and a quiet Delete.
+ * A food of the day's, opened from its card (Meet Day): its picture (tapped to see it full
+ * screen), its name and when it was logged, its calories, protein, carbs and fat for the amount
+ * logged as one strip of mono figures, the amount to change (as typed -- "2" cookies, "150" g; 0
+ * takes it off the day), Done, and a quiet Delete.
  */
 export function LoggedFoodSheet({
   log,
@@ -56,19 +57,25 @@ export function LoggedFoodSheet({
   const figures = shown
     ? [
         {
-          key: 'calories',
-          glyph: 'fire',
           value: `${wholeFigure(shown.calories)}`,
           label: 'Calories',
+          accessibilityLabel: `Calories, ${wholeFigure(shown.calories)}`,
         },
         {
-          key: 'protein',
-          glyph: 'food-drumstick-outline',
-          value: `${wholeFigure(shown.proteinG)}g`,
+          value: `${wholeFigure(shown.proteinG)} g`,
           label: 'Protein',
+          accessibilityLabel: `Protein, ${wholeFigure(shown.proteinG)} grams`,
         },
-        { key: 'carbs', glyph: 'barley', value: `${wholeFigure(shown.carbsG)}g`, label: 'Carbs' },
-        { key: 'fat', glyph: 'water-outline', value: `${wholeFigure(shown.fatG)}g`, label: 'Fat' },
+        {
+          value: `${wholeFigure(shown.carbsG)} g`,
+          label: 'Carbs',
+          accessibilityLabel: `Carbs, ${wholeFigure(shown.carbsG)} grams`,
+        },
+        {
+          value: `${wholeFigure(shown.fatG)} g`,
+          label: 'Fat',
+          accessibilityLabel: `Fat, ${wholeFigure(shown.fatG)} grams`,
+        },
       ]
     : [];
 
@@ -98,27 +105,8 @@ export function LoggedFoodSheet({
             </View>
           </View>
 
-          <View testID={`food-log-figures-${shown.id}`} style={styles.figures}>
-            {figures.map((figure) => (
-              <View
-                key={figure.key}
-                style={styles.figure}
-                accessible
-                accessibilityLabel={`${figure.label}, ${figure.value}`}
-              >
-                <View style={styles.figureLine}>
-                  <MaterialCommunityIcons
-                    name={figure.glyph as keyof typeof MaterialCommunityIcons.glyphMap}
-                    size={14}
-                    color={accentColor}
-                  />
-                  <Text style={styles.figureValue} numberOfLines={1}>
-                    {figure.value}
-                  </Text>
-                </View>
-                <Text style={styles.figureLabel}>{figure.label}</Text>
-              </View>
-            ))}
+          <View style={styles.figures}>
+            <StatStrip testID={`food-log-figures-${shown.id}`} figures={figures} />
           </View>
 
           <View style={styles.amountRow}>
@@ -202,40 +190,19 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   when: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
-  // Its calories, protein, carbs and fat, four raised tiles -- as Daily Targets'.
+  // Its calories, protein, carbs and fat: one strip of mono figures between hairlines.
   figures: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  figure: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceRaised,
-  },
-  figureLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    maxWidth: '100%',
-  },
-  figureValue: {
-    ...typeScale.statSmall,
-    color: colors.textPrimary,
-    flexShrink: 1,
-  },
-  figureLabel: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
   },
   amountRow: {
     flexDirection: 'row',
@@ -243,24 +210,24 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   amountLabel: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
     flex: 1,
   },
   amountInput: {
-    width: 72,
+    width: 80,
     height: 44,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
     backgroundColor: colors.surfaceRaised,
     color: colors.textPrimary,
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     textAlign: 'center',
   },
   amountUnit: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     maxWidth: 110,
   },
@@ -274,6 +241,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     backgroundColor: colors.surfaceRaised,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
 });

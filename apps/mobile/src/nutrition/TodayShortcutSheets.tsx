@@ -167,11 +167,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   summary: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   list: {
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.sm,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 });

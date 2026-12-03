@@ -734,7 +734,7 @@ describe('NutritionTodayScreen -- widgets, one primary action', () => {
     expect(sheet).toHaveTextContent(/Chicken Breast/);
     expect(sheet).toHaveTextContent(/Logged at/);
     expect(screen.getByTestId(`food-log-figures-${sampleLog.id}`)).toHaveTextContent(
-      /330.*Calories.*62g.*Protein.*0g.*Carbs.*7g.*Fat/,
+      /330.*Calories.*62 g.*Protein.*0 g.*Carbs.*7 g.*Fat/,
     );
     expect(
       screen.getByTestId(`food-log-quantity-${sampleLog.id}`).props.accessibilityLabel,
