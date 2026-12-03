@@ -1,6 +1,14 @@
-import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { Press } from '../design/Press';
 import { Text } from '../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { FoodImage } from './FoodImage';
@@ -16,12 +24,16 @@ export const FOOD_CARD_WIDTH = 216;
 const CARD_GAP = spacing.sm;
 const PICTURE = 52;
 
-/** The three macros' glyphs, the page's own (a drumstick, barley, a drop). */
-const MACRO_GLYPHS = [
-  { key: 'protein', glyph: 'food-drumstick-outline', of: (log: FoodLogRow) => log.proteinG },
-  { key: 'carbs', glyph: 'barley', of: (log: FoodLogRow) => log.carbsG },
-  { key: 'fat', glyph: 'water-outline', of: (log: FoodLogRow) => log.fatG },
+/** The three macros, each by its letter. */
+const MACROS = [
+  { key: 'protein', letter: 'P', of: (log: FoodLogRow) => log.proteinG },
+  { key: 'carbs', letter: 'C', of: (log: FoodLogRow) => log.carbsG },
+  { key: 'fat', letter: 'F', of: (log: FoodLogRow) => log.fatG },
 ] as const;
+
+// A food landing in the row: a soft, nearly critically damped spring (damping ratio about 0.9, a
+// 0.4 s response), from a little smaller and faded to its place.
+const LANDING = { stiffness: 247, damping: 28, mass: 1, useNativeDriver: true } as const;
 
 /** A quiet tile after the foods: Copy Yesterday, Log Food. */
 export interface FoodCarouselShortcut {
@@ -50,7 +62,50 @@ interface Props {
     onTouchCancel: () => void;
   };
   reduceMotion: boolean;
+  /**
+   * Whether the page is in view. A food logged from another page lands once the page is back in
+   * view, so it's seen arriving; meanwhile its place waits empty.
+   */
+  focused?: boolean;
   testID?: string;
+}
+
+/**
+ * A food card that lands (Meet Day's "food lands"): one logged since the row first showed springs
+ * in from a little smaller, once the page is in view. Every other card is simply there. Under
+ * Reduce Motion nothing moves.
+ */
+function Landing({
+  landing,
+  play,
+  reduceMotion,
+  testID,
+  children,
+}: {
+  landing: boolean;
+  play: boolean;
+  reduceMotion: boolean;
+  testID: string;
+  children: ReactNode;
+}) {
+  const [arrival] = useState(() => new Animated.Value(landing && !reduceMotion ? 0 : 1));
+  useEffect(() => {
+    if (!play) return undefined;
+    const spring = Animated.spring(arrival, { toValue: 1, ...LANDING });
+    spring.start();
+    return () => spring.stop();
+  }, [play, arrival]);
+  return (
+    <Animated.View
+      testID={testID}
+      style={{
+        opacity: arrival,
+        transform: [{ scale: arrival.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] }) }],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
 }
 
 /** A log's amount as it was typed, or in servings: "2 cookies", "150 g", "1 serving". */
@@ -63,11 +118,11 @@ export function logAmountText(log: FoodLogRow): string {
 }
 
 /**
- * The day's foods as a row of cards, scrolled sideways either way, in the order they were logged:
- * each its picture, its name, its calories in the accent with the amount beside them, and its
- * protein, carbs and fat by their glyphs. A tap opens it (its amount, Delete). Copy Yesterday and
- * Log Food follow the foods as quiet tiles. A food logged while the row is on screen is scrolled
- * into view.
+ * The day's foods as a row of cards, scrolled sideways either way, in the order they were logged
+ * (Meet Day): each its picture, its name, its calories in mono with the amount beside them, and
+ * its protein, carbs and fat by their letters. A tap opens it (its amount, Delete). Copy Yesterday
+ * and Log Food follow the foods as quiet outlined tiles. A food logged since the row showed is
+ * scrolled into view and lands there.
  */
 export function FoodCarousel({
   logs,
@@ -78,12 +133,14 @@ export function FoodCarousel({
   bleed,
   swipeZone,
   reduceMotion,
+  focused = true,
   testID = 'nutrition-today-foods-scroll',
 }: Props) {
   const scroll = useRef<ScrollViewInstance>(null);
   // The foods already shown: one that wasn't is new, and comes into view. The first render only
   // records them.
   const known = useRef<Set<string> | null>(null);
+  const shown = known.current;
   useEffect(() => {
     const before = known.current;
     known.current = new Set(logs.map((log) => log.id));
@@ -111,62 +168,70 @@ export function FoodCarousel({
           const amount = logAmountText(log);
           const calories = wholeFigure(log.calories);
           return (
-            <Pressable
+            <Landing
               key={log.id}
-              testID={`food-log-row-${log.id}`}
-              onPress={() => onOpen(log)}
-              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`${log.foodNameSnapshot}, ${amount}: ${calories} calories, ${wholeFigure(
-                log.proteinG,
-              )} grams protein, ${wholeFigure(log.carbsG)} grams carbs, ${wholeFigure(log.fatG)} grams fat`}
-              accessibilityHint="Opens it, to change the amount or delete it."
-              accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
-              onAccessibilityAction={(event) => {
-                if (event.nativeEvent.actionName === 'delete') onDelete(log);
-              }}
+              landing={shown !== null && !shown.has(log.id)}
+              play={focused}
+              reduceMotion={reduceMotion}
+              testID={`food-log-landing-${log.id}`}
             >
-              <FoodImage
-                testID={`food-log-image-${log.id}`}
-                uri={log.imageUrl}
-                name={log.foodNameSnapshot}
-                size={PICTURE}
-              />
-              <View style={styles.info}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {log.foodNameSnapshot}
-                </Text>
-                <View style={styles.calorieLine}>
-                  <Text style={[styles.calories, { color: accentColor }]}>
-                    {calories}
-                    <Text style={styles.calorieUnit}> cal</Text>
+              <Pressable
+                testID={`food-log-row-${log.id}`}
+                onPress={() => onOpen(log)}
+                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`${log.foodNameSnapshot}, ${amount}: ${calories} calories, ${wholeFigure(
+                  log.proteinG,
+                )} grams protein, ${wholeFigure(log.carbsG)} grams carbs, ${wholeFigure(log.fatG)} grams fat`}
+                accessibilityHint="Opens it, to change the amount or delete it."
+                accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
+                onAccessibilityAction={(event) => {
+                  if (event.nativeEvent.actionName === 'delete') onDelete(log);
+                }}
+              >
+                <FoodImage
+                  testID={`food-log-image-${log.id}`}
+                  uri={log.imageUrl}
+                  name={log.foodNameSnapshot}
+                  size={PICTURE}
+                />
+                <View style={styles.info}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {log.foodNameSnapshot}
                   </Text>
-                  <Text
-                    testID={`food-log-amount-${log.id}`}
-                    style={styles.amount}
-                    numberOfLines={1}
-                  >
-                    {amount}
+                  <View style={styles.calorieLine}>
+                    <Text style={styles.calories}>
+                      {calories}
+                      <Text style={styles.calorieUnit}> cal</Text>
+                    </Text>
+                    <Text
+                      testID={`food-log-amount-${log.id}`}
+                      style={styles.amount}
+                      numberOfLines={1}
+                    >
+                      {amount}
+                    </Text>
+                  </View>
+                  <Text style={styles.macros} numberOfLines={1}>
+                    {MACROS.map((macro, index) => (
+                      <Text key={macro.key}>
+                        {index > 0 ? '  ' : ''}
+                        <Text style={styles.macroLetter}>{macro.letter}</Text>{' '}
+                        <Text style={styles.macroValue}>{wholeFigure(macro.of(log))}</Text>
+                      </Text>
+                    ))}
                   </Text>
                 </View>
-                <View style={styles.macros}>
-                  {MACRO_GLYPHS.map((macro) => (
-                    <View key={macro.key} style={styles.macro}>
-                      <MaterialCommunityIcons name={macro.glyph} size={12} color={accentColor} />
-                      <Text style={styles.macroValue}>{wholeFigure(macro.of(log))}g</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            </Pressable>
+              </Pressable>
+            </Landing>
           );
         })}
         {shortcuts.map((shortcut) => (
-          <Pressable
+          <Press
             key={shortcut.key}
             testID={shortcut.testID}
             onPress={shortcut.onPress}
-            style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}
+            style={styles.shortcut}
             accessibilityRole="button"
             accessibilityLabel={shortcut.spoken}
           >
@@ -174,7 +239,7 @@ export function FoodCarousel({
             <Text style={styles.shortcutLabel} numberOfLines={2}>
               {shortcut.label}
             </Text>
-          </Pressable>
+          </Press>
         ))}
       </ScrollView>
     </View>
@@ -202,11 +267,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderRadius: radii.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.hairlineStrong,
+    backgroundColor: colors.surface,
   },
+  // A card lights while it's pressed, as a row does.
   pressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfaceRaised,
   },
   info: {
     flex: 1,
@@ -214,7 +280,7 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   name: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
@@ -224,31 +290,30 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   calories: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
+    color: colors.textPrimary,
   },
   calorieUnit: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   amount: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     flexShrink: 1,
   },
   macros: {
-    flexDirection: 'row',
-    gap: spacing.sm,
+    ...typeScale.figureS,
   },
-  macro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
+  macroLetter: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   macroValue: {
-    ...typeScale.caption,
+    ...typeScale.figureS,
     color: colors.textSecondary,
   },
-  // Copy Yesterday and Log Food: narrow outlined tiles, like the Log Food card's.
+  // Copy Yesterday and Log Food: narrow outlined tiles, like the ways to log above.
   shortcut: {
     width: 84,
     alignItems: 'center',
@@ -257,10 +322,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     borderRadius: radii.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
   },
   shortcutLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
     textAlign: 'center',

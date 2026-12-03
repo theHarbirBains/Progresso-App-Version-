@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Feather } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AnimatedBar } from '../design/AnimatedBar';
 import { AppCard } from '../design/AppCard';
 import { TextButton } from '../design/Button';
 import { Section } from '../design/Section';
 import { Text } from '../design/Text';
-import { colors, fonts, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import {
   calorieGoalLabel,
   computeWeeklyCalorieSummary,
@@ -130,17 +131,18 @@ export function WeeklyCalorieBudget({
           } to go`
         : `${wholeFigureText(-summary.remaining)} cal over`
       : null;
+    const opens = dailyTarget !== null && !failed;
+    // Meet Day: the week as one row on a hairline, lighting while it's pressed -- no card.
     return (
-      <AppCard
+      <Pressable
         testID="nutrition-today-week"
-        onPress={dailyTarget !== null && !failed ? onOpenDetails : undefined}
-        accessibilityLabel={
-          dailyTarget !== null && !failed ? `${spoken} Opens the week in full.` : undefined
-        }
-        style={styles.summaryCard}
+        onPress={opens ? onOpenDetails : undefined}
+        disabled={!opens}
+        accessibilityRole={opens ? 'button' : undefined}
+        accessibilityLabel={opens ? `${spoken} Opens the week in full.` : undefined}
+        style={({ pressed }) => [styles.summary, pressed && opens && styles.summaryPressed]}
       >
         <View style={styles.summaryHead}>
-          <Feather name="trending-up" size={18} color={accentColor} />
           <Text style={styles.summaryTitle} numberOfLines={1}>
             {title}
           </Text>
@@ -149,6 +151,7 @@ export function WeeklyCalorieBudget({
               {rangeText}
             </Text>
           ) : null}
+          {opens ? <Feather name="chevron-right" size={16} color={colors.textMuted} /> : null}
         </View>
         {dailyTarget === null ? (
           <View style={styles.summaryNoTarget}>
@@ -168,20 +171,18 @@ export function WeeklyCalorieBudget({
         ) : (
           <>
             <View style={styles.summaryTrack}>
-              <View
+              <AnimatedBar
                 testID="weekly-budget-bar"
-                style={[
-                  styles.fill,
-                  { width: `${(summary?.percent ?? 0) * 100}%`, backgroundColor: accentColor },
-                ]}
-              ></View>
+                fraction={summary?.percent ?? 0}
+                color={accentColor}
+              />
             </View>
             <View style={styles.summaryFigures}>
               <Text style={styles.summaryValueLine}>
                 <Text testID="weekly-budget-consumed" style={styles.summaryValue}>
                   {summary ? wholeFigureText(summary.consumed) : '—'}
                 </Text>
-                <Text testID="weekly-budget-target" style={styles.target}>
+                <Text testID="weekly-budget-target" style={styles.summaryTarget}>
                   {' '}
                   / {wholeFigureText(dailyTarget * 7)} cal
                 </Text>
@@ -199,7 +200,7 @@ export function WeeklyCalorieBudget({
             ) : null}
           </>
         )}
-      </AppCard>
+      </Pressable>
     );
   }
 
@@ -391,9 +392,17 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginTop: spacing.xs,
   },
-  // The one-page summary card: slimmer padding, the title and dates on one line, a 6pt bar.
-  summaryCard: {
-    paddingVertical: 10,
+  // The one-page summary (Meet Day): a row on a hairline reaching the screen's edges, the title
+  // and dates on one line, a 4pt bar, then the figures in mono.
+  summary: {
+    marginHorizontal: -spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  summaryPressed: {
+    backgroundColor: colors.surfaceRaised,
   },
   summaryHead: {
     flexDirection: 'row',
@@ -401,20 +410,16 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   summaryTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
     flex: 1,
   },
   summaryRange: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   summaryTrack: {
-    height: 6,
-    borderRadius: 3,
     marginTop: spacing.sm,
-    backgroundColor: colors.surfaceRaised,
-    overflow: 'hidden',
   },
   summaryFigures: {
     flexDirection: 'row',
@@ -427,19 +432,22 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   summaryValue: {
-    ...typeScale.statSmall,
-    fontFamily: fonts.mono,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
+  summaryTarget: {
+    ...typeScale.figureS,
+    color: colors.textMuted,
+  },
   summaryRemaining: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     flexShrink: 1,
     textAlign: 'right',
   },
   summaryCaption: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
     marginTop: spacing.xs,
   },
   summaryNoTarget: {

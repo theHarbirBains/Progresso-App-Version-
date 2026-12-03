@@ -19,9 +19,10 @@ interface Props {
   /** The shown day's dot. */
   accentColor: string;
   /**
-   * One line, for the Nutrition screen's one page (Harbir's design): an arrow either side --
-   * the day before, the day after -- and between them a calendar glyph, "Today" in the accent on
-   * today, and the date, tapped for the calendar. No dots. The swipe still turns the day.
+   * One line, for the Nutrition screen's one page (Harbir's design, in Meet Day): no card -- an
+   * arrow either side -- the day before, the day after -- and between them a calendar glyph,
+   * "Today" in the accent on today, and the date in the display face, tapped for the calendar. No
+   * dots. The swipe still turns the day.
    */
   compact?: boolean;
 }
@@ -77,7 +78,7 @@ export function DayBar({
 
   if (compact) {
     return (
-      <Card testID="nutrition-day-bar" style={[styles.card, styles.compactCard]}>
+      <View testID="nutrition-day-bar" style={styles.compactBar}>
         <View style={styles.compactRow}>
           <Pressable
             testID="nutrition-day-previous"
@@ -86,7 +87,7 @@ export function DayBar({
             accessibilityRole="button"
             accessibilityLabel="The day before"
           >
-            <Feather name="chevron-left" size={22} color={colors.textPrimary} />
+            <Feather name="chevron-left" size={22} color={colors.textSecondary} />
           </Pressable>
           <Pressable
             testID="nutrition-day-label"
@@ -103,7 +104,7 @@ export function DayBar({
             style={styles.compactLabel}
           >
             <Animated.View style={[styles.compactGlide, glide]}>
-              <Feather name="calendar" size={17} color={colors.textSecondary} />
+              <Feather name="calendar" size={15} color={colors.textMuted} />
               <Text
                 testID="nutrition-day-text"
                 style={styles.compactText}
@@ -129,10 +130,10 @@ export function DayBar({
             accessibilityRole="button"
             accessibilityLabel="The day after"
           >
-            <Feather name="chevron-right" size={22} color={colors.textPrimary} />
+            <Feather name="chevron-right" size={22} color={colors.textSecondary} />
           </Pressable>
         </View>
-      </Card>
+      </View>
     );
   }
 
@@ -188,9 +189,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     overflow: 'hidden',
   },
-  compactCard: {
-    paddingVertical: 0,
-    paddingHorizontal: spacing.xs,
+  // The one line reaches into the page's gutter, so each arrow's glyph lines up with its edge.
+  compactBar: {
+    marginHorizontal: -spacing.md,
   },
   compactRow: {
     flexDirection: 'row',
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   compactText: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     flexShrink: 1,
   },

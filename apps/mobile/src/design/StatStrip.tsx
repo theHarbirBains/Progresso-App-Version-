@@ -42,24 +42,30 @@ export function StatStrip({ figures, testID }: { figures: StripFigure[]; testID?
 /**
  * The one figure a screen leads with (Meet Day's `figureHero`): the number, an optional quieter
  * tail to it (" of 4"), and its words under it. Something beside it (a week's arrows) sits to its
- * right.
+ * right. With `accessibilityLabel`, the figure and its words read to VoiceOver as that one line.
  */
 export function HeroFigure({
   value,
   tail,
   label,
   beside,
+  accessibilityLabel,
   testID,
 }: {
   value: string;
   tail?: string;
   label: ReactNode;
   beside?: ReactNode;
+  accessibilityLabel?: string;
   testID?: string;
 }) {
   return (
     <View style={styles.heroRow}>
-      <View style={styles.heroText}>
+      <View
+        style={styles.heroText}
+        accessible={accessibilityLabel !== undefined}
+        accessibilityLabel={accessibilityLabel}
+      >
         <Text testID={testID} style={styles.hero}>
           {value}
           {tail ? <Text style={styles.heroTail}>{tail}</Text> : null}

@@ -2,29 +2,30 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { Text } from '../design/Text';
-import { AppCard } from '../design/AppCard';
+import { AnimatedBar } from '../design/AnimatedBar';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { BottomSheet } from '../design/BottomSheet';
+import { Card } from '../design/Card';
 import { ErrorState } from '../design/ErrorState';
+import { haptic } from '../design/haptics';
+import { Press } from '../design/Press';
 import { RiseIn, RiseInStack } from '../design/RiseIn';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { HeroFigure } from '../design/StatStrip';
+import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import { CalorieRing } from '../nutrition/CalorieRing';
 import { DayBar } from '../nutrition/DayBar';
 import { useProfile } from '../profile/ProfileProvider';
 import { buildCalorieProfileInput, computeMaintenanceCalories } from '../nutrition/calorieTargets';
@@ -52,7 +53,7 @@ import { WeeklyCalorieBudget } from '../nutrition/WeeklyCalorieBudget';
 import { MicronutrientsWidget } from '../nutrition/MicronutrientsWidget';
 import { weekLogging, weekRangeText } from '../nutrition/weekLogging';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
-import { wholeFigure } from '../nutrition/wholeFigures';
+import { wholeFigureText } from '../nutrition/wholeFigures';
 
 type Props = RootStackScreenProps<'Nutrition'>;
 
@@ -69,27 +70,30 @@ const NO_LOGS: FoodLogRow[] = [];
 // Logging from another day logs to it -- the day goes with each way to log as a route param
 // -- and every day shows its week's calorie budget; only today shows Copy Yesterday.
 //
-// Layout (Harbir's one-page design): all of it fits one iPhone 15-sized screen with nothing to
-// scroll -- a smaller phone still scrolls the page. The shared Screen with a hamburger menu, the
-// day on one line (DayBar compact: an arrow either side, the date between, tapped for the
-// calendar), then five widgets `widgetGap` apart, rising in like every other page's:
-// - **Today** (the hero): the calorie ring and what's left on the left; on the right, protein /
-//   carbs / fat (MacroRows compact), then one quiet row to the vitamins and minerals for the day
-//   shown (MicronutrientsWidget) -- no figures of its own here.
-// - **Log Food**: four outlined tiles -- Scan Barcode, Search Food, Describe Food (AI) and Quick
-//   Entry -- with the Food Library as the card's link: every way into the same logging flow.
+// Layout (Harbir's one-page design, in Meet Day -- section 5): all of it fits one iPhone 15-sized
+// screen with nothing to scroll -- a smaller phone still scrolls the page. The day on one line
+// (DayBar compact: an arrow either side, the date between, tapped for the calendar), then, rising
+// in like every other page's:
+// - **The day's figures** (the one hero card): what's left of the calorie target as the page's
+//   one big figure ("1,260", "cal left · 1,240 of 2,500" -- "cal over" past it; with no target,
+//   what's been eaten), Edit Targets beside it -- the targets show beside each figure, so there's
+//   no card of them -- an 8pt bar, protein / carbs / fat as three figures with thin bars
+//   (MacroRows strip), then one row to the vitamins and minerals for the day shown
+//   (MicronutrientsWidget). A bar lights up in chalk once its figure reaches its target, with a
+//   soft tick when that happens on the page (Harbir's pick: never red, never judged).
+// - **Log Food**, with the Food Library as its link: four outlined tiles -- Scan Barcode, Search
+//   Food, Describe Food (AI) and Quick Entry -- every way into the same logging flow.
 // - **Today's Foods**, with View All (Nutrition History), taking the room that's left: the foods
 //   as a row of cards scrolled sideways, either way (FoodCarousel) -- each its picture, its name,
 //   its calories, amount and macros as snapshotted when it was logged; a tap opens it in a sheet
 //   (LoggedFoodSheet) to change the amount or delete it -- then two quiet tiles: Copy Yesterday
 //   (when yesterday has foods -- a sheet of them, all ticked, logged again now) and Log Food (the
 //   Food Library, to log another). With none yet, an empty state with the page's one filled
-//   button, Log Your First Meal, and Copy Yesterday under it.
+//   button, Log Your First Meal, and Copy Yesterday under it. A food logged lands in the row once
+//   the page is back in view, and the bars fill to the new totals then (Harbir's "food lands").
 // - **This Week**: the week's calorie budget -- 7 times the daily target, Sunday to Saturday --
-//   as a slim card: a bar, what's been eaten against it and what's left (WeeklyCalorieBudget
-//   summary); a tap opens the rest in a sheet.
-// - **Daily Targets**, with Edit Targets (Nutrition Goals): the four targets as tiles, "—" for
-//   one not set.
+//   as one row on a hairline: a bar, what's been eaten against it and what's left
+//   (WeeklyCalorieBudget summary); a tap opens the rest in a sheet.
 /** A day key worth showing: a real day, not ahead of today; today otherwise. */
 function shownDayFrom(key: string | undefined): string {
   if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return todayKey();
@@ -151,12 +155,16 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
     leftToLog.current = true;
     navigation.navigate(to, logParams);
   }
+  // Whether the page is in view: what's logged from another page shows arriving once it's back.
+  const [focused, setFocused] = useState(true);
   useEffect(() => {
     let left = false;
     const offBlur = navigation.addListener('blur', () => {
       left = true;
+      setFocused(false);
     });
     const offFocus = navigation.addListener('focus', () => {
+      setFocused(true);
       if (!left) return;
       left = false;
       if (leftToLog.current) {
@@ -266,7 +274,21 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
     });
   }, [logs]);
 
-  const consumed = useMemo(() => sumDailyTotals(logs), [logs]);
+  // The day's totals. While the page is out of view they hold at what was last seen, so a food
+  // logged from another page fills the bars as the page comes back, where it can be seen.
+  const liveConsumed = useMemo(() => sumDailyTotals(logs), [logs]);
+  const [heldConsumed, setHeldConsumed] = useState(liveConsumed);
+  if (focused && heldConsumed !== liveConsumed) setHeldConsumed(liveConsumed);
+  const consumed = focused ? liveConsumed : heldConsumed;
+  // A figure reaching its target lights its bar with a soft tick -- one tick, however many bars
+  // light at once.
+  const lastTick = useRef(0);
+  function tick() {
+    const now = Date.now();
+    if (now - lastTick.current < 300) return;
+    lastTick.current = now;
+    haptic('selection');
+  }
   // What the daily target is for -- a cut, maintaining or a bulk -- from it against the
   // maintenance estimate Nutrition Goals' calculator works out from the profile; none without
   // the details it needs.
@@ -399,7 +421,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
   if (goalsLoading || (isToday && logsLoading) || !showPage) {
     return (
       <Screen header={header} contentContainerStyle={styles.content}>
-        <SkeletonCards testID="nutrition-today-loading" heights={[44, 168, 104, 140, 80, 96]} />
+        <SkeletonCards testID="nutrition-today-loading" heights={[44, 212, 104, 116, 88]} />
       </Screen>
     );
   }
@@ -408,13 +430,6 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
     { key: 'protein', label: 'Protein', consumed: consumed.proteinG, goal: goals.proteinG },
     { key: 'carbs', label: 'Carbs', consumed: consumed.carbsG, goal: goals.carbsG },
     { key: 'fat', label: 'Fat', consumed: consumed.fatG, goal: goals.fatG },
-  ];
-
-  const targets = [
-    { key: 'calories', label: 'Calories', value: goals.calories, unit: '' },
-    { key: 'protein', label: 'Protein', value: goals.proteinG, unit: 'g' },
-    { key: 'carbs', label: 'Carbs', value: goals.carbsG, unit: 'g' },
-    { key: 'fat', label: 'Fat', value: goals.fatG, unit: 'g' },
   ];
 
   // Copy Yesterday (today, when yesterday has foods) and Log Food: tiles after the foods; Copy
@@ -463,61 +478,91 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
       testID: 'search-food-button',
       label: 'Search\nFood',
       spoken: 'Search Food',
-      icon: <Feather name="search" size={21} color={accent} />,
+      icon: <Feather name="search" size={20} color={accent} />,
     },
     {
       key: 'AiFoodSearch',
       testID: 'ai-food-search-button',
       label: 'Describe\nFood (AI)',
       spoken: 'AI Food Search',
-      icon: <Feather name="zap" size={21} color={accent} />,
+      icon: <Feather name="zap" size={20} color={accent} />,
     },
     {
       key: 'QuickFoodEntry',
       testID: 'quick-food-entry-button',
       label: 'Quick\nEntry',
       spoken: 'Quick Macro Entry',
-      icon: <Feather name="edit-2" size={20} color={accent} />,
+      icon: <Feather name="edit-2" size={19} color={accent} />,
     },
   ];
 
-  /** A card's heading: its glyph in the accent, its title, and a link on its right. */
-  const cardHead = (
-    icon: ReactNode,
+  /** A part's heading: its title, and a link on its right. */
+  const partHead = (
     title: string,
-    link?: { label: string; onPress: () => void; testID: string; spoken?: string },
+    link: { label: string; onPress: () => void; testID: string; spoken?: string },
   ) => (
-    <View style={styles.cardHead}>
-      {icon}
-      <Text style={styles.cardTitle} numberOfLines={1}>
+    <View style={styles.partHead}>
+      <Text accessibilityRole="header" style={styles.partTitle} numberOfLines={1}>
         {title}
       </Text>
-      {link ? (
-        <TouchableOpacity
-          testID={link.testID}
-          onPress={link.onPress}
-          hitSlop={12}
-          style={styles.cardLink}
-          accessibilityRole="button"
-          accessibilityLabel={link.spoken ?? link.label}
-        >
-          <Text style={[styles.cardLinkText, { color: accent }]}>{link.label}</Text>
-          <Feather name="chevron-right" size={15} color={accent} />
-        </TouchableOpacity>
-      ) : null}
+      <TextButton
+        testID={link.testID}
+        label={link.label}
+        onPress={link.onPress}
+        accessibilityLabel={link.spoken}
+      />
     </View>
   );
 
-  const targetGlyphs: Record<string, keyof typeof MaterialCommunityIcons.glyphMap> = {
-    calories: 'fire',
-    protein: 'food-drumstick-outline',
-    carbs: 'barley',
-    fat: 'water-outline',
-  };
+  // The day's calories: what's left of the target leads, as the page's one big figure; with no
+  // target, what's been eaten. A figure never goes red, and over the target only says so.
+  const calorieTarget = goals.calories;
+  const left = remaining.calories;
+  const eaten = wholeFigureText(consumed.calories);
+  const heroFigure =
+    calorieTarget !== null && left !== null ? (
+      <HeroFigure
+        testID="calories-remaining"
+        value={wholeFigureText(Math.abs(left))}
+        label={
+          <Text style={styles.heroLabel}>
+            {left >= 0 ? 'cal left' : 'cal over'} ·{' '}
+            <Text testID="nutrition-today-calories-eaten" style={styles.heroLabelFigure}>
+              {eaten}
+            </Text>{' '}
+            of {wholeFigureText(calorieTarget)}
+          </Text>
+        }
+        accessibilityLabel={`${wholeFigureText(Math.abs(left))} calories ${
+          left >= 0 ? 'left' : 'over'
+        }. ${eaten} of ${wholeFigureText(calorieTarget)} eaten.`}
+        beside={
+          <TextButton
+            testID="nutrition-today-edit-targets"
+            label="Edit Targets"
+            onPress={() => navigation.navigate('NutritionGoals')}
+          />
+        }
+      />
+    ) : (
+      <HeroFigure
+        testID="nutrition-today-calories-eaten"
+        value={eaten}
+        label="cal eaten · no calorie target"
+        accessibilityLabel={`${eaten} calories eaten. No calorie target set.`}
+        beside={
+          <TextButton
+            testID="nutrition-today-edit-targets"
+            label="Set Targets"
+            onPress={() => navigation.navigate('NutritionGoals')}
+          />
+        }
+      />
+    );
 
   // One page, top to bottom, with nothing to scroll on a phone of today's size (Harbir's design,
   // November 2026): the day's figures, the ways to log, the day's foods (which take whatever room
-  // is left, a row of cards scrolled sideways), the week in one line, and the daily targets.
+  // is left, a row of cards scrolled sideways), and the week in one row.
   const dayWidgets = (
     <>
       {displayError ? (
@@ -528,13 +573,13 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
 
       {logsLoading ? (
         <Animated.View style={[dayTurn.widgetStyle(0), styles.fill]}>
-          <SkeletonCards testID="nutrition-day-loading" heights={[168, 104, 140]} />
+          <SkeletonCards testID="nutrition-day-loading" heights={[212, 104, 116]} />
         </Animated.View>
       ) : (
         <>
           <Animated.View style={dayTurn.widgetStyle(0)}>
             {dayFailed ? (
-              <AppCard testID="nutrition-today-day-error" style={styles.heroCard}>
+              <Card testID="nutrition-today-day-error">
                 <ErrorState
                   title={isToday ? "Today's foods didn't load" : "This day's foods didn't load"}
                   message="Nothing is counted until they do. Check your connection and try again."
@@ -542,67 +587,52 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
                   retrying={retryingLogs}
                   testID="nutrition-today-day-error-message"
                 />
-              </AppCard>
+              </Card>
             ) : (
-              <AppCard hero testID="nutrition-today-macros" style={styles.heroCard}>
-                <View style={styles.summary}>
-                  <View style={styles.ringColumn}>
-                    <CalorieRing
-                      testID="nutrition-today-calorie-ring"
-                      consumed={consumed.calories}
-                      goal={goals.calories}
-                      accentColor={accent}
-                      size={RING_SIZE}
-                      strokeWidth={10}
-                      goalJoin="/"
-                      glyph={<MaterialCommunityIcons name="fire" size={18} color={accent} />}
-                    />
-                    {remaining.calories !== null ? (
-                      <View style={styles.remainingPill}>
-                        <Text
-                          testID="calories-remaining"
-                          style={[styles.ringRemaining, { color: accent }]}
-                          numberOfLines={1}
-                        >
-                          {remaining.calories >= 0
-                            ? `${wholeFigure(remaining.calories)} cal remaining`
-                            : `${wholeFigure(-remaining.calories)} cal over`}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <View style={styles.heroRule} />
-                  <View style={styles.macroColumn}>
-                    <MacroRows macros={macros} accentColor={accent} compact />
-                    <MicronutrientsWidget
-                      accentColor={accent}
-                      onPress={() => navigation.navigate('Micronutrients', { day })}
-                    />
-                  </View>
+              <Card hero testID="nutrition-today-macros" style={styles.hero}>
+                {heroFigure}
+                {calorieTarget !== null ? (
+                  <AnimatedBar
+                    testID="nutrition-today-calorie-bar"
+                    height={8}
+                    fraction={calorieTarget > 0 ? consumed.calories / calorieTarget : 0}
+                    color={accent}
+                    lit={calorieTarget > 0 && consumed.calories >= calorieTarget}
+                    onLit={tick}
+                    resetKey={day}
+                  />
+                ) : null}
+                <View style={styles.macros}>
+                  <MacroRows
+                    macros={macros}
+                    accentColor={accent}
+                    strip
+                    onLit={tick}
+                    resetKey={day}
+                  />
                 </View>
-              </AppCard>
+                <MicronutrientsWidget
+                  onPress={() => navigation.navigate('Micronutrients', { day })}
+                />
+              </Card>
             )}
           </Animated.View>
 
           <Animated.View style={dayTurn.widgetStyle(1)}>
-            <AppCard testID="nutrition-today-actions" style={styles.compactCard}>
-              {cardHead(
-                <MaterialCommunityIcons name="silverware-fork-knife" size={18} color={accent} />,
-                'Log Food',
-                {
-                  label: 'Food Library',
-                  onPress: () => logVia('FoodLibrary'),
-                  testID: 'log-food-button',
-                  spoken: 'Log Food from your Food Library',
-                },
-              )}
+            <View testID="nutrition-today-actions">
+              {partHead('Log Food', {
+                label: 'Food Library',
+                onPress: () => logVia('FoodLibrary'),
+                testID: 'log-food-button',
+                spoken: 'Log Food from your Food Library',
+              })}
               <View style={styles.tiles}>
                 {logWays.map((way) => (
-                  <Pressable
+                  <Press
                     key={way.key}
                     testID={way.testID}
                     onPress={() => logVia(way.key)}
-                    style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+                    style={styles.tile}
                     accessibilityRole="button"
                     accessibilityLabel={way.spoken ?? way.label}
                   >
@@ -610,24 +640,20 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
                     <Text style={styles.tileLabel} numberOfLines={2}>
                       {way.label}
                     </Text>
-                  </Pressable>
+                  </Press>
                 ))}
               </View>
-            </AppCard>
+            </View>
           </Animated.View>
 
           {dayFailed ? null : (
             <Animated.View style={[dayTurn.widgetStyle(2), styles.foodsWrap]}>
-              <AppCard testID="nutrition-today-foods" style={styles.foodsCard}>
-                {cardHead(
-                  <MaterialCommunityIcons name="bowl-mix-outline" size={19} color={accent} />,
-                  isToday ? "Today's Foods" : 'Foods',
-                  {
-                    label: 'View All',
-                    onPress: () => navigation.navigate('NutritionHistory'),
-                    testID: 'nutrition-today-view-all',
-                  },
-                )}
+              <View testID="nutrition-today-foods" style={[styles.part, styles.foodsPart]}>
+                {partHead(isToday ? "Today's Foods" : 'Foods', {
+                  label: 'View All',
+                  onPress: () => navigation.navigate('NutritionHistory'),
+                  testID: 'nutrition-today-view-all',
+                })}
                 {logs.length === 0 ? (
                   <ScrollView
                     keyboardDismissMode="on-drag"
@@ -638,16 +664,9 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
                     showsVerticalScrollIndicator={false}
                   >
                     <View style={styles.foodsEmpty}>
-                      <View style={styles.emptyLine}>
-                        <MaterialCommunityIcons
-                          name="bowl-outline"
-                          size={20}
-                          color={colors.textSecondary}
-                        />
-                        <Text testID="food-log-empty" style={styles.emptyTitle}>
-                          {isToday ? 'No foods logged today' : 'No foods logged this day'}
-                        </Text>
-                      </View>
+                      <Text testID="food-log-empty" style={styles.emptyTitle}>
+                        {isToday ? 'No foods logged today' : 'No foods logged this day'}
+                      </Text>
                       <PrimaryButton
                         testID="food-log-empty-log"
                         label={isToday ? 'Log Your First Meal' : 'Log a Food'}
@@ -679,9 +698,10 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
                     bleed={spacing.lg}
                     swipeZone={dayTurn.rowSwipeZone}
                     reduceMotion={reduceMotion}
+                    focused={focused}
                   />
                 )}
-              </AppCard>
+              </View>
             </Animated.View>
           )}
 
@@ -704,46 +724,6 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
           </Animated.View>
         </>
       )}
-
-      <Animated.View style={dayTurn.widgetStyle(4)}>
-        <AppCard testID="nutrition-today-targets" style={styles.compactCard}>
-          {cardHead(<Feather name="target" size={18} color={accent} />, 'Daily Targets', {
-            label: 'Edit Targets',
-            onPress: () => navigation.navigate('NutritionGoals'),
-            testID: 'nutrition-today-edit-targets',
-          })}
-          <View style={styles.targets}>
-            {targets.map((target) => (
-              <View
-                key={target.key}
-                testID={`target-${target.key}`}
-                style={styles.targetTile}
-                accessible
-                accessibilityLabel={`${target.label}, ${
-                  target.value !== null ? `${wholeFigure(target.value)}${target.unit}` : 'not set'
-                }`}
-              >
-                <View style={styles.targetLine}>
-                  <MaterialCommunityIcons
-                    name={targetGlyphs[target.key]!}
-                    size={14}
-                    color={accent}
-                  />
-                  <Text
-                    style={styles.targetValue}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                  >
-                    {target.value !== null ? `${wholeFigure(target.value)}${target.unit}` : '—'}
-                  </Text>
-                </View>
-                <Text style={styles.targetLabel}>{target.label}</Text>
-              </View>
-            ))}
-          </View>
-        </AppCard>
-      </Animated.View>
     </>
   );
 
@@ -763,9 +743,8 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
         {moved ? dayWidgets : <RiseInStack>{dayWidgets}</RiseInStack>}
       </Animated.View>
       {/* The sheets stand outside the widgets: hidden, each is nothing, but among them it would be
-          a box of its own (the widgets' rise-in wraps every one) and take a gap -- three of them
-          made the space above Daily Targets four gaps deep. Out of the page's flow altogether,
-          they never move it, shown or not. */}
+          a box of its own (the widgets' rise-in wraps every one) and take a gap. Out of the
+          page's flow altogether, they never move it, shown or not. */}
       <View style={styles.sheets} pointerEvents="box-none">
         <BottomSheet
           visible={weekOpen}
@@ -820,24 +799,20 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
   );
 }
 
-/** The widgets' gap: a little tighter than other pages', so the page fits one screen. */
-const GAP = 6;
-/** The cards' own top and bottom padding here: a little slimmer than elsewhere, for the same. */
-const CARD_PAD = 10;
-const RING_SIZE = 108;
-
 const styles = StyleSheet.create({
-  // The page fills the screen: the day's widgets take it, the foods card the rest of it.
+  // The page fills the screen: the day's widgets take it, the foods the rest of it. The shared
+  // Screen has no gutter of its own, so the page keeps 16pt from each side.
   content: {
     flexGrow: 1,
-    gap: GAP,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
   // Each at its own size first, then filling what's left -- so on a smaller phone the page
   // scrolls rather than squeezing anything.
   dayContent: {
     flexGrow: 1,
-    gap: GAP,
+    gap: spacing.sm,
   },
   fill: {
     flexGrow: 1,
@@ -849,77 +824,55 @@ const styles = StyleSheet.create({
     height: 0,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 
-  // The hero: the ring and what's left on the left, the macros and Micronutrients on the right.
-  heroCard: {
-    paddingVertical: CARD_PAD,
-  },
-  summary: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  // The day's figures: calories left, its bar, the three macros, and the vitamins and minerals at
+  // its foot, reaching its edges.
+  hero: {
     gap: spacing.md,
+    paddingBottom: 0,
   },
-  ringColumn: {
-    alignItems: 'center',
-    gap: spacing.sm,
+  heroLabel: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
   },
-  remainingPill: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceRaised,
-  },
-  ringRemaining: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    textAlign: 'center',
-  },
-  heroRule: {
-    width: StyleSheet.hairlineWidth,
-    alignSelf: 'stretch',
-    backgroundColor: colors.divider,
-  },
-  macroColumn: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  // A card's own heading: glyph, title, and a link on the right.
-  compactCard: {
-    paddingVertical: CARD_PAD,
-  },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: 6,
-  },
-  cardTitle: {
-    ...typeScale.cardTitle,
+  heroLabelFigure: {
+    fontFamily: fonts.mono,
     color: colors.textPrimary,
-    flex: 1,
   },
-  cardLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  cardLinkText: {
-    ...typeScale.secondary,
-    fontFamily: fonts.semibold,
+  macros: {
+    marginBottom: spacing.xs,
   },
 
-  // The four ways to log, side by side.
+  // A part of the page under the hero: on a hairline, its title and a link on the right.
+  part: {
+    paddingTop: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  partHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: minTouchTarget,
+  },
+  partTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    flexShrink: 1,
+  },
+
+  // The four ways to log, side by side: outlined, never filled.
   tiles: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
   tile: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 60,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
@@ -927,14 +880,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     borderRadius: radii.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
-  },
-  tilePressed: {
-    opacity: 0.7,
+    borderColor: colors.hairlineStrong,
   },
   tileLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
     textAlign: 'center',
@@ -943,11 +892,11 @@ const styles = StyleSheet.create({
   // The day's foods: whatever room is left, never less than a row of cards.
   foodsWrap: {
     flexGrow: 1,
-    minHeight: 112,
+    minHeight: 120,
   },
-  foodsCard: {
+  foodsPart: {
     flexGrow: 1,
-    paddingVertical: CARD_PAD,
+    paddingBottom: spacing.xs,
   },
   foodsList: {
     flex: 1,
@@ -958,50 +907,15 @@ const styles = StyleSheet.create({
   },
   foodsEmpty: {
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  emptyLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   emptyTitle: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   // Copy Yesterday, under the empty day.
   foodShortcuts: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: spacing.xs,
-  },
-
-  // The daily targets, four tiles.
-  targets: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  targetTile: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 1,
-    paddingVertical: 6,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceRaised,
-  },
-  targetLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    maxWidth: '100%',
-  },
-  targetValue: {
-    ...typeScale.statSmall,
-    color: colors.textPrimary,
-    flexShrink: 1,
-  },
-  targetLabel: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
   },
 });

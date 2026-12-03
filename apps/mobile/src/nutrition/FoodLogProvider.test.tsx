@@ -1,4 +1,5 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { recordQuietFailure } from '../lib/sentry';
@@ -172,6 +173,37 @@ describe('FoodLogProvider', () => {
     expect(result.current.logs).toHaveLength(2);
     expect(result.current.logs[1].imageUrl).toBe('https://images.example/rice.jpg');
     expect(mockFetchTodaysFoodLogs).not.toHaveBeenCalled();
+  });
+
+  it('is felt as a success once a food is logged, and not when logging fails', async () => {
+    const { result } = renderHook(() => useFoodLog(), { wrapper: FoodLogProvider });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    (Haptics.notificationAsync as jest.Mock).mockClear();
+
+    mockLogFood.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      await expect(result.current.logFoodEntry(sampleFood, 1, 'lunch')).rejects.toThrow('offline');
+    });
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+
+    mockLogFood.mockResolvedValueOnce({
+      id: 'log-3',
+      foodId: 'food-2',
+      foodNameSnapshot: 'Rice',
+      servingSize: 100,
+      servingUnit: 'g',
+      quantity: 1,
+      calories: 130,
+      proteinG: 2.7,
+      carbsG: 28,
+      fatG: 0.3,
+      mealType: 'lunch',
+      loggedAt: '2026-01-01T13:00:00Z',
+    });
+    await act(async () => {
+      await result.current.logFoodEntry(sampleFood, 1, 'lunch');
+    });
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
   describe('keeping logged foods in the Food Library', () => {

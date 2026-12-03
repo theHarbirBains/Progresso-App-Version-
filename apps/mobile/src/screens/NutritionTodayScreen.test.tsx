@@ -1,7 +1,9 @@
 import { Image, Keyboard, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AppCard } from '../design/AppCard';
+import * as Haptics from 'expo-haptics';
 import { PrimaryButton } from '../design/Button';
+import { Card } from '../design/Card';
+import { colors } from '../design/theme';
 import { RiseIn } from '../design/RiseIn';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { fakeTouch } from '../testUtils/fakeTouch';
@@ -200,9 +202,9 @@ describe('NutritionTodayScreen', () => {
     renderScreen();
 
     expect(await screen.findByTestId('food-log-empty')).toBeTruthy();
-    expect(
-      screen.getByTestId('nutrition-today-calorie-ring-value', includeHidden),
-    ).toHaveTextContent('0');
+    expect(screen.getByTestId('nutrition-today-calories-eaten', includeHidden)).toHaveTextContent(
+      '0',
+    );
   });
 
   it('shows consumed totals without targets/remaining when no goals are set', async () => {
@@ -211,9 +213,9 @@ describe('NutritionTodayScreen', () => {
     renderScreen();
 
     expect(await screen.findByTestId('food-log-row-log-1')).toBeTruthy();
-    expect(
-      screen.getByTestId('nutrition-today-calorie-ring-value', includeHidden),
-    ).toHaveTextContent('330');
+    expect(screen.getByTestId('nutrition-today-calories-eaten', includeHidden)).toHaveTextContent(
+      '330',
+    );
     expect(screen.queryByTestId('calories-remaining')).toBeNull();
   });
 
@@ -229,25 +231,50 @@ describe('NutritionTodayScreen', () => {
     renderScreen();
 
     expect(
-      await screen.findByTestId('nutrition-today-calorie-ring-value', includeHidden),
+      await screen.findByTestId('nutrition-today-calories-eaten', includeHidden),
     ).toHaveTextContent('330');
-    expect(screen.getByTestId('nutrition-today-calorie-ring')).toHaveTextContent(/\/ 2000 cal/);
-    expect(screen.getByTestId('calories-remaining')).toHaveTextContent('1670 cal remaining');
-    // Each macro: what's been eaten against the target, and a bar of the way there.
-    expect(screen.getByTestId('protein-consumed')).toHaveTextContent('62g');
-    expect(screen.getByTestId('protein-goal')).toHaveTextContent('/ 180g');
-    expect(StyleSheet.flatten(screen.getByTestId('protein-bar').props.style).width).toBe(
-      `${(62 / 180) * 100}%`,
+    // What's left leads, as the page's one big figure, with what's been eaten of the target.
+    expect(screen.getByTestId('calories-remaining')).toHaveTextContent('1,670');
+    expect(screen.getByTestId('nutrition-today-macros')).toHaveTextContent(
+      /1,670cal left · 330 of 2,000/,
     );
+    expect(screen.getByTestId('nutrition-today-calorie-bar-track', includeHidden)).toBeTruthy();
+    // Each macro: what's been eaten against the target, and a bar of the way there.
+    expect(screen.getByTestId('protein-consumed')).toHaveTextContent('62');
+    expect(screen.getByTestId('protein-goal')).toHaveTextContent('/180 g');
+    expect(screen.getByTestId('protein-bar', includeHidden)).toBeTruthy();
+    expect(screen.queryByTestId('protein-bar-lit', includeHidden)).toBeNull();
     expect(screen.getByTestId('protein-row').props.accessibilityLabel).toBe(
       'Protein, 62 of 180 grams',
     );
-    // Daily Targets.
-    expect(screen.getByTestId('target-calories')).toHaveTextContent(/2000/);
-    expect(screen.getByTestId('target-protein')).toHaveTextContent(/180g/);
+    // The targets show beside each figure: there's no card of them, and Edit Targets is here.
+    expect(screen.queryByTestId('nutrition-today-targets')).toBeNull();
+    fireEvent.press(screen.getByTestId('nutrition-today-edit-targets'));
+    expect(mockNavigate).toHaveBeenCalledWith('NutritionGoals');
   });
 
-  it('fills a macro bar no further than full when the target is passed', async () => {
+  it('says how far over the calorie target, never in red', async () => {
+    mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
+    mockFetchNutritionGoals.mockResolvedValue({
+      calories: 300,
+      proteinG: 180,
+      carbsG: 200,
+      fatG: 60,
+    });
+    renderScreen();
+
+    expect(await screen.findByTestId('calories-remaining')).toHaveTextContent('30');
+    expect(screen.getByTestId('nutrition-today-macros')).toHaveTextContent(
+      /30cal over · 330 of 300/,
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('calories-remaining').props.style).color).not.toBe(
+      colors.destructive,
+    );
+    // Reached: its bar lights up.
+    expect(screen.getByTestId('nutrition-today-calorie-bar-lit', includeHidden)).toBeTruthy();
+  });
+
+  it('lights a macro bar in chalk once its target is reached', async () => {
     mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
     mockFetchNutritionGoals.mockResolvedValue({
       calories: 2000,
@@ -257,18 +284,51 @@ describe('NutritionTodayScreen', () => {
     });
     renderScreen();
 
-    const bar = await screen.findByTestId('protein-bar');
-    expect(StyleSheet.flatten(bar.props.style).width).toBe('100%');
+    expect(await screen.findByTestId('protein-bar-lit', includeHidden)).toBeTruthy();
+    // Carbs aren't there yet.
+    expect(screen.queryByTestId('carbs-bar-lit', includeHidden)).toBeNull();
   });
 
-  it('shows no target, bar or remaining for a macro with no target, and "—" under Daily Targets', async () => {
+  it('ticks once as a figure reaches its target on the page, never as the day turns', async () => {
+    jest.spyOn(navigationTransitions, 'useReduceMotionPreference').mockReturnValue(true);
+    mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
+    mockFetchNutritionGoals.mockResolvedValue({
+      calories: 2000,
+      proteinG: 90,
+      carbsG: 200,
+      fatG: 60,
+    });
+    mockUpdateFoodLogQuantity.mockResolvedValue({
+      ...sampleLog,
+      quantity: 3,
+      calories: 495,
+      proteinG: 93,
+    });
+    renderScreen();
+    await screen.findByTestId('food-log-row-log-1');
+    expect(screen.queryByTestId('protein-bar-lit', includeHidden)).toBeNull();
+    (Haptics.selectionAsync as jest.Mock).mockClear();
+
+    openFood('log-1');
+    fireEvent.changeText(screen.getByTestId('food-log-quantity-log-1'), '3');
+    await act(async () => {
+      fireEvent(screen.getByTestId('food-log-quantity-log-1'), 'endEditing');
+    });
+
+    expect(await screen.findByTestId('protein-bar-lit', includeHidden)).toBeTruthy();
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no target, bar or remaining for a macro with no target, and Set Targets', async () => {
     mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
     renderScreen();
 
-    expect(await screen.findByTestId('protein-consumed')).toHaveTextContent('62g');
+    expect(await screen.findByTestId('protein-consumed')).toHaveTextContent('62');
     expect(screen.queryByTestId('protein-goal')).toBeNull();
-    expect(screen.queryByTestId('protein-bar')).toBeNull();
-    expect(screen.getByTestId('target-calories')).toHaveTextContent(/—/);
+    expect(screen.queryByTestId('protein-bar', includeHidden)).toBeNull();
+    // With no calorie target, what's been eaten leads, and Set Targets is beside it.
+    expect(screen.queryByTestId('nutrition-today-calorie-bar', includeHidden)).toBeNull();
+    expect(screen.getByTestId('nutrition-today-edit-targets')).toHaveTextContent('Set Targets');
   });
 
   it('lists each logged food with its snapshot values', async () => {
@@ -357,9 +417,9 @@ describe('NutritionTodayScreen', () => {
 
     expect(mockUpdateFoodLogQuantity).toHaveBeenCalledWith(sampleLog, 3, undefined);
     await waitFor(() =>
-      expect(
-        screen.getByTestId('nutrition-today-calorie-ring-value', includeHidden),
-      ).toHaveTextContent('495'),
+      expect(screen.getByTestId('nutrition-today-calories-eaten', includeHidden)).toHaveTextContent(
+        '495',
+      ),
     );
   });
 
@@ -381,9 +441,9 @@ describe('NutritionTodayScreen', () => {
     renderScreen();
     await screen.findByTestId('food-log-row-log-1');
     await waitFor(() =>
-      expect(
-        screen.getByTestId('nutrition-today-calorie-ring-value', includeHidden),
-      ).toHaveTextContent('435'),
+      expect(screen.getByTestId('nutrition-today-calories-eaten', includeHidden)).toHaveTextContent(
+        '435',
+      ),
     );
 
     openFood('log-1');
@@ -398,9 +458,9 @@ describe('NutritionTodayScreen', () => {
     await waitFor(() => expect(screen.queryByTestId('food-log-row-log-1')).toBeNull());
     expect(screen.getByTestId('food-log-row-log-2')).toBeTruthy();
     await waitFor(() =>
-      expect(
-        screen.getByTestId('nutrition-today-calorie-ring-value', includeHidden),
-      ).toHaveTextContent('105'),
+      expect(screen.getByTestId('nutrition-today-calories-eaten', includeHidden)).toHaveTextContent(
+        '105',
+      ),
     );
   });
 
@@ -453,7 +513,7 @@ describe('NutritionTodayScreen', () => {
     renderScreen();
     await screen.findByTestId('food-log-empty');
 
-    const widget = screen.getByTestId('nutrition-micronutrients');
+    const widget = screen.getByTestId('nutrition-micronutrients-open');
     expect(widget).toHaveTextContent(/Micronutrients.*Vitamins & minerals/);
     // No vitamin or mineral figures on the dashboard itself.
     expect(widget).not.toHaveTextContent(/\d/);
@@ -576,22 +636,20 @@ describe('NutritionTodayScreen background refresh from the shared cache', () => 
 });
 
 describe('NutritionTodayScreen -- widgets, one primary action', () => {
-  it("is five widgets: today's intake (the hero), the ways to log, today's foods, the week and the daily targets", async () => {
+  it("is four parts: the day's figures (the one hero card), the ways to log, today's foods and the week", async () => {
     mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
     renderScreen();
     await screen.findByTestId('food-log-row-log-1');
 
-    // One page, top to bottom: the day's figures (Micronutrients in them), the ways to log, the
-    // day's foods, the week, the daily targets.
-    const cards = screen.UNSAFE_queryAllByType(AppCard);
-    expect(cards.map((c) => c.props.testID)).toEqual([
-      'nutrition-today-macros',
-      'nutrition-today-actions',
-      'nutrition-today-foods',
-      'nutrition-today-week',
-      'nutrition-today-targets',
-    ]);
-    expect(cards.map((c) => Boolean(c.props.hero))).toEqual([true, false, false, false, false]);
+    // One page, top to bottom: the day's figures (Micronutrients in them) as the one card, then
+    // the ways to log, the day's foods and the week as parts on hairlines (Meet Day).
+    const cards = screen.UNSAFE_queryAllByType(Card);
+    expect(cards.map((c) => c.props.testID)).toEqual(['nutrition-today-macros']);
+    expect(cards[0].props.hero).toBe(true);
+    expect(screen.getByTestId('nutrition-day-content')).toHaveTextContent(
+      /Protein.*Log Food.*Today's Foods.*This Week/s,
+    );
+    expect(screen.queryByTestId('nutrition-today-targets')).toBeNull();
     expect(
       within(screen.getByTestId('nutrition-today-foods')).getByTestId('food-log-row-log-1'),
     ).toBeTruthy();
@@ -605,7 +663,7 @@ describe('NutritionTodayScreen -- widgets, one primary action', () => {
     // Each widget rises in in a box of its own, one gap apart; a sheet among them would be one
     // more box, and one more gap (above Daily Targets, where they used to be).
     const content = screen.getByTestId('nutrition-day-content');
-    expect(within(content).UNSAFE_queryAllByType(RiseIn)).toHaveLength(5);
+    expect(within(content).UNSAFE_queryAllByType(RiseIn)).toHaveLength(4);
   });
 
   it("shows the logged food's photo when it has one, and a glyph when it does not", async () => {
@@ -655,7 +713,7 @@ describe('NutritionTodayScreen -- widgets, one primary action', () => {
     expect(row.props.snapToOffsets).toEqual([0, 224]);
     expect(row).toHaveTextContent(/Chicken Breast.*Banana/);
     // Its name, its calories with the amount, and its protein, carbs and fat.
-    expect(card).toHaveTextContent(/Chicken Breast.*330 cal.*2 servings.*62g.*0g.*7g/);
+    expect(card).toHaveTextContent(/Chicken Breast.*330 cal.*2 servings.*P 62\s+C 0\s+F 7/);
     expect(card.props.accessibilityLabel).toBe(
       'Chicken Breast, 2 servings: 330 calories, 62 grams protein, 0 grams carbs, 7 grams fat',
     );
@@ -720,9 +778,9 @@ describe('NutritionTodayScreen -- widgets, one primary action', () => {
     expect(mockUpdateFoodLogQuantity).toHaveBeenCalledWith(sampleLog, 3, undefined);
     expect(screen.queryByTestId(`food-log-quantity-${sampleLog.id}`)).toBeNull();
     await waitFor(() =>
-      expect(
-        screen.getByTestId('nutrition-today-calorie-ring-value', includeHidden),
-      ).toHaveTextContent('495'),
+      expect(screen.getByTestId('nutrition-today-calories-eaten', includeHidden)).toHaveTextContent(
+        '495',
+      ),
     );
   });
 

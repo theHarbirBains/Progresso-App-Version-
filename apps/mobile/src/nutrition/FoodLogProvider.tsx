@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
+import { haptic } from '../design/haptics';
 import { recordQuietFailure } from '../lib/sentry';
 import { useSignedInResource } from '../lib/useSignedInResource';
 import {
@@ -165,6 +166,8 @@ export function FoodLogProvider({ children }: PropsWithChildren) {
         // quantity update already did before this provider existed.
         const withImage: FoodLogRow = { ...created, imageUrl: target.imageUrl ?? null };
         if (!loggedAt) setLogs((prev) => [...prev, withImage]);
+        // Every way a food is logged ends here, so this is where it's felt (Meet Day: a food logged).
+        haptic('success');
         return withImage;
       },
       logFoodEntries: async (entries, mealType, day) => {
@@ -188,6 +191,7 @@ export function FoodLogProvider({ children }: PropsWithChildren) {
         } finally {
           if (!loggedAt && created.length > 0) setLogs((prev) => [...prev, ...created]);
         }
+        haptic('success');
         return created;
       },
       logQuickEntry: async (entry, mealType, options = {}) => {
@@ -210,12 +214,14 @@ export function FoodLogProvider({ children }: PropsWithChildren) {
           created = await logQuickEntry(userId, entry, mealType, loggedAt);
         }
         if (!loggedAt) setLogs((prev) => [...prev, created]);
+        haptic('success');
         return created;
       },
       copyLogs: async (logIds) => {
         if (!userId) throw new Error('Not signed in');
         const copies = await copyFoodLogs(userId, logIds);
         setLogs((prev) => [...prev, ...copies]);
+        haptic('success');
         return copies;
       },
       updateQuantity: async (log, newQuantity, entered) => {
