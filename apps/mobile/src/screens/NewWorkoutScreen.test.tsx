@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { applyPlanToWorkout, fetchDayPlan } from '../workouts/splitPlanQueries';
 import { isGuided } from '../workouts/guidedWorkout';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { createWorkout } from '../workouts/workoutQueries';
 import {
@@ -140,8 +140,9 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     // The day is named, never numbered (Harbir's call): no "Day 1 of 3".
     expect(screen.queryByTestId('start-workout-day-count')).toBeNull();
     expect(screen.getByTestId('start-workout-chosen')).not.toHaveTextContent(/Day \d/);
-    expect(screen.getByTestId('start-workout-chosen')).toHaveTextContent(/Chest • Back/);
-    expect(screen.getByTestId('start-workout-up-next')).toHaveTextContent("Let's get started");
+    expect(screen.getByTestId('start-workout-detail')).toHaveTextContent(/^Chest • Back$/);
+    // The day up next, its lights not yet lit -- as on Feed.
+    expect(screen.getByTestId('start-workout-up-next')).toHaveTextContent('Up next');
     expect(screen.getByTestId('start-workout-start')).toHaveTextContent('Start Full Body');
   });
 
@@ -161,6 +162,9 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     renderScreen();
 
     const list = await screen.findByTestId('start-workout-plan');
+    // As an attempt card: the day's totals, then a box per planned set for last time's figures.
+    expect(list).toHaveTextContent(/^6 exercises · 15 sets\s*Last time, (kg|lb)/);
+    expect(screen.getByTestId('start-workout-plan-0-box-3')).toBeTruthy();
     expect(list).toHaveTextContent(
       /Bench Press.*4 sets.*Barbell Row.*3 sets.*Squat.*1 set.*Overhead Press/,
     );
@@ -195,12 +199,14 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     expect(mockCreateWorkout).toHaveBeenCalledWith('user-1', 'Recovery', 'day-2');
   });
 
-  it('lists the days as chips by their names alone, in split order', async () => {
+  it('lists the days as rows by their names, never numbered, in split order -- the next one marked', async () => {
     renderScreen();
 
-    const chips = await screen.findByTestId('start-workout-days');
-    expect(chips).toHaveTextContent(/^Full Body\s*Recovery\s*Conditioning$/);
-    expect(screen.getByTestId('start-workout-days-day-1')).toHaveTextContent(/^Full Body$/);
+    const rows = await screen.findByTestId('start-workout-days');
+    expect(rows).toHaveTextContent(/^Full Body.*Recovery.*Conditioning/);
+    expect(rows).not.toHaveTextContent(/Day \d|0\d/);
+    expect(screen.getByTestId('start-workout-days-day-1')).toHaveTextContent(/^Full Body.*Up next/);
+    expect(screen.getByTestId('start-workout-days-day-2')).not.toHaveTextContent(/Up next/);
   });
 
   it('puts the day first, then Custom Workout, the days, and other ways to train', async () => {
@@ -325,9 +331,8 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     renderScreen();
 
     expect(await screen.findByTestId('start-workout-day-name')).toHaveTextContent('Recovery');
-    expect(screen.getByTestId('start-workout-up-next')).toHaveTextContent(
-      'Up next after Full Body',
-    );
+    expect(screen.getByTestId('start-workout-up-next')).toHaveTextContent('Up next');
+    expect(screen.getByTestId('start-workout-detail')).toHaveTextContent(/after Full Body$/);
     expect(screen.getByTestId('start-workout-days-day-2').props.accessibilityState).toMatchObject({
       selected: true,
     });
@@ -352,7 +357,7 @@ describe('NewWorkoutScreen -- choose, then start', () => {
     renderScreen();
     await screen.findByTestId('start-workout-chosen');
 
-    const heroes = screen.UNSAFE_queryAllByType(AppCard).filter((card) => card.props.hero);
+    const heroes = screen.UNSAFE_queryAllByType(Card).filter((card) => card.props.hero);
     expect(heroes).toHaveLength(1);
     expect(heroes[0].props.testID).toBe('start-workout-chosen');
   });

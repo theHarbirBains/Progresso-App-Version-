@@ -1,5 +1,4 @@
 import { StyleSheet, View } from 'react-native';
-import { AttemptBox } from '../design/AttemptBox';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
 import { Glow } from '../design/Glow';
@@ -8,6 +7,7 @@ import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useAppTheme } from '../theme/appThemeContext';
 import type { WorkoutPreview } from './useNextWorkoutPreview';
+import { WorkoutPlanPreview } from './WorkoutPlanPreview';
 
 interface Props {
   testID: string;
@@ -64,44 +64,7 @@ export function FeedHeroCard({
       {detail ? <Text style={styles.detail}>{detail}</Text> : null}
 
       {preview ? (
-        <View testID={`${testID}-plan`} style={styles.plan}>
-          <View style={styles.planHead}>
-            <Text style={styles.planHeadText}>
-              <Text style={styles.figure}>{preview.exercises}</Text>
-              {preview.exercises === 1 ? ' exercise · ' : ' exercises · '}
-              <Text style={styles.figure}>{preview.sets}</Text>
-              {preview.sets === 1 ? ' set' : ' sets'}
-            </Text>
-            <Text style={styles.planHeadText}>Last time, {unit}</Text>
-          </View>
-          {preview.rows.map((row, index) => (
-            <View
-              key={row.id}
-              testID={`${testID}-plan-${index}`}
-              style={[styles.planRow, index > 0 && styles.planDivider]}
-            >
-              <View style={styles.planName}>
-                <Text style={styles.exercise} numberOfLines={1}>
-                  {row.name}
-                </Text>
-                <Text style={styles.planSets}>
-                  <Text style={styles.figure}>{row.sets}</Text>
-                  {row.sets === 1 ? ' set' : ' sets'}
-                </Text>
-              </View>
-              <View style={styles.boxes}>
-                {row.boxes.map((value, k) => (
-                  <AttemptBox key={k} testID={`${testID}-plan-${index}-box-${k}`} value={value} />
-                ))}
-              </View>
-            </View>
-          ))}
-          {preview.more > 0 ? (
-            <Text testID={`${testID}-plan-more`} style={styles.more}>
-              +{preview.more} more
-            </Text>
-          ) : null}
-        </View>
+        <WorkoutPlanPreview testID={`${testID}-plan`} preview={preview} unit={unit} />
       ) : null}
 
       <View
@@ -144,54 +107,6 @@ const styles = StyleSheet.create({
     ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: 2,
-  },
-  plan: {
-    marginTop: spacing.md,
-  },
-  planHead: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingBottom: spacing.xs + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.hairline,
-  },
-  planHeadText: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-  },
-  figure: {
-    fontFamily: typeScale.figureS.fontFamily,
-  },
-  planRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingVertical: spacing.xs,
-  },
-  planDivider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairline,
-  },
-  planName: {
-    flex: 1,
-  },
-  exercise: {
-    ...typeScale.headline,
-    color: colors.textPrimary,
-  },
-  planSets: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-  },
-  boxes: {
-    flexDirection: 'row',
-    gap: 5,
-  },
-  more: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-    marginTop: spacing.xs,
   },
   action: {
     marginTop: spacing.md,

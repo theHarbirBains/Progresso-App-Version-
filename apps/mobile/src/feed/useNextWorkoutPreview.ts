@@ -39,15 +39,28 @@ function endOfToday(): string {
 /**
  * The next workout's plan for Feed's hero (Meet Day, Harbir's call: the plan with last time): the
  * day's planned exercises, read again whenever Feed reads its next workout (its 45-second gate --
- * `plan` is a new object each time), and the first few with last time's sets (usePastLastTimes,
- * read once per exercise a day). A day with nothing planned, or a read that fails, shows nothing.
+ * `plan` is a new object each time). See useWorkoutPreview.
  */
 export function useNextWorkoutPreview(
   userId: string | null,
   plan: NextWorkoutPlan | null,
   unit: 'kg' | 'lb',
 ): WorkoutPreview | null {
-  const dayId = plan?.day.id ?? null;
+  return useWorkoutPreview(userId, plan?.day.id ?? null, plan, unit);
+}
+
+/**
+ * A split day's plan as an attempt card (Feed's hero, Start Workout's card): its planned
+ * exercises, read when `dayId` changes and again whenever `readKey` does, and the first few with
+ * last time's sets (usePastLastTimes, read once per exercise a day). A day with nothing planned,
+ * one not read yet, or a read that fails, shows nothing.
+ */
+export function useWorkoutPreview(
+  userId: string | null,
+  dayId: string | null,
+  readKey: unknown,
+  unit: 'kg' | 'lb',
+): WorkoutPreview | null {
   const [read, setRead] = useState<{ dayId: string; exercises: PlannedExercise[] } | null>(null);
 
   useEffect(() => {
@@ -57,12 +70,11 @@ export function useNextWorkoutPreview(
       .then((exercises) => {
         if (live) setRead({ dayId, exercises });
       })
-      .catch((error: unknown) => recordQuietFailure('feed.nextWorkoutPlan', error));
+      .catch((error: unknown) => recordQuietFailure('workoutPreview.dayPlan', error));
     return () => {
       live = false;
     };
-    // `plan` changes identity each time Feed reads its next workout: read the day's plan again.
-  }, [dayId, plan]);
+  }, [dayId, readKey]);
 
   const exercises = read && read.dayId === dayId ? read.exercises : null;
   const listed = exercises?.slice(0, PREVIEW_EXERCISES) ?? [];

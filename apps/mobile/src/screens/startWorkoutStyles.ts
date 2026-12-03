@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, minTouchTarget, spacing, typeScale } from '../design/theme';
 
 // Local to the Start Workout screen (day-selection only -- see
 // NewWorkoutScreen.tsx). The frame (safe area, scroll, horizontal padding) is
 // the shared `Screen`; only what is unique to this screen lives here.
 export const startWorkoutStyles = StyleSheet.create({
-  // Vertical rhythm between the screen's groups (where you're training, today's workout, the
-  // days, other ways to train), above the Start button pinned below.
+  // Vertical rhythm between the screen's groups (today's workout, Custom Workout, the days, other
+  // ways to train), above the Start button pinned below.
   content: {
     gap: spacing.xxl,
     paddingHorizontal: spacing.xxl,
@@ -22,60 +22,75 @@ export const startWorkoutStyles = StyleSheet.create({
     gap: spacing.sm,
   },
 
-  // Today's Workout: the one card on this screen -- the day chosen.
+  // Today's Workout: the one card on this screen -- the day chosen, as an attempt card (Feed's).
   heroEyebrow: {
-    ...typeScale.sectionHeading,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
     marginBottom: spacing.xs,
   },
-  heroTopRow: {
+  heroHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
-  },
-  heroDayName: {
-    ...typeScale.screenTitle,
-    color: colors.textPrimary,
-  },
-  heroMuscles: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
-    marginTop: 2,
-  },
-  heroMeta: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
-  },
-  // The day's planned exercises, under a hairline: each name with its sets, then "+2 more".
-  planList: {
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
     gap: spacing.sm,
   },
-  planRow: {
+  heroDayName: {
+    ...typeScale.title1,
+    color: colors.textPrimary,
+    flexShrink: 1,
+  },
+  heroStatus: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
-  planName: {
-    ...typeScale.callout,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  planSets: {
-    ...typeScale.label,
+  heroStatusText: {
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  planMore: {
-    ...typeScale.caption,
+  heroDetail: {
+    ...typeScale.subhead,
     color: colors.textSecondary,
+    marginTop: 2,
   },
   // Custom Workout's name, in the card.
   customName: {
     marginTop: spacing.lg,
+  },
+
+  // The split's days: named rows on hairlines, lit while pressed (Meet Day's list row).
+  dayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: minTouchTarget + spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  dayDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  dayPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  dayText: {
+    flex: 1,
+  },
+  dayName: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
+  },
+  dayMuscles: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  dayNext: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+  },
+  dayCheck: {
+    width: 24,
+    alignItems: 'flex-end',
   },
 });

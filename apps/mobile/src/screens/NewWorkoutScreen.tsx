@@ -1,25 +1,27 @@
 import { Feather } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
-import { FilterChips } from '../design/FilterChips';
+import { Glow } from '../design/Glow';
+import { haptic } from '../design/haptics';
+import { Lights } from '../design/Lights';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
 import { Section } from '../design/Section';
 import { SectionHeader } from '../design/SectionHeader';
+import { foldSmoothly } from '../design/smoothLayout';
 import { TextInput } from '../design/TextInput';
-import { recordQuietFailure } from '../lib/sentry';
+import { WorkoutPlanPreview } from '../feed/WorkoutPlanPreview';
+import { useWorkoutPreview } from '../feed/useNextWorkoutPreview';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import { computeNextWorkout, type NextWorkoutPlan } from '../workouts/nextWorkout';
-import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
-import { fetchDayPlan, type PlannedExercise } from '../workouts/splitPlanQueries';
+import { computeNextWorkout, musclesLabel, type NextWorkoutPlan } from '../workouts/nextWorkout';
 import type { WorkoutSummary } from '../workouts/workoutQueries';
 import { startPlannedWorkout } from '../workouts/startPlannedWorkout';
 import {
@@ -35,35 +37,81 @@ type Props = RootStackScreenProps<'NewWorkout'>;
 
 /** The choice of a Custom Workout: one that isn't one of the split's days. */
 const CUSTOM = 'custom';
-/** How many of a day's planned exercises its card lists before "+2 more". */
-const PLAN_SHOWN = 4;
 
-function musclesLabel(day: WorkoutSplitDay): string {
-  return day.muscleGroups.map((g) => SPLIT_MUSCLE_GROUP_LABELS[g]).join(' • ');
+/** One of the split's days, by its name (never a number): its muscles, Up Next, and a tick once chosen. */
+function DayRow({
+  day,
+  chosen,
+  next,
+  divider,
+  accentColor,
+  onPress,
+  testID,
+}: {
+  day: WorkoutSplitDay;
+  chosen: boolean;
+  next: boolean;
+  divider: boolean;
+  accentColor: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const muscles = day.muscleGroups.length > 0 ? musclesLabel(day) : null;
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.dayRow,
+        divider && styles.dayDivider,
+        pressed && styles.dayPressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityState={{ selected: chosen }}
+      accessibilityLabel={[day.name, muscles, next ? 'up next' : null].filter(Boolean).join(', ')}
+    >
+      <View style={styles.dayText}>
+        <Text style={[styles.dayName, chosen && { color: accentColor }]} numberOfLines={1}>
+          {day.name}
+        </Text>
+        {muscles ? (
+          <Text style={styles.dayMuscles} numberOfLines={1}>
+            {muscles}
+          </Text>
+        ) : null}
+      </View>
+      {next ? <Text style={styles.dayNext}>Up next</Text> : null}
+      <View style={styles.dayCheck}>
+        {chosen ? <Feather name="check" size={20} color={accentColor} /> : null}
+      </View>
+    </Pressable>
+  );
 }
 
 // Start Workout, the step before a live workout (Harbir's restructure, 2026-12-02 -- "Choose,
-// then start"): the one card, Today's Workout -- the day chosen, the next one to start, with its
-// planned exercises (nothing when it has none) -- then Custom Workout, a row of its own (Harbir's
-// call: in view, not a chip after the days), then the split's days as chips, in order (named in
-// the card), Train With Friends, and one Start button pinned below. Nothing starts until
-// Start is tapped. Exercises are added in the live workout itself; Log a Past Workout lives in the
-// side menu, not here. With no split, the card is a Custom Workout -- a split is never needed to
-// train -- and Choose Your Workout Split is a row below it. Where they trained isn't asked here
-// (Harbir's call, 2026-12-02): it's added on the finished workout's own page.
+// then start"). Meet Day: the one card, Today's Workout, is an attempt card as on Feed -- the day
+// chosen (the next one to start until another is tapped), "Up next" with its lights not yet lit,
+// its muscles and what came before, then its plan with last time's sets in a box per planned set.
+// Under it, Custom Workout (Harbir's call: in view, not after the days), then the split's days as
+// named rows on hairlines -- never numbered -- with Up Next and a tick on the one chosen; choosing
+// one folds the card smoothly to it with a tick. Then Train With Friends, and one Start button
+// pinned below, breathing Feed's faint glow. Nothing starts until Start is tapped. With no split,
+// the card is a Custom Workout -- a split is never needed to train -- and Choose Your Workout
+// Split is a row below it. Where they trained isn't asked here (Harbir's call, 2026-12-02).
 export function NewWorkoutScreen({ navigation }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
-  const { theme, activeWorkoutSplitId, themeLoading } = useProgressTheme();
+  const { theme, activeWorkoutSplitId, themeLoading, weightUnit } = useProgressTheme();
+  const reduceMotion = useReduceMotionPreference();
 
   const [loading, setLoading] = useState(true);
   const [hasActiveSplitId, setHasActiveSplitId] = useState(false);
   const [activeSplit, setActiveSplit] = useState<WorkoutSplitDetail | null>(null);
   const [nextPlan, setNextPlan] = useState<NextWorkoutPlan | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
-  // Each day's plan, read when the day is chosen -- again after the page comes back into view,
-  // since a plan can be edited elsewhere.
-  const [plans, setPlans] = useState<Record<string, PlannedExercise[]>>({});
+  // Counts the page coming into view: the chosen day's plan is read again each time, since a
+  // plan can be edited elsewhere.
+  const [shown, setShown] = useState(0);
 
   // The day chosen (its id, or a Custom Workout); null until one is tapped -- the next day.
   const [choice, setChoice] = useState<string | null>(null);
@@ -90,7 +138,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
     async function load() {
       if (!hasLoadedOnce.current) setLoading(true);
       setSplitError(null);
-      setPlans({});
+      setShown((count) => count + 1);
       if (!activeWorkoutSplitId) {
         setHasActiveSplitId(false);
         setLoading(false);
@@ -133,22 +181,17 @@ export function NewWorkoutScreen({ navigation }: Props) {
   // The day chosen: the one tapped, else the next one up, else a Custom Workout.
   const chosenId = choice ?? nextPlan?.day.id ?? orderedDays[0]?.id ?? CUSTOM;
   const chosenDay = orderedDays.find((day) => day.id === chosenId) ?? null;
-  const chosenDayId = chosenDay?.id ?? null;
-  const plan = chosenDayId ? plans[chosenDayId] : undefined;
+  // The chosen day's plan, with last time's sets. A failed read shows nothing: starting reads it again.
+  const preview = useWorkoutPreview(userId || null, chosenDay?.id ?? null, shown, weightUnit);
 
-  // The chosen day's plan, for its card. A failed read shows nothing: starting reads it again.
-  useEffect(() => {
-    if (!chosenDayId || plan) return;
-    let live = true;
-    fetchDayPlan(chosenDayId)
-      .then((read) => {
-        if (live) setPlans((prev) => ({ ...prev, [chosenDayId]: read }));
-      })
-      .catch((err: unknown) => recordQuietFailure('startWorkout.dayPlan', err));
-    return () => {
-      live = false;
-    };
-  }, [chosenDayId, plan]);
+  function choose(value: string) {
+    if (value === chosenId) return;
+    setError(null);
+    setConflict(null);
+    haptic('selection');
+    foldSmoothly(reduceMotion);
+    setChoice(value);
+  }
 
   const startWorkout = useCallback(
     async (name: string, dayId: string | undefined) => {
@@ -195,9 +238,16 @@ export function NewWorkoutScreen({ navigation }: Props) {
   }
 
   const isNext = chosenDay !== null && chosenDay.id === nextPlan?.day.id;
-  const shownPlan = plan?.slice(0, PLAN_SHOWN) ?? [];
-  const morePlanned = (plan?.length ?? 0) - shownPlan.length;
+  const detail = chosenDay
+    ? [
+        chosenDay.muscleGroups.length > 0 ? musclesLabel(chosenDay) : null,
+        isNext && nextPlan?.previousDayName ? `after ${nextPlan.previousDayName}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
   const startLabel = chosenDay ? `Start ${chosenDay.name}` : 'Start Workout';
+  const canStart = chosenDay !== null || trimmedCustomName.length > 0;
 
   return (
     <Screen header={header} scroll={false} padded={false} keyboardAvoiding>
@@ -237,53 +287,39 @@ export function NewWorkoutScreen({ navigation }: Props) {
           </View>
         ) : null}
 
-        {/* Today's Workout: the day chosen, with what's planned for it -- or a Custom Workout,
-              named here. */}
-        <AppCard hero topAccent={theme.accent} testID="start-workout-chosen">
-          <View style={styles.heroTopRow}>
-            <Text style={styles.heroEyebrow}>Today&apos;s Workout</Text>
+        {/* Today's Workout, as an attempt card: the day chosen and its plan with last time's sets
+              -- or a Custom Workout, named here. */}
+        <Card hero testID="start-workout-chosen">
+          <Text style={styles.heroEyebrow}>Today&apos;s Workout</Text>
+          <View style={styles.heroHead}>
+            <Text testID="start-workout-day-name" style={styles.heroDayName} numberOfLines={2}>
+              {chosenDay ? chosenDay.name : 'Custom Workout'}
+            </Text>
+            {isNext ? (
+              <View testID="start-workout-up-next" style={styles.heroStatus}>
+                <Text style={styles.heroStatusText}>Up next</Text>
+                <Lights done={false} accessibilityLabel="Not started" />
+              </View>
+            ) : null}
           </View>
           {chosenDay ? (
             <>
-              <Text testID="start-workout-day-name" style={styles.heroDayName}>
-                {chosenDay.name}
-              </Text>
-              {chosenDay.muscleGroups.length > 0 ? (
-                <Text style={styles.heroMuscles}>{musclesLabel(chosenDay)}</Text>
-              ) : null}
-              {isNext ? (
-                <Text testID="start-workout-up-next" style={styles.heroMeta}>
-                  {nextPlan?.previousDayName
-                    ? `Up next after ${nextPlan.previousDayName}`
-                    : "Let's get started"}
+              {detail ? (
+                <Text testID="start-workout-detail" style={styles.heroDetail}>
+                  {detail}
                 </Text>
               ) : null}
-              {shownPlan.length > 0 ? (
-                <View testID="start-workout-plan" style={styles.planList}>
-                  {shownPlan.map((planned) => (
-                    <View key={planned.id} style={styles.planRow}>
-                      <Text style={styles.planName} numberOfLines={1}>
-                        {planned.exerciseName}
-                      </Text>
-                      <Text style={styles.planSets}>
-                        {planned.targetSets} {planned.targetSets === 1 ? 'set' : 'sets'}
-                      </Text>
-                    </View>
-                  ))}
-                  {morePlanned > 0 ? (
-                    <Text testID="start-workout-plan-more" style={styles.planMore}>
-                      +{morePlanned} more
-                    </Text>
-                  ) : null}
-                </View>
+              {preview ? (
+                <WorkoutPlanPreview
+                  testID="start-workout-plan"
+                  preview={preview}
+                  unit={weightUnit}
+                />
               ) : null}
             </>
           ) : (
             <>
-              <Text testID="start-workout-day-name" style={styles.heroDayName}>
-                Custom Workout
-              </Text>
-              <Text style={styles.heroMuscles}>
+              <Text style={styles.heroDetail}>
                 {hasActiveSplitId
                   ? 'Not part of your split. Name it and start.'
                   : 'Name it and start.'}
@@ -301,49 +337,45 @@ export function NewWorkoutScreen({ navigation }: Props) {
               </View>
             </>
           )}
-        </AppCard>
+        </Card>
 
         {/* A Custom Workout, in view right under the card: one that isn't a split day. Without
               a split the card already is one. */}
         {orderedDays.length > 0 ? (
-          <Card testID="start-workout-custom-card">
-            <ListRow
-              testID="start-workout-custom"
-              icon="plus"
-              title="Custom Workout"
-              subtitle="Not part of your split. Name it and start."
-              onPress={() => {
-                setError(null);
-                setConflict(null);
-                setChoice(CUSTOM);
-              }}
-              chevron={false}
-              trailing={
-                chosenDay ? undefined : <Feather name="check" size={20} color={theme.accent} />
-              }
-              accessibilityLabel={`Custom Workout, not part of your split${
-                chosenDay ? '' : ', chosen'
-              }`}
-            />
-          </Card>
+          <ListRow
+            testID="start-workout-custom"
+            icon="plus"
+            title="Custom Workout"
+            subtitle="Not part of your split. Name it and start."
+            onPress={() => choose(CUSTOM)}
+            chevron={false}
+            trailing={
+              chosenDay ? undefined : <Feather name="check" size={20} color={theme.accent} />
+            }
+            accessibilityLabel={`Custom Workout, not part of your split${
+              chosenDay ? '' : ', chosen'
+            }`}
+          />
         ) : null}
 
         {orderedDays.length > 0 ? (
           <View testID="start-workout-day-picker">
             <SectionHeader label="Workout Days" />
-            <FilterChips<string>
-              testID="start-workout-days"
-              // Each day by its name alone, in the split's order (Harbir's call, 2026-12-02).
-              options={orderedDays.map((day) => ({ value: day.id, label: day.name }))}
-              value={chosenId}
-              onChange={(value) => {
-                setError(null);
-                setConflict(null);
-                setChoice(value);
-              }}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-            />
+            {/* Each day by its name alone, in the split's order (Harbir's call, 2026-12-02). */}
+            <View testID="start-workout-days">
+              {orderedDays.map((day, index) => (
+                <DayRow
+                  key={day.id}
+                  testID={`start-workout-days-${day.id}`}
+                  day={day}
+                  chosen={day.id === chosenId}
+                  next={day.id === nextPlan?.day.id}
+                  divider={index > 0}
+                  accentColor={theme.accent}
+                  onPress={() => choose(day.id)}
+                />
+              ))}
+            </View>
           </View>
         ) : null}
 
@@ -373,21 +405,34 @@ export function NewWorkoutScreen({ navigation }: Props) {
         </Section>
       </ScrollView>
 
-      {/* One way to start: the day chosen, or a Custom Workout once it's named. */}
+      {/* One way to start: the day chosen, or a Custom Workout once it's named -- breathing
+            Feed's faint glow while it can be tapped (none under Reduce Motion). */}
       <View style={liveWorkoutStyles.footer}>
-        <PrimaryButton
-          testID="start-workout-start"
-          label={startLabel}
-          loading={starting}
-          disabled={!chosenDay && trimmedCustomName.length === 0}
-          onPress={() =>
-            chosenDay
-              ? void startWorkout(chosenDay.name, chosenDay.id)
-              : void startWorkout(trimmedCustomName, undefined)
-          }
-          accentColor={theme.accent}
-          onAccentColor={theme.onAccent}
-        />
+        {canStart ? (
+          <Glow testID="start-workout-glow" color={theme.accent}>
+            <PrimaryButton
+              testID="start-workout-start"
+              label={startLabel}
+              loading={starting}
+              onPress={() =>
+                chosenDay
+                  ? void startWorkout(chosenDay.name, chosenDay.id)
+                  : void startWorkout(trimmedCustomName, undefined)
+              }
+              accentColor={theme.accent}
+              onAccentColor={theme.onAccent}
+            />
+          </Glow>
+        ) : (
+          <PrimaryButton
+            testID="start-workout-start"
+            label={startLabel}
+            disabled
+            onPress={() => undefined}
+            accentColor={theme.accent}
+            onAccentColor={theme.onAccent}
+          />
+        )}
       </View>
     </Screen>
   );
