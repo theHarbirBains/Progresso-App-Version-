@@ -3,9 +3,10 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar } from '../design/Avatar';
 import { CrossFade } from '../design/CrossFade';
+import { RingDraw } from '../design/RingDraw';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { Text } from '../design/Text';
-import { colors, radii, spacing } from '../design/theme';
+import { colors, spacing } from '../design/theme';
 import { invalidateExerciseCache } from '../exercises/exerciseQueries';
 import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { useProfile } from '../profile/ProfileProvider';
@@ -85,7 +86,8 @@ export function WelcomeScreen({
       subtitle="Friends see it on your profile, your workouts and your comments."
     >
       <View testID="welcome-photo" style={styles.photo}>
-        <View style={[styles.ring, { borderColor: accent.accent }]}>
+        {/* Its ring draws in, as a profile's does (section 7). */}
+        <RingDraw size={112} color={accent.accent} testID="welcome-photo-ring">
           {avatar.saving ? (
             <View style={styles.saving}>
               <ActivityIndicator testID="welcome-photo-saving" color={accent.accent} />
@@ -99,7 +101,7 @@ export function WelcomeScreen({
               iconColor={colors.textSecondary}
             />
           )}
-        </View>
+        </RingDraw>
       </View>
       {avatar.error ? (
         <Text testID="welcome-photo-error" style={authStyles.errorText}>
@@ -159,11 +161,6 @@ const styles = StyleSheet.create({
   },
   photo: {
     alignItems: 'center',
-  },
-  ring: {
-    borderWidth: 3,
-    borderRadius: radii.pill,
-    padding: 3,
   },
   saving: {
     width: 112,

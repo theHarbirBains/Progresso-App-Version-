@@ -3,7 +3,9 @@ import { colors, spacing, typeScale } from '../design/theme';
 
 // Every signed-out screen (Sign In, Sign Up, Forgot/Reset Password, Welcome),
 // via AuthFrame. Token-only; inputs and buttons are the shared design
-// components, so this holds only the frame and a few text blocks.
+// components, so this holds only the frame and a few text blocks -- in Meet
+// Day (section 9): the app's 16pt gutter, the title in Barlow's largeTitle,
+// its words in subhead, and hairlines.
 export const authStyles = StyleSheet.create({
   // The Screen's scrolling body: centred vertically when the form is short.
   // Horizontal padding here (Screen itself is edge-to-edge by default, see
@@ -12,7 +14,7 @@ export const authStyles = StyleSheet.create({
   content: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: spacing.xxl,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xxxl,
   },
   frame: {
@@ -30,22 +32,22 @@ export const authStyles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: {
-    ...typeScale.display,
+    ...typeScale.largeTitle,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     textAlign: 'center',
   },
   info: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     textAlign: 'center',
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
   actions: {
@@ -60,10 +62,10 @@ export const authStyles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.hairlineStrong,
   },
   dividerText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 });

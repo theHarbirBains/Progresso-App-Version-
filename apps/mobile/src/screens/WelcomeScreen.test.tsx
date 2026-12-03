@@ -62,6 +62,11 @@ describe('WelcomeScreen', () => {
     expect(mockInvalidateExerciseCache).toHaveBeenCalledWith('user-1');
   });
 
+  it('rings the photo with a ring that draws in, as a profile does', () => {
+    render(<WelcomeScreen onDone={jest.fn()} />);
+    expect(screen.getByTestId('welcome-photo-ring')).toBeTruthy();
+  });
+
   it('offers a profile photo first, which can wait', async () => {
     const onDone = jest.fn();
     render(<WelcomeScreen onDone={onDone} />);
