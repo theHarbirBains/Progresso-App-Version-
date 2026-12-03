@@ -682,6 +682,8 @@ describe('WorkoutSplitFormScreen -- exercises & sets, and adding days', () => {
     expect(mockSetWorkoutSplitDayMuscleGroups).toHaveBeenCalledWith('day-legs', [
       'quads',
       'hamstrings',
+      // The adductors are legs (Harbir's call, 2026-12-03).
+      'adductors',
       'glutes',
       'calves',
     ]);
