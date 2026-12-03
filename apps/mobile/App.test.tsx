@@ -735,16 +735,15 @@ describe('Persistent bottom navigation', () => {
     expect(screen.getByTestId('side-menu-ExerciseLibrary')).toBeTruthy();
     expect(screen.getByTestId('side-menu-AccountSettings')).toBeTruthy();
 
-    // A tab's own page: the tab bar follows.
-    fireEvent.press(screen.getByTestId('side-menu-WorkoutHistory'));
-    expect(await screen.findByTestId('workout-history-header')).toBeTruthy();
-    expect(screen.getByTestId('bottom-nav-train').props.accessibilityState.selected).toBe(true);
+    // Workouts and Progress are tabs, so they're not in it too.
+    expect(screen.queryByTestId('side-menu-WorkoutHistory')).toBeNull();
+    expect(screen.queryByTestId('side-menu-ProgressOverview')).toBeNull();
+    fireEvent.press(screen.getByTestId('side-menu-close'));
 
-    // Opened again from Workouts, its row is lit; the close puts it away.
-    fireEvent.press(screen.getByTestId('workout-history-header-menu'));
-    expect(
-      (await screen.findByTestId('side-menu-WorkoutHistory')).props.accessibilityState.selected,
-    ).toBe(true);
+    // From the Workouts tab's own menu button too; the close puts it away.
+    fireEvent.press(screen.getByTestId('bottom-nav-train'));
+    fireEvent.press(await screen.findByTestId('workout-history-header-menu'));
+    expect(await screen.findByTestId('side-menu-AccountSettings')).toBeTruthy();
     fireEvent.press(screen.getByTestId('side-menu-close'));
     fireEvent.press(screen.getByTestId('workout-history-header-menu'));
 

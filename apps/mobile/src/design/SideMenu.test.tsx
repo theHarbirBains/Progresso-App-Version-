@@ -13,7 +13,7 @@ function renderMenu(overrides: Partial<Parameters<typeof SideMenu>[0]> = {}) {
   const props = {
     visible: true,
     sections: APP_MENU_SECTIONS,
-    activeRoute: 'WorkoutHistory',
+    activeRoute: 'Achievements',
     onNavigate: jest.fn(),
     onClose: jest.fn(),
     accentColor: '#E8A33D',
@@ -37,12 +37,13 @@ describe('SideMenu', () => {
     expect(screen.queryByTestId('side-menu')).toBeNull();
   });
 
-  it('lists everything the menu held, Settings last', () => {
+  it('lists everything the menu held but the tabs, Settings last', () => {
     renderMenu();
+    // Workouts and Progress are tabs of their own, so never here too.
+    expect(screen.queryByTestId('side-menu-WorkoutHistory')).toBeNull();
+    expect(screen.queryByTestId('side-menu-ProgressOverview')).toBeNull();
     const labels = [
-      'Workouts',
       'Log a Past Workout',
-      'Progress',
       'Achievements',
       'Workout Splits',
       'Exercise Library',
@@ -58,8 +59,8 @@ describe('SideMenu', () => {
   });
 
   it('lights the page showing in the accent', () => {
-    renderMenu({ activeRoute: 'WorkoutHistory' });
-    expect(screen.getByTestId('side-menu-WorkoutHistory')).toHaveProp('accessibilityState', {
+    renderMenu({ activeRoute: 'Achievements' });
+    expect(screen.getByTestId('side-menu-Achievements')).toHaveProp('accessibilityState', {
       selected: true,
     });
     expect(screen.getByTestId('side-menu-FoodLibrary')).toHaveProp('accessibilityState', {

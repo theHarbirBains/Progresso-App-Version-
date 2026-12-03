@@ -24,15 +24,14 @@ export interface AppMenuSection {
  * The side menu (design/SideMenu.tsx), back at Harbir's request (2026-12-03, after it went on
  * 2026-12-02): everything it held before, and only here -- the pages that took its
  * destinations in while it was gone no longer carry them, so nothing is doubled up. One list,
- * the same from whichever page opens it. Every row is a real, registered screen.
+ * the same from whichever page opens it. Every row is a real, registered screen. Workouts and
+ * Progress aren't in it: they're tabs of their own (Harbir's call, 2026-12-03).
  */
 export const APP_MENU_SECTIONS: AppMenuSection[] = [
   {
     key: 'training',
     items: [
-      { route: 'WorkoutHistory', label: 'Workouts', icon: 'activity' },
       { route: 'LogPastWorkout', label: 'Log a Past Workout', icon: 'edit-3' },
-      { route: 'ProgressOverview', label: 'Progress', icon: 'trending-up' },
       { route: 'Achievements', label: 'Achievements', icon: 'award' },
       { route: 'WorkoutSplits', label: 'Workout Splits', icon: 'layers' },
       { route: 'ExerciseLibrary', label: 'Exercise Library', icon: 'list' },
