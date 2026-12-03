@@ -151,7 +151,6 @@ const GOALS_AND_TRAINING: Partial<OnboardingDraft> = {
   averageWorkoutLength: '45_60',
   trainingPriorities: ['glutes'],
   equipmentAccess: 'full_gym',
-  trainingExclusions: [],
   selectedSplitPresetId: 'ppl',
 };
 
@@ -340,7 +339,6 @@ describe('OnboardingScreen', () => {
           averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
-          trainingExclusions: [],
           selectedSplitPresetId: 'ppl',
           emailOptIn: true,
           pushNotificationsOptIn: false,
@@ -384,7 +382,6 @@ describe('OnboardingScreen', () => {
           averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
-          trainingExclusions: [],
         },
       }),
     );
@@ -450,14 +447,11 @@ describe('OnboardingScreen', () => {
     expect(screen.getByText('Where do you train?')).toBeTruthy();
     fireEvent.press(screen.getByTestId('onboarding-equipment-full_gym'));
 
-    // Never what they have at home (Harbir's call): straight on to what they'd leave out.
-    expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
-    // Glutes is a priority, so it can't be left out; Train Everything answers and moves on.
-    await screen.findByTestId('onboarding-step-training-exclusions');
-    expect(screen.getByTestId('onboarding-exclusion-glutes')).toBeDisabled();
-    fireEvent.press(screen.getByTestId('onboarding-exclusion-none'));
-
+    // Never what they have at home, or what they'd rather not train (Harbir's calls): straight on
+    // to the split.
     await screen.findByTestId('onboarding-step-workout-split');
+    expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
+    expect(screen.queryByTestId('onboarding-step-training-exclusions')).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-step-workout-split-preset-ppl'));
 
     // About them, each saying what it's used for.
@@ -466,8 +460,13 @@ describe('OnboardingScreen', () => {
     fireEvent.press(await screen.findByTestId('onboarding-step-country-option-CA'));
 
     await screen.findByTestId('onboarding-step-gender');
-    // Two answers, for the calorie estimate's formula.
+    // Two answers, for the calorie estimate's formula -- said, with Nutrition in the membership.
     expect(screen.getByText('What is your sex?')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "It's used for your calorie and nutrient targets, and the body on your muscle map.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByTestId('onboarding-gender-male')).toHaveTextContent(/Man/);
     expect(screen.getByTestId('onboarding-gender-female')).toHaveTextContent(/Woman/);
     expect(screen.queryByTestId('onboarding-gender-other')).toBeNull();
@@ -478,9 +477,12 @@ describe('OnboardingScreen', () => {
     expect(screen.getByTestId('onboarding-birthday-date')).toHaveTextContent(/^January 1, \d{4}$/);
     expect(screen.getByTestId('onboarding-birthday-age')).toHaveTextContent(/\d+ years old/);
     expect(screen.getAllByText(/^January 1, \d{4}$/)).toHaveLength(1);
+    expect(screen.getByText('Used for your calorie and nutrient targets.')).toBeTruthy();
     fireEvent.press(screen.getByTestId('onboarding-continue'));
 
+    // With Nutrition, the weight (and its unit) and height, not kg or lb on its own.
     await screen.findByTestId('onboarding-step-weight');
+    expect(screen.queryByTestId('onboarding-step-lift-unit')).toBeNull();
     expect(screen.getByText('Used for your protein and calorie targets.')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('onboarding-step-weight-input'), '176');
     fireEvent.press(screen.getByTestId('onboarding-continue'));
@@ -627,7 +629,6 @@ describe('OnboardingScreen', () => {
           averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
-          trainingExclusions: [],
           selectedSplitPresetId: 'ppl',
           emailOptIn: true,
           pushNotificationsOptIn: false,
@@ -718,7 +719,6 @@ describe('OnboardingScreen', () => {
           averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
-          trainingExclusions: [],
           selectedSplitPresetId: 'ppl',
           emailOptIn: true,
           pushNotificationsOptIn: false,
@@ -860,7 +860,6 @@ describe('OnboardingScreen', () => {
           averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
-          trainingExclusions: [],
           selectedSplitPresetId: 'ppl',
           emailOptIn: true,
           pushNotificationsOptIn: false,
@@ -916,7 +915,6 @@ describe('OnboardingScreen', () => {
     averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
-    trainingExclusions: [],
     selectedSplitPresetId: 'ppl',
     emailOptIn: true,
     pushNotificationsOptIn: false,
@@ -994,7 +992,6 @@ describe('OnboardingScreen -- notifications step', () => {
     averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
-    trainingExclusions: [],
     selectedSplitPresetId: 'ppl',
     emailOptIn: true,
   };
@@ -1089,7 +1086,6 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
-    trainingExclusions: [],
     membershipTier: 'workouts_nutrition',
     activityLevel: 'moderately_active',
     skippedNutritionTargets: true,
@@ -1178,30 +1174,25 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
 
     await startAt('equipmentAccess', { equipmentAccess: null });
     fireEvent.press(await screen.findByTestId('onboarding-skip-equipment-access'));
-    await screen.findByTestId('onboarding-step-training-exclusions');
-    fireEvent.press(screen.getByTestId('onboarding-skip-training-exclusions'));
     await screen.findByTestId('onboarding-step-workout-split');
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
-      expect(stored.draft).toMatchObject({
-        equipmentAccess: null,
-        equipmentSkipped: true,
-        trainingExclusions: null,
-        exclusionsSkipped: true,
-      });
+      expect(stored.draft).toMatchObject({ equipmentAccess: null, equipmentSkipped: true });
     });
   });
 
-  it('never asks what equipment they have at home', async () => {
+  it("never asks what equipment they have at home, or what they'd rather not train", async () => {
     await startAt('equipmentAccess', { equipmentAccess: null });
     fireEvent.press(await screen.findByTestId('onboarding-equipment-dumbbells'));
-    await screen.findByTestId('onboarding-step-training-exclusions');
+    await screen.findByTestId('onboarding-step-workout-split');
     expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
     expect(screen.queryByText('What equipment do you have at home?')).toBeNull();
+    expect(screen.queryByTestId('onboarding-step-training-exclusions')).toBeNull();
+    expect(screen.queryByText(/rather not train directly/)).toBeNull();
   });
 
-  it('keeps Balanced Development on its own, and never leaves out a priority', async () => {
-    await startAt('trainingPriorities', { trainingPriorities: [], trainingExclusions: ['glutes'] });
+  it('keeps Balanced Development on its own', async () => {
+    await startAt('trainingPriorities', { trainingPriorities: [] });
     await screen.findByTestId('onboarding-step-training-priorities');
     fireEvent.press(screen.getByTestId('onboarding-priority-chest'));
     fireEvent.press(screen.getByTestId('onboarding-priority-balanced'));
@@ -1214,10 +1205,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     fireEvent.press(screen.getByTestId('onboarding-priority-glutes'));
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
-      expect(stored.draft).toMatchObject({
-        trainingPriorities: ['glutes'],
-        trainingExclusions: [],
-      });
+      expect(stored.draft).toMatchObject({ trainingPriorities: ['glutes'] });
     });
   });
 
@@ -1361,7 +1349,12 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
   });
 
   it('leaves food and coaching out of How Progresso works for Workouts', async () => {
-    await startAt('howItWorks', { howItWorksSeen: false, membershipTier: 'workouts' });
+    await startAt('howItWorks', {
+      howItWorksSeen: false,
+      membershipTier: 'workouts',
+      // Without Nutrition, kg or lb is asked in place of weight and height.
+      weightUnitChosen: true,
+    });
     await screen.findByTestId('onboarding-step-how-it-works');
 
     expect(screen.getByTestId('onboarding-how-it-works-friends')).toBeTruthy();
@@ -1478,7 +1471,6 @@ describe('OnboardingScreen -- finding your way', () => {
     averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
-    trainingExclusions: [],
     membershipTier: 'workouts',
   };
 
@@ -1505,10 +1497,43 @@ describe('OnboardingScreen -- finding your way', () => {
     ).toHaveLength(6);
   });
 
+  it('says and asks nothing about food without Nutrition: kg or lb in place of weight and height', async () => {
+    await startAt('gender', {
+      gender: null,
+      weightValue: null,
+      heightValue: null,
+      selectedSplitPresetId: 'ppl',
+    });
+    await screen.findByTestId('onboarding-step-gender');
+    expect(screen.getByText('It sets the body shown on your muscle map.')).toBeTruthy();
+    expect(screen.queryByText(/calorie|nutrient|protein/)).toBeNull();
+    fireEvent.press(screen.getByTestId('onboarding-gender-female'));
+
+    await screen.findByTestId('onboarding-step-birthday');
+    expect(screen.getByText('Progresso is for people 13 and up.')).toBeTruthy();
+    expect(screen.queryByText(/calorie|nutrient|protein/)).toBeNull();
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
+
+    await screen.findByTestId('onboarding-step-lift-unit');
+    expect(screen.getByText('Do you lift in kg or lb?')).toBeTruthy();
+    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('About You · 4 of 4');
+    fireEvent.press(screen.getByTestId('onboarding-lift-unit-kg'));
+
+    // Past weight, height, how active and the targets, to How Progresso works.
+    await screen.findByTestId('onboarding-step-how-it-works');
+    for (const step of ['weight', 'height', 'activity-level', 'nutrition-targets']) {
+      expect(screen.queryByTestId(`onboarding-step-${step}`)).toBeNull();
+    }
+    await waitFor(async () => {
+      const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
+      expect(stored.draft).toMatchObject({ weightUnit: 'kg', weightUnitChosen: true });
+    });
+  });
+
   it('takes an answered question forward with Continue after going back to it', async () => {
     await startAt('workoutFrequency', { workoutFrequencyDays: null });
     await screen.findByTestId('onboarding-step-workout-frequency');
-    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('Your Training · 2 of 7');
+    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('Your Training · 2 of 6');
 
     fireEvent.press(screen.getByTestId('onboarding-back'));
     // A pick-one question, already answered: Continue, rather than answering again.

@@ -30,12 +30,14 @@ import {
   AVERAGE_WORKOUT_LENGTH_OPTIONS,
   REFERRAL_SOURCE_OPTIONS,
   SEX_OPTIONS,
+  WEIGHT_UNIT_OPTIONS,
   WORKOUT_FREQUENCY_OPTIONS,
 } from '../onboarding/onboardingOptions';
 import {
   computeStartStepIndex,
   draftPreferences,
   EMPTY_DRAFT,
+  hasNutrition,
   isOldEnough,
   isStepAnswered,
   MIN_SIGNUP_AGE,
@@ -66,7 +68,7 @@ import { GetStartedIntro } from '../onboarding/GetStartedIntro';
 import { NutritionTargetsStep } from '../onboarding/NutritionTargetsStep';
 import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import { HowProgressoWorks } from '../onboarding/HowProgressoWorks';
-import { includesNutrition, includesTrainerMode } from '../membership/membershipTiers';
+import { includesTrainerMode } from '../membership/membershipTiers';
 import { PLAN_BUILT_MS, PlanSummary } from '../onboarding/PlanSummary';
 import { OnboardingPrograms } from '../programs/OnboardingPrograms';
 import { ProgramsEntryCard } from '../programs/ProgramsEntryCard';
@@ -81,7 +83,7 @@ import {
   splitNameFor,
   variationById,
 } from '../programs/programs';
-import { ExclusionTiles, PriorityTiles } from '../programs/PriorityChoices';
+import { PriorityTiles } from '../programs/PriorityChoices';
 import { recommendPrograms } from '../programs/recommendations';
 import { SectionHeader } from '../design/SectionHeader';
 import { setWelcomeStage } from '../onboarding/welcomeStage';
@@ -108,11 +110,9 @@ const CONTINUE_STEPS = new Set<OnboardingStep>([
   'birthday',
   'weight',
   'height',
-  // Several goals can be picked, so a tap can't be the answer -- nor up to three priorities, or
-  // the areas to leave out.
+  // Several goals can be picked, so a tap can't be the answer -- nor up to three priorities.
   'fitnessGoal',
   'trainingPriorities',
-  'trainingExclusions',
   // The trainer's code is typed.
   'trainerCode',
   // How Progresso works is read, then moved on from.
@@ -486,6 +486,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
   // Shown under the birthday wheels as they turn.
   const age = draft.birthday ? ageFromBirthday(draft.birthday) : null;
+  // Nothing about food is said or asked without Nutrition in the membership (Harbir's rule).
+  const nutrition = hasNutrition(draft);
 
   const continueButton = (
     <PrimaryButton
@@ -601,8 +603,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>What is your sex?</Text>
               <Text style={styles.stepExplanation}>
-                It&apos;s used for your calorie and nutrient targets, and the body on your muscle
-                map.
+                {nutrition
+                  ? "It's used for your calorie and nutrient targets, and the body on your muscle map."
+                  : 'It sets the body shown on your muscle map.'}
               </Text>
               <OnboardingAnswers
                 testID="onboarding-step-gender"
@@ -627,7 +630,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>When&apos;s your birthday?</Text>
               <Text style={styles.stepExplanation}>
-                Used for your calorie and nutrient targets.
+                {nutrition
+                  ? 'Used for your calorie and nutrient targets.'
+                  : `Progresso is for people ${MIN_SIGNUP_AGE} and up.`}
               </Text>
               <View style={local.wheels}>
                 {/* The date the wheels give, and the age it makes, above them. */}
@@ -664,6 +669,31 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                   }}
                 />
               </View>
+            </>
+          ) : null}
+
+          {step === 'weightUnit' ? (
+            <>
+              <Text style={styles.stepTitle}>Do you lift in kg or lb?</Text>
+              <Text style={styles.stepExplanation}>
+                Every weight you log and see is in it. You can change it in Settings.
+              </Text>
+              <OnboardingAnswers
+                testID="onboarding-step-lift-unit"
+                answerPrefix="onboarding-lift-unit"
+                options={WEIGHT_UNIT_OPTIONS.map((option) => ({
+                  ...option,
+                  art: (
+                    <MaterialCommunityIcons
+                      name={option.value === 'kg' ? 'weight-kilogram' : 'weight-pound'}
+                      size={22}
+                      color={colors.textSecondary}
+                    />
+                  ),
+                }))}
+                isSelected={(value) => draft.weightUnitChosen && draft.weightUnit === value}
+                onPress={(weightUnit) => choose({ weightUnit, weightUnitChosen: true })}
+              />
             </>
           ) : null}
 
@@ -708,8 +738,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 later in Settings.
               </Text>
               <Text style={styles.stepExplanation}>
-                Pick up to {MAX_FITNESS_GOALS} -- they shape your daily targets and what Progresso
-                suggests.
+                Pick up to {MAX_FITNESS_GOALS} -- they shape what Progresso suggests.
                 {draft.fitnessGoals.length > 0
                   ? ` ${draft.fitnessGoals.length} of ${MAX_FITNESS_GOALS} picked.`
                   : ''}
@@ -735,17 +764,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 tilePrefix="onboarding-priority"
                 value={draft.trainingPriorities}
                 onChange={(trainingPriorities) =>
-                  updateDraft({
-                    trainingPriorities,
-                    prioritiesSkipped: false,
-                    // Never leave out what's put first.
-                    trainingExclusions:
-                      draft.trainingExclusions === null
-                        ? null
-                        : draft.trainingExclusions.filter(
-                            (area) => !(trainingPriorities as string[]).includes(area),
-                          ),
-                  })
+                  updateDraft({ trainingPriorities, prioritiesSkipped: false })
                 }
               />
               <View style={styles.footer}>
@@ -852,42 +871,6 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             </>
           ) : null}
 
-          {step === 'trainingExclusions' ? (
-            <>
-              <Text style={styles.stepTitle}>Anything you&apos;d rather not train directly?</Text>
-              <Text style={styles.stepExplanation}>
-                Some programs leave out direct work for an area. Pick any you&apos;d like left out.
-                {draft.trainingPriorities.some((area) => area === 'chest' || area === 'glutes')
-                  ? " An area you're prioritizing can't be left out."
-                  : ''}
-              </Text>
-              <ExclusionTiles
-                testID="onboarding-step-training-exclusions"
-                tilePrefix="onboarding-exclusion"
-                value={draft.trainingExclusions}
-                priorities={draft.trainingPriorities}
-                onChange={(trainingExclusions, tapped) => {
-                  // Train Everything is an answer of its own, and moves on; the areas need Continue.
-                  if (tapped === 'none') {
-                    choose({ trainingExclusions, exclusionsSkipped: false });
-                  } else {
-                    updateDraft({ trainingExclusions, exclusionsSkipped: false });
-                  }
-                }}
-              />
-              <View style={styles.footer}>
-                <TextButton
-                  testID="onboarding-skip-training-exclusions"
-                  label="Skip for now"
-                  onPress={() => {
-                    updateDraft({ trainingExclusions: null, exclusionsSkipped: true });
-                    advance();
-                  }}
-                />
-              </View>
-            </>
-          ) : null}
-
           {step === 'membership' ? (
             <>
               <Text style={styles.stepTitle}>Choose your membership</Text>
@@ -967,7 +950,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 </Text>
                 <HowProgressoWorks
                   testID="onboarding-how-it-works"
-                  nutrition={includesNutrition(draft.membershipTier ?? 'workouts')}
+                  nutrition={nutrition}
                   coaching={includesTrainerMode(draft.membershipTier ?? 'workouts')}
                 />
                 <Text style={local.ranksTitle}>Your rank</Text>

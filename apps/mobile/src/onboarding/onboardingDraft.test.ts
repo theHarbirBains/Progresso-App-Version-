@@ -70,7 +70,6 @@ const FULL_DRAFT: OnboardingDraft = {
   fitnessGoals: ['build_muscle'],
   trainingPriorities: ['glutes', 'back'],
   equipmentAccess: 'dumbbells',
-  trainingExclusions: ['chest'],
   membershipTier: 'everything',
   activityLevel: 'moderately_active',
   nutritionTargets: { calories: 2400, proteinG: 141, carbsG: 290, fatG: 52 },
@@ -132,20 +131,26 @@ describe('isStepAnswered / computeStartStepIndex', () => {
     expect(isStepAnswered('workoutSplit', EMPTY_DRAFT)).toBe(false);
   });
 
-  it('asks for daily targets only with Nutrition in the membership, and about Apple Health only where it is', () => {
+  it('asks what only Nutrition uses only with it in the membership, and about Apple Health only where it is', () => {
     const none = { healthAvailable: false, locationAvailable: false };
-    expect(stepApplies('activityLevel', { ...FULL_DRAFT, membershipTier: 'workouts' }, none)).toBe(
-      false,
-    );
-    expect(stepApplies('nutritionTargets', FULL_DRAFT, none)).toBe(true);
+    const workouts = { ...FULL_DRAFT, membershipTier: 'workouts' as const };
+    // Weight, height, how active and the targets are Nutrition's alone; without it, only the unit
+    // they lift in is asked.
+    for (const step of ['weight', 'height', 'activityLevel', 'nutritionTargets'] as const) {
+      expect(stepApplies(step, workouts, none)).toBe(false);
+      expect(stepApplies(step, FULL_DRAFT, none)).toBe(true);
+    }
+    expect(stepApplies('weightUnit', workouts, none)).toBe(true);
+    expect(stepApplies('weightUnit', FULL_DRAFT, none)).toBe(false);
+    expect(stepApplies('weightUnit', EMPTY_DRAFT, none)).toBe(false);
     expect(stepApplies('appleHealth', FULL_DRAFT, none)).toBe(false);
     expect(
       stepApplies('appleHealth', FULL_DRAFT, { healthAvailable: true, locationAvailable: false }),
     ).toBe(true);
-    // From height with Workouts alone: past both Nutrition steps, to How Progresso works.
+    // From kg or lb with Workouts alone: past every Nutrition step, to How Progresso works.
     expect(
       nextStepIndex(
-        STEP_ORDER.indexOf('height'),
+        STEP_ORDER.indexOf('weightUnit'),
         1,
         { ...FULL_DRAFT, membershipTier: 'workouts' },
         none,
@@ -159,7 +164,11 @@ describe('isStepAnswered / computeStartStepIndex', () => {
         { ...FULL_DRAFT, membershipTier: 'workouts' },
         none,
       ),
-    ).toBe(STEP_ORDER.indexOf('height'));
+    ).toBe(STEP_ORDER.indexOf('weightUnit'));
+    // With Nutrition, the birthday goes on to the weight.
+    expect(nextStepIndex(STEP_ORDER.indexOf('birthday'), 1, FULL_DRAFT, none)).toBe(
+      STEP_ORDER.indexOf('weight'),
+    );
   });
 
   it('only takes a birthday 13 years ago or more', () => {
@@ -249,7 +258,6 @@ describe('submitOnboardingDraft', () => {
         averageWorkoutLength: '45_60',
         trainingPriorities: ['glutes', 'back'],
         equipmentAccess: 'dumbbells',
-        trainingExclusions: ['chest'],
         activeWorkoutSplitId: 'split-new',
         emailOptIn: true,
         pushNotificationsOptIn: false,
@@ -260,6 +268,8 @@ describe('submitOnboardingDraft', () => {
     );
     // Onboarding no longer asks about Apple Health; there is no HealthKit integration.
     expect(mockUpdateMyProfile.mock.calls[0][1]).not.toHaveProperty('appleHealthPreference');
+    // Nor what they'd rather not train directly, which onboarding no longer asks.
+    expect(mockUpdateMyProfile.mock.calls[0][1]).not.toHaveProperty('trainingExclusions');
     // Nor the two questions the comfort question replaced.
     expect(mockUpdateMyProfile.mock.calls[0][1]).not.toHaveProperty('trainingExperience');
     expect(mockUpdateMyProfile.mock.calls[0][1]).not.toHaveProperty('trainingStylePreference');
@@ -280,13 +290,21 @@ describe('submitOnboardingDraft', () => {
     );
   });
 
-  it('saves no targets without Nutrition in the membership', async () => {
+  it('saves no targets, weight, height or activity without Nutrition in the membership', async () => {
+    // Answered with Nutrition, then switched to Workouts: only the unit they lift in is kept.
     await submitOnboardingDraft('token-123', 'user-1', {
       ...FULL_DRAFT,
       membershipTier: 'workouts',
+      weightUnit: 'kg',
+      weightUnitChosen: true,
     });
 
     expect(saveNutritionGoals).not.toHaveBeenCalled();
+    const sent = mockUpdateMyProfile.mock.calls[0][1];
+    expect(sent.weightUnit).toBe('kg');
+    for (const field of ['weightValue', 'heightValue', 'heightUnit', 'activityLevel']) {
+      expect(sent).not.toHaveProperty(field);
+    }
   });
 
   it('starts an experienced lifter on a 5-10 rep range', async () => {
@@ -380,16 +398,12 @@ describe('the questions programs are recommended from', () => {
     expect(isStepAnswered('equipmentAccess', { ...EMPTY_DRAFT, equipmentSkipped: true })).toBe(
       true,
     );
-    expect(isStepAnswered('trainingExclusions', EMPTY_DRAFT)).toBe(false);
-    expect(isStepAnswered('trainingExclusions', { ...EMPTY_DRAFT, trainingExclusions: [] })).toBe(
-      true,
-    );
-    expect(isStepAnswered('trainingExclusions', { ...EMPTY_DRAFT, exclusionsSkipped: true })).toBe(
-      true,
-    );
+    // kg or lb starts on lb, so it's answered only once picked.
+    expect(isStepAnswered('weightUnit', { ...EMPTY_DRAFT, weightUnit: 'kg' })).toBe(false);
+    expect(isStepAnswered('weightUnit', { ...EMPTY_DRAFT, weightUnitChosen: true })).toBe(true);
   });
 
-  it('saves nothing for one skipped, and never leaves out what is put first', async () => {
+  it('saves nothing for one skipped', async () => {
     mockUpdateMyProfile.mockClear();
     await submitOnboardingDraft('token-123', 'user-1', {
       ...FULL_DRAFT,
@@ -397,20 +411,10 @@ describe('the questions programs are recommended from', () => {
       prioritiesSkipped: true,
       equipmentAccess: null,
       equipmentSkipped: true,
-      trainingExclusions: [],
     });
     const sent = mockUpdateMyProfile.mock.calls[0][1];
     expect(sent).not.toHaveProperty('trainingPriorities');
     expect(sent).not.toHaveProperty('equipmentAccess');
-    expect(sent).not.toHaveProperty('trainingExclusions');
-
-    mockUpdateMyProfile.mockClear();
-    await submitOnboardingDraft('token-123', 'user-1', {
-      ...FULL_DRAFT,
-      trainingPriorities: ['glutes'],
-      trainingExclusions: ['chest', 'glutes'],
-    });
-    expect(mockUpdateMyProfile.mock.calls[0][1].trainingExclusions).toEqual(['chest']);
   });
 
   it('recommends from the answers so far', () => {
@@ -420,7 +424,8 @@ describe('the questions programs are recommended from', () => {
       goals: ['build_muscle'],
       priorities: ['glutes', 'back'],
       equipment: 'dumbbells',
-      exclusions: ['chest'],
+      // Onboarding no longer asks what they'd leave out.
+      exclusions: [],
       sessionMinutes: { min: 45, max: 60 },
       // Onboarding never asks what they have at home.
       homeEquipment: [],
@@ -443,15 +448,15 @@ describe('onboarding in named parts', () => {
     // Purpose first: Your Goals, then Your Training, the split last of it.
     expect(stepPlace('workoutSplit', asked)).toEqual({
       section: 'Your Training',
-      stepInSection: 7,
-      stepsInSection: 7,
+      stepInSection: 6,
+      stepsInSection: 6,
       progress: [
         // Goals and the membership.
         { steps: 2, done: 2 },
-        // Experience, days, length, priorities, where they train, what to leave out, the split.
-        { steps: 7, done: 7 },
-        // Without Nutrition or location: country, sex, birthday, weight, height.
-        { steps: 5, done: 0 },
+        // Experience, days, length, priorities, where they train, the split.
+        { steps: 6, done: 6 },
+        // Without Nutrition or location: country, sex, birthday, kg or lb.
+        { steps: 4, done: 0 },
         { steps: 1, done: 0 },
         { steps: 2, done: 0 },
         // The trainer's code, where they heard, Your plan is ready, Create your account.

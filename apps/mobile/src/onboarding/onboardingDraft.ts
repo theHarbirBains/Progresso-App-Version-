@@ -28,7 +28,7 @@ import { activateProgram } from '../programs/programActivation';
 import type { ProgramChoice } from '../programs/programHost';
 import { programById, variationById } from '../programs/programs';
 import { preferencesFrom } from '../programs/programPreferences';
-import type { EquipmentAccess, PriorityArea, TrainingExclusion } from '../programs/programTypes';
+import type { EquipmentAccess, PriorityArea } from '../programs/programTypes';
 import type { ProgramPreferences } from '../programs/recommendations';
 
 /**
@@ -52,6 +52,8 @@ export interface OnboardingDraft {
   birthday: string | null;
   weightValue: number | null;
   weightUnit: 'kg' | 'lb';
+  /** Answered "Do you lift in kg or lb?" -- asked in place of weight and height without Nutrition. */
+  weightUnitChosen: boolean;
   heightValue: number | null;
   heightUnit: HeightUnit;
   /** Up to MAX_FITNESS_GOALS, in the order picked. */
@@ -63,9 +65,6 @@ export interface OnboardingDraft {
   /** Where they train, for program recommendations. */
   equipmentAccess: EquipmentAccess | null;
   equipmentSkipped: boolean;
-  /** What they'd rather not train directly: null until answered, empty to train everything. */
-  trainingExclusions: TrainingExclusion[] | null;
-  exclusionsSkipped: boolean;
   /** Which parts of the app they'll use (membership/membershipTiers.ts). */
   membershipTier: MembershipTier | null;
   /** How active they are -- for the calorie estimate, with Nutrition in the membership. */
@@ -140,6 +139,7 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   birthday: toDateStringUTC(0, 1, DEFAULT_BIRTH_YEAR),
   weightValue: null,
   weightUnit: 'lb',
+  weightUnitChosen: false,
   heightValue: 170,
   heightUnit: 'cm',
   fitnessGoals: [],
@@ -147,8 +147,6 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   prioritiesSkipped: false,
   equipmentAccess: null,
   equipmentSkipped: false,
-  trainingExclusions: null,
-  exclusionsSkipped: false,
   membershipTier: null,
   activityLevel: null,
   nutritionTargets: null,
@@ -188,19 +186,23 @@ export const STEP_ORDER = [
   'trainingComfort',
   'workoutFrequency',
   'averageWorkoutLength',
-  // What they'd like to prioritize, where they train and what they'd leave out: what the
-  // workout programs are recommended from (programs/recommendations.ts).
+  // What they'd like to prioritize and where they train: what the workout programs are
+  // recommended from (programs/recommendations.ts).
   'trainingPriorities',
   'equipmentAccess',
-  // What they have at home isn't asked here (Harbir's call, 2026-12-02 -- home workouts are
-  // coming as a feature of their own); Settings > Workout Preferences > Home Equipment still is.
-  'trainingExclusions',
+  // What they have at home (Harbir's call, 2026-12-02 -- home workouts are coming as a feature of
+  // their own) and what they'd rather not train directly (his call, 2026-12-03) aren't asked here;
+  // Settings > Workout Preferences still has both.
   'workoutSplit',
   // Where location is there to ask: the country they're in goes first in the list.
   'location',
   'country',
   'gender',
   'birthday',
+  // Nutrition only with Nutrition in the membership (Harbir's rule, 2026-12-03): weight and height
+  // are only ever for its targets, so without it they aren't asked -- only the unit they lift in,
+  // which the weight question chooses otherwise.
+  'weightUnit',
   'weight',
   'height',
   // With Nutrition in the membership: how active they are, then their daily targets.
@@ -234,7 +236,6 @@ export const STEP_SECTIONS: readonly { title: string; steps: readonly Onboarding
       'averageWorkoutLength',
       'trainingPriorities',
       'equipmentAccess',
-      'trainingExclusions',
       'workoutSplit',
     ],
   },
@@ -245,6 +246,7 @@ export const STEP_SECTIONS: readonly { title: string; steps: readonly Onboarding
       'country',
       'gender',
       'birthday',
+      'weightUnit',
       'weight',
       'height',
       'activityLevel',
@@ -313,9 +315,13 @@ export function stepApplies(
   context: StepContext,
 ): boolean {
   switch (step) {
+    case 'weight':
+    case 'height':
     case 'activityLevel':
     case 'nutritionTargets':
-      return draft.membershipTier !== null && includesNutrition(draft.membershipTier);
+      return hasNutrition(draft);
+    case 'weightUnit':
+      return draft.membershipTier !== null && !includesNutrition(draft.membershipTier);
     case 'appleHealth':
       return context.healthAvailable;
     case 'location':
@@ -323,6 +329,11 @@ export function stepApplies(
     default:
       return true;
   }
+}
+
+/** Whether the membership they picked has Nutrition: everything about food waits on it. */
+export function hasNutrition(draft: OnboardingDraft): boolean {
+  return draft.membershipTier !== null && includesNutrition(draft.membershipTier);
 }
 
 /** The steps asked, in order. */
@@ -367,6 +378,8 @@ export function isStepAnswered(step: OnboardingStep, draft: OnboardingDraft): bo
       return draft.gender === 'male' || draft.gender === 'female';
     case 'birthday':
       return isOldEnough(draft.birthday);
+    case 'weightUnit':
+      return draft.weightUnitChosen;
     case 'weight':
       return draft.weightValue != null;
     case 'height':
@@ -377,8 +390,6 @@ export function isStepAnswered(step: OnboardingStep, draft: OnboardingDraft): bo
       return draft.trainingPriorities.length > 0 || draft.prioritiesSkipped;
     case 'equipmentAccess':
       return draft.equipmentAccess != null || draft.equipmentSkipped;
-    case 'trainingExclusions':
-      return draft.trainingExclusions != null || draft.exclusionsSkipped;
     case 'membership':
       return draft.membershipTier != null;
     case 'activityLevel':
@@ -437,21 +448,20 @@ function draftToProfileInput(draft: OnboardingDraft): UpdateProfileInput {
   if (draft.country != null) input.country = draft.country;
   if (draft.gender != null) input.gender = draft.gender;
   if (draft.birthday != null) input.birthday = draft.birthday;
-  if (draft.weightValue != null) input.weightValue = draft.weightValue;
   input.weightUnit = draft.weightUnit;
-  if (draft.heightValue != null) input.heightValue = draft.heightValue;
-  input.heightUnit = draft.heightUnit;
+  // Their weight, height and how active they are are only for Nutrition's targets: without it in
+  // the membership, nothing typed before it was taken out is kept.
+  const nutrition = hasNutrition(draft);
+  if (nutrition) {
+    if (draft.weightValue != null) input.weightValue = draft.weightValue;
+    if (draft.heightValue != null) input.heightValue = draft.heightValue;
+    input.heightUnit = draft.heightUnit;
+    if (draft.activityLevel != null) input.activityLevel = draft.activityLevel;
+  }
   if (draft.fitnessGoals.length > 0) input.fitnessGoals = draft.fitnessGoals;
   if (draft.trainingPriorities.length > 0) input.trainingPriorities = draft.trainingPriorities;
   if (draft.equipmentAccess != null) input.equipmentAccess = draft.equipmentAccess;
-  if (draft.trainingExclusions && draft.trainingExclusions.length > 0) {
-    // Never one they prioritize (the database refuses it).
-    input.trainingExclusions = draft.trainingExclusions.filter(
-      (area) => !(draft.trainingPriorities as string[]).includes(area),
-    );
-  }
   if (draft.membershipTier != null) input.membershipTier = draft.membershipTier;
-  if (draft.activityLevel != null) input.activityLevel = draft.activityLevel;
   if (draft.trainingComfort != null) {
     input.trainingComfort = draft.trainingComfort;
     const range = defaultRepRange(draft.trainingComfort);
@@ -480,7 +490,7 @@ export function draftPreferences(draft: OnboardingDraft): ProgramPreferences {
     averageWorkoutLength: draft.averageWorkoutLength,
     trainingPriorities: draft.trainingPriorities,
     equipmentAccess: draft.equipmentAccess,
-    trainingExclusions: draft.trainingExclusions ?? [],
+    trainingExclusions: [],
   });
 }
 

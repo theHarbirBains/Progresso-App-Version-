@@ -17,6 +17,13 @@ export const SEX_OPTIONS: { value: Extract<Gender, 'male' | 'female'>; label: st
   { value: 'female', label: 'Woman' },
 ];
 
+// "Do you lift in kg or lb?" -- asked in place of weight and height without Nutrition, whose
+// weight question chooses the unit otherwise.
+export const WEIGHT_UNIT_OPTIONS: { value: 'kg' | 'lb'; label: string }[] = [
+  { value: 'kg', label: 'Kilograms (kg)' },
+  { value: 'lb', label: 'Pounds (lb)' },
+];
+
 export const FITNESS_GOAL_OPTIONS: { value: FitnessGoal; label: string; icon: Glyph }[] = [
   { value: 'build_muscle', label: 'Build Muscle', icon: 'trending-up' },
   { value: 'get_stronger', label: 'Get Stronger', icon: 'zap' },
