@@ -191,16 +191,11 @@ describe('WorkoutHistoryScreen', () => {
     await settle();
   });
 
-  it("is the Workouts tab's hub: Workout Splits, the Exercise Library and Log a Past Workout a tap away", async () => {
+  it('carries no hub of its other pages -- Workout Splits, the Exercise Library and Log a Past Workout are in the side menu', async () => {
     renderScreen();
     await screen.findByText(CURRENT_MONTH_LABEL);
 
-    fireEvent.press(screen.getByTestId('workout-history-hub-splits'));
-    expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplits');
-    fireEvent.press(screen.getByTestId('workout-history-hub-library'));
-    expect(mockNavigate).toHaveBeenCalledWith('ExerciseLibrary');
-    fireEvent.press(screen.getByTestId('workout-history-hub-log-past'));
-    expect(mockNavigate).toHaveBeenCalledWith('LogPastWorkout');
+    expect(screen.queryByTestId('workout-history-hub')).toBeNull();
     await settle();
   });
 
@@ -589,8 +584,8 @@ describe('WorkoutHistoryScreen -- a stack of widgets', () => {
     renderScreen();
     await screen.findByTestId('workout-item-w1');
 
-    // What's next with the calendar, the tab's hub, and recent workouts.
-    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(3);
+    // What's next with the calendar, and recent workouts.
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(2);
     const calendarCard = screen.getByTestId('workout-history-calendar-card');
     expect(within(calendarCard).getByTestId('workout-history-start')).toBeTruthy();
     expect(within(calendarCard).getByTestId('workout-calendar')).toBeTruthy();
@@ -624,8 +619,8 @@ describe('WorkoutHistoryScreen -- a stack of widgets', () => {
     fireEvent.press(await screen.findByTestId(`calendar-day-${FIXTURE_DATE_KEY}`));
     await screen.findByTestId('selected-day-section');
 
-    // resume and calendar + the hub + selected day + recent
-    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(4);
+    // resume and calendar + selected day + recent
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(3);
     expect(
       within(screen.getByTestId('workout-history-calendar-card')).getByTestId(
         'active-workout-banner',

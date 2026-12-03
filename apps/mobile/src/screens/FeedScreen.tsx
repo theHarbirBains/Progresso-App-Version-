@@ -696,6 +696,8 @@ export function FeedScreen({ navigation }: Props) {
           // No title (Harbir's call): the tab bar already says where you are.
           large
           scrollY={scrollY}
+          // The side menu's button on the left, + and the bell on the right (Harbir's pick).
+          menu
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
           rightAction={{
             icon: 'plus',
@@ -849,11 +851,6 @@ export function FeedScreen({ navigation }: Props) {
             <Text accessibilityRole="header" style={styles.activityTitle}>
               Activity
             </Text>
-            <TextButton
-              testID="feed-find-people"
-              label="Find People"
-              onPress={() => navigation.navigate('FindPeople')}
-            />
           </View>
           {displayItems.map((item) => (
             <WorkoutFeedCard

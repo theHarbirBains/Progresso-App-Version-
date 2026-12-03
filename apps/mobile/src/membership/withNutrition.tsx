@@ -9,7 +9,7 @@ function NutritionLockedScreen() {
   return (
     <Screen
       testID="nutrition-locked-screen"
-      header={<AppHeader testID="nutrition-locked-header" title="Nutrition" />}
+      header={<AppHeader testID="nutrition-locked-header" title="Nutrition" menu />}
     >
       <MembershipLocked
         testID="nutrition-locked"

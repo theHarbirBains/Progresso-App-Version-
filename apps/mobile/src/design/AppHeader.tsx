@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './IconButton';
+import { MenuButton, SideMenuContext } from './SideMenu';
 import { colors, minTouchTarget, spacing, typeScale } from './theme';
 
 interface HeaderAction {
@@ -43,6 +44,11 @@ interface Props {
    * onto another (the Exercise Library) keeps its Back on the bar's left (`onBack`).
    */
   scrollY?: Animated.Value;
+  /**
+   * The side menu's button, on the left (a tab's own page -- Harbir's call, 2026-12-03). Where
+   * there's no side menu (a test), the room it would take.
+   */
+  menu?: boolean;
   testID?: string;
 }
 
@@ -113,9 +119,11 @@ export function AppHeader({
   titleContent,
   large = false,
   scrollY,
+  menu = false,
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const hasMenu = useContext(SideMenuContext) !== null;
 
   // A tab's own page whose title is on the page (LargeTitle): a compact bar over it.
   if (large && scrollY) {
@@ -135,6 +143,11 @@ export function AppHeader({
     return (
       <View testID={testID} style={safeArea && { paddingTop: insets.top }}>
         <View style={styles.barRow}>
+          {menu && !onBack && hasMenu ? (
+            <View style={styles.barBack}>
+              <MenuButton testID={testID ? `${testID}-menu` : undefined} />
+            </View>
+          ) : null}
           {onBack ? (
             <View style={styles.barBack}>
               <IconButton
@@ -202,6 +215,7 @@ export function AppHeader({
         testID={testID}
         style={[styles.largeRow, safeArea && { paddingTop: insets.top + spacing.sm }]}
       >
+        {menu && hasMenu ? <MenuButton testID={testID ? `${testID}-menu` : undefined} /> : null}
         <View style={styles.titleColumn}>
           {titleContent ? null : (
             <>
@@ -270,7 +284,13 @@ export function AppHeader({
 
   return (
     <View testID={testID} style={[styles.row, safeArea && { paddingTop: insets.top + spacing.md }]}>
-      {left ? (
+      {menu ? (
+        hasMenu ? (
+          <MenuButton testID={testID ? `${testID}-menu` : undefined} bare={false} />
+        ) : (
+          <View style={styles.spacer} />
+        )
+      ) : left ? (
         <IconButton
           testID={left.testID}
           icon={left.icon}

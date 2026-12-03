@@ -254,23 +254,14 @@ export function ProfileScreen({ navigation }: Props) {
             <AppHeader
               testID="profile-header"
               title={profile?.username ? `@${profile.username}` : undefined}
-              leftAction={{
-                icon: 'search',
-                onPress: () => navigation.navigate('FindPeople'),
-                accessibilityLabel: 'Find people',
-                testID: 'profile-find-people',
-              }}
+              // The side menu's button on the left: Find People and Settings are in it (Harbir's
+              // call, 2026-12-03), so the bar keeps only Edit / Share Profile.
+              menu
               rightAction={{
                 icon: 'more-horizontal',
                 onPress: () => setMenuOpen(true),
                 accessibilityLabel: 'Edit or share your profile',
                 testID: 'profile-menu',
-              }}
-              rightAction2={{
-                icon: 'settings',
-                onPress: () => navigation.navigate('AccountSettings'),
-                accessibilityLabel: 'Settings',
-                testID: 'profile-open-settings',
               }}
             />
           ),

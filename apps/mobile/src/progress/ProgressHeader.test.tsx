@@ -1,28 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Animated } from 'react-native';
+import { SideMenuContext } from '../design/SideMenu';
 import { ProgressHeader } from './ProgressHeader';
 
 describe('ProgressHeader', () => {
-  it('opens Achievements from its award -- there is no menu any more', () => {
-    const onOpenAchievements = jest.fn();
+  it('opens the side menu from its left -- Achievements are in it, not on the bar', () => {
+    jest.useFakeTimers();
+    const open = jest.fn();
     render(
-      <ProgressHeader onOpenAchievements={onOpenAchievements} scrollY={new Animated.Value(0)} />,
+      <SideMenuContext.Provider value={{ open }}>
+        <ProgressHeader testID="progress-header" scrollY={new Animated.Value(0)} />
+      </SideMenuContext.Provider>,
     );
 
-    expect(screen.queryByTestId('progress-open-menu')).toBeNull();
-    fireEvent.press(screen.getByTestId('progress-open-achievements'));
-
-    expect(onOpenAchievements).toHaveBeenCalled();
+    expect(screen.queryByTestId('progress-open-achievements')).toBeNull();
+    fireEvent.press(screen.getByTestId('progress-header-menu'));
+    jest.runAllTimers();
+    expect(open).toHaveBeenCalled();
+    jest.useRealTimers();
   });
 
   it("is a compact bar whose small title echoes the page's large one", () => {
-    render(
-      <ProgressHeader
-        testID="progress-header"
-        onOpenAchievements={jest.fn()}
-        scrollY={new Animated.Value(0)}
-      />,
-    );
+    render(<ProgressHeader testID="progress-header" scrollY={new Animated.Value(0)} />);
 
     expect(
       screen.getByTestId('progress-header-small-title', { includeHiddenElements: true }),

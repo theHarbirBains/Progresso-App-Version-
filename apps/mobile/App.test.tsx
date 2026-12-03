@@ -464,7 +464,9 @@ describe('Authentication flow', () => {
     // Sign out lives on SettingsAccountSecurityScreen, reached via the You
     // tab's own settings affordance, then the Account & Security subpage.
     fireEvent.press(screen.getByTestId('bottom-nav-you'));
-    fireEvent.press(await screen.findByTestId('profile-open-settings'));
+    // Settings is in the side menu, opened from the left of You's header.
+    fireEvent.press(await screen.findByTestId('profile-header-menu'));
+    fireEvent.press(await screen.findByTestId('side-menu-AccountSettings'));
     fireEvent.press(await screen.findByTestId('settings-category-account-security'));
     await screen.findByTestId('sign-out-button');
     fireEvent.press(screen.getByTestId('sign-out-button'));
@@ -725,6 +727,32 @@ describe('Persistent bottom navigation', () => {
     expect(screen.queryByTestId('app-bottom-nav')).toBeNull();
   });
 
+  it('opens the side menu from the left of a tab, over the whole app, and goes where it says', async () => {
+    await signIn();
+
+    fireEvent.press(screen.getByTestId('feed-header-menu'));
+    expect(await screen.findByTestId('side-menu')).toBeTruthy();
+    expect(screen.getByTestId('side-menu-ExerciseLibrary')).toBeTruthy();
+    expect(screen.getByTestId('side-menu-AccountSettings')).toBeTruthy();
+
+    // A tab's own page: the tab bar follows.
+    fireEvent.press(screen.getByTestId('side-menu-WorkoutHistory'));
+    expect(await screen.findByTestId('workout-history-header')).toBeTruthy();
+    expect(screen.getByTestId('bottom-nav-train').props.accessibilityState.selected).toBe(true);
+
+    // Opened again from Workouts, its row is lit; the close puts it away.
+    fireEvent.press(screen.getByTestId('workout-history-header-menu'));
+    expect(
+      (await screen.findByTestId('side-menu-WorkoutHistory')).props.accessibilityState.selected,
+    ).toBe(true);
+    fireEvent.press(screen.getByTestId('side-menu-close'));
+    fireEvent.press(screen.getByTestId('workout-history-header-menu'));
+
+    // A page of its own, pushed over the tab.
+    fireEvent.press(await screen.findByTestId('side-menu-ExerciseLibrary'));
+    expect(await screen.findByTestId('exercise-library-header')).toBeTruthy();
+  });
+
   it('navigates to Train/Nutrition directly from the shared bar, no toggle involved', async () => {
     await signIn();
     fireEvent.press(screen.getByTestId('bottom-nav-train'));
@@ -755,7 +783,9 @@ describe('Persistent bottom navigation', () => {
     fireEvent.press(screen.getByTestId('bottom-nav-you'));
     await screen.findByTestId('profile-scroll');
 
-    fireEvent.press(screen.getByTestId('profile-open-settings'));
+    // Settings is in the side menu, opened from the left of You's header.
+    fireEvent.press(screen.getByTestId('profile-header-menu'));
+    fireEvent.press(await screen.findByTestId('side-menu-AccountSettings'));
     await screen.findByTestId('settings-screen');
     fireEvent.press(screen.getByTestId('settings-category-account-security'));
 

@@ -140,6 +140,7 @@ export function TrainerSessionsScreen({ navigation }: Props) {
           testID="trainer-sessions-header"
           title="Sessions"
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
+          menu
         />
       }
     >

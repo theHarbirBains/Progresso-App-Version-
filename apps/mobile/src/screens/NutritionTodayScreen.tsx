@@ -402,7 +402,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
     setOpenLogId(null);
   }
 
-  const header = <AppHeader testID="nutrition-today-header" title="Nutrition" />;
+  const header = <AppHeader testID="nutrition-today-header" title="Nutrition" menu />;
 
   const dayBar = (
     <View {...dayTurn.panHandlers}>

@@ -211,11 +211,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
       rollout={false}
       testID="progress-screen"
       header={
-        <ProgressHeader
-          testID="progress-header"
-          onOpenAchievements={() => navigation.navigate('Achievements')}
-          scrollY={scrollY}
-        />
+        <ProgressHeader testID="progress-header" scrollY={scrollY} />
       }
     >
       <View

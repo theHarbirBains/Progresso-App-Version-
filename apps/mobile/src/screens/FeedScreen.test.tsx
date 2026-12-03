@@ -34,6 +34,7 @@ import { homeWidgets } from '../widgets/homeWidgets';
 import { endWorkoutActivities, showWorkoutActivity } from '../widgets/workoutActivity';
 import { greetingFor } from '../feed/greeting';
 import { FeedScreen } from './FeedScreen';
+import { SideMenuContext } from '../design/SideMenu';
 import { fetchMyProfile } from '../profile/profileQueries';
 
 const { nextWorkoutWidget, stepsWidget, workoutActivity } = homeWidgets();
@@ -350,15 +351,25 @@ describe('FeedScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutDetail', { workoutId: 'w1' });
   });
 
-  it("navigates to Find People from the link beside Activity's heading -- the header has only the bell and +", async () => {
+  it('heads its workouts Activity, with Find People in the side menu rather than beside it', async () => {
     mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem]));
-    renderScreen();
+    render(
+      <SideMenuContext.Provider value={{ open: jest.fn() }}>
+        <MembershipContext.Provider value="everything">
+          <ProfileProvider>
+            <FeedScreen navigation={navigation} route={route} />
+          </ProfileProvider>
+        </MembershipContext.Provider>
+      </SideMenuContext.Provider>,
+    );
     await screen.findByTestId('feed-item-workout-w1');
 
-    expect(screen.getByTestId('feed-activity')).toHaveTextContent(/^Activity\s*Find People/);
-    fireEvent.press(screen.getByTestId('feed-find-people'));
-    expect(mockNavigate).toHaveBeenCalledWith('FindPeople');
-    expect(within(screen.getByTestId('feed-header')).queryByLabelText('Find people')).toBeNull();
+    expect(screen.getByTestId('feed-activity')).toHaveTextContent(/^Activity/);
+    expect(screen.queryByTestId('feed-find-people')).toBeNull();
+    // The menu's button on the left of the bar, + and the bell on its right.
+    expect(screen.getByTestId('feed-header-menu')).toBeTruthy();
+    expect(screen.getByTestId('feed-quick-actions')).toBeTruthy();
+    expect(screen.getByTestId('feed-notifications')).toBeTruthy();
   });
 
   it('says no "Feed" anywhere on top -- just the bar\'s actions and its line -- and draws its own pull-to-refresh lights', async () => {

@@ -71,6 +71,7 @@ export function TrainerActivityScreen({ navigation }: Props) {
           testID="trainer-activity-header"
           title="Activity"
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
+          menu
         />
       }
     >

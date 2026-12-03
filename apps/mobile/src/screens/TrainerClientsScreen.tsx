@@ -108,8 +108,11 @@ export function TrainerClientsScreen({ navigation }: Props) {
           title="Clients"
           subtitle="Track workouts for the people you train"
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
+          menu
+          // In the Trainer Workspace, Add Client is in the side menu (Harbir's call: nothing
+          // doubled up); anywhere else it stays here.
           rightAction={
-            isTrainer
+            isTrainer && workspace?.workspace !== 'trainer'
               ? {
                   icon: 'plus',
                   onPress: goToAdd,

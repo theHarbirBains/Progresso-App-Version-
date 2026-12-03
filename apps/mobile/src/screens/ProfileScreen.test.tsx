@@ -317,16 +317,12 @@ describe('ProfileScreen -- your profile as your friends see it', () => {
     expect(screen.queryByText('Build Muscle')).toBeNull();
   });
 
-  it('has Find People, "..." (Edit Profile, Share Profile) and Settings in the header -- no buttons on the page', async () => {
+  it('has only "..." (Edit Profile, Share Profile) in the header -- Find People and Settings are in the side menu -- and no buttons on the page', async () => {
     renderProfile();
     await screen.findByTestId('person-profile-name');
 
-    fireEvent.press(screen.getByTestId('profile-find-people'));
-    expect(mockNavigate).toHaveBeenCalledWith('FindPeople');
-
-    expect(screen.getByTestId('profile-open-settings').props.accessibilityLabel).toBe('Settings');
-    fireEvent.press(screen.getByTestId('profile-open-settings'));
-    expect(mockNavigate).toHaveBeenCalledWith('AccountSettings');
+    expect(screen.queryByTestId('profile-find-people')).toBeNull();
+    expect(screen.queryByTestId('profile-open-settings')).toBeNull();
 
     // Nothing on the page itself: the profile is the page.
     expect(screen.queryByTestId('person-profile-edit')).toBeNull();

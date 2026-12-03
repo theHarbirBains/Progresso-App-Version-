@@ -587,14 +587,11 @@ describe('ProgressOverviewScreen -- the page', () => {
     });
   });
 
-  it('uses the shared header, with Achievements a tap away from it (the side menu went)', async () => {
+  it('uses the shared header, with no Achievements on it -- they are in the side menu', async () => {
     await ready();
 
-    const achievements = screen.getByTestId('progress-open-achievements');
-    expect(achievements.props.accessibilityLabel).toBe('Achievements');
-    expect(screen.getByText('Progress')).toBeTruthy();
-    fireEvent.press(achievements);
-    expect(mockNavigate).toHaveBeenCalledWith('Achievements');
+    expect(screen.queryByTestId('progress-open-achievements')).toBeNull();
+    expect(screen.getAllByText('Progress').length).toBeGreaterThan(0);
   });
 
   it('renders no bare text outside <Text> on any tab', async () => {
