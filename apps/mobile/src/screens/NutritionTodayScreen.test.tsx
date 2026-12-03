@@ -1091,12 +1091,12 @@ describe("NutritionTodayScreen -- the week's calorie budget", () => {
 
     // What was logged stays what was logged: 1,800 + 2,000 + today's 330.
     expect(await screen.findByTestId('weekly-budget-consumed')).toHaveTextContent('4,130');
-    // The page says a day's unlogged; the week in full says what that means.
-    expect(screen.getByTestId('weekly-budget-unlogged')).toHaveTextContent(/Nothing logged on Mon/);
+    // The days with nothing logged are never named (Harbir's call), on the page or in the week.
+    expect(screen.queryByTestId('weekly-budget-unlogged')).toBeNull();
+    expect(screen.queryByText(/Nothing logged on/)).toBeNull();
     fireEvent.press(screen.getByTestId('nutrition-today-week'));
-    expect(await screen.findByTestId('weekly-budget-logging')).toHaveTextContent(
-      'Nothing logged on Mon: that day counts as missing, not as 0 eaten.',
-    );
+    await screen.findByTestId('weekly-budget-goal-note');
+    expect(screen.queryByTestId('weekly-budget-logging')).toBeNull();
     // Under the target only because Monday is missing: the week isn't read as a cut.
     expect(screen.getByTestId('weekly-budget-goal-note')).toHaveTextContent(
       'Log the missing days to see how the week sits with your goal.',

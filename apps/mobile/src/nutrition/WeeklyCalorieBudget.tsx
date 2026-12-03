@@ -13,7 +13,7 @@ import {
   weekGoalNote,
   type CalorieGoalReading,
 } from './nutritionCalculations';
-import { estimatedWeekSoFar, weekdayNames, type WeekLogging } from './weekLogging';
+import { estimatedWeekSoFar, type WeekLogging } from './weekLogging';
 import { wholeFigureText } from './wholeFigures';
 
 interface Props {
@@ -88,13 +88,11 @@ export function WeeklyCalorieBudget({
   const summary = consumed === null ? null : computeWeeklyCalorieSummary(consumed, dailyTarget);
   const unlogged = logging?.unloggedBefore ?? [];
   const estimate = summary && logging ? estimatedWeekSoFar(summary.consumed, logging) : null;
+  // The days with nothing logged are never named (Harbir's call, 2026-12-03): they still count as
+  // missing, never as 0 eaten, and the week isn't read for the goal while one is.
   const loggingText =
-    logging && logging.daysBefore > 0
-      ? unlogged.length === 0
-        ? `Food logged on every day so far.`
-        : `Nothing logged on ${weekdayNames(unlogged)}: ${
-            unlogged.length === 1 ? 'that day counts' : 'those days count'
-          } as missing, not as 0 eaten.`
+    logging && logging.daysBefore > 0 && unlogged.length === 0
+      ? `Food logged on every day so far.`
       : null;
   const days = `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} to go, ${today ? 'today' : 'this day'} included`;
   const remainingText = summary
@@ -193,11 +191,6 @@ export function WeeklyCalorieBudget({
                 </Text>
               ) : null}
             </View>
-            {unlogged.length > 0 ? (
-              <Text testID="weekly-budget-unlogged" style={styles.summaryCaption} numberOfLines={1}>
-                Nothing logged on {weekdayNames(unlogged)} · tap for the week
-              </Text>
-            ) : null}
           </>
         )}
       </Pressable>
