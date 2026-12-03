@@ -2,16 +2,31 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { SecondaryButton } from '../design/Button';
-import { SectionHeader } from '../design/SectionHeader';
 import { SkeletonCards } from '../design/Skeleton';
-import { StatBlock } from '../design/StatBlock';
+import { HeroFigure, StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { colors, fonts, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
+import { withAlpha } from '../theme/accentColor';
 import { useStepsHistory } from '../health/useStepsHistory';
 import { ProgressCardHeader } from './ProgressCardHeader';
 import { SectionScroll } from './progressPage';
 import { stepsDaysToRead, stepsHistory } from './stepsHistory';
 import { weekLabel } from './WeeklySummaryBlock';
+
+// Magnitude in chalk (Meet Day); today, and this week, in the accent.
+const BAR = withAlpha(colors.chalk, 0.45);
+
+/** A part of the tab: a section on a hairline, its title plain (title3). */
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.part}>
+      <Text style={styles.partTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
 
 interface Props {
   accentColor: string;
@@ -123,22 +138,26 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
   const body = (
     <>
       <ProgressCardHeader title="Steps" subtitle="From Apple Health, on this phone" />
+      {/* Today's as the one big figure; the week's and the average in a strip under it. */}
       <View style={styles.figures}>
-        <StatBlock
+        <HeroFigure
           testID="progress-steps-today"
           value={history.today.toLocaleString()}
-          label="Today"
-          valueColor={accentColor}
+          label="Steps today"
         />
-        <StatBlock
-          testID="progress-steps-this-week"
-          value={history.thisWeek.toLocaleString()}
-          label="This Week"
-        />
-        <StatBlock
-          testID="progress-steps-average"
-          value={history.sevenDayAverage.toLocaleString()}
-          label="7-Day Average"
+        <StatStrip
+          figures={[
+            {
+              testID: 'progress-steps-this-week',
+              value: history.thisWeek.toLocaleString(),
+              label: 'This Week',
+            },
+            {
+              testID: 'progress-steps-average',
+              value: history.sevenDayAverage.toLocaleString(),
+              label: '7-Day Average',
+            },
+          ]}
         />
       </View>
       {nothing ? (
@@ -148,8 +167,7 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
         </Text>
       ) : null}
 
-      <View style={styles.part}>
-        <SectionHeader label="Last 7 Days" />
+      <Part title="Last 7 Days">
         {[...history.lastSevenDays].reverse().map((day) => {
           const name = dayName(day.day, todayKey);
           return (
@@ -164,14 +182,16 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
                 <Text style={styles.rowLabel}>{name}</Text>
                 <Text style={styles.rowValue}>{day.steps.toLocaleString()}</Text>
               </View>
-              <AnimatedBar fraction={share(day.steps, mostInADay)} color={accentColor} />
+              <AnimatedBar
+                fraction={share(day.steps, mostInADay)}
+                color={day.day === todayKey ? accentColor : BAR}
+              />
             </View>
           );
         })}
-      </View>
+      </Part>
 
-      <View style={styles.part}>
-        <SectionHeader label="Weekly Totals" />
+      <Part title="Weekly Totals">
         {history.weeks.map((week) => {
           const name = week.current ? 'This Week' : weekLabel(week);
           const average = `${week.dailyAverage.toLocaleString()} a day${week.current ? ' so far' : ''}`;
@@ -190,11 +210,14 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
                 </View>
                 <Text style={styles.rowValue}>{week.total.toLocaleString()}</Text>
               </View>
-              <AnimatedBar fraction={share(week.total, mostInAWeek)} color={accentColor} />
+              <AnimatedBar
+                fraction={share(week.total, mostInAWeek)}
+                color={week.current ? accentColor : BAR}
+              />
             </View>
           );
         })}
-      </View>
+      </Part>
     </>
   );
   return embedded ? (
@@ -211,11 +234,19 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   figures: {
-    flexDirection: 'row',
-    gap: widgetGap,
+    gap: spacing.lg,
   },
+  // A part: a section on a hairline (Meet Day), its title plain.
   part: {
-    marginTop: spacing.xl,
+    marginTop: spacing.xxl,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  partTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
   },
   row: {
     paddingVertical: spacing.sm,
@@ -231,21 +262,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rowLabel: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   rowValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   body: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: spacing.sm,
   },
   caption: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: 2,
   },

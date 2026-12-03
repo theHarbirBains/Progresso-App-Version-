@@ -46,7 +46,7 @@ it('shows today, this week and the 7-day average, then each day and each week', 
     .mockResolvedValue(dailyTotals(Array.from({ length: 26 }, (_, i) => 1000 + i * 100)) as never);
   renderSection();
 
-  expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent('3,500Today');
+  expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent('3,500');
   expect(screen.getByTestId('progress-steps-this-week')).toHaveTextContent('16,500This Week');
   expect(screen.getByTestId('progress-steps-average')).toHaveTextContent('3,1007-Day Average');
   expect(screen.getByTestId('progress-steps-day-2026-11-13')).toHaveTextContent('Today3,500');
@@ -88,7 +88,7 @@ it("hands today's count to the Steps widget, as Feed does", async () => {
 
 it('says where to check when no steps come back', async () => {
   renderSection();
-  expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent('0Today');
+  expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent('0');
   expect(screen.getByTestId('progress-steps-hint')).toHaveTextContent(/Health app/);
 });
 
@@ -101,7 +101,7 @@ it('offers to connect Apple Health until it has asked, then shows the steps', as
 
   fireEvent.press(await screen.findByTestId('progress-steps-connect'));
 
-  expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent('5,000Today');
+  expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent('5,000');
   expect(requestAuthorization).toHaveBeenCalledWith({ toRead: [STEPS] });
 });
 
