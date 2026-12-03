@@ -1,5 +1,6 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { TextInput } from './TextInput';
+import { INPUT_PADDING, TEXT_LIFT, TextInput } from './TextInput';
 
 describe('TextInput', () => {
   it('renders label, placeholder, and value', () => {
@@ -96,5 +97,21 @@ describe('TextInput -- onBlur', () => {
     render(<TextInput testID="field" label="Name" value="" onChangeText={jest.fn()} />);
 
     expect(screen.getByTestId('field').props.multiline).toBeFalsy();
+  });
+
+  it('sits its text in the middle of the field: Barlow, which sits low, lifted -- the field the same height', () => {
+    render(
+      <TextInput
+        testID="field"
+        placeholder="Search exercises..."
+        value=""
+        onChangeText={jest.fn()}
+      />,
+    );
+
+    const style = StyleSheet.flatten(screen.getByTestId('field').props.style);
+    expect(style.paddingTop).toBe(INPUT_PADDING - TEXT_LIFT);
+    expect(style.paddingBottom).toBe(INPUT_PADDING + TEXT_LIFT);
+    expect(style.paddingTop + style.paddingBottom).toBe(INPUT_PADDING * 2);
   });
 });

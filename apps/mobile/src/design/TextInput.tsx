@@ -128,6 +128,10 @@ export function TextInput({
   );
 }
 
+/** The room above and below a field's text, and how far the text is lifted within it. */
+export const INPUT_PADDING = 12;
+export const TEXT_LIFT = 1.5;
+
 const styles = StyleSheet.create({
   label: {
     ...typeScale.label,
@@ -152,9 +156,15 @@ const styles = StyleSheet.create({
   inputMultiline: {
     minHeight: 120,
   },
+  // Barlow sits low in a native text field: iPhone lays its line out from the font's ascender and
+  // descender (1000 and 200 a 1,000-unit em), which puts the middle of lowercase letters 2.2pt,
+  // and of capitals 0.75pt, under the field's middle at 15pt -- a placeholder ("Search
+  // exercises...") reading below the search glyph beside it. Lifted 1.5pt (the field the same
+  // height), both sit within 0.75pt of the middle.
   input: {
     flex: 1,
-    paddingVertical: 12,
+    paddingTop: INPUT_PADDING - TEXT_LIFT,
+    paddingBottom: INPUT_PADDING + TEXT_LIFT,
     color: colors.textPrimary,
     ...typeScale.body,
   },
