@@ -35,6 +35,8 @@ describe('Blocks and reports (e2e)', () => {
 
     verify.mockResolvedValue({ sub: 'user-1', email: 'athlete@example.com' });
     getAdminRole.mockResolvedValue(null);
+    // Startup reads the food search vocabulary (FoodsService.onModuleInit): not a request's call.
+    getClient.mockClear();
   });
 
   afterAll(async () => {

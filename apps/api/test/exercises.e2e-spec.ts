@@ -117,6 +117,17 @@ describe('Exercises (e2e)', () => {
         createdBy: 'user-1',
         createdAt: '2026-01-02T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
+        // A machine's details and the muscles it also works, none given.
+        secondaryMuscleGroups: [],
+        gym: null,
+        feelNotes: null,
+        attachment: null,
+        loadType: null,
+        pulley: null,
+        equipment: null,
+        grip: null,
+        pulleyPosition: null,
+        setupDetails: null,
       });
     });
 
