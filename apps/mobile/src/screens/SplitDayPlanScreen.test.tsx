@@ -119,7 +119,11 @@ describe('SplitDayPlanScreen', () => {
     expect(screen.getByTestId('split-day-plan-sets-p1')).toHaveTextContent('4');
     expect(setPlannedSets).toHaveBeenCalledWith('p1', 4);
 
-    fireEvent.press(screen.getByTestId('split-day-plan-down-p1'));
+    // Moved by its grip's VoiceOver action (held and dragged, it moves the same way).
+    expect(screen.queryByTestId('split-day-plan-down-p1')).toBeNull();
+    fireEvent(screen.getByTestId('split-day-plan-grip-p1'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'moveDown' },
+    });
     await waitFor(() =>
       expect(reorderPlan).toHaveBeenCalledWith([
         { id: 'p2', position: 0 },

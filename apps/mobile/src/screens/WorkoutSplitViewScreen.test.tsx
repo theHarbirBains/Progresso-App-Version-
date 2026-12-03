@@ -1,7 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import {
   fetchLastWorkoutSplitDayId,
@@ -204,14 +203,14 @@ describe('WorkoutSplitViewScreen background refresh on focus', () => {
 });
 
 describe('WorkoutSplitViewScreen -- a widget per day, plain muscle text, no chips', () => {
-  it('shows each day as its own widget', async () => {
+  it('shows each day as a section of its own, on a hairline', async () => {
     render(<WorkoutSplitViewScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
     await screen.findByText('PPL - Hypertrophy');
 
-    const cards = screen.UNSAFE_queryAllByType(AppCard);
-    expect(cards.length).toBeGreaterThanOrEqual(2);
+    const day = StyleSheet.flatten(screen.getByTestId('workout-split-view-day-day-1').props.style);
+    expect(day.borderTopWidth).toBe(StyleSheet.hairlineWidth);
     expect(
       within(screen.getByTestId('workout-split-view-day-day-1')).getByText('Push'),
     ).toBeTruthy();
@@ -290,7 +289,7 @@ describe('WorkoutSplitViewScreen -- day plans and the next day', () => {
     });
 
     expect(await screen.findByTestId('workout-split-view-day-day-2-next')).toHaveTextContent(
-      'Next',
+      'Up next',
     );
     expect(screen.queryByTestId('workout-split-view-day-day-1-next')).toBeNull();
   });

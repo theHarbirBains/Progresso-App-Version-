@@ -1,4 +1,4 @@
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
@@ -59,9 +59,9 @@ export function SplitsHeading({
 }
 
 /**
- * One of the person's splits: a dumbbell in its well, the name in capitals and how many days it
- * has, Active and its switch on the right -- the active one outlined in the accent; then Edit,
- * Duplicate and Delete along its foot. A tap on the name opens it.
+ * One of the person's splits (Meet Day): its name in title3 and how many days a week it has in
+ * mono -- no icon well, no capitals -- Active and its switch on the right, the active one outlined
+ * in the accent; then Edit, Duplicate and Delete along its foot. A tap on the name opens it.
  */
 export function SplitCard({
   split,
@@ -106,21 +106,14 @@ export function SplitCard({
           accessibilityLabel={`${split.name}${days ? `, ${days}` : ''}${active ? ', active' : ''}`}
           accessibilityHint="Opens the split"
         >
-          <IconWell accentColor={accentColor}>
-            <MaterialCommunityIcons name="dumbbell" size={24} color={accentColor} />
-          </IconWell>
-          <View style={styles.rule} />
           <View style={styles.splitWords}>
             <Text style={styles.splitName} numberOfLines={2}>
-              {split.name.toUpperCase()}
+              {split.name}
             </Text>
             {days ? (
-              <View style={styles.daysRow}>
-                <Feather name="calendar" size={14} color={colors.textSecondary} />
-                <Text testID={`workout-split-days-${split.id}`} style={styles.days}>
-                  {days}
-                </Text>
-              </View>
+              <Text testID={`workout-split-days-${split.id}`} style={styles.days}>
+                {days}
+              </Text>
             ) : null}
           </View>
         </Pressable>
@@ -349,10 +342,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   splitName: {
-    fontFamily: fonts.displayHeavy,
-    fontSize: 19,
-    lineHeight: 24,
-    letterSpacing: 0.4,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   daysRow: {
@@ -361,8 +351,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   days: {
-    ...typeScale.callout,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    fontFamily: typeScale.figureS.fontFamily,
+    color: colors.textMuted,
   },
   activeWrap: {
     flexDirection: 'row',

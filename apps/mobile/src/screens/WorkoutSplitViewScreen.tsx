@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Text } from '../design/Text';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { EmptyState } from '../design/EmptyState';
+import { Lights } from '../design/Lights';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
+import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
@@ -128,17 +129,19 @@ export function WorkoutSplitViewScreen({ navigation, route }: Props) {
         <EmptyState testID="workout-split-view-empty" title="This split has no days yet." />
       ) : null}
 
+      {/* Each day a section on a hairline (Meet Day), never numbered: its name, "Up next" with its
+          lights not yet lit on the day Start Workout will suggest, its muscles, then its plan. */}
       {detail?.days.map((day) => (
-        <AppCard key={day.id} testID={`workout-split-view-day-${day.id}`}>
-          <View style={styles.dayHeader}>
-            <Text style={styles.dayName}>{day.name}</Text>
+        <View key={day.id} testID={`workout-split-view-day-${day.id}`} style={local.day}>
+          <View style={local.dayHead}>
+            <Text style={local.dayName} numberOfLines={2}>
+              {day.name}
+            </Text>
             {day.id === nextDayId ? (
-              <Text
-                testID={`workout-split-view-day-${day.id}-next`}
-                style={[styles.nextMark, { color: theme.accent }]}
-              >
-                Next
-              </Text>
+              <View testID={`workout-split-view-day-${day.id}-next`} style={local.next}>
+                <Text style={local.nextText}>Up next</Text>
+                <Lights done={false} accessibilityLabel="Not started" />
+              </View>
             ) : null}
           </View>
           {day.muscleGroups.length > 0 ? (
@@ -173,13 +176,47 @@ export function WorkoutSplitViewScreen({ navigation, route }: Props) {
             accessibilityRole="button"
             accessibilityLabel={`Exercises for ${day.name}`}
           >
-            <Text style={styles.planText}>{planSummary(plans.get(day.id) ?? [])}</Text>
+            <Text style={local.planText}>{planSummary(plans.get(day.id) ?? [])}</Text>
             <Text style={[styles.planAction, { color: theme.accent }]}>
               {(plans.get(day.id) ?? []).length === 0 ? 'Add Exercises' : 'Edit'}
             </Text>
           </TouchableOpacity>
-        </AppCard>
+        </View>
       ))}
     </Screen>
   );
 }
+
+const local = StyleSheet.create({
+  day: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  dayHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  dayName: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    flexShrink: 1,
+  },
+  next: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  nextText: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+  },
+  // "4 exercises · 14 sets", its figures in mono.
+  planText: {
+    ...typeScale.subhead,
+    fontFamily: typeScale.figureS.fontFamily,
+    color: colors.textSecondary,
+  },
+});

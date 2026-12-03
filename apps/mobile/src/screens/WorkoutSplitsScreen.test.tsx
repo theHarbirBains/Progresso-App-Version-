@@ -130,7 +130,7 @@ describe('WorkoutSplitsScreen', () => {
     expect(screen.getByTestId('workout-split-split-2')).not.toHaveTextContent(/Active/);
   });
 
-  it('names each split in capitals with how many days it has, and counts them on My Splits', async () => {
+  it('names each split as it was named, with how many days it has, and counts them on My Splits', async () => {
     mockFetchWorkoutSplits.mockResolvedValue([
       { id: 'split-1', name: 'Arnold x PPL', dayCount: 6 },
       { id: 'split-2', name: 'Upper/Lower' },
@@ -138,7 +138,7 @@ describe('WorkoutSplitsScreen', () => {
     renderScreen();
 
     expect(await screen.findByTestId('workout-split-view-split-1')).toHaveTextContent(
-      /ARNOLD X PPL.*6 days \/ week/,
+      /Arnold x PPL.*6 days \/ week/,
     );
     expect(screen.queryByTestId('workout-split-days-split-2')).toBeNull();
     expect(screen.getByTestId('workout-splits-tabs-splits')).toHaveTextContent(/My Splits \(2\)/);
@@ -321,7 +321,7 @@ describe('WorkoutSplitsScreen -- one widget per split', () => {
     // One widget per split.
     expect(splitCards()).toHaveLength(2);
     const block = within(screen.getByTestId('workout-split-split-1'));
-    expect(block.getByTestId('workout-split-view-split-1')).toHaveTextContent(/PPL - HYPERTROPHY/);
+    expect(block.getByTestId('workout-split-view-split-1')).toHaveTextContent(/PPL - Hypertrophy/);
     for (const action of ['edit', 'duplicate', 'delete']) {
       expect(block.getByTestId(`workout-split-${action}-split-1`)).toBeTruthy();
     }

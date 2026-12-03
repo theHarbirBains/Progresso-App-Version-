@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { createGestureController } from 'react-native-gesture-handler/jest-utils';
 import { useAuth } from '../auth/AuthProvider';
 import { AppCard } from '../design/AppCard';
 import { updateMyProfile } from '../lib/api';
@@ -297,13 +298,17 @@ describe('WorkoutSplitFormScreen -- edit mode', () => {
     expect(screen.queryByTestId('workout-split-day-day-pull')).toBeNull();
   });
 
-  it('reorders days via the up/down buttons', async () => {
+  it("reorders days by their grip -- VoiceOver's Move Down here, a hold and drag by hand", async () => {
     render(<WorkoutSplitFormScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
-    await screen.findByTestId('workout-split-day-down-day-push');
+    await screen.findByTestId('workout-split-day-grip-day-push');
+    // The arrows went: the grip moves a day.
+    expect(screen.queryByTestId('workout-split-day-down-day-push')).toBeNull();
 
-    fireEvent.press(screen.getByTestId('workout-split-day-down-day-push'));
+    fireEvent(screen.getByTestId('workout-split-day-grip-day-push'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'moveDown' },
+    });
 
     await waitFor(() =>
       expect(mockReorderWorkoutSplitDays).toHaveBeenCalledWith('split-1', [
@@ -313,18 +318,38 @@ describe('WorkoutSplitFormScreen -- edit mode', () => {
     );
   });
 
-  it('disables moving the first day up and the last day down', async () => {
+  it('shrinks every day to its name while one is held, and opens them again when let go', async () => {
     render(<WorkoutSplitFormScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
-    await screen.findByTestId('workout-split-day-up-day-push');
+    await screen.findByTestId('workout-split-day-name-day-push');
+
+    const held = createGestureController('workout-split-day-grip-day-push-hold');
+    held.begin({ absoluteY: 300 });
+    held.activate({ absoluteY: 300 });
+    await act(async () => {});
+    expect(screen.queryByTestId('workout-split-day-name-day-push')).toBeNull();
+    expect(screen.queryByTestId('workout-split-day-remove-day-pull')).toBeNull();
+
+    held.end({ absoluteY: 300 });
+    await act(async () => {});
+    expect(screen.getByTestId('workout-split-day-name-day-push')).toBeTruthy();
+    // Let go where it was: nothing to save.
+    expect(mockReorderWorkoutSplitDays).not.toHaveBeenCalled();
+  });
+
+  it('offers the first day only Move Down, and the last only Move Up', async () => {
+    render(<WorkoutSplitFormScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    await screen.findByTestId('workout-split-day-grip-day-push');
 
     expect(
-      screen.getByTestId('workout-split-day-up-day-push').props.accessibilityState?.disabled,
-    ).toBe(true);
+      screen.getByTestId('workout-split-day-grip-day-push').props.accessibilityActions,
+    ).toEqual([{ name: 'moveDown', label: 'Move down' }]);
     expect(
-      screen.getByTestId('workout-split-day-down-day-pull').props.accessibilityState?.disabled,
-    ).toBe(true);
+      screen.getByTestId('workout-split-day-grip-day-pull').props.accessibilityActions,
+    ).toEqual([{ name: 'moveUp', label: 'Move up' }]);
   });
 
   it('toggles a muscle group on a day', async () => {
@@ -502,11 +527,10 @@ describe('WorkoutSplitFormScreen -- shared controls, days as blocks', () => {
     });
     await screen.findByTestId('workout-split-day-day-push');
 
-    for (const [id, label] of [
-      ['workout-split-day-up-day-pull', 'Move day up'],
-      ['workout-split-day-down-day-push', 'Move day down'],
-      ['workout-split-day-remove-day-push', 'Remove day'],
-    ] as const) {
+    expect(screen.getByTestId('workout-split-day-grip-day-push').props.accessibilityLabel).toBe(
+      'Move Push',
+    );
+    for (const [id, label] of [['workout-split-day-remove-day-push', 'Remove day']] as const) {
       const control = screen.getByTestId(id);
       expect(control.props.accessibilityLabel).toBe(label);
       const style = StyleSheet.flatten(control.props.style);

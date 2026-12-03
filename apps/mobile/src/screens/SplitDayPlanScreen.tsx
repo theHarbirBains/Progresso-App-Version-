@@ -1,28 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
+import { AttemptBox } from '../design/AttemptBox';
+import { Card } from '../design/Card';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
-import { GlyphWell } from '../design/GlyphWell';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
-import {
-  colors,
-  fonts,
-  minTouchTarget,
-  radii,
-  spacing,
-  typeScale,
-  widgetGap,
-} from '../design/theme';
+import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { MUSCLE_GROUP_LABELS } from '../exercises/muscleGroups';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { withAlpha } from '../theme/accentColor';
+import { DragHold } from '../workouts/DragHold';
+import { DragRow } from '../workouts/DragRow';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
 import {
@@ -33,12 +27,15 @@ import {
   setPlannedSets,
   type PlannedExercise,
 } from '../workouts/splitPlanQueries';
+import { useDragReorder } from '../workouts/useDragReorder';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
 
 type Props = RootStackScreenProps<'SplitDayPlan'>;
 
 const MAX_SETS = 20;
+/** How many of a planned exercise's sets show as attempt boxes before "+N". */
+const BOXES_SHOWN = 8;
 
 /**
  * A split day's plan: the exercises to do that day, in order, each with how many sets. Starting
@@ -110,19 +107,28 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
     void run(() => removePlannedExercise(planned.id), 'Failed to remove the exercise');
   }
 
-  function handleMove(index: number, direction: -1 | 1) {
+  // Dragged into a new order (or moved by VoiceOver): shown at once, saved in one write.
+  function handleReorder(orderedIds: string[]) {
     if (!plan) return;
-    const target = index + direction;
-    if (target < 0 || target >= plan.length) return;
-    const next = [...plan];
-    [next[index], next[target]] = [next[target]!, next[index]!];
-    const renumbered = next.map((p, i) => ({ ...p, position: i }));
+    const byId = new Map(plan.map((planned) => [planned.id, planned]));
+    const renumbered = orderedIds.flatMap((id, i) => {
+      const planned = byId.get(id);
+      return planned ? [{ ...planned, position: i }] : [];
+    });
     setPlan(renumbered);
     void run(
       () => reorderPlan(renumbered.map((p) => ({ id: p.id, position: p.position }))),
       'Failed to reorder the plan',
     );
   }
+  const handleReorderRef = useRef(handleReorder);
+  handleReorderRef.current = handleReorder;
+  // Drag to reorder (Gesture Handler and Reanimated, as the live workout's exercises): held by its
+  // grip, every exercise shrinks to its row and the held one follows the finger.
+  const drag = useDragReorder(
+    useMemo(() => (plan ?? []).map((planned) => planned.id), [plan]),
+    (ordered) => handleReorderRef.current(ordered),
+  );
 
   if (creatingCustom) {
     return (
@@ -148,6 +154,7 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
       <Screen
         scrollTestID="split-day-plan"
         contentContainerStyle={styles.content}
+        scrollEnabled={!drag.dragging}
         header={
           <AppHeader
             title={dayName}
@@ -163,18 +170,14 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
           </Text>
         ) : null}
 
-        <AppCard hero testID="split-day-plan-summary">
-          <View style={styles.heroRow}>
-            <GlyphWell icon="list" accentColor={theme.accent} size={44} />
-            <View style={styles.flex}>
-              <Text style={styles.heroTitle}>{dayName}</Text>
-              {muscleGroups.length > 0 ? (
-                <Text style={styles.heroMuscles}>
-                  {muscleGroups.map((group) => SPLIT_MUSCLE_GROUP_LABELS[group]).join(' · ')}
-                </Text>
-              ) : null}
-            </View>
-          </View>
+        {/* The day as an attempt card (Meet Day): its name, its muscles, then its totals. */}
+        <Card hero testID="split-day-plan-summary">
+          <Text style={styles.heroTitle}>{dayName}</Text>
+          {muscleGroups.length > 0 ? (
+            <Text style={styles.heroMuscles}>
+              {muscleGroups.map((group) => SPLIT_MUSCLE_GROUP_LABELS[group]).join(' · ')}
+            </Text>
+          ) : null}
           <Text testID="split-day-plan-count" style={styles.heroCount}>
             {plan.length === 0
               ? 'Optional: plan the exercises you do on this day, and how many sets of each.'
@@ -183,7 +186,7 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
           <Text style={styles.heroLine}>
             Starting this day takes you through them one at a time, adding each set as you go.
           </Text>
-        </AppCard>
+        </Card>
 
         {plan.length === 0 ? (
           <View testID="split-day-plan-empty" style={styles.empty}>
@@ -194,94 +197,112 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
           </View>
         ) : null}
 
-        {plan.map((planned, index) => (
-          <AppCard key={planned.id} testID={`split-day-plan-item-${planned.id}`}>
-            <View style={styles.row}>
-              <ExercisePhoto
-                name={planned.exerciseName}
-                exerciseId={planned.exerciseId}
-                size={44}
-              />
-              <View style={styles.flex}>
-                <Text style={styles.name}>{planned.exerciseName}</Text>
-                <Text style={styles.meta}>{MUSCLE_GROUP_LABELS[planned.muscleGroup]}</Text>
-              </View>
-              <TouchableOpacity
-                testID={`split-day-plan-up-${planned.id}`}
-                style={styles.iconButton}
-                onPress={() => handleMove(index, -1)}
-                disabled={index === 0}
-                accessibilityRole="button"
-                accessibilityLabel={`Move ${planned.exerciseName} up`}
+        {plan.map((planned) => {
+          const item = drag.item(planned.id);
+          return (
+            <DragRow key={planned.id} item={item}>
+              {/* Each exercise a row on a hairline, as the live workout's sections. */}
+              <View
+                testID={`split-day-plan-item-${planned.id}`}
+                style={[
+                  styles.item,
+                  item.dragged ? [styles.itemDragged, { borderColor: theme.accent }] : null,
+                ]}
               >
-                <Feather
-                  name="chevron-up"
-                  size={18}
-                  color={index === 0 ? colors.textMuted : colors.textSecondary}
-                />
-              </TouchableOpacity>
-              <TouchableOpacity
-                testID={`split-day-plan-down-${planned.id}`}
-                style={styles.iconButton}
-                onPress={() => handleMove(index, 1)}
-                disabled={index === plan.length - 1}
-                accessibilityRole="button"
-                accessibilityLabel={`Move ${planned.exerciseName} down`}
-              >
-                <Feather
-                  name="chevron-down"
-                  size={18}
-                  color={index === plan.length - 1 ? colors.textMuted : colors.textSecondary}
-                />
-              </TouchableOpacity>
-              <TouchableOpacity
-                testID={`split-day-plan-remove-${planned.id}`}
-                style={styles.iconButton}
-                onPress={() => handleRemove(planned)}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${planned.exerciseName} from this day`}
-              >
-                <Feather name="trash-2" size={18} color={colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.stepperRow}>
-              <Text style={styles.meta}>Sets</Text>
-              <View style={[styles.stepper, { borderColor: withAlpha(theme.accent, 0.35) }]}>
-                <TouchableOpacity
-                  testID={`split-day-plan-fewer-${planned.id}`}
-                  style={styles.iconButton}
-                  onPress={() => handleSets(planned, -1)}
-                  disabled={planned.targetSets <= 1}
-                  accessibilityRole="button"
-                  accessibilityLabel={`One set fewer of ${planned.exerciseName}`}
-                >
-                  <Feather
-                    name="minus"
-                    size={18}
-                    color={planned.targetSets <= 1 ? colors.textMuted : theme.accent}
+                <View style={styles.row}>
+                  <ExercisePhoto
+                    name={planned.exerciseName}
+                    exerciseId={planned.exerciseId}
+                    size={44}
                   />
-                </TouchableOpacity>
-                <Text testID={`split-day-plan-sets-${planned.id}`} style={styles.sets}>
-                  {planned.targetSets}
-                </Text>
-                <TouchableOpacity
-                  testID={`split-day-plan-more-${planned.id}`}
-                  style={styles.iconButton}
-                  onPress={() => handleSets(planned, 1)}
-                  disabled={planned.targetSets >= MAX_SETS}
-                  accessibilityRole="button"
-                  accessibilityLabel={`One more set of ${planned.exerciseName}`}
-                >
-                  <Feather
-                    name="plus"
-                    size={18}
-                    color={planned.targetSets >= MAX_SETS ? colors.textMuted : theme.accent}
-                  />
-                </TouchableOpacity>
+                  <View style={styles.flex}>
+                    <Text style={styles.name}>{planned.exerciseName}</Text>
+                    <Text style={styles.meta}>
+                      {MUSCLE_GROUP_LABELS[planned.muscleGroup]}
+                      {item.compact
+                        ? ` · ${planned.targetSets} ${planned.targetSets === 1 ? 'set' : 'sets'}`
+                        : ''}
+                    </Text>
+                  </View>
+                  {item.compact ? null : (
+                    <TouchableOpacity
+                      testID={`split-day-plan-remove-${planned.id}`}
+                      style={styles.iconButton}
+                      onPress={() => handleRemove(planned)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${planned.exerciseName} from this day`}
+                    >
+                      <Feather name="trash-2" size={18} color={colors.textMuted} />
+                    </TouchableOpacity>
+                  )}
+                  <DragHold hold={item.hold} testID={`split-day-plan-grip-${planned.id}`}>
+                    <View
+                      testID={`split-day-plan-grip-${planned.id}`}
+                      style={styles.iconButton}
+                      accessible
+                      accessibilityLabel={`Move ${planned.exerciseName}`}
+                      accessibilityHint="Hold and drag to move it"
+                      accessibilityActions={item.accessibilityActions}
+                      onAccessibilityAction={item.onAccessibilityAction}
+                    >
+                      <Feather
+                        name="menu"
+                        size={18}
+                        color={item.dragged ? theme.accent : colors.textMuted}
+                      />
+                    </View>
+                  </DragHold>
+                </View>
+                {item.compact ? null : (
+                  <View style={styles.stepperRow}>
+                    {/* Its sets as attempt boxes, waiting to be done. */}
+                    <View testID={`split-day-plan-boxes-${planned.id}`} style={styles.boxes}>
+                      {Array.from({ length: Math.min(planned.targetSets, BOXES_SHOWN) }, (_, k) => (
+                        <AttemptBox key={k} />
+                      ))}
+                      {planned.targetSets > BOXES_SHOWN ? (
+                        <Text style={styles.meta}>+{planned.targetSets - BOXES_SHOWN}</Text>
+                      ) : null}
+                    </View>
+                    <View style={[styles.stepper, { borderColor: withAlpha(theme.accent, 0.35) }]}>
+                      <TouchableOpacity
+                        testID={`split-day-plan-fewer-${planned.id}`}
+                        style={styles.iconButton}
+                        onPress={() => handleSets(planned, -1)}
+                        disabled={planned.targetSets <= 1}
+                        accessibilityRole="button"
+                        accessibilityLabel={`One set fewer of ${planned.exerciseName}`}
+                      >
+                        <Feather
+                          name="minus"
+                          size={18}
+                          color={planned.targetSets <= 1 ? colors.textMuted : theme.accent}
+                        />
+                      </TouchableOpacity>
+                      <Text testID={`split-day-plan-sets-${planned.id}`} style={styles.sets}>
+                        {planned.targetSets}
+                      </Text>
+                      <TouchableOpacity
+                        testID={`split-day-plan-more-${planned.id}`}
+                        style={styles.iconButton}
+                        onPress={() => handleSets(planned, 1)}
+                        disabled={planned.targetSets >= MAX_SETS}
+                        accessibilityRole="button"
+                        accessibilityLabel={`One more set of ${planned.exerciseName}`}
+                      >
+                        <Feather
+                          name="plus"
+                          size={18}
+                          color={planned.targetSets >= MAX_SETS ? colors.textMuted : theme.accent}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
               </View>
-            </View>
-          </AppCard>
-        ))}
+            </DragRow>
+          );
+        })}
 
         <SecondaryButton
           testID="split-day-plan-add"
@@ -325,25 +346,19 @@ const styles = StyleSheet.create({
   content: {
     gap: widgetGap,
   },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   heroTitle: {
-    ...typeScale.screenTitle,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
   heroMuscles: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
+    ...typeScale.subhead,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   heroCount: {
-    ...typeScale.callout,
-    fontFamily: fonts.display,
+    ...typeScale.figureM,
     color: colors.textPrimary,
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
   },
   heroLine: {
     ...typeScale.secondary,
@@ -364,22 +379,40 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
+  // A planned exercise: a row on a hairline (the live workout's section), lifted while dragged.
+  item: {
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+    backgroundColor: colors.background,
+  },
+  itemDragged: {
+    borderWidth: 1.5,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.sm,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
+  boxes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 5,
+    flex: 1,
+  },
   flex: {
     flex: 1,
   },
   name: {
-    ...typeScale.callout,
-    fontFamily: fonts.display,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   meta: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   iconButton: {
     minWidth: minTouchTarget,
@@ -390,7 +423,7 @@ const styles = StyleSheet.create({
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.md,
     marginTop: spacing.sm,
   },
   stepper: {

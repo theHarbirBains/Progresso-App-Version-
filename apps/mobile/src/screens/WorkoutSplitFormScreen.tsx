@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
@@ -34,6 +34,10 @@ import {
   setWorkoutSplitDayMuscleGroups,
   type WorkoutSplitDay,
 } from '../workouts/workoutSplitQueries';
+import { DragHold } from '../workouts/DragHold';
+import { DragRow } from '../workouts/DragRow';
+import { useDragReorder } from '../workouts/useDragReorder';
+import { liveWorkoutStyles } from './liveWorkoutStyles';
 import { workoutSplitStyles as styles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'WorkoutSplitForm'>;
@@ -147,6 +151,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
   const confirmedDayNames = useRef<Record<string, string>>({});
   const dayIds = useRef<string[]>([]);
   dayIds.current = days.map((day) => day.id);
+  const dayKeys = useMemo(() => days.map((day) => day.id), [days]);
 
   const loadPlans = useCallback(async (ids: string[]) => {
     if (ids.length === 0) return;
@@ -267,11 +272,14 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
     }
   }
 
-  async function handleMoveDay(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= days.length || !splitId) return;
-    const reordered = [...days];
-    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  // Dragged into a new order (or moved by VoiceOver's Move Up / Move Down on its grip): shown at
+  // once, saved in one write, and put back if it doesn't save.
+  async function handleReorderDays(orderedIds: string[]) {
+    if (!splitId) return;
+    const before = days;
+    const byId = new Map(days.map((day) => [day.id, day]));
+    const reordered = orderedIds.flatMap((id) => byId.get(id) ?? []);
+    if (reordered.length !== days.length) return;
     setDays(reordered);
     try {
       await reorderWorkoutSplitDays(
@@ -279,9 +287,12 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
         reordered.map((d) => ({ id: d.id, name: d.name })),
       );
     } catch (err) {
+      setDays(before);
       setError(err instanceof Error ? err.message : 'Failed to reorder days');
     }
   }
+  const handleReorderDaysRef = useRef(handleReorderDays);
+  handleReorderDaysRef.current = handleReorderDays;
 
   async function handleToggleMuscleGroup(day: WorkoutSplitDay, group: SplitMuscleGroup) {
     const has = day.muscleGroups.includes(group);
@@ -304,6 +315,11 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
     });
   }
 
+  // Drag to reorder the days (Harbir's pick -- Gesture Handler and Reanimated, as the live
+  // workout's exercises): held by its grip, every day shrinks to its row and the held one follows
+  // the finger; the page stops scrolling meanwhile.
+  const drag = useDragReorder(dayKeys, (ordered) => void handleReorderDaysRef.current(ordered));
+
   if (loading || themeLoading) {
     return <LoadingState testID="workout-split-form-loading" />;
   }
@@ -320,6 +336,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
 
   return (
     <Screen
+      scrollEnabled={!drag.dragging}
       keyboardAvoiding
       scrollTestID="workout-split-form-scroll"
       contentContainerStyle={local.content}
@@ -375,139 +392,172 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
           <SectionHeader
             label={days.length > 0 ? `Workout Days · ${days.length}` : 'Workout Days'}
           />
-          {days.map((day, index) => {
+          {days.map((day) => {
             const plan = plans.get(day.id) ?? [];
             const sets = plan.reduce((sum, planned) => sum + planned.targetSets, 0);
+            const item = drag.item(day.id);
             return (
-              <AppCard key={day.id} testID={`workout-split-day-${day.id}`}>
-                <View style={local.dayHeader}>
-                  <View style={styles.formDayName}>
-                    <TextInput
-                      testID={`workout-split-day-name-${day.id}`}
-                      value={day.name}
-                      onChangeText={(text) => updateDayNameLocally(day.id, text)}
-                      onBlur={() => handleRenameDay(day.id, day.name)}
-                      accessibilityLabel="Day name"
-                    />
-                  </View>
-                </View>
-                <View style={local.dayTools}>
-                  <IconButton
-                    testID={`workout-split-day-up-${day.id}`}
-                    icon="arrow-up"
-                    accessibilityLabel="Move day up"
-                    onPress={() => handleMoveDay(index, -1)}
-                    disabled={index === 0}
-                  />
-                  <IconButton
-                    testID={`workout-split-day-down-${day.id}`}
-                    icon="arrow-down"
-                    accessibilityLabel="Move day down"
-                    onPress={() => handleMoveDay(index, 1)}
-                    disabled={index === days.length - 1}
-                  />
-                  <View style={local.toolsSpacer} />
-                  <IconButton
-                    testID={`workout-split-day-remove-${day.id}`}
-                    icon="trash-2"
-                    accessibilityLabel="Remove day"
-                    color={colors.destructive}
-                    onPress={() => handleRemoveDay(day.id)}
-                  />
-                </View>
-
-                <Text style={styles.fieldLabel}>Muscle Groups</Text>
-                <View style={styles.chipRow}>
-                  {SPLIT_MUSCLE_GROUPS.map((group) => {
-                    const selected = day.muscleGroups.includes(group);
-                    return (
-                      <TouchableOpacity
-                        key={group}
-                        testID={`workout-split-day-${day.id}-muscle-${group}`}
-                        style={[
-                          styles.chip,
-                          selected && { backgroundColor: theme.accent, borderColor: theme.accent },
-                        ]}
-                        onPress={() => handleToggleMuscleGroup(day, group)}
-                        activeOpacity={0.8}
-                        hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
+              <DragRow key={day.id} item={item}>
+                <AppCard
+                  testID={`workout-split-day-${day.id}`}
+                  style={
+                    item.dragged
+                      ? [liveWorkoutStyles.cardDragged, { borderColor: theme.accent }]
+                      : undefined
+                  }
+                >
+                  {/* Its grip stays put while it shrinks to its row, so the drag carries on. */}
+                  <View style={local.dayTools}>
+                    <DragHold hold={item.hold} testID={`workout-split-day-grip-${day.id}`}>
+                      <View
+                        testID={`workout-split-day-grip-${day.id}`}
+                        style={local.grip}
+                        accessible
+                        accessibilityLabel={`Move ${day.name}`}
+                        accessibilityHint="Hold and drag to move it"
+                        accessibilityActions={item.accessibilityActions}
+                        onAccessibilityAction={item.onAccessibilityAction}
                       >
-                        <Text style={[styles.chipText, selected && { color: theme.onAccent }]}>
-                          {SPLIT_MUSCLE_GROUP_LABELS[group]}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                {/* Exercises & Sets: optional, and plain to see. */}
-                <View style={local.planSection}>
-                  <View style={local.planHead}>
-                    <Text style={local.planTitle}>Exercises & Sets</Text>
-                    <View style={local.optional}>
-                      <Text style={local.optionalText}>Optional</Text>
-                    </View>
-                  </View>
-                  {plan.length === 0 ? (
-                    <TouchableOpacity
-                      testID={`workout-split-day-plan-${day.id}`}
-                      style={[
-                        local.addPlan,
-                        {
-                          backgroundColor: withAlpha(theme.accent, 0.1),
-                          borderColor: withAlpha(theme.accent, 0.35),
-                        },
-                      ]}
-                      onPress={() => openPlan(day)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add exercises and sets to ${day.name}`}
-                    >
-                      <Feather name="plus-circle" size={20} color={theme.accent} />
-                      <View style={local.addPlanText}>
-                        <Text style={[local.addPlanTitle, { color: theme.accent }]}>
-                          Add Exercises & Sets
-                        </Text>
-                        <Text style={local.addPlanLine}>
-                          Or leave it, and choose them as you train.
-                        </Text>
+                        <Feather
+                          name="menu"
+                          size={18}
+                          color={item.dragged ? theme.accent : colors.textMuted}
+                        />
                       </View>
-                      <Feather name="chevron-right" size={18} color={theme.accent} />
-                    </TouchableOpacity>
-                  ) : (
+                    </DragHold>
+                    {item.compact ? (
+                      <Text style={local.compactName} numberOfLines={1}>
+                        {day.name}
+                      </Text>
+                    ) : (
+                      <View style={local.toolsSpacer} />
+                    )}
+                    {item.compact ? null : (
+                      <IconButton
+                        testID={`workout-split-day-remove-${day.id}`}
+                        icon="trash-2"
+                        accessibilityLabel="Remove day"
+                        color={colors.destructive}
+                        onPress={() => handleRemoveDay(day.id)}
+                      />
+                    )}
+                  </View>
+                  {item.compact ? null : (
                     <>
-                      {plan.slice(0, PLAN_PREVIEW).map((planned) => (
-                        <View key={planned.id} style={local.planRow}>
-                          <Text style={local.planName} numberOfLines={1}>
-                            {planned.exerciseName}
-                          </Text>
-                          <Text style={local.planSets}>
-                            {planned.targetSets} {planned.targetSets === 1 ? 'set' : 'sets'}
-                          </Text>
+                      <View style={local.dayHeader}>
+                        <View style={styles.formDayName}>
+                          <TextInput
+                            testID={`workout-split-day-name-${day.id}`}
+                            value={day.name}
+                            onChangeText={(text) => updateDayNameLocally(day.id, text)}
+                            onBlur={() => handleRenameDay(day.id, day.name)}
+                            accessibilityLabel="Day name"
+                          />
                         </View>
-                      ))}
-                      {plan.length > PLAN_PREVIEW ? (
-                        <Text style={local.planMore}>+{plan.length - PLAN_PREVIEW} more</Text>
-                      ) : null}
-                      <TouchableOpacity
-                        testID={`workout-split-day-plan-${day.id}`}
-                        style={local.editPlan}
-                        onPress={() => openPlan(day)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Edit exercises and sets for ${day.name}`}
-                      >
-                        <Text style={local.planSummary}>
-                          {plan.length} {plan.length === 1 ? 'exercise' : 'exercises'} · {sets}{' '}
-                          {sets === 1 ? 'set' : 'sets'}
-                        </Text>
-                        <Text style={[local.editPlanText, { color: theme.accent }]}>Edit</Text>
-                        <Feather name="chevron-right" size={16} color={theme.accent} />
-                      </TouchableOpacity>
+                      </View>
+
+                      <Text style={styles.fieldLabel}>Muscle Groups</Text>
+                      <View style={styles.chipRow}>
+                        {SPLIT_MUSCLE_GROUPS.map((group) => {
+                          const selected = day.muscleGroups.includes(group);
+                          return (
+                            <TouchableOpacity
+                              key={group}
+                              testID={`workout-split-day-${day.id}-muscle-${group}`}
+                              style={[
+                                styles.chip,
+                                selected && {
+                                  backgroundColor: theme.accent,
+                                  borderColor: theme.accent,
+                                },
+                              ]}
+                              onPress={() => handleToggleMuscleGroup(day, group)}
+                              activeOpacity={0.8}
+                              hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                            >
+                              <Text
+                                style={[styles.chipText, selected && { color: theme.onAccent }]}
+                              >
+                                {SPLIT_MUSCLE_GROUP_LABELS[group]}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+
+                      {/* Exercises & Sets: optional, and plain to see. */}
+                      <View style={local.planSection}>
+                        <View style={local.planHead}>
+                          <Text style={local.planTitle}>Exercises & Sets</Text>
+                          <View style={local.optional}>
+                            <Text style={local.optionalText}>Optional</Text>
+                          </View>
+                        </View>
+                        {plan.length === 0 ? (
+                          <TouchableOpacity
+                            testID={`workout-split-day-plan-${day.id}`}
+                            style={[
+                              local.addPlan,
+                              {
+                                backgroundColor: withAlpha(theme.accent, 0.1),
+                                borderColor: withAlpha(theme.accent, 0.35),
+                              },
+                            ]}
+                            onPress={() => openPlan(day)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Add exercises and sets to ${day.name}`}
+                          >
+                            <Feather name="plus-circle" size={20} color={theme.accent} />
+                            <View style={local.addPlanText}>
+                              <Text style={[local.addPlanTitle, { color: theme.accent }]}>
+                                Add Exercises & Sets
+                              </Text>
+                              <Text style={local.addPlanLine}>
+                                Or leave it, and choose them as you train.
+                              </Text>
+                            </View>
+                            <Feather name="chevron-right" size={18} color={theme.accent} />
+                          </TouchableOpacity>
+                        ) : (
+                          <>
+                            {plan.slice(0, PLAN_PREVIEW).map((planned) => (
+                              <View key={planned.id} style={local.planRow}>
+                                <Text style={local.planName} numberOfLines={1}>
+                                  {planned.exerciseName}
+                                </Text>
+                                <Text style={local.planSets}>
+                                  {planned.targetSets} {planned.targetSets === 1 ? 'set' : 'sets'}
+                                </Text>
+                              </View>
+                            ))}
+                            {plan.length > PLAN_PREVIEW ? (
+                              <Text style={local.planMore}>+{plan.length - PLAN_PREVIEW} more</Text>
+                            ) : null}
+                            <TouchableOpacity
+                              testID={`workout-split-day-plan-${day.id}`}
+                              style={local.editPlan}
+                              onPress={() => openPlan(day)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Edit exercises and sets for ${day.name}`}
+                            >
+                              <Text style={local.planSummary}>
+                                {plan.length} {plan.length === 1 ? 'exercise' : 'exercises'} ·{' '}
+                                {sets} {sets === 1 ? 'set' : 'sets'}
+                              </Text>
+                              <Text style={[local.editPlanText, { color: theme.accent }]}>
+                                Edit
+                              </Text>
+                              <Feather name="chevron-right" size={16} color={theme.accent} />
+                            </TouchableOpacity>
+                          </>
+                        )}
+                      </View>
                     </>
                   )}
-                </View>
-              </AppCard>
+                </AppCard>
+              </DragRow>
             );
           })}
 
@@ -616,9 +666,22 @@ const local = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginTop: spacing.sm,
   },
   toolsSpacer: {
+    flex: 1,
+  },
+  // The day's grip: held, it picks the day up (a 44pt target).
+  grip: {
+    width: minTouchTarget,
+    height: minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -spacing.sm,
+  },
+  // A day shrunk to its row while one is dragged: just its name.
+  compactName: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
     flex: 1,
   },
   planSection: {
