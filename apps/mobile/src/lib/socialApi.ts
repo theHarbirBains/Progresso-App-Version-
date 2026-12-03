@@ -76,6 +76,11 @@ export interface ProfileTraining {
   totalMinutes: number;
   /** The most-trained muscle groups, most first, each with its working sets. */
   muscleGroups: { group: string; sets: number }[];
+  /**
+   * Their busiest month (YYYY-MM, in their own time zone; the latest on a tie) and how many
+   * workouts -- from the API only, null with none, absent from an API before it.
+   */
+  bestMonth?: { month: string; workouts: number } | null;
 }
 
 /** One lift of a profile's trophy case. */

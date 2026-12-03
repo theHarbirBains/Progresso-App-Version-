@@ -34,6 +34,7 @@ describe('toProfileTraining', () => {
             { group: 'back', sets: '410' },
             { group: 'chest', sets: 390 },
           ],
+          best_month: { month: '2026-10', workouts: '14' },
         }),
       ),
     ).toEqual({
@@ -44,7 +45,11 @@ describe('toProfileTraining', () => {
         { group: 'back', sets: 410 },
         { group: 'chest', sets: 390 },
       ],
+      bestMonth: { month: '2026-10', workouts: 14 },
     });
+    // None yet, or a database from before the month was named.
+    expect(toProfileTraining(row({ best_month: null })).bestMonth).toBeNull();
+    expect(toProfileTraining(row()).bestMonth).toBeNull();
   });
 
   it("counts a workout with cardio at its total time, as the app does (CLAUDE.md's examples)", () => {

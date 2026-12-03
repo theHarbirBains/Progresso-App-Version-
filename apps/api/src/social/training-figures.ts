@@ -14,6 +14,11 @@ export interface ProfileTraining {
   totalMinutes: number;
   /** The five muscle groups with the most working sets (each its exercise's own), most first. */
   muscleGroups: { group: string; sets: number }[];
+  /**
+   * Their busiest month: the month (YYYY-MM, in their own time zone) with the most workouts, the
+   * latest on a tie, and how many. Null with none.
+   */
+  bestMonth: { month: string; workouts: number } | null;
 }
 
 /** person_training_figures' answer (20261229100000_person_training_figures.sql). */
@@ -32,6 +37,8 @@ export interface TrainingFiguresRow {
     set_times: string[];
   }[];
   muscle_groups: { group: string; sets: number | string }[];
+  /** From 20261231100000; absent before it. */
+  best_month?: { month: string; workouts: number | string } | null;
 }
 
 /**
@@ -62,5 +69,8 @@ export function toProfileTraining(row: TrainingFiguresRow): ProfileTraining {
     totalSets: Number(row.total_sets),
     totalMinutes: Number(row.plain_minutes) + cardioMinutes,
     muscleGroups: row.muscle_groups.map((m) => ({ group: m.group, sets: Number(m.sets) })),
+    bestMonth: row.best_month
+      ? { month: row.best_month.month, workouts: Number(row.best_month.workouts) }
+      : null,
   };
 }

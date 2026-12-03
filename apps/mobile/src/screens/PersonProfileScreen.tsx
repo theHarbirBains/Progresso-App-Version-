@@ -39,6 +39,7 @@ import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
+import { formatMonthYear } from '../workouts/workoutFormat';
 import { compactNumber } from '../social/compactNumber';
 import { RankEmblem } from '../achievements/RankEmblem';
 import { rankForPoints } from '../achievements/ranks';
@@ -409,11 +410,21 @@ export function PersonProfilePage({
           <View testID="person-profile-stats" style={styles.statsTab}>
             <StatStrip
               figures={[
-                {
-                  testID: 'person-profile-stats-month',
-                  value: String(stats.bestMonthWorkouts),
-                  label: 'Busiest Month',
-                },
+                // Busiest Month names its month (Harbir's pick: the month big, how many under it);
+                // an API from before it, or no workouts yet, shows the count as it did.
+                target.training?.bestMonth
+                  ? {
+                      testID: 'person-profile-stats-month',
+                      value: formatMonthYear(target.training.bestMonth.month),
+                      label: `Busiest Month · ${target.training.bestMonth.workouts} ${
+                        target.training.bestMonth.workouts === 1 ? 'workout' : 'workouts'
+                      }`,
+                    }
+                  : {
+                      testID: 'person-profile-stats-month',
+                      value: String(stats.bestMonthWorkouts),
+                      label: 'Busiest Month',
+                    },
                 ...(target.rank
                   ? [
                       {

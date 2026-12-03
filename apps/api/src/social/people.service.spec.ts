@@ -179,6 +179,7 @@ function queueFullProfile(
               { group: 'chest', sets: '310' },
               { group: 'back', sets: 280 },
             ],
+            best_month: { month: '2026-10', workouts: 14 },
           },
           error: null,
         }
@@ -377,6 +378,7 @@ describe('PeopleService', () => {
             { group: 'chest', sets: 310 },
             { group: 'back', sets: 280 },
           ],
+          bestMonth: { month: '2026-10', workouts: 14 },
         },
         // Their trophy case, as they typed it, in a meet's order.
         trophies: [
@@ -712,6 +714,7 @@ describe('PeopleService', () => {
         totalSets: 0,
         totalMinutes: 0,
         muscleGroups: [],
+        bestMonth: null,
       });
     });
 

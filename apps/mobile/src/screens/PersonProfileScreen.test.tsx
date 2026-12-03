@@ -500,6 +500,26 @@ describe('PersonProfileScreen', () => {
     expect(screen.queryByText(/Calories|Protein/)).toBeNull();
   });
 
+  it('names their busiest month, and how many workouts were in it', async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(
+      profile({
+        training: {
+          thisWeek: { workouts: 0, sets: 0, volumeKg: 0 },
+          totalSets: 10,
+          totalMinutes: 60,
+          muscleGroups: [],
+          bestMonth: { month: '2026-10', workouts: 14 },
+        },
+      }),
+    );
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+
+    expect(screen.getByTestId('person-profile-stats-month')).toHaveTextContent(
+      /Oct 2026.*Busiest Month · 14 workouts/,
+    );
+  });
+
   it("says when a friend hasn't trained a muscle group yet, and shows nothing more for an older API", async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
       profile({

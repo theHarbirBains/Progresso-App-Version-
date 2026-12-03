@@ -29,6 +29,15 @@ export function formatMonthDay(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/** "Oct 2026" from "2026-10" (a calendar month, wherever the phone is). */
+export function formatMonthYear(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return new Date(year!, monthNumber! - 1, 1).toLocaleDateString(undefined, {
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 /** "Nov 18" -- a date in another year keeps its year ("Nov 18, 2025"). For "last done" lines. */
 export function formatRecentDate(iso: string): string {
   return new Date(iso).getFullYear() === new Date().getFullYear()

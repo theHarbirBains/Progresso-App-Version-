@@ -7995,6 +7995,34 @@ async function main() {
       figures.muscle_groups.map((m) => `${m.group}:${m.sets}`).join(',') === 'chest:6,core:2',
       JSON.stringify(figures.muscle_groups),
     );
+    record(
+      'Their busiest month, named, in their own zone -- a deleted workout never counts (20261231100000)',
+      figures.best_month?.month === '2026-10' && figures.best_month?.workouts === 2,
+      JSON.stringify(figures.best_month),
+    );
+    // A tie goes to the latest month: two in August, two in September.
+    const tie = randomUUID();
+    await admin.query("insert into auth.users (id, email) values ($1, 'tf-tie@test.local')", [tie]);
+    for (const at of [
+      '2026-08-03T15:00:00Z',
+      '2026-08-10T15:00:00Z',
+      '2026-09-07T15:00:00Z',
+      '2026-09-14T15:00:00Z',
+    ]) {
+      await admin.query(
+        `insert into public.workouts (user_id, name, performed_at, completed_at)
+         values ($1, 'TF Tie', $2, $2)`,
+        [tie, at],
+      );
+    }
+    const tied = (
+      await admin.query('select public.person_training_figures($1, false, $2) as f', [tie, zone])
+    ).rows[0].f.best_month;
+    record(
+      'A tie for busiest month goes to the latest',
+      tied?.month === '2026-09' && tied?.workouts === 2,
+      JSON.stringify(tied),
+    );
     const none = (
       await admin.query('select public.person_training_figures($1, false, $2) as f', [
         randomUUID(),
@@ -8007,7 +8035,8 @@ async function main() {
         none.total_sets === 0 &&
         Number(none.plain_minutes) === 0 &&
         none.cardio_workouts.length === 0 &&
-        none.muscle_groups.length === 0,
+        none.muscle_groups.length === 0 &&
+        none.best_month === null,
       JSON.stringify(none),
     );
     await expectThrows(
