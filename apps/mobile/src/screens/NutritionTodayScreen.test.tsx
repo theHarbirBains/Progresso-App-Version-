@@ -438,7 +438,7 @@ describe('NutritionTodayScreen', () => {
     mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog, banana]);
     mockDeleteFoodLog.mockResolvedValue(undefined);
 
-    renderScreen();
+    const view = renderScreen();
     await screen.findByTestId('food-log-row-log-1');
     await waitFor(() =>
       expect(screen.getByTestId('nutrition-today-calories-eaten', includeHidden)).toHaveTextContent(
@@ -453,7 +453,9 @@ describe('NutritionTodayScreen', () => {
     });
 
     // Only this entry goes -- never an update to a quantity of nothing, never the food itself.
-    expect(mockDeleteFoodLog).toHaveBeenCalledWith('log-1');
+    // It leaves the page at once, with an Undo -- deleted only once that's gone (the page left).
+    expect(screen.getByTestId('nutrition-today-undo')).toHaveTextContent(/deleted/);
+    expect(mockDeleteFoodLog).not.toHaveBeenCalled();
     expect(mockUpdateFoodLogQuantity).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId('food-log-row-log-1')).toBeNull());
     expect(screen.getByTestId('food-log-row-log-2')).toBeTruthy();
@@ -462,6 +464,8 @@ describe('NutritionTodayScreen', () => {
         '105',
       ),
     );
+    view.unmount();
+    expect(mockDeleteFoodLog).toHaveBeenCalledWith('log-1');
   });
 
   it('puts the amount back for a blank, negative or unreadable one, changing nothing', async () => {
@@ -488,16 +492,56 @@ describe('NutritionTodayScreen', () => {
     mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
     mockDeleteFoodLog.mockResolvedValue(undefined);
 
-    renderScreen();
+    const view = renderScreen();
     await screen.findByTestId('food-log-row-log-1');
 
     await act(async () => {
       deleteFood('log-1');
     });
 
-    expect(mockDeleteFoodLog).toHaveBeenCalledWith('log-1');
+    // It leaves the page at once, with an Undo -- deleted only once that's gone (the page left).
+    expect(screen.getByTestId('nutrition-today-undo')).toHaveTextContent(/deleted/);
+    expect(mockDeleteFoodLog).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId('food-log-row-log-1')).toBeNull());
     expect(screen.getByTestId('food-log-empty')).toBeTruthy();
+    view.unmount();
+    expect(mockDeleteFoodLog).toHaveBeenCalledWith('log-1');
+  });
+
+  it('brings a deleted food back with Undo -- nothing deleted, its figures back in the day', async () => {
+    mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
+    const nav = navigationWithEvents();
+    renderScreen(route, nav);
+    await screen.findByTestId('food-log-row-log-1');
+
+    await act(async () => {
+      deleteFood('log-1');
+    });
+    expect(screen.queryByTestId('food-log-row-log-1')).toBeNull();
+    expect(screen.getByTestId('nutrition-today-undo-message')).toHaveTextContent(
+      'Chicken Breast deleted',
+    );
+
+    fireEvent.press(screen.getByTestId('nutrition-today-undo-undo'));
+    expect(await screen.findByTestId('food-log-row-log-1')).toBeTruthy();
+    // Leaving the page afterwards deletes nothing.
+    nav.emit('blur');
+    expect(mockDeleteFoodLog).not.toHaveBeenCalled();
+  });
+
+  it('deletes a food waiting out its Undo as soon as the page is left', async () => {
+    mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
+    mockDeleteFoodLog.mockResolvedValue(undefined);
+    const nav = navigationWithEvents();
+    renderScreen(route, nav);
+    await screen.findByTestId('food-log-row-log-1');
+
+    await act(async () => {
+      deleteFood('log-1');
+    });
+    expect(mockDeleteFoodLog).not.toHaveBeenCalled();
+    nav.emit('blur');
+    expect(mockDeleteFoodLog).toHaveBeenCalledWith('log-1');
   });
 
   it('navigates to FoodLibrary when Log Food is pressed', async () => {
@@ -726,7 +770,7 @@ describe('NutritionTodayScreen -- widgets, one primary action', () => {
   it('opens a food in a sheet: its figures, its amount and a quiet destructive Delete', async () => {
     mockFetchTodaysFoodLogs.mockResolvedValue([sampleLog]);
     mockDeleteFoodLog.mockResolvedValue(undefined);
-    renderScreen();
+    const view = renderScreen();
     await screen.findByTestId(`food-log-row-${sampleLog.id}`);
 
     openFood(sampleLog.id);
@@ -747,10 +791,14 @@ describe('NutritionTodayScreen -- widgets, one primary action', () => {
       fireEvent.press(remove);
     });
 
-    // Only this entry goes, at once -- opening it and Delete are the two steps.
-    expect(mockDeleteFoodLog).toHaveBeenCalledWith(sampleLog.id);
+    // Only this entry goes -- opening it and Delete are the two steps.
+    // It leaves the page at once, with an Undo -- deleted only once that's gone (the page left).
+    expect(screen.getByTestId('nutrition-today-undo')).toHaveTextContent(/deleted/);
+    expect(mockDeleteFoodLog).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId(`food-log-row-${sampleLog.id}`)).toBeNull());
     expect(screen.queryByTestId(`food-log-quantity-${sampleLog.id}`)).toBeNull();
+    view.unmount();
+    expect(mockDeleteFoodLog).toHaveBeenCalledWith(sampleLog.id);
   });
 
   it('saves an amount typed when the sheet closes, once', async () => {
@@ -1455,7 +1503,7 @@ describe('NutritionTodayScreen -- any day', () => {
 
   it("deletes a past day's food there", async () => {
     mockDeleteFoodLog.mockResolvedValue(undefined);
-    renderScreen();
+    const view = renderScreen();
     await screen.findByTestId('food-log-empty');
     turn('previous');
     await screen.findByTestId('food-log-row-log-tuesday');
@@ -1464,8 +1512,12 @@ describe('NutritionTodayScreen -- any day', () => {
       deleteFood('log-tuesday');
     });
 
-    expect(mockDeleteFoodLog).toHaveBeenCalledWith('log-tuesday');
+    // It leaves the page at once, with an Undo -- deleted only once that's gone (the page left).
+    expect(screen.getByTestId('nutrition-today-undo')).toHaveTextContent(/deleted/);
+    expect(mockDeleteFoodLog).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId('food-log-row-log-tuesday')).toBeNull());
+    view.unmount();
+    expect(mockDeleteFoodLog).toHaveBeenCalledWith('log-tuesday');
   });
 
   it('opens on any day handed to it, tomorrow included', async () => {

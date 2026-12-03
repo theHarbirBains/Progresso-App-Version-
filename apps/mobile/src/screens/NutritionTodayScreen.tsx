@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Keyboard,
   ScrollView,
@@ -15,6 +16,8 @@ import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { BottomSheet } from '../design/BottomSheet';
 import { Card } from '../design/Card';
+import { UndoToast } from '../design/UndoToast';
+import { UNDO_MS, UNDO_MS_SCREEN_READER } from '../workouts/setRemovals';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
 import { Press } from '../design/Press';
@@ -124,7 +127,14 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
   const pastLog = useDayLogs(userId, isToday ? null : day, navigation);
   // Another day's foods are shown only once they're that day's -- never the last day's in its place.
   const pastReady = pastLog.day === day;
-  const logs = isToday ? todayLog.logs : pastReady ? pastLog.logs : NO_LOGS;
+  const dayLogs = isToday ? todayLog.logs : pastReady ? pastLog.logs : NO_LOGS;
+  // A food just deleted, waiting out its Undo: gone from the page -- its card and the day's
+  // figures -- while it can still come back (Harbir's quality pass, undo toasts).
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const logs = useMemo(
+    () => (removing ? dayLogs.filter((log) => log.id !== removing.id) : dayLogs),
+    [dayLogs, removing],
+  );
   const logsLoading = isToday ? todayLog.loading : !pastReady || pastLog.loading;
   const logsError = isToday ? todayLog.error : pastLog.error;
   const updateQuantity = isToday ? todayLog.updateQuantity : pastLog.updateQuantity;
@@ -378,19 +388,76 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
 
   // A food is deleted from its sheet's Delete (or VoiceOver's Delete action on its card): opening
   // it and tapping Delete are the two deliberate steps, so nothing more is asked. Its sheet closes
-  // as it goes.
-  async function handleDelete(logId: string) {
-    setError(null);
-    // Going: an amount finished as its sheet closes isn't saved to it meanwhile.
-    deleting.current.add(logId);
+  // as it goes, and it leaves the page at once -- but it's only deleted once its Undo has gone
+  // (UNDO_MS, longer with VoiceOver), or at once as the page is left or another day shown.
+  const pendingRemoval = useRef<{
+    id: string;
+    remove: (logId: string) => Promise<void>;
+    timer: ReturnType<typeof setTimeout> | null;
+  } | null>(null);
+  const commitRemoval = useCallback(async () => {
+    const pending = pendingRemoval.current;
+    if (!pending) return;
+    pendingRemoval.current = null;
+    if (pending.timer) clearTimeout(pending.timer);
     try {
-      await removeLog(logId);
+      await pending.remove(pending.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete food log');
     } finally {
-      deleting.current.delete(logId);
+      deleting.current.delete(pending.id);
+      setRemoving((now) => (now?.id === pending.id ? null : now));
     }
+  }, []);
+
+  async function handleDelete(logId: string) {
+    setError(null);
+    // One waiting at a time: an earlier one goes now.
+    await commitRemoval();
+    // Going: an amount finished as its sheet closes isn't saved to it meanwhile.
+    deleting.current.add(logId);
+    const entry = {
+      id: logId,
+      remove: removeLog,
+      timer: null as ReturnType<typeof setTimeout> | null,
+    };
+    pendingRemoval.current = entry;
+    setRemoving({
+      id: logId,
+      name: dayLogs.find((log) => log.id === logId)?.foodNameSnapshot ?? 'Food',
+    });
+    entry.timer = setTimeout(() => void commitRemoval(), UNDO_MS);
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .then((screenReader) => {
+        if (!screenReader || pendingRemoval.current !== entry) return;
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => void commitRemoval(), UNDO_MS_SCREEN_READER);
+      })
+      .catch(() => undefined);
   }
+
+  /** Undo: the food comes back where it was, nothing deleted. */
+  function undoRemoval() {
+    const pending = pendingRemoval.current;
+    if (!pending) return;
+    pendingRemoval.current = null;
+    if (pending.timer) clearTimeout(pending.timer);
+    deleting.current.delete(pending.id);
+    setRemoving(null);
+    haptic('light');
+  }
+
+  // Leaving the page or showing another day: a food waiting out its Undo is deleted now.
+  useEffect(() => {
+    void commitRemoval();
+  }, [day, commitRemoval]);
+  useEffect(() => {
+    const offBlur = navigation.addListener('blur', () => void commitRemoval());
+    return () => {
+      offBlur();
+      void commitRemoval();
+    };
+  }, [navigation, commitRemoval]);
 
   // The food open, as it is now; none once it's gone (deleted, or another day shown).
   const openLog = openLogId ? (logs.find((log) => log.id === openLogId) ?? null) : null;
@@ -727,6 +794,14 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
       header={header}
       rollout={false}
       scrollEnabled={!dayTurn.swiping}
+      overlay={
+        <UndoToast
+          testID="nutrition-today-undo"
+          visible={removing !== null}
+          message={removing ? `${removing.name} deleted` : ''}
+          onUndo={undoRemoval}
+        />
+      }
     >
       <RiseIn>{dayBar}</RiseIn>
       <Animated.View

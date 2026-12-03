@@ -64,6 +64,8 @@ interface Props {
   pullIndicator?: ReactNode;
   /** Opt-in: the page's own scroll, for a page that scrolls itself (a comment just posted). */
   scrollRef?: RefObject<ScrollViewInstance | null>;
+  /** Opt-in: something over the page, fixed to it as it scrolls (an UndoToast at its foot). */
+  overlay?: ReactNode;
 }
 
 // The one screen frame. Every screen that isn't a special case (Dashboard's
@@ -94,6 +96,7 @@ export function Screen({
   scrollHandlers,
   pullIndicator,
   scrollRef,
+  overlay,
 }: Props) {
   const insets = useSafeAreaInsets();
   // The page's scroll, given or its own: what its content shows through (ViewportContext), so
@@ -176,6 +179,7 @@ export function Screen({
       ) : (
         framed
       )}
+      {overlay}
     </View>
   );
 }
