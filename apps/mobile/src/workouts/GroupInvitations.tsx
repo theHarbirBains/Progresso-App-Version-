@@ -7,6 +7,7 @@ import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Part } from '../design/Part';
+import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import {
@@ -232,7 +233,7 @@ export function GroupInvitations({
           They&apos;ll get an invite to join this live workout, and can accept or decline.
         </Text>
         {friends === null ? (
-          <LoadingState testID={`${testID}-picker-loading`} inline />
+          <SkeletonRows testID={`${testID}-picker-loading`} count={3} />
         ) : offered.length === 0 ? (
           <Text testID={`${testID}-picker-none`} style={styles.empty}>
             Everyone you follow is in this workout or invited already.

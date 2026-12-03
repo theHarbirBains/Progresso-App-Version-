@@ -8,6 +8,7 @@ import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
+import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { cancelGroupWorkout, finishGroup, getGroup, type GroupDetail } from '../lib/api';
@@ -212,7 +213,17 @@ export function GroupSessionScreen({ navigation, route }: Props) {
   }
 
   if (!group) {
-    return <LoadingState testID="group-session-loading" />;
+    // The page's own frame, holding its shape while the group is read -- never a bare spinner.
+    return (
+      <Screen
+        scroll={false}
+        header={<AppHeader title="Group" onBack={() => navigation.goBack()} />}
+      >
+        <View style={styles.liveContent}>
+          <SkeletonRows testID="group-session-loading" count={5} />
+        </View>
+      </Screen>
+    );
   }
 
   // Laid out like the solo live workout (Harbir's pick): the slim bar -- the group's name, the

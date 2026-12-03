@@ -3,6 +3,7 @@ import { Alert, Modal, StyleSheet, View } from 'react-native';
 import { Card } from '../design/Card';
 import { FilterChips } from '../design/FilterChips';
 import { RiseInStack } from '../design/RiseIn';
+import { SkeletonRows } from '../design/Skeleton';
 import { EmptyState } from '../design/EmptyState';
 import { LoadingState } from '../design/LoadingState';
 import { Text } from '../design/Text';
@@ -588,7 +589,13 @@ export function GroupWorkoutEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownSets]);
 
-  if (loading) return <LoadingState testID={`${testID}-loading`} />;
+  if (loading) {
+    return (
+      <View style={styles.root}>
+        <SkeletonRows testID={`${testID}-loading`} count={5} />
+      </View>
+    );
+  }
   if (members.length === 0) return null;
 
   // The signed-in person's own tab: the one their own records and settings apply to.

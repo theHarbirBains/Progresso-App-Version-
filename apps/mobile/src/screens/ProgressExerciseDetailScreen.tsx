@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
+import { SkeletonRows } from '../design/Skeleton';
 import { TextButton } from '../design/Button';
 import { haptic } from '../design/haptics';
 import { LoadingState } from '../design/LoadingState';
@@ -145,7 +146,28 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
   }, [history]);
 
   if (loading || themeLoading) {
-    return <LoadingState testID="progress-exercise-detail-loading" />;
+    // The page's own frame and title, holding its shape while it's read -- never a bare spinner.
+    return (
+      <Screen
+        scroll={false}
+        rollout={false}
+        header={
+          <AppHeader
+            title={exerciseName}
+            leftAction={{
+              icon: 'arrow-left',
+              onPress: () => navigation.goBack(),
+              accessibilityLabel: 'Back',
+              testID: 'progress-exercise-detail-back',
+            }}
+          />
+        }
+      >
+        <View style={local.scroll}>
+          <SkeletonRows testID="progress-exercise-detail-loading" count={5} />
+        </View>
+      </Screen>
+    );
   }
 
   const latest = allTimePoints[allTimePoints.length - 1] ?? null;

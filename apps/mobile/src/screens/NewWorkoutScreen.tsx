@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
+import { SkeletonRows } from '../design/Skeleton';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
 import { Glow } from '../design/Glow';
@@ -12,6 +13,7 @@ import { Lights } from '../design/Lights';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
+import { spacing } from '../design/theme';
 import { Section } from '../design/Section';
 import { SectionHeader } from '../design/SectionHeader';
 import { foldSmoothly } from '../design/smoothLayout';
@@ -232,7 +234,9 @@ export function NewWorkoutScreen({ navigation }: Props) {
   if (waiting) {
     return (
       <Screen header={header} scroll={false} padded={false}>
-        <LoadingState testID="new-workout-loading" inline />
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <SkeletonRows testID="new-workout-loading" count={4} />
+        </View>
       </Screen>
     );
   }

@@ -21,6 +21,11 @@ export const progressStyles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
+  // Progress while it's read the first time: placeholders where the page will be.
+  loadingPage: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
   pageTop: {
     position: 'absolute',
     top: 0,

@@ -9,6 +9,7 @@ import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { haptic } from '../design/haptics';
 import { Screen } from '../design/Screen';
+import { SkeletonRows } from '../design/Skeleton';
 import { foldSmoothly } from '../design/smoothLayout';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
@@ -89,7 +90,11 @@ export function GroupsScreen({ navigation }: Props) {
           <ErrorState testID="groups-error" message={error} onRetry={() => void load()} />
         </View>
       ) : null}
-      {groups === null && !error ? <LoadingState testID="groups-loading" inline /> : null}
+      {groups === null && !error ? (
+        <View style={styles.gutter}>
+          <SkeletonRows testID="groups-loading" count={4} />
+        </View>
+      ) : null}
 
       {groups !== null ? (
         <>

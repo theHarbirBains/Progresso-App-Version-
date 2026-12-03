@@ -11,6 +11,7 @@ import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
+import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors, spacing, typeScale } from '../design/theme';
@@ -232,7 +233,7 @@ export function GroupStartScreen({ navigation, route }: Props) {
       }
     >
       {error ? <ErrorState testID="group-start-error" message={error} /> : null}
-      {!loaded ? <LoadingState testID="group-start-loading" inline /> : null}
+      {!loaded ? <SkeletonRows testID="group-start-loading" count={6} /> : null}
 
       {loaded && step === 'people' ? (
         <>

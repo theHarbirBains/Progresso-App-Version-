@@ -198,7 +198,18 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   const totalPRs = repPRs.length + oneRepMaxes.length + exerciseRecords.length;
 
   if (loading || themeLoading) {
-    return <LoadingState testID="progress-overview-loading" />;
+    // The page's own bar, holding its shape while it's read -- never a bare spinner.
+    return (
+      <Screen
+        scroll={false}
+        rollout={false}
+        header={<ProgressHeader testID="progress-header" scrollY={scrollY} />}
+      >
+        <View style={styles.loadingPage}>
+          <SkeletonCards testID="progress-overview-loading" />
+        </View>
+      </Screen>
+    );
   }
 
   return (
