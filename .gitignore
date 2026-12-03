@@ -51,3 +51,6 @@ supabase/.temp/
 # The 3D render pipeline's working files (renders, assets): never uploaded with a build either --
 # EAS reads only this root file.
 tools/exercise-renders/work/
+
+# Claude Code's local permissions for this machine -- never shared.
+.claude/settings.local.json
