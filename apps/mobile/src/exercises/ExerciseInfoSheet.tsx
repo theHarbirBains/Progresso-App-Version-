@@ -2,9 +2,8 @@ import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SecondaryButton } from '../design/Button';
-import { ListRow } from '../design/ListRow';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 import { EQUIPMENT_LABELS } from './equipment';
 import type { ExerciseRow } from './exerciseQueries';
 import { LOAD_TYPE_LABELS, pulleyPositionText, pulleyText } from './machineLoad';
@@ -76,7 +75,7 @@ export function ExerciseInfoSheet({
       <View testID={testID} style={styles.page}>
         <View style={styles.header}>
           <Text style={styles.headerText} accessibilityRole="header">
-            ABOUT THIS EXERCISE
+            About This Exercise
           </Text>
           <TouchableOpacity
             testID={`${testID}-close`}
@@ -115,23 +114,20 @@ export function ExerciseInfoSheet({
                   : 'Your exercise'}
               </Text>
             </View>
-            <View testID={`${testID}-rows`} style={styles.rows}>
-              {exerciseInfoRows(exercise).map((row, i) => (
-                <ListRow
-                  key={row.label}
-                  title={row.label}
-                  trailing={
-                    <Text style={styles.rowValue} numberOfLines={2}>
-                      {row.value}
-                    </Text>
-                  }
-                  divider={i > 0}
-                />
+            {/* Each fact a row on a hairline: what it is, and its value on the right. */}
+            <View testID={`${testID}-rows`}>
+              {exerciseInfoRows(exercise).map((row) => (
+                <View key={row.label} style={styles.row}>
+                  <Text style={styles.rowLabel}>{row.label}</Text>
+                  <Text style={styles.rowValue} numberOfLines={2}>
+                    {row.value}
+                  </Text>
+                </View>
               ))}
             </View>
             {exercise.setupDetails?.trim() ? (
               <View testID={`${testID}-setup`} style={styles.notes}>
-                <Text style={styles.notesLabel}>SETUP NOTES</Text>
+                <Text style={styles.notesLabel}>Setup Notes</Text>
                 <Text style={styles.notesText}>{exercise.setupDetails.trim()}</Text>
               </View>
             ) : null}
@@ -163,8 +159,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   headerText: {
-    ...typeScale.sectionHeading,
-    color: colors.textSecondary,
+    ...typeScale.headline,
+    color: colors.textPrimary,
     flex: 1,
     textAlign: 'center',
     marginLeft: 36 + spacing.md,
@@ -195,36 +191,44 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   name: {
-    ...typeScale.screenTitle,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
   from: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  rows: {
-    borderRadius: radii.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassBorder,
-    paddingHorizontal: spacing.lg,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: minTouchTarget,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+  },
+  rowLabel: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
   },
   rowValue: {
-    ...typeScale.callout,
-    color: colors.textSecondaryBright,
+    ...typeScale.subhead,
+    fontFamily: typeScale.buttonLabel.fontFamily,
+    color: colors.textPrimary,
     textAlign: 'right',
-    maxWidth: 200,
+    flexShrink: 1,
+    maxWidth: 220,
   },
   notes: {
     gap: spacing.xs,
   },
   notesLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    letterSpacing: 1,
   },
   notesText: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
 });

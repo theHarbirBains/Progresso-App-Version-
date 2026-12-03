@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { Alert, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
-import { Feather } from '@expo/vector-icons';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { DestructiveButton, PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { PhotoLightbox } from '../design/PhotoLightbox';
@@ -34,7 +32,6 @@ import {
   type PulleyPosition,
 } from '../exercises/machineLoad';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { TextInput } from '../design/TextInput';
 import { Toggle } from '../design/Toggle';
@@ -498,12 +495,15 @@ export function ExerciseFormScreen(props: Props) {
         </View>
       </View>
 
-      <Section title="Your Setup (Optional)">
+      {/* The setup: a part of the page on a hairline (Meet Day), its title plain. */}
+      <View style={styles.setupSection}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          Your Setup (Optional)
+        </Text>
         <View style={styles.setup}>
           {/* Why the details below matter, before them: the setup is part of the exercise. */}
-          <AppCard testID="exercise-form-setup-note">
+          <View testID="exercise-form-setup-note">
             <View style={styles.note}>
-              <Feather name="info" size={18} color={colors.textSecondaryBright} />
               <View style={styles.noteText}>
                 <Text style={styles.noteTitle}>Keep your setup consistent</Text>
                 <Text style={styles.noteBody}>
@@ -522,7 +522,7 @@ export function ExerciseFormScreen(props: Props) {
                 </Text>
               </View>
             </View>
-          </AppCard>
+          </View>
 
           <View style={styles.choiceField}>
             <Text style={styles.fieldLabel}>Photo</Text>
@@ -692,7 +692,7 @@ export function ExerciseFormScreen(props: Props) {
             </View>
           ) : null}
         </View>
-      </Section>
+      </View>
 
       <View style={styles.actions}>
         {error ? (
@@ -804,25 +804,35 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   helperText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
-  // Why the setup details matter: an info glyph beside a title and its paragraphs.
+  // Your Setup: a part of the page on a hairline, its title in title3.
+  setupSection: {
+    gap: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  sectionTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+  },
+  // Why the setup details matter: a title and its paragraphs, quiet, with no card or glyph.
   note: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing.md,
   },
   noteText: {
     flex: 1,
     gap: spacing.sm,
   },
   noteTitle: {
-    ...typeScale.callout,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   noteBody: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   measuredBy: {
