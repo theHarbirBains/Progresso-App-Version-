@@ -20,8 +20,8 @@ interface Props {
  * A finished workout's top sets on Feed: every exercise with a real top set, one slide each, in
  * the shared AutoCarousel (Harbir's call, back after Meet Day's first pass dropped it) --
  * swiped by hand whenever they like, moving on by itself every few seconds (a swipe starts that
- * wait over), held still while Feed isn't the page in view, jumping rather than sliding under
- * Reduce Motion, with a quiet row of dots. Each slide is the exercise's name (its gym and handle
+ * wait over), held still while Feed isn't the page in view and swiped by hand only under Reduce
+ * Motion, with a quiet row of dots. Each slide is the exercise's name (its gym and handle
  * under it, when it has them, as friends see them) and its heaviest set in mono, rolling into
  * place the first time it shows; a machine photo, when there is one, sits beside it and opens
  * full size.

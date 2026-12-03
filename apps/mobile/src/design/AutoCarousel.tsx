@@ -31,7 +31,8 @@ interface Props<T> {
  * A swipeable strip of slides that also moves on by itself: one slide in view at a time, paged
  * by swipe, advancing every few seconds and wrapping back to the first. It holds still while
  * the person is dragging and while its page isn't the one in view, waits a full AUTO_ADVANCE_MS
- * after they swipe before moving on again, and under Reduce Motion it jumps rather than slides.
+ * after they swipe before moving on again, and under Reduce Motion never moves by itself at all --
+ * it's swiped by hand, and the dots still say where it is.
  * A quiet row of dots says which slide is showing: the one in view is a short pill in full ink,
  * stretching and sliding along as the strip moves (Harbir's pick). One slide shows on its own,
  * with no dots and no advancing. Feed's Top Sets and the live workout's Last Time
@@ -60,7 +61,8 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
   }
 
   useEffect(() => {
-    if (count < 2 || !inView) return;
+    // Under Reduce Motion it never moves by itself (Harbir's call): it's swiped by hand only.
+    if (count < 2 || !inView || reduceMotion) return;
     const id = setInterval(() => {
       if (draggingRef.current) return;
       goTo((indexRef.current + 1) % count);

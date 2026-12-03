@@ -3,7 +3,7 @@ import { Animated, RefreshControl, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
-import { AppHeader, LargeTitle } from '../design/AppHeader';
+import { AppHeader } from '../design/AppHeader';
 import {
   LightsRefreshIndicator,
   OWN_REFRESH,
@@ -642,8 +642,8 @@ export function FeedScreen({ navigation }: Props) {
   // Pulled down: everything Feed reads, read again at once -- past the 45s gate, since it's
   // asked for -- and the likes on the rows with it.
   const [refreshing, setRefreshing] = useState(false);
-  // The page's scroll, followed on the native thread: the large title scrolling away into the
-  // bar, and the lights a pull turns on (each with a tick).
+  // The page's scroll, followed on the native thread: the bar's hairline coming in once the page
+  // is under it, and the lights a pull turns on (each with a tick).
   const scrollY = useRef(new Animated.Value(0)).current;
   const pullHaptics = useLightsRefreshHaptics();
   async function handleRefresh() {
@@ -693,7 +693,7 @@ export function FeedScreen({ navigation }: Props) {
       header={
         <AppHeader
           testID="feed-header"
-          title="Feed"
+          // No title (Harbir's call): the tab bar already says where you are.
           large
           scrollY={scrollY}
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
@@ -739,8 +739,6 @@ export function FeedScreen({ navigation }: Props) {
           />
         ) : null}
       </BubbleMenu>
-
-      <LargeTitle testID="feed-title" title="Feed" scrollY={scrollY} />
 
       <FeedGreeting
         displayName={displayName}
