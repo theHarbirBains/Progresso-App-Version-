@@ -5,9 +5,16 @@ import { colors, fonts, minTouchTarget, spacing, typeScale } from '../design/the
 // big, the rest as a strip of mono figures -- then each exercise as a section on a hairline, its
 // sets lit and its records marked. Token-only.
 export const workoutDetailStyles = StyleSheet.create({
+  // The page's one left edge (Meet Day): its card, tabs and sections all 16pt in from each side,
+  // never against the screen's edge -- the shared Screen has no gutter of its own.
   content: {
     gap: spacing.lg,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
+  },
+  // While it's read: the same edges.
+  loading: {
+    paddingHorizontal: spacing.lg,
   },
   errorText: {
     ...typeScale.callout,

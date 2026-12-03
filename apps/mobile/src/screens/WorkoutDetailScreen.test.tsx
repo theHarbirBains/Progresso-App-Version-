@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { fetchWorkoutGym, removeWorkoutGym } from '../gyms/workoutGyms';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Card } from '../design/Card';
@@ -765,6 +765,13 @@ describe('WorkoutDetailScreen -- the record (Meet Day)', () => {
     const title = screen.getByTestId('exercise-title-we1');
     expect(title.props.accessibilityLabel).toBe('Bench Press, open its page');
     expect(StyleSheet.flatten(title.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  });
+
+  it('keeps everything 16pt in from both sides of the screen, never against its edge', async () => {
+    await ready();
+
+    const page = screen.UNSAFE_getByType(ScrollView);
+    expect(StyleSheet.flatten(page.props.contentContainerStyle).paddingHorizontal).toBe(16);
   });
 
   it('puts the workout name and date in the header, with a named Back and Share', async () => {

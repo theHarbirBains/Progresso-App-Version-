@@ -289,6 +289,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
     return (
       <Screen
         scroll={false}
+        contentContainerStyle={styles.loading}
         header={
           <AppHeader
             leftAction={{
