@@ -1,10 +1,9 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { TextButton } from '../design/Button';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, fonts, spacing, typeScale } from '../design/theme';
 import {
   FAT_G_PER_LB,
   KCAL_PER_GRAM,
@@ -16,13 +15,6 @@ import {
   type TargetDraft,
 } from './targetMath';
 import { wholeFigureText } from './wholeFigures';
-
-// Each macro's glyph -- the same set as Nutrition Today's macro rows.
-const GLYPHS = {
-  protein: 'food-drumstick-outline',
-  carbs: 'barley',
-  fat: 'water-outline',
-} as const satisfies Record<string, keyof typeof MaterialCommunityIcons.glyphMap>;
 
 function shareOf(macroCalories: number, calories: number | null): number | null {
   return calories !== null && calories > 0 ? macroCalories / calories : null;
@@ -144,9 +136,6 @@ export function MacroTargets({
         return (
           <View key={row.key} testID={`${testIDPrefix}-${row.key}-row`} style={styles.row}>
             <View style={styles.head}>
-              <View style={styles.glyph}>
-                <MaterialCommunityIcons name={GLYPHS[row.key]} size={18} color={accentColor} />
-              </View>
               <View style={styles.body}>
                 <Text style={styles.label}>{row.label}</Text>
                 <Text testID={`${testIDPrefix}-${row.key}-rule`} style={styles.rule}>
@@ -218,45 +207,39 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   unit: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   leadBlock: {
     alignItems: 'flex-start',
   },
   lead: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
+  // A macro (Meet Day): a row on a hairline -- its name and rule, its field, its share's bar --
+  // with no glyph well.
   row: {
     gap: spacing.xs,
     paddingVertical: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  glyph: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceLift,
-  },
   body: {
     flex: 1,
   },
   label: {
-    ...typeScale.callout,
-    fontFamily: typeScale.cardTitle.fontFamily,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
   rule: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: 2,
   },
@@ -270,15 +253,15 @@ const styles = StyleSheet.create({
     minHeight: 28,
   },
   caption: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   conflict: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
   total: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },

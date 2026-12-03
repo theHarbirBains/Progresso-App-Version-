@@ -1,15 +1,15 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { ChoiceTile } from '../design/ChoiceTile';
 import { LoadingState } from '../design/LoadingState';
+import { Part } from '../design/Part';
 import { RiseIn } from '../design/RiseIn';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
-import { StatBlock } from '../design/StatBlock';
+import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -77,25 +77,14 @@ const OPTIONS = [
   },
 ] as const;
 
-/** A numbered step's heading: the number in an accent-tinted circle, the title, one line under. */
-function StepHeader({
-  step,
-  title,
-  detail,
-  accentColor,
-  accentBg,
-}: {
-  step: number;
-  title: string;
-  detail: string;
-  accentColor: string;
-  accentBg: string;
-}) {
+/**
+ * A numbered step's heading (Meet Day): the number in mono beside the title, one line under --
+ * no tinted circle.
+ */
+function StepHeader({ step, title, detail }: { step: number; title: string; detail: string }) {
   return (
     <View style={styles.stepHeader}>
-      <View style={[styles.stepBadge, { backgroundColor: accentBg }]}>
-        <Text style={[styles.stepNumber, { color: accentColor }]}>{step}</Text>
-      </View>
+      <Text style={styles.stepNumber}>{step}</Text>
       <View style={styles.stepBody}>
         <Text style={styles.stepTitle} accessibilityRole="header">
           {title}
@@ -221,7 +210,7 @@ export function NutritionGoalsScreen({ navigation }: Props) {
         />
       }
     >
-      <AppCard hero topAccent={theme.accent} testID="nutrition-goals-info-card">
+      <Card hero testID="nutrition-goals-info-card">
         <View style={styles.infoHead}>
           <Text style={styles.infoTitle}>Your Details</Text>
           <TextButton
@@ -240,14 +229,12 @@ export function NutritionGoalsScreen({ navigation }: Props) {
               .map((detail) => `${detail.label} ${detail.value ?? 'not set'}`)
               .join(', ')}
           >
-            {details.map((detail) => (
-              <View key={detail.label} style={styles.detailTile}>
-                <Text style={styles.detailValue} numberOfLines={1}>
-                  {detail.value ?? '—'}
-                </Text>
-                <Text style={styles.detailLabel}>{detail.label}</Text>
-              </View>
-            ))}
+            <StatStrip
+              figures={details.map((detail) => ({
+                value: detail.value ?? '—',
+                label: detail.label,
+              }))}
+            />
           </View>
         ) : (
           <Text style={styles.infoIncomplete}>
@@ -262,9 +249,9 @@ export function NutritionGoalsScreen({ navigation }: Props) {
             </Text>
           </View>
         ) : null}
-      </AppCard>
+      </Card>
 
-      <AppCard testID="nutrition-goals-calories-card">
+      <Part testID="nutrition-goals-calories-card">
         <StepHeader
           step={1}
           title="Choose your calories"
@@ -273,8 +260,6 @@ export function NutritionGoalsScreen({ navigation }: Props) {
               ? 'Estimated from your details. Tap one to use it.'
               : 'Your daily calorie target.'
           }
-          accentColor={theme.accent}
-          accentBg={theme.accentBg}
         />
         {estimates ? (
           <View testID="nutrition-goals-targets" style={styles.grid}>
@@ -344,15 +329,13 @@ export function NutritionGoalsScreen({ navigation }: Props) {
             and weight gain 300 above.
           </Text>
         ) : null}
-      </AppCard>
+      </Part>
 
-      <AppCard testID="nutrition-goals-macros">
+      <Part testID="nutrition-goals-macros">
         <StepHeader
           step={2}
           title="Your macros"
           detail="Recommended from your weight and calories, each yours to change."
-          accentColor={theme.accent}
-          accentBg={theme.accentBg}
         />
         {draft ? (
           <MacroTargets
@@ -365,42 +348,39 @@ export function NutritionGoalsScreen({ navigation }: Props) {
             testIDPrefix="nutrition-goals"
           />
         ) : null}
-      </AppCard>
+      </Part>
 
-      <AppCard testID="nutrition-goals-save-card">
+      <Part testID="nutrition-goals-save-card">
         <StepHeader
           step={3}
           title="Save your targets"
           detail="Today, This Week and Progress measure against these."
-          accentColor={theme.accent}
-          accentBg={theme.accentBg}
         />
         <View style={styles.summary}>
-          <View style={styles.summaryRow}>
-            <StatBlock
-              testID="nutrition-goals-summary-calories"
-              value={values.calories !== null ? values.calories.toLocaleString() : '—'}
-              label="Calories"
-              valueColor={theme.accent}
-            />
-            <StatBlock
-              testID="nutrition-goals-summary-protein"
-              value={values.proteinG !== null ? `${Math.round(values.proteinG)} g` : '—'}
-              label="Protein"
-            />
-          </View>
-          <View style={styles.summaryRow}>
-            <StatBlock
-              testID="nutrition-goals-summary-carbs"
-              value={values.carbsG !== null ? `${values.carbsG} g` : '—'}
-              label="Carbs"
-            />
-            <StatBlock
-              testID="nutrition-goals-summary-fat"
-              value={values.fatG !== null ? `${Math.round(values.fatG)} g` : '—'}
-              label="Fat"
-            />
-          </View>
+          <StatStrip
+            figures={[
+              {
+                value: values.calories !== null ? values.calories.toLocaleString() : '—',
+                label: 'Calories',
+                testID: 'nutrition-goals-summary-calories',
+              },
+              {
+                value: values.proteinG !== null ? `${Math.round(values.proteinG)} g` : '—',
+                label: 'Protein',
+                testID: 'nutrition-goals-summary-protein',
+              },
+              {
+                value: values.carbsG !== null ? `${values.carbsG} g` : '—',
+                label: 'Carbs',
+                testID: 'nutrition-goals-summary-carbs',
+              },
+              {
+                value: values.fatG !== null ? `${Math.round(values.fatG)} g` : '—',
+                label: 'Fat',
+                testID: 'nutrition-goals-summary-fat',
+              },
+            ]}
+          />
         </View>
 
         <View style={styles.actions}>
@@ -427,20 +407,18 @@ export function NutritionGoalsScreen({ navigation }: Props) {
             onAccentColor={theme.onAccent}
           />
         </View>
-      </AppCard>
+      </Part>
 
-      <AppCard testID="nutrition-goals-notes">
-        <Section title="Important Notes">
-          <Text style={styles.note}>
-            • These are estimates and may vary with your activity and body composition.
-          </Text>
-          <Text style={styles.note}>• Adjust based on your progress and how you feel.</Text>
-          <Text style={styles.note}>
-            • Every target is yours: change protein or fat, or leave any blank, any time. Nothing
-            changes them for you.
-          </Text>
-        </Section>
-      </AppCard>
+      <Part testID="nutrition-goals-notes" title="Important Notes">
+        <Text style={styles.note}>
+          • These are estimates and may vary with your activity and body composition.
+        </Text>
+        <Text style={styles.note}>• Adjust based on your progress and how you feel.</Text>
+        <Text style={styles.note}>
+          • Every target is yours: change protein or fat, or leave any blank, any time. Nothing
+          changes them for you.
+        </Text>
+      </Part>
     </Screen>
   );
 }

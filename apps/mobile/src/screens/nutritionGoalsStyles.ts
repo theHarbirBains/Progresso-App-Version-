@@ -1,46 +1,30 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, fonts, spacing, typeScale } from '../design/theme';
 
-// NutritionGoalsScreen. Token-only; the frame is the shared `Screen`, the estimates are
-// `ChoiceTile`s and the macros are TargetsEditor's `MacroTargets`. The Nutrition accent is only
-// ever passed in by the screen.
+// NutritionGoalsScreen (Meet Day -- section 5). Token-only; the frame is the shared `Screen`, Your
+// Details is the one hero card, each step a `Part` on a hairline, the estimates are `ChoiceTile`s
+// and the macros are TargetsEditor's `MacroTargets`. The Nutrition accent is only ever passed in
+// by the screen.
 export const nutritionGoalsStyles = StyleSheet.create({
-  // The widgets, `widgetGap` apart.
+  // Your Details, then the three steps and the notes, 16pt from each side.
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
 
-  // Your Details: a title with Edit, then four tiles and the activity level.
+  // Your Details: a title with Edit, then the four as a strip of figures and the activity level.
   infoHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   infoTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   detailGrid: {
-    flexDirection: 'row',
-    gap: widgetGap,
-  },
-  detailTile: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.surfaceLift,
-    borderRadius: radii.md,
-  },
-  detailValue: {
-    ...typeScale.callout,
-    fontFamily: typeScale.cardTitle.fontFamily,
-    color: colors.textPrimary,
-  },
-  detailLabel: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: spacing.xs,
   },
   activityRow: {
     flexDirection: 'row',
@@ -49,73 +33,66 @@ export const nutritionGoalsStyles = StyleSheet.create({
     marginTop: spacing.md,
   },
   activityText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   infoIncomplete: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 
-  // A numbered step's heading.
+  // A numbered step's heading: its number in mono, the title, a line under.
   stepHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  stepBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   stepNumber: {
-    ...typeScale.statSmall,
+    ...typeScale.figureL,
+    color: colors.textMuted,
   },
   stepBody: {
     flex: 1,
   },
   stepTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   stepDetail: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: 2,
   },
 
   // The four estimates, two by two.
   grid: {
-    gap: widgetGap,
+    gap: spacing.sm,
   },
   gridRow: {
     flexDirection: 'row',
-    gap: widgetGap,
+    gap: spacing.sm,
   },
   gridCell: {
     flex: 1,
   },
   optionTitle: {
-    ...typeScale.callout,
-    fontFamily: typeScale.cardTitle.fontFamily,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
     marginTop: spacing.sm,
   },
   optionValue: {
-    ...typeScale.statMedium,
+    ...typeScale.figureL,
     color: colors.textPrimary,
     marginTop: spacing.xs,
   },
   optionMeta: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: 2,
   },
   customField: {
-    marginTop: spacing.lg,
+    marginTop: spacing.xs,
   },
 
   incomplete: {
@@ -123,20 +100,19 @@ export const nutritionGoalsStyles = StyleSheet.create({
     gap: spacing.md,
   },
 
-  // Step 3.
+  // Step 3: the four targets as one strip between hairlines.
   summary: {
-    gap: widgetGap,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: widgetGap,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
   },
   actions: {
     gap: spacing.sm,
-    marginTop: spacing.lg,
+    marginTop: spacing.xs,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
   savedRow: {
@@ -146,13 +122,11 @@ export const nutritionGoalsStyles = StyleSheet.create({
     gap: spacing.xs,
   },
   savedText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
-    marginTop: spacing.sm,
-    lineHeight: 18,
   },
 });

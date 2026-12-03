@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, TextInput as RNTextInput } from 'react-native';
 import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
+import { Part } from '../design/Part';
 import { PrimaryButton } from '../design/Button';
 import { fonts } from '../design/theme';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
@@ -437,18 +439,21 @@ describe('NutritionGoalsScreen', () => {
 });
 
 describe('NutritionGoalsScreen -- tiles, rows and one primary action', () => {
-  it('is five widgets: your details, the three steps and the notes', async () => {
+  it('is your details as the one hero card, then the three steps and the notes on hairlines', async () => {
     await opened();
 
-    const cards = screen.UNSAFE_queryAllByType(AppCard);
-    expect(cards.map((c) => c.props.testID)).toEqual([
-      'nutrition-goals-info-card',
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
+    const cards = screen.UNSAFE_queryAllByType(Card);
+    expect(cards.map((c) => c.props.testID)).toEqual(['nutrition-goals-info-card']);
+    expect(cards[0].props.hero).toBe(true);
+    for (const id of [
       'nutrition-goals-calories-card',
       'nutrition-goals-macros',
       'nutrition-goals-save-card',
       'nutrition-goals-notes',
-    ]);
-    expect(cards.map((c) => Boolean(c.props.hero))).toEqual([true, false, false, false, false]);
+    ]) {
+      expect(screen.UNSAFE_getByProps({ testID: id }).type).toBe(Part);
+    }
   });
 
   it('shows the estimates as tiles with the calories as a mono readout', async () => {
@@ -457,7 +462,7 @@ describe('NutritionGoalsScreen -- tiles, rows and one primary action', () => {
     const value = StyleSheet.flatten(
       screen.getByTestId('nutrition-goals-option-maintenance-value').props.style,
     );
-    expect(value.fontFamily).toBe(fonts.mono);
+    expect(value.fontFamily).toBe(fonts.monoBold);
     expect(screen.getByTestId('nutrition-goals-option-maintenance')).toHaveTextContent(
       /Holds your weight/,
     );
