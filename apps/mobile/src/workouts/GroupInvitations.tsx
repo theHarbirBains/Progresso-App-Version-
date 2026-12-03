@@ -1,13 +1,12 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
-import { SectionHeader } from '../design/SectionHeader';
+import { Part } from '../design/Part';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import {
@@ -56,6 +55,9 @@ function nameOf(person: { displayName: string | null; username?: string | null }
  * with Cancel while they wait; and Invite Friends, a sheet of the people you follow (ticked, as
  * many as you like; anyone in the group or invited already isn't offered, so nobody's invited
  * twice), sent together. Nobody in the group is ever moved by any of it.
+ *
+ * Meet Day (section 6): a part of the group's page on a hairline, no card -- the invites on
+ * hairlines, each one's outcome in a quiet hairline pill (Joined on the accent's tint).
  */
 export function GroupInvitations({
   group,
@@ -158,60 +160,61 @@ export function GroupInvitations({
 
   return (
     <>
-      <AppCard testID={testID}>
-        <SectionHeader label="Invitations" />
+      <Part testID={testID} title="Invitations">
         {invitations.length === 0 ? (
           <Text style={styles.empty}>No one invited yet.</Text>
         ) : (
-          invitations.map((invite, index) => (
-            <ListRow
-              key={`${invite.userId}-${invite.invitedAt}`}
-              testID={`${testID}-${invite.userId}`}
-              title={nameOf(invite)}
-              subtitle={
-                invite.status === 'pending' && invite.invitedByDisplayName
-                  ? `Invited by ${invite.invitedByDisplayName}`
-                  : undefined
-              }
-              divider={index > 0}
-              chevron={false}
-              trailing={
-                <View style={styles.trailing}>
-                  <View
-                    testID={`${testID}-${invite.userId}-status`}
-                    style={[
-                      styles.status,
-                      invite.status === 'accepted' && {
-                        backgroundColor: withAlpha(accentColor, 0.14),
-                        borderColor: 'transparent',
-                      },
-                    ]}
-                  >
-                    <Text
+          <View>
+            {invitations.map((invite, index) => (
+              <ListRow
+                key={`${invite.userId}-${invite.invitedAt}`}
+                testID={`${testID}-${invite.userId}`}
+                title={nameOf(invite)}
+                subtitle={
+                  invite.status === 'pending' && invite.invitedByDisplayName
+                    ? `Invited by ${invite.invitedByDisplayName}`
+                    : undefined
+                }
+                style={index > 0 ? styles.divider : undefined}
+                chevron={false}
+                trailing={
+                  <View style={styles.trailing}>
+                    <View
+                      testID={`${testID}-${invite.userId}-status`}
                       style={[
-                        styles.statusText,
-                        invite.status === 'accepted' && { color: accentColor },
+                        styles.status,
+                        invite.status === 'accepted' && {
+                          backgroundColor: withAlpha(accentColor, 0.14),
+                          borderColor: 'transparent',
+                        },
                       ]}
                     >
-                      {STATUS_LABELS[invite.status]}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.statusText,
+                          invite.status === 'accepted' && { color: accentColor },
+                        ]}
+                      >
+                        {STATUS_LABELS[invite.status]}
+                      </Text>
+                    </View>
+                    {invite.canCancel ? (
+                      <TextButton
+                        testID={`${testID}-${invite.userId}-cancel`}
+                        label="Cancel"
+                        destructive
+                        loading={cancelling === invite.userId}
+                        onPress={() => cancel(invite)}
+                      />
+                    ) : null}
                   </View>
-                  {invite.canCancel ? (
-                    <TextButton
-                      testID={`${testID}-${invite.userId}-cancel`}
-                      label="Cancel"
-                      destructive
-                      loading={cancelling === invite.userId}
-                      onPress={() => cancel(invite)}
-                    />
-                  ) : null}
-                </View>
-              }
-            />
-          ))
+                }
+              />
+            ))}
+          </View>
         )}
         {live ? (
-          <View style={styles.inviteButton}>
+          <View>
             <SecondaryButton
               testID={`${testID}-invite`}
               label="Invite Friends"
@@ -221,7 +224,7 @@ export function GroupInvitations({
             />
           </View>
         ) : null}
-      </AppCard>
+      </Part>
 
       <BottomSheet visible={picking} onClose={() => setPicking(false)} testID={`${testID}-picker`}>
         <Text style={styles.sheetTitle}>Invite Friends</Text>
@@ -253,7 +256,7 @@ export function GroupInvitations({
                       iconColor={colors.textSecondary}
                     />
                   }
-                  divider={index > 0}
+                  style={index > 0 ? styles.divider : undefined}
                   chevron={false}
                   onPress={() => toggle(friend.id)}
                   accessibilityLabel={`${nameOf(friend)}${on ? ', chosen' : ''}`}
@@ -287,9 +290,12 @@ export function GroupInvitations({
 
 const styles = StyleSheet.create({
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    paddingVertical: spacing.sm,
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   trailing: {
     flexDirection: 'row',
@@ -299,24 +305,21 @@ const styles = StyleSheet.create({
   // What became of an invite: a quiet outlined pill, Joined on the accent's tint.
   status: {
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorderStrong,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
   },
   statusText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  inviteButton: {
-    marginTop: spacing.md,
-  },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   sheetNote: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: spacing.xs,
     marginBottom: spacing.sm,

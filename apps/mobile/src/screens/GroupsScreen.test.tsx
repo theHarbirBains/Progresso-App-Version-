@@ -84,4 +84,22 @@ describe('GroupsScreen', () => {
     await waitFor(() => expect(mockRespond).toHaveBeenCalledWith('token-1', 'g3', 'accept'));
     expect(mockNavigate).toHaveBeenCalledWith('GroupSession', { groupId: 'g3' });
   });
+
+  it('feels a success as an invite is accepted', async () => {
+    const Haptics = jest.requireMock<{ notificationAsync: jest.Mock }>('expo-haptics');
+    Haptics.notificationAsync.mockClear();
+    mockInvites.mockResolvedValue([
+      {
+        groupId: 'g3',
+        name: 'Friday arms',
+        hostDisplayName: 'Jo',
+        invitedAt: '2026-10-05T00:00:00.000Z',
+      },
+    ]);
+    render(<GroupsScreen navigation={navigation} route={{} as never} />);
+
+    fireEvent.press(await screen.findByTestId('group-invite-accept-g3'));
+
+    await waitFor(() => expect(Haptics.notificationAsync).toHaveBeenCalledWith('success'));
+  });
 });

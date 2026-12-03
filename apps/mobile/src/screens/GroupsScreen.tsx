@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { SecondaryButton, PrimaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
+import { haptic } from '../design/haptics';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
-import { spacing, widgetGap } from '../design/theme';
+import { foldSmoothly } from '../design/smoothLayout';
+import { Text } from '../design/Text';
+import { colors, spacing, typeScale } from '../design/theme';
 import {
   listGroupInvites,
   listGroups,
@@ -19,6 +20,7 @@ import {
   type GroupSummary,
 } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { formatCardDate } from '../workouts/workoutFormat';
 
@@ -29,6 +31,7 @@ export function GroupsScreen({ navigation }: Props) {
   const { session } = useAuth();
   const accessToken = session?.access_token;
   const { theme } = useProgressTheme();
+  const reduceMotion = useReduceMotionPreference();
 
   const [groups, setGroups] = useState<GroupSummary[] | null>(null);
   const [invites, setInvites] = useState<GroupInvite[]>([]);
@@ -57,6 +60,9 @@ export function GroupsScreen({ navigation }: Props) {
     if (!accessToken) return;
     try {
       await respondToGroupInvite(accessToken, groupId, action);
+      // Accepted is a success; a declined invite folds away.
+      if (action === 'accept') haptic('success');
+      else foldSmoothly(reduceMotion);
       // Accepted: straight into the same live workout, with no code to type.
       if (action === 'accept') navigation.navigate('GroupSession', { groupId });
       await load();
@@ -68,7 +74,7 @@ export function GroupsScreen({ navigation }: Props) {
   return (
     <Screen
       scrollTestID="groups-scroll"
-      contentContainerStyle={{ gap: widgetGap }}
+      contentContainerStyle={styles.content}
       header={
         <AppHeader
           title="Group Workouts"
@@ -79,26 +85,30 @@ export function GroupsScreen({ navigation }: Props) {
       }
     >
       {error ? (
-        <ErrorState testID="groups-error" message={error} onRetry={() => void load()} />
+        <View style={styles.gutter}>
+          <ErrorState testID="groups-error" message={error} onRetry={() => void load()} />
+        </View>
       ) : null}
       {groups === null && !error ? <LoadingState testID="groups-loading" inline /> : null}
 
       {groups !== null ? (
         <>
           {invites.length > 0 ? (
-            <AppCard testID="groups-invites">
-              <SectionHeader label="Invites" />
+            <View testID="groups-invites">
+              <Heading title="Invites" />
               {invites.map((invite, index) => (
-                <View key={invite.groupId} style={styles.invite}>
-                  <ListRow
-                    testID={`group-invite-${invite.groupId}`}
-                    title={invite.name}
-                    subtitle={`${
+                <View
+                  key={invite.groupId}
+                  testID={`group-invite-${invite.groupId}`}
+                  style={[styles.invite, index > 0 && styles.divider]}
+                >
+                  <Text style={styles.name}>{invite.name}</Text>
+                  <Text style={styles.line}>
+                    {`${
                       invite.invitedByDisplayName ?? invite.hostDisplayName ?? 'A friend'
                     } wants to start a live workout with you`}
-                    detail={formatCardDate(invite.invitedAt)}
-                    divider={index > 0}
-                  />
+                  </Text>
+                  <Text style={styles.meta}>{formatCardDate(invite.invitedAt)}</Text>
                   <View style={styles.actions}>
                     <SecondaryButton
                       testID={`group-invite-decline-${invite.groupId}`}
@@ -117,44 +127,95 @@ export function GroupsScreen({ navigation }: Props) {
                   </View>
                 </View>
               ))}
-            </AppCard>
+            </View>
           ) : null}
 
-          <AppCard testID="groups-live">
-            <SectionHeader label="Live now" />
+          <View testID="groups-live">
+            <Heading title="Live now" />
             {groups.length === 0 ? (
-              <EmptyState
-                testID="groups-empty"
-                title="No live groups"
-                description="Start one from Start Workout, or accept an invite."
-              />
+              <View style={styles.gutter}>
+                <EmptyState
+                  testID="groups-empty"
+                  title="No live groups"
+                  description="Start one from Start Workout, or accept an invite."
+                />
+              </View>
             ) : (
               groups.map((group, index) => (
                 <ListRow
                   key={group.id}
                   testID={`group-row-${group.id}`}
+                  style={[styles.row, index > 0 && styles.divider]}
                   title={group.name}
                   subtitle={group.myRole === 'host' ? 'You are hosting' : 'You are in this group'}
                   detail={formatCardDate(group.startedAt)}
                   chevron
-                  divider={index > 0}
                   onPress={() => navigation.navigate('GroupSession', { groupId: group.id })}
                 />
               ))
             )}
-          </AppCard>
+          </View>
         </>
       ) : null}
     </Screen>
   );
 }
 
-const styles = {
+/** A list's quiet heading. */
+function Heading({ title }: { title: string }) {
+  return (
+    <View style={styles.heading}>
+      <Text accessibilityRole="header" style={styles.headingText}>
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+// Meet Day (section 6): no cards -- invites and live groups as rows reaching the screen's edges
+// on hairlines under quiet headings, as Notifications' and Find People's lists are.
+const styles = StyleSheet.create({
+  content: {
+    gap: spacing.lg,
+  },
+  gutter: {
+    paddingHorizontal: spacing.lg,
+  },
+  heading: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
+  headingText: {
+    ...typeScale.headline,
+    color: colors.textMuted,
+  },
+  row: {
+    paddingHorizontal: spacing.lg,
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
   invite: {
-    gap: spacing.sm,
+    gap: 2,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  name: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
+  },
+  line: {
+    ...typeScale.subhead,
+    color: colors.textSecondaryBright,
+  },
+  meta: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   actions: {
-    flexDirection: 'row' as const,
+    flexDirection: 'row',
     gap: spacing.sm,
+    marginTop: spacing.sm,
   },
-};
+});
