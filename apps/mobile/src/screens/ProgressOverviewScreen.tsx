@@ -253,6 +253,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                   accentColor={theme.accent}
                   onAccentColor={theme.onAccent}
                   stretch
+                  sliding
                 />
                 {overviewView === 'allTime' ? (
                   <AllTimeSection

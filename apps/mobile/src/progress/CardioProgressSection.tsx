@@ -205,6 +205,7 @@ export function CardioProgressSection({
         onChange={setRange}
         accentColor={accentColor}
         onAccentColor={onAccentColor}
+        sliding
       />
       {done.length > 1 ? (
         <View>
@@ -273,6 +274,7 @@ export function CardioProgressSection({
             onChange={setPeriod}
             accentColor={accentColor}
             onAccentColor={onAccentColor}
+            sliding
           />
           <SegmentedControl
             testID="progress-cardio-metric"
@@ -281,6 +283,7 @@ export function CardioProgressSection({
             onChange={setMetric}
             accentColor={accentColor}
             onAccentColor={onAccentColor}
+            sliding
           />
         </View>
         {trendMetric === 'rate' ? (

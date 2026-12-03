@@ -1,9 +1,14 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from './Text';
 import { GlassBackground } from './GlassBackground';
+import { haptic } from './haptics';
 import { colors, fonts, radii, spacing, typeScale } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+
+// Meet Day's default spring: no bounce, about 0.3s (damping ratio 1, response 0.3).
+const SLIDE = { stiffness: 438, damping: 42, mass: 1, useNativeDriver: false } as const;
 
 interface Option<T extends string> {
   label: string;
@@ -25,7 +30,46 @@ interface Props<T extends string> {
   onAccentColor?: string;
   /** Across the whole width, its segments sharing it equally (a row of many short choices). */
   stretch?: boolean;
+  /**
+   * Meet Day's control (Progress first -- Harbir's pick, section 4): one amber thumb that slides
+   * to the segment chosen, with a selection haptic, on a solid track. Under Reduce Motion the
+   * thumb moves without sliding.
+   */
+  sliding?: boolean;
   testID?: string;
+}
+
+/** The amber thumb under the chosen segment, sliding to each new one. */
+function useThumb(sliding: boolean, value: string | null) {
+  const reduceMotion = useReduceMotionPreference();
+  const [spots, setSpots] = useState<Record<string, { x: number; width: number }>>({});
+  const x = useRef(new Animated.Value(0)).current;
+  const width = useRef(new Animated.Value(0)).current;
+  const placed = useRef(false);
+  const spot = sliding && value !== null ? spots[value] : undefined;
+  useEffect(() => {
+    if (!spot) return;
+    if (!placed.current || reduceMotion) {
+      // Where it starts, and every move under Reduce Motion: there, without sliding.
+      placed.current = true;
+      x.setValue(spot.x);
+      width.setValue(spot.width);
+      return;
+    }
+    const slide = Animated.parallel([
+      Animated.spring(x, { ...SLIDE, toValue: spot.x }),
+      Animated.spring(width, { ...SLIDE, toValue: spot.width }),
+    ]);
+    slide.start();
+    return () => slide.stop();
+  }, [spot, reduceMotion, x, width]);
+  const measure = (key: string, layout: { x: number; width: number }) =>
+    setSpots((now) =>
+      now[key]?.x === layout.x && now[key]?.width === layout.width
+        ? now
+        : { ...now, [key]: { x: layout.x, width: layout.width } },
+    );
+  return { shown: !!spot, x, width, measure };
 }
 
 // Component Logic: one pill-shaped row of equal-weight segments, generalizing
@@ -40,18 +84,35 @@ export function SegmentedControl<T extends string>({
   accentColor: accentColorProp,
   onAccentColor: onAccentColorProp,
   stretch = false,
+  sliding = false,
   testID,
 }: Props<T>) {
   // Unless told otherwise, the app theme's accent and the ink that reads on it.
   const themeAccent = useAppTheme().accent;
   const accentColor = accentColorProp ?? themeAccent.accent;
   const onAccentColor = onAccentColorProp ?? themeAccent.onAccent;
+  const thumb = useThumb(sliding, value);
   return (
     <View
       testID={testID}
-      style={[styles.track, stretch && styles.stretchTrack, disabled && styles.disabled]}
+      style={[
+        styles.track,
+        sliding && styles.solidTrack,
+        stretch && styles.stretchTrack,
+        disabled && styles.disabled,
+      ]}
     >
-      <GlassBackground />
+      {sliding ? null : <GlassBackground />}
+      {thumb.shown ? (
+        <Animated.View
+          testID={testID ? `${testID}-thumb` : undefined}
+          pointerEvents="none"
+          style={[
+            styles.thumb,
+            { backgroundColor: accentColor, left: thumb.x, width: thumb.width },
+          ]}
+        />
+      ) : null}
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -61,11 +122,19 @@ export function SegmentedControl<T extends string>({
             style={[
               styles.segment,
               stretch && styles.stretchSegment,
-              selected && { backgroundColor: accentColor },
+              // The thumb is the selection once it's placed; until then, the segment itself.
+              selected && !thumb.shown && { backgroundColor: accentColor },
             ]}
-            onPress={() => !disabled && onChange(option.value)}
+            onLayout={
+              sliding ? (event) => thumb.measure(option.value, event.nativeEvent.layout) : undefined
+            }
+            onPress={() => {
+              if (disabled) return;
+              if (sliding && !selected) haptic('selection');
+              onChange(option.value);
+            }}
             disabled={disabled}
-            activeOpacity={0.8}
+            activeOpacity={sliding ? 1 : 0.8}
             accessibilityRole="button"
             accessibilityState={{ selected, disabled: Boolean(disabled) }}
             accessibilityLabel={option.accessibilityLabel ?? option.label}
@@ -105,6 +174,16 @@ const styles = StyleSheet.create({
   },
   stretchTrack: {
     alignSelf: 'stretch',
+  },
+  // Meet Day's: solid, no glass.
+  solidTrack: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  thumb: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    borderRadius: radii.pill,
   },
   disabled: {
     opacity: 0.5,

@@ -589,6 +589,7 @@ export function MuscleActivitySection({
         accentColor={accentColor}
         onAccentColor={onAccentColor}
         stretch
+        sliding
       />
 
       <View testID="muscle-activity-summary" style={[styles.summary, styles.blockTight]}>
