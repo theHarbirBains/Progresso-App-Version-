@@ -1,3 +1,4 @@
+import { RollingNumber } from '../design/RollingNumber';
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
@@ -77,14 +78,13 @@ export function DailyStepsWidget({ steps, onOpen }: Props) {
         </>
       ) : (
         <>
-          <Text
+          {/* Today's count rolls into place the first time it shows, like an odometer. */}
+          <RollingNumber
             testID="feed-daily-steps-count"
+            value={count === null ? '—' : count.toLocaleString()}
             style={styles.count}
-            numberOfLines={1}
             adjustsFontSizeToFit
-          >
-            {count === null ? '—' : count.toLocaleString()}
-          </Text>
+          />
           {fraction !== null && average !== null ? (
             <>
               <View style={styles.bar}>

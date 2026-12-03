@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { AutoCarousel } from '../design/AutoCarousel';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine } from '../exercises/machineDetails';
+import { RollingNumber } from '../design/RollingNumber';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { WorkoutTopSet } from '../workouts/recentWorkoutTopSets';
@@ -21,8 +22,9 @@ interface Props {
  * swiped by hand whenever they like, moving on by itself every few seconds (a swipe starts that
  * wait over), held still while Feed isn't the page in view, jumping rather than sliding under
  * Reduce Motion, with a quiet row of dots. Each slide is the exercise's name (its gym and handle
- * under it, when it has them, as friends see them) and its heaviest set in mono; a machine
- * photo, when there is one, sits beside it and opens full size.
+ * under it, when it has them, as friends see them) and its heaviest set in mono, rolling into
+ * place the first time it shows; a machine photo, when there is one, sits beside it and opens
+ * full size.
  */
 export function RecentWorkoutTopSets({ topSets, weightUnit, testID }: Props) {
   if (topSets.length === 0) {
@@ -67,7 +69,7 @@ export function RecentWorkoutTopSets({ topSets, weightUnit, testID }: Props) {
                     {machine}
                   </Text>
                 ) : null}
-                <Text style={styles.value}>{formatSetValues(topSet, weightUnit)}</Text>
+                <RollingNumber value={formatSetValues(topSet, weightUnit)} style={styles.value} />
               </View>
             </View>
           );

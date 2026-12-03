@@ -1,11 +1,12 @@
 import { StyleSheet, View } from 'react-native';
-import { Text } from './Text';
+import { RollingNumber } from './RollingNumber';
 import { colors, radii, typeScale } from './theme';
 
 /**
  * A planned set as an attempt box (Meet Day): last time's figure faint inside until today's is
  * done. 6pt corners, a hairline edge, the ground's fill; done, it fills with the raised surface
- * and its figure in full ink. The figure is mono and shrinks to fit rather than wrap.
+ * and its figure in full ink. The figure is mono, rolls in the first time it shows, and shrinks to
+ * fit rather than wrap.
  */
 export function AttemptBox({
   value,
@@ -20,14 +21,13 @@ export function AttemptBox({
   return (
     <View testID={testID} style={[styles.box, done && styles.done]}>
       {value ? (
-        <Text
+        // Rolls into place the first time it shows, like an odometer.
+        <RollingNumber
+          value={value}
           style={[styles.value, done && styles.doneValue]}
-          numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.8}
-        >
-          {value}
-        </Text>
+        />
       ) : null}
     </View>
   );

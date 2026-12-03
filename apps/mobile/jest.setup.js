@@ -299,6 +299,23 @@ jest.mock('expo-asset', () => ({ Asset: { fromModule: jest.fn() } }));
 
 // The gym a workout was done at is read from Supabase (gyms/workoutGyms.ts); a screen's test that
 // cares says what's there -- by default no workout has one and none were used lately.
+// A RollingNumber rolls each digit through a column of digits, all of which a test reading the
+// figure would see; screens' tests read the figure as it settles. design/RollingNumber.test.tsx
+// checks the roll itself.
+jest.mock('./src/design/RollingNumber', () => {
+  const React = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return {
+    ROLL_MS: 650,
+    RollingNumber: ({ value, style, testID, adjustsFontSizeToFit, minimumFontScale }) =>
+      React.createElement(
+        Text,
+        { testID, style, numberOfLines: 1, adjustsFontSizeToFit, minimumFontScale },
+        value,
+      ),
+  };
+});
+
 jest.mock('./src/gyms/workoutGyms', () => ({
   fetchWorkoutGym: jest.fn().mockResolvedValue(null),
   fetchGymsForWorkouts: jest.fn().mockResolvedValue(new Map()),
