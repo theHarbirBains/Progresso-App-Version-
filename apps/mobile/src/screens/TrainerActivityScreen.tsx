@@ -95,6 +95,7 @@ export function TrainerActivityScreen({ navigation }: Props) {
         <WorkoutFeedCard
           key={item.workout.id}
           idPrefix="trainer-activity-workout"
+          divider
           workout={item.workout}
           authorName={item.clientName}
           timestamp={item.workout.performedAt}

@@ -1,4 +1,6 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { colors } from '../design/theme';
 import type { CardioValues } from '../cardio/cardioActivities';
 import { WorkoutFeedCard, type WorkoutCardData } from './WorkoutFeedCard';
 
@@ -87,16 +89,53 @@ describe('WorkoutFeedCard', () => {
     expect(screen.getByTestId('card-w1-name').props.accessibilityRole).toBeUndefined();
   });
 
-  it('shows a strength workout as it always has: its duration, exercises and sets', () => {
+  it('shows a strength workout as one line of figures: its duration, exercises and sets', () => {
     renderCard(workout());
-    expect(screen.getByTestId('card-w1-duration')).toHaveTextContent(/1h 15m/);
-    expect(screen.getByTestId('card-w1-sets')).toHaveTextContent(/12/);
+    expect(screen.getByTestId('card-w1-figures')).toHaveTextContent(
+      '1h 15m · 3 exercises · 12 sets',
+    );
     expect(screen.queryByTestId('card-w1-cardio')).toBeNull();
+  });
+
+  it('is a row, not a card: no surface of its own, a hairline above it only when asked', () => {
+    const { rerender } = render(
+      <WorkoutFeedCard
+        idPrefix="card"
+        workout={workout()}
+        authorName="Sam"
+        timestamp="2026-11-20T10:00:00Z"
+        weightUnit="kg"
+      />,
+    );
+    const first = StyleSheet.flatten(screen.getByTestId('card-w1').props.style);
+    expect(first.backgroundColor).toBeUndefined();
+    expect(first.borderTopWidth).toBeUndefined();
+
+    rerender(
+      <WorkoutFeedCard
+        idPrefix="card"
+        workout={workout()}
+        authorName="Sam"
+        timestamp="2026-11-20T10:00:00Z"
+        weightUnit="kg"
+        divider
+      />,
+    );
+    const next = StyleSheet.flatten(screen.getByTestId('card-w1').props.style);
+    expect(next.borderTopWidth).toBe(StyleSheet.hairlineWidth);
+    expect(next.borderTopColor).toBe(colors.hairline);
+  });
+
+  it('names who and when in its byline, and says "set" and "exercise" for one', () => {
+    renderCard(workout({ completedExerciseCount: 1, completedSetCount: 1, durationMinutes: null }));
+    expect(screen.getByTestId('card-w1')).toHaveTextContent(/Sam · Fri, Nov 20, 2026\s*Push Day/);
+    expect(screen.getByTestId('card-w1-figures')).toHaveTextContent('1 exercise · 1 set');
+    expect(screen.queryByTestId('card-w1-duration')).toBeNull();
   });
 
   it('shows its cardio, and its total time -- the lifting and the cardio together', () => {
     renderCard(workout({ cardio: [run], totalMinutes: 65 }));
-    expect(screen.getByTestId('card-w1-duration')).toHaveTextContent(/1h 5m\s*Duration/);
+    expect(screen.getByTestId('card-w1-duration')).toHaveTextContent(/^1h 5m/);
     expect(screen.queryByText('Active')).toBeNull();
     expect(screen.getByTestId('card-w1-sets')).toHaveTextContent(/12/);
     // Its activity's glyph beside it, then its name and figures.

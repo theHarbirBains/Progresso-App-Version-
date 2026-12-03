@@ -420,6 +420,7 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                 <WorkoutFeedCard
                   key={workout.id}
                   idPrefix="trainer-client-workout"
+                  divider
                   workout={workout}
                   authorName={title}
                   timestamp={workout.performedAt}

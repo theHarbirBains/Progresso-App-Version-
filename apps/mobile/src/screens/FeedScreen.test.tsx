@@ -5,6 +5,7 @@ import { fetchActiveWorkout } from '../workouts/workoutQueries';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Avatar } from '../design/Avatar';
 import { Card } from '../design/Card';
+import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
 import { fetchFeedItems } from '../feed/feedQueries';
@@ -230,19 +231,21 @@ describe('FeedScreen', () => {
     expect(await screen.findByTestId('feed-item-workout-w1')).toBeTruthy();
   });
 
-  it('shows the Get Started actions, with no other empty-state text, when there is nothing to show', async () => {
+  it('shows the empty actions under Activity, with no other empty-state text, when there is nothing to show', async () => {
     renderScreen();
 
     expect(await screen.findByTestId('feed-empty-actions')).toBeTruthy();
+    expect(screen.getByTestId('feed-empty')).toHaveTextContent(/^Activity/);
     expect(screen.queryByText(/ready when you are/i)).toBeNull();
   });
 
-  it('fills the empty state with Get Started actions, each navigating to its own screen', async () => {
+  it("fills the empty state with its actions, each navigating to its own screen -- and no second Start, the hero's", async () => {
     renderScreen();
     await screen.findByTestId('feed-empty');
 
-    fireEvent.press(screen.getByTestId('feed-empty-action-start-workout'));
-    expect(mockNavigate).toHaveBeenCalledWith('NewWorkout');
+    expect(screen.queryByTestId('feed-empty-action-start-workout')).toBeNull();
+    // Find People is the empty state's own row, so the heading has no link beside it.
+    expect(screen.queryByTestId('feed-find-people')).toBeNull();
 
     fireEvent.press(screen.getByTestId('feed-empty-action-log-food'));
     expect(mockNavigate).toHaveBeenCalledWith('FoodLibrary');
@@ -335,7 +338,7 @@ describe('FeedScreen', () => {
     renderScreen();
 
     const card = within(await screen.findByTestId('feed-item-workout-w1'));
-    expect(await card.findByText('Harbir Bains')).toBeTruthy();
+    expect(await card.findByText(/^Harbir Bains · /)).toBeTruthy();
   });
 
   it('navigates to the workout on tap', async () => {
@@ -347,13 +350,38 @@ describe('FeedScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutDetail', { workoutId: 'w1' });
   });
 
-  it('navigates to Find People from the header search icon', async () => {
+  it("navigates to Find People from the link beside Activity's heading -- the header has only the bell and +", async () => {
+    mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem]));
     renderScreen();
-    await screen.findByTestId('feed-empty');
+    await screen.findByTestId('feed-item-workout-w1');
 
+    expect(screen.getByTestId('feed-activity')).toHaveTextContent(/^Activity\s*Find People/);
     fireEvent.press(screen.getByTestId('feed-find-people'));
-
     expect(mockNavigate).toHaveBeenCalledWith('FindPeople');
+    expect(within(screen.getByTestId('feed-header')).queryByLabelText('Find people')).toBeNull();
+  });
+
+  it('reads everything again when pulled down, past the staleness gate', async () => {
+    mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem]));
+    renderScreen();
+    await screen.findByTestId('feed-item-workout-w1');
+    await waitFor(() => expect(mockFetchFriendsFeed).toHaveBeenCalled());
+
+    const ownBefore = mockFetchFeedItems.mock.calls.length;
+    const friendsBefore = mockFetchFriendsFeed.mock.calls.length;
+    const liveBefore = mockFetchActiveWorkout.mock.calls.length;
+    const badgeBefore = mockUnreadCount.mock.calls.length;
+    const refresh = screen.getByTestId('feed-scroll').props.refreshControl;
+    expect(refresh.props.refreshing).toBe(false);
+    await act(async () => {
+      refresh.props.onRefresh();
+    });
+
+    expect(mockFetchFeedItems.mock.calls.length).toBeGreaterThan(ownBefore);
+    expect(mockFetchFriendsFeed.mock.calls.length).toBeGreaterThan(friendsBefore);
+    expect(mockFetchActiveWorkout.mock.calls.length).toBeGreaterThan(liveBefore);
+    expect(mockUnreadCount.mock.calls.length).toBeGreaterThan(badgeBefore);
+    expect(screen.getByTestId('feed-scroll').props.refreshControl.props.refreshing).toBe(false);
   });
 
   it('shows no badge on the notifications bell when there are no pending follow requests', async () => {
@@ -450,7 +478,7 @@ describe('FeedScreen', () => {
     renderScreen('workouts');
     await screen.findByTestId('feed-empty');
 
-    expect(screen.getByTestId('feed-empty-action-start-workout')).toBeTruthy();
+    expect(screen.getByTestId('feed-empty-action-find-people')).toBeTruthy();
     expect(screen.queryByTestId('feed-empty-action-log-food')).toBeNull();
 
     fireEvent.press(screen.getByTestId('feed-quick-actions'));
@@ -561,8 +589,8 @@ describe('FeedScreen', () => {
   });
 });
 
-describe('FeedScreen -- Strava-style activity cards', () => {
-  it('never tints a regular card with an accent color -- Feed is black-and-white, kind comes across via icon, not color', async () => {
+describe('FeedScreen -- Meet Day activity rows', () => {
+  it('never tints a row with an accent color', async () => {
     mockFetchMyProfile.mockResolvedValue({
       id: 'user-1',
       email: 'a@example.com',
@@ -586,12 +614,19 @@ describe('FeedScreen -- Strava-style activity cards', () => {
     expect(newerCard.backgroundColor).not.toBe('#10B981');
   });
 
-  it('draws one flat card per item -- no plain rows', async () => {
+  it('draws each workout as a row on a hairline -- never a card of its own', async () => {
     mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem, olderWorkoutItem]));
     renderScreen();
     await screen.findByTestId('feed-item-workout-w0');
 
-    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(2);
+    const rows = screen.UNSAFE_queryAllByType(WorkoutFeedCard);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.props.divider)).toBe(true);
+    expect(
+      screen
+        .UNSAFE_queryAllByType(Card)
+        .filter((card) => String(card.props.testID).startsWith('feed-item')),
+    ).toHaveLength(0);
   });
 });
 
@@ -634,9 +669,9 @@ describe('FeedScreen -- merged Friends activity', () => {
     renderScreen();
     await screen.findByTestId('feed-item-workout-fw1');
 
-    const cards = screen.UNSAFE_queryAllByType(Card);
-    expect(cards[0].props.testID).toBe('feed-item-workout-fw1');
-    expect(cards[1].props.testID).toBe('feed-item-workout-w1');
+    const rows = screen.UNSAFE_queryAllByType(WorkoutFeedCard);
+    expect(rows[0].props.workout.id).toBe('fw1');
+    expect(rows[1].props.workout.id).toBe('w1');
   });
 
   it("shows a friend's own name as the card byline, not the signed-in account's", async () => {
@@ -644,7 +679,7 @@ describe('FeedScreen -- merged Friends activity', () => {
     renderScreen();
 
     const card = within(await screen.findByTestId('feed-item-workout-fw1'));
-    expect(await card.findByText('Jane Doe')).toBeTruthy();
+    expect(await card.findByText(/^Jane Doe · /)).toBeTruthy();
   });
 
   it("offers report and block on a friend's workout, and not on your own", async () => {
@@ -810,7 +845,10 @@ describe('FeedScreen -- workout cards', () => {
     mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem]));
     renderScreen();
 
-    const author = await screen.findByTestId('feed-item-workout-w1-author');
+    // Your own picture is hidden from VoiceOver -- the byline already says it's you.
+    const author = await screen.findByTestId('feed-item-workout-w1-author', {
+      includeHiddenElements: true,
+    });
     expect(within(author).UNSAFE_getByType(Avatar).props.size).toBe(44);
   });
 });
