@@ -88,7 +88,7 @@ import { NutritionTodayScreen } from './src/screens/NutritionTodayScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AddPhoneNumberScreen } from './src/screens/AddPhoneNumberScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
-import { LoadingState } from './src/design/LoadingState';
+import { GoodLift } from './src/onboarding/GoodLift';
 import { takeCustomSplitBuilder } from './src/onboarding/customSplitAfterSignUp';
 import { getWelcomeStage, setWelcomeStage, useWelcomeStage } from './src/onboarding/welcomeStage';
 import { ProfileScreen } from './src/screens/ProfileScreen';
@@ -392,11 +392,13 @@ function Root() {
 
   if (status === 'signedIn') {
     // A new account: onboarding's answers saving, then its welcome -- before the app.
+    // The judges' three lights sit dark while the answers save, then come on as the welcome opens
+    // (onboarding/GoodLift.tsx -- the good lift).
     if (welcomeStage === 'saving') {
-      return <LoadingState testID="welcome-saving" />;
+      return <GoodLift testID="welcome-saving" lit={false} />;
     }
     if (welcomeStage === 'welcome') {
-      return <WelcomeScreen onDone={() => setWelcomeStage('none')} />;
+      return <WelcomeScreen goodLift onDone={() => setWelcomeStage('none')} />;
     }
     // Asked once of everyone who signed up before a phone number was: their number, before the
     // app (screens/AddPhoneNumberScreen.tsx). A new account's comes with its onboarding.

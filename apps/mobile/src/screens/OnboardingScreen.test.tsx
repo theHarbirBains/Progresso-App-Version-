@@ -1421,6 +1421,14 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     expect(await screen.findByTestId('onboarding-step-summary')).toBeTruthy();
   });
 
+  it('builds the plan as it opens, then Looks Good glows', async () => {
+    await startAt('trainerCode', { hasTrainerCode: null });
+    fireEvent.press(await screen.findByTestId('onboarding-no-trainer-code'));
+    await screen.findByTestId('onboarding-step-summary');
+    expect(screen.queryByTestId('onboarding-looks-good-glow')).toBeNull();
+    expect(await screen.findByTestId('onboarding-looks-good-glow')).toBeTruthy();
+  });
+
   it('says what creating an account agrees to, each page a tap away', async () => {
     await startAt('createAccount');
     await screen.findByTestId('onboarding-step-create-account');

@@ -1,3 +1,4 @@
+import { GOOD_LIFT_HOLD_MS, GOOD_LIFT_STAGGER_MS } from '../onboarding/GoodLift';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
@@ -91,5 +92,19 @@ describe('WelcomeScreen', () => {
     expect(screen.getByTestId('contact-suggestions')).toBeTruthy();
     fireEvent.press(screen.getByTestId('welcome-done'));
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens on the good lift for a new account, then the photo', () => {
+    jest.useFakeTimers();
+    try {
+      render(<WelcomeScreen goodLift onDone={jest.fn()} />);
+      expect(screen.getByTestId('good-lift-title')).toHaveTextContent('Good lift.');
+      expect(screen.queryByTestId('welcome-photo')).toBeNull();
+
+      act(() => jest.advanceTimersByTime(GOOD_LIFT_STAGGER_MS * 2 + GOOD_LIFT_HOLD_MS));
+      expect(screen.getByTestId('welcome-photo')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

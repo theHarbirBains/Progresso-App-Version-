@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar } from '../design/Avatar';
+import { CrossFade } from '../design/CrossFade';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { Text } from '../design/Text';
 import { colors, radii, spacing } from '../design/theme';
@@ -10,6 +11,7 @@ import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { useProfile } from '../profile/ProfileProvider';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useAvatarPhoto } from '../profile/useAvatarPhoto';
+import { GoodLift } from '../onboarding/GoodLift';
 import { ContactSuggestions } from '../social/ContactSuggestions';
 import { useAppTheme } from '../theme/appThemeContext';
 import { AuthFrame } from './AuthFrame';
@@ -24,7 +26,14 @@ type Step = 'photo' | 'friends';
  * training history again, so the app opens on everything onboarding just saved -- a trainer's
  * history claimed with their code among it (it moved after the account's first, empty read).
  */
-export function WelcomeScreen({ onDone }: { onDone: () => void }) {
+export function WelcomeScreen({
+  onDone,
+  goodLift = false,
+}: {
+  onDone: () => void;
+  /** Open on the good lift (onboarding/GoodLift.tsx) -- a new account, just made (App.tsx). */
+  goodLift?: boolean;
+}) {
   const { user } = useAuth();
   const { profile, refetch: refetchProfile } = useProfile();
   const { refetch: refetchGoals } = useNutritionGoals();
@@ -32,6 +41,7 @@ export function WelcomeScreen({ onDone }: { onDone: () => void }) {
   const { accent } = useAppTheme();
   const avatar = useAvatarPhoto(user?.id);
   const [step, setStep] = useState<Step>('photo');
+  const [lifted, setLifted] = useState(!goodLift);
 
   useEffect(() => {
     void refetchProfile();
@@ -42,8 +52,12 @@ export function WelcomeScreen({ onDone }: { onDone: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (step === 'friends') {
-    return (
+  let content: ReactNode;
+  if (!lifted) {
+    // The account made: the three judges' lights come on, then the welcome (Harbir's pick, section 9).
+    content = <GoodLift lit onFinished={() => setLifted(true)} />;
+  } else if (step === 'friends') {
+    content = (
       <AuthFrame
         title="Find your friends"
         subtitle="See who from your contacts is already on Progresso, and follow them. Their workouts show in your Friends feed."
@@ -65,7 +79,7 @@ export function WelcomeScreen({ onDone }: { onDone: () => void }) {
 
   const hasPhoto = Boolean(profile?.avatarUrl);
   const initial = (profile?.displayName ?? profile?.username ?? '').charAt(0).toUpperCase();
-  return (
+  const photoStep = (
     <AuthFrame
       title="Add a profile photo"
       subtitle="Friends see it on your profile, your workouts and your comments."
@@ -129,9 +143,20 @@ export function WelcomeScreen({ onDone }: { onDone: () => void }) {
       )}
     </AuthFrame>
   );
+  if (lifted && step === 'photo') content = photoStep;
+
+  // Each part fades in over the last: never a cut.
+  return (
+    <CrossFade swapKey={lifted ? step : 'lift'} style={styles.fill}>
+      {content}
+    </CrossFade>
+  );
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   photo: {
     alignItems: 'center',
   },

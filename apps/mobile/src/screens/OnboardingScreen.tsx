@@ -1,14 +1,13 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
-import { GlyphWell } from '../design/GlyphWell';
 import { RiseIn } from '../design/RiseIn';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
+import { Glow } from '../design/Glow';
 import { IconButton } from '../design/IconButton';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { CountryStep } from '../onboarding/CountryStep';
@@ -66,7 +65,7 @@ import { countryFromLocation, locationAvailable } from '../onboarding/countryFro
 import { GetStartedIntro } from '../onboarding/GetStartedIntro';
 import { NutritionTargetsStep } from '../onboarding/NutritionTargetsStep';
 import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
-import { PlanSummary } from '../onboarding/PlanSummary';
+import { PLAN_BUILT_MS, PlanSummary } from '../onboarding/PlanSummary';
 import { OnboardingPrograms } from '../programs/OnboardingPrograms';
 import { ProgramsEntryCard } from '../programs/ProgramsEntryCard';
 import { PROGRAMS_OPEN } from '../programs/programsAvailability';
@@ -287,6 +286,15 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
   const arrival = useRef<{ index: number; answered: boolean } | null>(null);
   // Which way the question just shown came: on from the one before, or back from the one after.
   const slideDirection = useRef<SlideDirection>('forward');
+  // Plan builds: once the summary's rows have cascaded in, Looks Good glows.
+  const onSummary = STEP_ORDER[stepIndex] === 'summary';
+  const [planBuilt, setPlanBuilt] = useState(false);
+  useEffect(() => {
+    setPlanBuilt(false);
+    if (!onSummary) return undefined;
+    const timer = setTimeout(() => setPlanBuilt(true), PLAN_BUILT_MS);
+    return () => clearTimeout(timer);
+  }, [onSummary]);
 
   // A tapped answer's move to the next question, waiting out CHOSEN_PAUSE_MS.
   const pendingAdvance = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -476,6 +484,15 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
   // Shown under the birthday wheels as they turn.
   const age = draft.birthday ? ageFromBirthday(draft.birthday) : null;
+
+  const continueButton = (
+    <PrimaryButton
+      testID="onboarding-continue"
+      label={step === 'summary' ? 'Looks Good' : 'Continue'}
+      onPress={advance}
+      disabled={!canContinue(step)}
+    />
+  );
 
   const content = (
     <>
@@ -1196,20 +1213,14 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'createAccount' ? (
             confirmationSent ? (
               <View testID="onboarding-step-create-account-confirmation">
+                <Feather name="mail" size={32} color={accent.accent} style={local.mark} />
                 <Text style={styles.stepTitle}>Check your email</Text>
-                <RiseIn>
-                  <AppCard>
-                    <View style={local.cardHead}>
-                      <GlyphWell icon="mail" accentColor={accent.accent} size={40} />
-                      <Text style={local.cardTitle}>Confirm your email</Text>
-                    </View>
-                    <Text style={local.cardLine}>
-                      We sent a confirmation link to {confirmationEmail}. Confirm your email, then
-                      sign in -- everything you answered is saved and will finish setting up your
-                      account automatically.
-                    </Text>
-                  </AppCard>
-                </RiseIn>
+                <Text style={styles.stepExplanation}>
+                  We sent a confirmation link to{' '}
+                  <Text style={local.email}>{confirmationEmail}</Text>. Confirm your email, then
+                  sign in -- everything you answered is saved and will finish setting up your
+                  account automatically.
+                </Text>
                 <TextButton
                   testID="onboarding-create-account-back-to-sign-in"
                   label="Back to sign in"
@@ -1222,19 +1233,15 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 <Text style={styles.stepExplanation}>
                   Last step -- this saves everything you just answered.
                 </Text>
-                <RiseIn>
-                  <AppCard>
-                    <CreateAccountStep
-                      testID="onboarding-step-create-account"
-                      country={draft.country}
-                      submitting={saving}
-                      error={error}
-                      onSubmit={handleCreateAccount}
-                      onGoogleSignUp={handleGoogleSignUp}
-                      googleSubmitting={googleSubmitting}
-                    />
-                  </AppCard>
-                </RiseIn>
+                <CreateAccountStep
+                  testID="onboarding-step-create-account"
+                  country={draft.country}
+                  submitting={saving}
+                  error={error}
+                  onSubmit={handleCreateAccount}
+                  onGoogleSignUp={handleGoogleSignUp}
+                  googleSubmitting={googleSubmitting}
+                />
               </>
             )
           ) : null}
@@ -1243,12 +1250,13 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
       {showContinue ? (
         <View style={styles.footer}>
-          <PrimaryButton
-            testID="onboarding-continue"
-            label={step === 'summary' ? 'Looks Good' : 'Continue'}
-            onPress={advance}
-            disabled={!canContinue(step)}
-          />
+          {step === 'summary' && planBuilt ? (
+            <Glow color={accent.accent} testID="onboarding-looks-good-glow">
+              {continueButton}
+            </Glow>
+          ) : (
+            continueButton
+          )}
         </View>
       ) : null}
 
@@ -1337,20 +1345,13 @@ const local = StyleSheet.create({
   programsEntry: {
     marginBottom: spacing.lg,
   },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  cardTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  cardLine: {
-    ...typeScale.callout,
-    color: colors.textSecondary,
+  // A step's own glyph over its title (the email confirmation), plain in the accent.
+  mark: {
     marginBottom: spacing.lg,
+  },
+  email: {
+    ...typeScale.subhead,
+    fontFamily: fonts.displaySemibold,
+    color: colors.textPrimary,
   },
 });

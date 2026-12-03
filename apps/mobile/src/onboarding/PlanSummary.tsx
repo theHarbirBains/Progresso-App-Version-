@@ -1,12 +1,9 @@
-import type { Feather } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
-import { ChoiceTile } from '../design/ChoiceTile';
-import { GlyphWell } from '../design/GlyphWell';
-import { RiseIn } from '../design/RiseIn';
+import { Feather } from '@expo/vector-icons';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { CascadeIn } from '../design/CascadeIn';
 import { Text } from '../design/Text';
-import { colors, fonts, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { includesNutrition, membershipOption } from '../membership/membershipTiers';
-import { useAppTheme } from '../theme/appThemeContext';
 import {
   equipmentLabel,
   PRIORITY_LABELS,
@@ -154,23 +151,8 @@ function itemsFor(draft: OnboardingDraft): Item[] {
   return items;
 }
 
-/** Lays the items out two to a row, a wide one on a row of its own. */
-function rowsOf(items: Item[]): Item[][] {
-  const rows: Item[][] = [];
-  let pending: Item | null = null;
-  for (const item of items) {
-    if (item.wide) {
-      rows.push([item]);
-    } else if (pending) {
-      rows.push([pending, item]);
-      pending = null;
-    } else {
-      pending = item;
-    }
-  }
-  if (pending) rows.push([pending]);
-  return rows;
-}
+/** How long the plan takes to build as it opens: its rows cascade in (CascadeIn) within this. */
+export const PLAN_BUILT_MS = 750;
 
 interface Props {
   testID: string;
@@ -180,70 +162,75 @@ interface Props {
 }
 
 /**
- * Your plan is ready: what they chose, at a glance, before the account is made -- each answer a
- * widget tile (its glyph, what it is in `caption`, the answer), two to a row, the longer ones
- * (goals, experience, daily targets) across the row. A tap goes back to that question to change
- * it, and on from there comes straight back here.
+ * Your plan is ready (Meet Day, section 9): what they chose, before the account is made -- each
+ * answer a row on a hairline (its plain glyph, what it is in `footnote`, the answer, a chevron),
+ * reaching the screen's edges. A tap goes back to that question to change it, and on from there
+ * comes straight back here. Plan builds (Harbir's pick): the rows cascade in one after another as
+ * it opens, top to bottom (CascadeIn); under Reduce Motion they're simply there.
  */
 export function PlanSummary({ testID, draft, onEdit }: Props) {
-  const accent = useAppTheme().accent.accent;
   return (
-    <View testID={testID} style={styles.grid}>
-      {rowsOf(itemsFor(draft)).map((row) => (
-        <RiseIn key={row.map((item) => item.step).join('-')}>
-          <View style={styles.row}>
-            {row.map((item) => (
-              <ChoiceTile
-                key={item.step}
-                testID={`${testID}-${item.step}`}
-                onPress={() => onEdit(item.step)}
-                accessibilityLabel={`${item.label}: ${item.value}. Change`}
-                style={styles.cell}
-              >
-                <View style={styles.tile}>
-                  <GlyphWell icon={item.icon} accentColor={accent} size={32} />
-                  <View style={styles.text}>
-                    <Text style={styles.label}>{item.label}</Text>
-                    <Text style={styles.value}>{item.value}</Text>
-                  </View>
-                </View>
-              </ChoiceTile>
-            ))}
-            {row.length === 1 && !row[0]!.wide ? <View style={styles.cell} /> : null}
-          </View>
-        </RiseIn>
+    <View testID={testID}>
+      {itemsFor(draft).map((item, index) => (
+        <CascadeIn key={item.step} index={index}>
+          <Pressable
+            testID={`${testID}-${item.step}`}
+            onPress={() => onEdit(item.step)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.label}: ${item.value}. Change`}
+            style={({ pressed }) => [
+              styles.row,
+              index > 0 && styles.divider,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.glyph}>
+              <Feather name={item.icon} size={20} color={colors.textSecondary} />
+            </View>
+            <View style={styles.text}>
+              <Text style={styles.label}>{item.label}</Text>
+              <Text style={styles.value}>{item.value}</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
+          </Pressable>
+        </CascadeIn>
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: {
-    gap: spacing.sm,
-  },
+  // To the screen's edges from onboarding's 16pt gutter, the gutter inside.
   row: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  cell: {
-    flex: 1,
-  },
-  tile: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    minHeight: 56,
+    paddingVertical: spacing.md,
+    marginHorizontal: -spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  pressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  glyph: {
+    width: 28,
+    alignItems: 'center',
   },
   text: {
     flex: 1,
     gap: 2,
   },
   label: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   value: {
-    ...typeScale.callout,
-    fontFamily: fonts.display,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
 });

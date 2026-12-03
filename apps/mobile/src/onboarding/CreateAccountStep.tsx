@@ -5,7 +5,7 @@ import { Text } from '../design/Text';
 import { PasswordVisibilityToggle } from '../design/PasswordVisibilityToggle';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { TextInput } from '../design/TextInput';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, fonts, spacing, typeScale } from '../design/theme';
 import { openLegalPage } from '../lib/legalLinks';
 import { phoneCountry, toE164 } from '../lib/phoneNumbers';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -351,16 +351,17 @@ const formStyles = StyleSheet.create({
     gap: spacing.xl,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
   terms: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     textAlign: 'center',
   },
   termsLink: {
-    ...typeScale.label,
+    ...typeScale.footnote,
+    fontFamily: fonts.displaySemibold,
   },
 });
 
@@ -373,10 +374,10 @@ const dividerStyles = StyleSheet.create({
   line: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.hairlineStrong,
   },
   text: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 });
