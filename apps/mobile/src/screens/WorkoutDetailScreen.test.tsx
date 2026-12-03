@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { fetchWorkoutGym, removeWorkoutGym } from '../gyms/workoutGyms';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AppCard } from '../design/AppCard';
-import { fonts, widgetGap } from '../design/theme';
+import { Card } from '../design/Card';
+import { fonts, typeScale } from '../design/theme';
 import { DEFAULT_WORKOUT_THEME } from '../theme/accentColor';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
@@ -501,7 +501,7 @@ describe('WorkoutDetailScreen current PR/1RM indicators', () => {
   });
 });
 
-describe('WorkoutDetailScreen -- a stack of widgets', () => {
+describe('WorkoutDetailScreen -- the record (Meet Day)', () => {
   const twoExercises = {
     ...workout,
     exercises: [
@@ -527,35 +527,29 @@ describe('WorkoutDetailScreen -- a stack of widgets', () => {
     await screen.findByTestId('exercise-card-we2');
   }
 
-  it('leads with one summary card, then one card per exercise, then its likes and comments', async () => {
+  it('leads with the record -- its one hero card -- then each exercise as a section on a hairline, then its likes and comments', async () => {
     await ready();
     await screen.findByTestId('workout-comments');
 
-    // Summary + two exercises + likes and comments.
-    expect(screen.UNSAFE_getAllByType(AppCard)).toHaveLength(4);
-    expect(screen.getByTestId('workout-detail-summary')).toBeTruthy();
+    const heroes = screen.UNSAFE_getAllByType(Card).filter((card) => card.props.hero);
+    expect(heroes.map((card) => card.props.testID)).toEqual(['workout-detail-summary']);
+    for (const id of ['we1', 'we2']) {
+      const section = StyleSheet.flatten(screen.getByTestId(`exercise-card-${id}`).props.style);
+      expect(section.borderTopWidth).toBe(StyleSheet.hairlineWidth);
+    }
   });
 
-  it('bands the summary card in the Workout accent, like a Feed activity card', async () => {
+  it('leads with its time, big, over the strip of its other figures -- each set lit', async () => {
     await ready();
 
-    const band = StyleSheet.flatten(
-      screen.getByTestId('workout-detail-summary-top-accent').props.style,
+    const time = StyleSheet.flatten(
+      within(screen.getByTestId('workout-detail-stat-duration')).getByText('1h 0m').props.style,
     );
-    expect(band.backgroundColor).toBe(DEFAULT_WORKOUT_THEME.accent);
-  });
-
-  it('separates the widgets by exactly the widget gap, with no per-widget margin', async () => {
-    await ready();
-
-    const scroll = screen.getByTestId('workout-detail-summary').parent!.parent!;
-    const contentStyle = Object.assign(
-      {},
-      ...[scroll.props.contentContainerStyle ?? scroll.props.style].flat(Infinity),
-    );
-    expect(contentStyle.gap ?? widgetGap).toBe(widgetGap);
-    const style = StyleSheet.flatten(screen.getByTestId('exercise-card-we2').props.style) ?? {};
-    expect(style.marginBottom ?? 0).toBe(0);
+    expect(time.fontFamily).toBe(fonts.monoBold);
+    expect(time.fontSize).toBe(typeScale.figureHero.fontSize);
+    // Every working set's three lights, lit (warm-ups have none).
+    const card = within(screen.getByTestId('exercise-card-we1'));
+    expect(card.getAllByLabelText(/^Done$/).length).toBeGreaterThan(0);
   });
 
   it('summarises the workout: muscles, duration, sets, volume and records', async () => {

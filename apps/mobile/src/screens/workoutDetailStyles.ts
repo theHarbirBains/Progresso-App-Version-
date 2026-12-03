@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
-import { colors, fonts, minTouchTarget, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, fonts, minTouchTarget, spacing, typeScale } from '../design/theme';
 
-// WorkoutDetailScreen -- a completed workout as a stack of widgets: one summary
-// card, then one card per exercise. Token-only. Widgets are separated by exactly
-// `widgetGap` (6px), the same rhythm as the Dashboard.
+// WorkoutDetailScreen -- a finished workout as its record (Meet Day): one hero card -- its time
+// big, the rest as a strip of mono figures -- then each exercise as a section on a hairline, its
+// sets lit and its records marked. Token-only.
 export const workoutDetailStyles = StyleSheet.create({
   content: {
-    gap: widgetGap,
+    gap: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   errorText: {
@@ -14,21 +14,55 @@ export const workoutDetailStyles = StyleSheet.create({
     color: colors.destructive,
   },
 
-  // ---- Summary widget -------------------------------------------------------
+  // ---- The record ------------------------------------------------------------
   eyebrow: {
-    ...typeScale.sectionHeading,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
+    marginBottom: spacing.sm,
+  },
+  // Its time, the one big figure.
+  heroFigure: {
     marginBottom: spacing.md,
   },
-  statGrid: {
-    gap: widgetGap,
+  heroValue: {
+    ...typeScale.figureHero,
+    color: colors.textPrimary,
   },
-  statRow: {
+  // The rest, side by side on hairlines.
+  figureStrip: {
     flexDirection: 'row',
-    gap: widgetGap,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+  },
+  figureStripAlone: {
+    paddingTop: 0,
+    borderTopWidth: 0,
+  },
+  figure: {
+    flex: 1,
+    gap: 2,
+  },
+  figureDivider: {
+    paddingLeft: spacing.md,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: colors.hairline,
+  },
+  figureValue: {
+    ...typeScale.figureM,
+    color: colors.textPrimary,
+  },
+  figureLabel: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
 
-  // ---- Exercise widget ------------------------------------------------------
+  // ---- An exercise: a section on a hairline, never a card of its own ---------
+  exerciseSection: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
   exerciseTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -40,24 +74,21 @@ export const workoutDetailStyles = StyleSheet.create({
     flex: 1,
   },
   exerciseTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   exerciseMuscle: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
     marginTop: 2,
   },
-  // The heaviest logged set, called out on its own raised block above the list.
+  // The heaviest logged set, one line in the accent above the sets.
   topSetBlock: {
     marginTop: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surfaceLift,
-    borderRadius: radii.md,
   },
   topSet: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
+    fontFamily: fonts.monoBold,
   },
 
   sets: {
@@ -66,9 +97,11 @@ export const workoutDetailStyles = StyleSheet.create({
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingVertical: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   // A warm-up: shown, a little quieter, never counted.
   warmupRow: {
@@ -81,14 +114,19 @@ export const workoutDetailStyles = StyleSheet.create({
     borderTopWidth: 0,
   },
   setLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    width: 48,
+    width: 56,
   },
   setValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
     flex: 1,
+  },
+  // Its three lights, at the row's end, lined up down the sets.
+  setLights: {
+    width: 36,
+    alignItems: 'flex-end',
   },
   // Where it was done, at the foot of the summary: a pin in the accent, the gym, its address --
   // a 44pt tap opening the gym picker. Your own workouts only.

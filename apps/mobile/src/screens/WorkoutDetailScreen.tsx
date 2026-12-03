@@ -3,13 +3,14 @@ import { Alert, TouchableOpacity, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { TextButton } from '../design/Button';
-import { Badge } from '../design/Badge';
+import { Card } from '../design/Card';
 import { FilterChips } from '../design/FilterChips';
 import { Screen } from '../design/Screen';
-import { StatBlock } from '../design/StatBlock';
+import { Lights } from '../design/Lights';
+import { RecordMark } from '../design/RecordMark';
+import { RollingNumber } from '../design/RollingNumber';
 import { colors } from '../design/theme';
 import { UnderlineTabs } from '../design/UnderlineTabs';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
@@ -105,6 +106,14 @@ function formatDateTime(iso: string): string {
 // opened on is yours to edit, share or delete, and only its sets carry record tags -- another
 // person's records are theirs. Someone who logged nothing (a trainer who only coached) has no
 // tab, and Share only shows for a workout with something logged in it.
+/** One of the record's figures: a mono value over its label. */
+interface Figure {
+  testID: string;
+  value: string;
+  label: string;
+  color?: string;
+}
+
 export function WorkoutDetailScreen({ route, navigation }: Props) {
   const { workoutId, clientId, clientName, authorId, focusComments } = route.params;
   const { refetch: refetchAllTimeStats } = useAllTimeStats();
@@ -150,6 +159,14 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
   const [author, setAuthor] = useState<FollowUser | null>(null);
 
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null);
+  // Each set's lights come on as the page first shows its workout -- the lifts counted, as at the
+  // finish (Meet Day). Already lit on a later read; simply lit under Reduce Motion (Lights).
+  const [lit, setLit] = useState(false);
+  useEffect(() => {
+    if (!workout) return;
+    const frame = requestAnimationFrame(() => setLit(true));
+    return () => cancelAnimationFrame(frame);
+  }, [workout]);
   const [repPRs, setRepPRs] = useState<Record<string, RepPR[]>>({});
   const [oneRepMaxes, setOneRepMaxes] = useState<Record<string, OneRepMax | null>>({});
   // A bodyweight or timed exercise's record (most reps, longest time), by logged exercise.
@@ -412,30 +429,61 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
     cardio,
   });
   const cardioOnly = loggedSetCount === 0 && cardio.length > 0;
-  const setsStat = (
-    <StatBlock testID="workout-detail-stat-sets" value={String(loggedSetCount)} label="Sets" />
-  );
-  const volumeStat = (
-    <StatBlock
-      testID="workout-detail-stat-volume"
-      value={`${formatVolume(totalVolume)} ${weightUnit}`}
-      label="Volume"
-    />
-  );
-  const lastStat = isOwn ? (
-    <StatBlock
-      testID="workout-detail-stat-records"
-      value={String(recordCount)}
-      label={recordCount === 1 ? 'Record' : 'Records'}
-      valueColor={recordCount > 0 ? theme.accent : undefined}
-    />
-  ) : (
-    <StatBlock
-      testID="workout-detail-stat-exercises"
-      value={String(loggedByExercise.filter((entry) => entry.sets.length > 0).length)}
-      label="Exercises"
-    />
-  );
+  // The record's figures (Meet Day): its time big, then the rest as one strip of mono figures --
+  // rolling in as the page opens. Sets, volume, and its records (your own) or exercises (anyone
+  // else's -- records are only ever their owner's).
+  const strip: Figure[] = [
+    { testID: 'workout-detail-stat-sets', value: String(loggedSetCount), label: 'Sets' },
+    {
+      testID: 'workout-detail-stat-volume',
+      value: `${formatVolume(totalVolume)} ${weightUnit}`,
+      label: 'Volume',
+    },
+    isOwn
+      ? {
+          testID: 'workout-detail-stat-records',
+          value: String(recordCount),
+          label: recordCount === 1 ? 'Record' : 'Records',
+          color: recordCount > 0 ? theme.accent : undefined,
+        }
+      : {
+          testID: 'workout-detail-stat-exercises',
+          value: String(loggedByExercise.filter((entry) => entry.sets.length > 0).length),
+          label: 'Exercises',
+        },
+  ];
+  // A workout logged with no duration (Log Past Workout's is optional) has no time to lead with:
+  // the strip alone. With cardio, its Duration is its total time -- the strength training and the
+  // cardio together, told apart in its Time card; cardio alone leads with its time and counts its
+  // activities.
+  const hero: Figure | null = cardioOnly
+    ? {
+        testID: 'workout-detail-stat-active',
+        value: formatMinutes(times.cardioSeconds),
+        label: 'Cardio',
+      }
+    : cardio.length > 0 && times.totalSeconds !== null
+      ? {
+          testID: 'workout-detail-stat-duration',
+          value: formatMinutes(times.totalSeconds),
+          label: 'Duration',
+        }
+      : durationMinutes !== null
+        ? {
+            testID: 'workout-detail-stat-duration',
+            value: formatCardDuration(durationMinutes),
+            label: 'Duration',
+          }
+        : null;
+  const figures: Figure[] = cardioOnly
+    ? [
+        {
+          testID: 'workout-detail-stat-activities',
+          value: String(cardio.length),
+          label: cardio.length === 1 ? 'Activity' : 'Activities',
+        },
+      ]
+    : strip;
 
   return (
     <Screen
@@ -504,7 +552,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
         />
       ) : (
         <>
-          <AppCard hero topAccent={theme.accent} testID="workout-detail-summary">
+          <Card hero testID="workout-detail-summary">
             {!isOwn ? (
               <Text testID="workout-detail-person-workout" style={styles.exerciseTitle}>
                 {shown.name}
@@ -538,60 +586,29 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
               </TouchableOpacity>
             ) : null}
             {muscles ? <Text style={styles.eyebrow}>{muscles}</Text> : null}
-            {/* A workout logged with no duration (Log Past Workout's is optional) shows none: the
-            other three figures share one row instead. With cardio, its Duration is its total time
-            -- the strength training and the cardio together, told apart in its Time card; cardio
-            alone shows its time and how many activities. */}
-            {cardioOnly ? (
-              <View style={styles.statRow}>
-                <StatBlock
-                  testID="workout-detail-stat-active"
-                  value={formatMinutes(times.cardioSeconds)}
-                  label="Cardio"
-                />
-                <StatBlock
-                  testID="workout-detail-stat-activities"
-                  value={String(cardio.length)}
-                  label={cardio.length === 1 ? 'Activity' : 'Activities'}
-                />
+            {hero ? (
+              <View testID={hero.testID} style={styles.heroFigure}>
+                <RollingNumber value={hero.value} style={styles.heroValue} />
+                <Text style={styles.figureLabel}>{hero.label}</Text>
               </View>
-            ) : cardio.length > 0 && times.totalSeconds !== null ? (
-              <View style={styles.statGrid}>
-                <View style={styles.statRow}>
-                  <StatBlock
-                    testID="workout-detail-stat-duration"
-                    value={formatMinutes(times.totalSeconds)}
-                    label="Duration"
+            ) : null}
+            <View style={[styles.figureStrip, hero ? null : styles.figureStripAlone]}>
+              {figures.map((figure, index) => (
+                <View
+                  key={figure.testID}
+                  testID={figure.testID}
+                  style={[styles.figure, index > 0 && styles.figureDivider]}
+                >
+                  <RollingNumber
+                    value={figure.value}
+                    style={[styles.figureValue, figure.color ? { color: figure.color } : null]}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
                   />
-                  {setsStat}
+                  <Text style={styles.figureLabel}>{figure.label}</Text>
                 </View>
-                <View style={styles.statRow}>
-                  {volumeStat}
-                  {lastStat}
-                </View>
-              </View>
-            ) : durationMinutes !== null ? (
-              <View style={styles.statGrid}>
-                <View style={styles.statRow}>
-                  <StatBlock
-                    testID="workout-detail-stat-duration"
-                    value={formatCardDuration(durationMinutes)}
-                    label="Duration"
-                  />
-                  {setsStat}
-                </View>
-                <View style={styles.statRow}>
-                  {volumeStat}
-                  {lastStat}
-                </View>
-              </View>
-            ) : (
-              <View style={styles.statRow}>
-                {setsStat}
-                {volumeStat}
-                {lastStat}
-              </View>
-            )}
+              ))}
+            </View>
             {WORKOUT_GYMS_OPEN && isOwn && !clientId && shown.id === workoutId ? (
               <TouchableOpacity
                 testID="workout-detail-gym-row"
@@ -618,7 +635,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                 {gymError}
               </Text>
             ) : null}
-          </AppCard>
+          </Card>
 
           {/* Opened at its comments (a feed card's bubble, a like or comment in the bell): they
           come first. */}
@@ -655,7 +672,11 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
               logical.map((set, position) => [set.setIndex, labels[position]]),
             );
             return (
-              <AppCard key={exercise.id} testID={`exercise-card-${exercise.id}`}>
+              <View
+                key={exercise.id}
+                testID={`exercise-card-${exercise.id}`}
+                style={styles.exerciseSection}
+              >
                 {/* PR history is weighted rep PRs and 1RMs: a bodyweight or timed exercise's
                 title opens nothing, and its record shows on its set instead. */}
                 <TouchableOpacity
@@ -721,6 +742,15 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                       type === 'weight_reps' && oneRepMaxes[exercise.id]?.sourceSetId === set.id;
                     const record = isRecord(exercise.id, type, set);
                     const label = labelOf.get(set.setIndex);
+                    const name = set.isWarmup
+                      ? 'Warm-up'
+                      : label?.drop
+                        ? 'Drop'
+                        : `Set ${label?.number}`;
+                    const value =
+                      type === 'weight_reps'
+                        ? `${formatWeightKg(set.weightKg ?? 0, weightUnit)}${weightUnit} × ${set.reps}`
+                        : formatSetValues(setValuesOf(set, type), weightUnit);
                     return (
                       <View
                         key={set.id}
@@ -729,28 +759,31 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                           set.isWarmup && styles.warmupRow,
                           label?.drop && styles.dropRow,
                         ]}
+                        accessible
+                        accessibilityLabel={`${name}, ${value}${
+                          record ? (oneRepMax ? ', one rep max' : ', personal record') : ''
+                        }`}
                       >
                         <Text testID={`set-label-${set.id}`} style={styles.setLabel}>
-                          {set.isWarmup ? 'Warm-up' : label?.drop ? 'Drop' : `Set ${label?.number}`}
+                          {name}
                         </Text>
-                        <Text style={styles.setValue}>
-                          {type === 'weight_reps'
-                            ? `${formatWeightKg(set.weightKg ?? 0, weightUnit)}${weightUnit} × ${set.reps}`
-                            : formatSetValues(setValuesOf(set, type), weightUnit)}
-                        </Text>
+                        <Text style={styles.setValue}>{value}</Text>
                         {record ? (
-                          <Badge
+                          <RecordMark
                             testID={`pr-tag-${set.id}`}
-                            label={oneRepMax ? '1RM' : 'PR'}
+                            kind={oneRepMax ? '1RM' : 'PR'}
                             color={theme.accent}
-                            backgroundColor={theme.accentBg}
                           />
                         ) : null}
+                        {/* A warm-up counts toward nothing: no lights. */}
+                        <View style={styles.setLights}>
+                          {set.isWarmup ? null : <Lights done={lit} />}
+                        </View>
                       </View>
                     );
                   })}
                 </View>
-              </AppCard>
+              </View>
             );
           })}
 
