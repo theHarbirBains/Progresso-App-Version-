@@ -18,6 +18,7 @@ import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
 import { showNextWorkoutWidget } from '../widgets/widgetUpdates';
 import { endWorkoutActivities, showWorkoutActivity } from '../widgets/workoutActivity';
 import { PrimaryButton, TextButton } from '../design/Button';
+import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { EmptyState } from '../design/EmptyState';
 import { LoadingState } from '../design/LoadingState';
 import { RiseInStack } from '../design/RiseIn';
@@ -902,6 +903,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
       timers.forEach(clearTimeout);
     };
   }, [loaded, reduceMotion]);
+  // The live workout's first-time tutorial: once it's in, after the swipe hint above has been.
+  useOfferTutorial('liveWorkout', loaded, 2400);
 
   // Finish asks first, as a group's and a trainer's session do: a tap meant for something else
   // never ends the workout. Nothing about cardio -- it's added whenever the person likes.
@@ -1145,15 +1148,17 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           <View>
             {/* The slim bar (Harbir's pick): the name, the clock and the sets done -- no stats
                 card, so the exercises get the room. The rep range is in each exercise's menu. */}
-            <LiveWorkoutBar
-              testID="active-workout-header"
-              name={workout.name}
-              performedAt={workout.performedAt}
-              active={!workout.completedAt}
-              totalSets={totalSets}
-            />
+            <TutorialTarget id="live.bar">
+              <LiveWorkoutBar
+                testID="active-workout-header"
+                name={workout.name}
+                performedAt={workout.performedAt}
+                active={!workout.completedAt}
+                totalSets={totalSets}
+              />
+            </TutorialTarget>
             {/* The workout's two pages -- the tabs say it swipes, and go to either. */}
-            <View style={styles.pageTabs}>
+            <TutorialTarget id="live.pages" style={styles.pageTabs}>
               <LivePageTabs
                 testID="active-workout-pages"
                 pages={[
@@ -1171,7 +1176,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
                 onSelect={goToPage}
                 accentColor={theme.accent}
               />
-            </View>
+            </TutorialTarget>
           </View>
         }
       >
@@ -1247,7 +1252,9 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
                       exercises={before}
                       onOpen={(id) => void openExercise(id)}
                     />
-                    {focused && onTab(focused) ? exerciseCard(focused) : null}
+                    {focused && onTab(focused) ? (
+                      <TutorialTarget id="live.exercise">{exerciseCard(focused)}</TutorialTarget>
+                    ) : null}
                     <FoldedExercises
                       testID="active-workout-later"
                       exercises={after}
@@ -1266,14 +1273,25 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
                     ) : null}
                   </>
                 ) : (
-                  shownExercises.map(({ exercise }) => exerciseCard(exercise))
+                  // The first exercise is what the tutorial's logging steps point at.
+                  shownExercises.map(({ exercise }, index) =>
+                    index === 0 ? (
+                      <TutorialTarget key={exercise.id} id="live.exercise">
+                        {exerciseCard(exercise)}
+                      </TutorialTarget>
+                    ) : (
+                      exerciseCard(exercise)
+                    ),
+                  )
                 )}
 
                 <View style={styles.endActions}>
-                  <AddExerciseButton
-                    testID="active-workout-add-exercise"
-                    onPress={() => setPickerOpen(true)}
-                  />
+                  <TutorialTarget id="live.add">
+                    <AddExerciseButton
+                      testID="active-workout-add-exercise"
+                      onPress={() => setPickerOpen(true)}
+                    />
+                  </TutorialTarget>
                   <CreateCustomExerciseButton
                     testID="active-workout-create-custom"
                     onPress={() => setCustomExerciseOpen(true)}
@@ -1320,14 +1338,16 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         {/* A group is only started before a workout begins (New Workout > Start a Group), never
             from one already going. */}
         <View style={[styles.footer, footerInset]}>
-          <PrimaryButton
-            testID="complete-workout"
-            label={completing ? 'Completing…' : 'Finish Workout'}
-            onPress={confirmComplete}
-            disabled={completing || cancelling}
-            accentColor={theme.accent}
-            onAccentColor={theme.onAccent}
-          />
+          <TutorialTarget id="live.finish">
+            <PrimaryButton
+              testID="complete-workout"
+              label={completing ? 'Completing…' : 'Finish Workout'}
+              onPress={confirmComplete}
+              disabled={completing || cancelling}
+              accentColor={theme.accent}
+              onAccentColor={theme.onAccent}
+            />
+          </TutorialTarget>
         </View>
       </Screen>
 

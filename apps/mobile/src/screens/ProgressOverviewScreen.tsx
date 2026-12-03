@@ -22,6 +22,7 @@ import { AllTimeSection } from '../progress/AllTimeSection';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { computeLifetimeStats } from '../progress/lifetimeStats';
 import { OverviewSection } from '../progress/OverviewSection';
+import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
 import { useWeeklySummaries } from '../progress/useWeeklySummaries';
 import { WeeklySummaryBlock } from '../progress/WeeklySummaryBlock';
@@ -199,6 +200,8 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   const weekShown = useShowAllAtOnce(weekSummaries !== null || weekError !== null);
   const sectionReady = contentReady && (activeSection !== 'Overview' || weekShown);
   const totalPRs = oneRepMaxes.length + exerciseRecords.length;
+  // Progress's first-time tutorial, once the section showing is in.
+  useOfferTutorial('progress', sectionReady && !loading && !themeLoading, 1000);
 
   if (loading || themeLoading) {
     // The page's own bar, holding its shape while it's read -- never a bare spinner.
@@ -373,14 +376,16 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
           style={[styles.pageTop, { transform: [{ translateY: fold }] }]}
           onLayout={(event) => setTopHeight(Math.round(event.nativeEvent.layout.height))}
         >
-          <UnderlineTabs
-            testID="progress-tabs"
-            categories={ownProgressSections()}
-            active={activeSection}
-            onSelect={chooseSection}
-            accentColor={theme.accent}
-            compact
-          />
+          <TutorialTarget id="progress.tabs">
+            <UnderlineTabs
+              testID="progress-tabs"
+              categories={ownProgressSections()}
+              active={activeSection}
+              onSelect={chooseSection}
+              accentColor={theme.accent}
+              compact
+            />
+          </TutorialTarget>
           {error ? (
             <Text testID="progress-overview-error" style={styles.pageError}>
               {error}

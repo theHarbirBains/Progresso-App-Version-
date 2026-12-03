@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './IconButton';
 import { MenuButton, SideMenuContext } from './SideMenu';
+import { TutorialTarget } from '../tutorials/TutorialProvider';
 import { colors, minTouchTarget, spacing, typeScale } from './theme';
 
 interface HeaderAction {
@@ -15,6 +16,8 @@ interface HeaderAction {
   /** A small count badge on this action's corner -- see IconButton's own doc. */
   badgeCount?: number;
   testID?: string;
+  /** What a first-time tutorial's step calls it, to point at it (tutorials/tutorials.ts). */
+  tutorialTarget?: string;
 }
 
 interface Props {
@@ -49,6 +52,8 @@ interface Props {
    * there's no side menu (a test), the room it would take.
    */
   menu?: boolean;
+  /** What a first-time tutorial's step calls the menu button, to point at it. */
+  menuTutorialTarget?: string;
   testID?: string;
 }
 
@@ -120,6 +125,7 @@ export function AppHeader({
   large = false,
   scrollY,
   menu = false,
+  menuTutorialTarget,
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -145,7 +151,9 @@ export function AppHeader({
         <View style={styles.barRow}>
           {menu && !onBack && hasMenu ? (
             <View style={styles.barBack}>
-              <MenuButton testID={testID ? `${testID}-menu` : undefined} />
+              <Targeted id={menuTutorialTarget}>
+                <MenuButton testID={testID ? `${testID}-menu` : undefined} />
+              </Targeted>
             </View>
           ) : null}
           {onBack ? (
@@ -182,16 +190,17 @@ export function AppHeader({
           {loading ? <ActivityIndicator size="small" color={colors.textSecondary} /> : null}
           <View style={styles.largeActions}>
             {actions.map((action) => (
-              <IconButton
-                key={action.testID ?? action.icon}
-                bare
-                testID={action.testID}
-                icon={action.icon}
-                onPress={action.onPress}
-                accessibilityLabel={action.accessibilityLabel}
-                disabled={action.disabled}
-                badgeCount={action.badgeCount}
-              />
+              <Targeted key={action.testID ?? action.icon} id={action.tutorialTarget}>
+                <IconButton
+                  bare
+                  testID={action.testID}
+                  icon={action.icon}
+                  onPress={action.onPress}
+                  accessibilityLabel={action.accessibilityLabel}
+                  disabled={action.disabled}
+                  badgeCount={action.badgeCount}
+                />
+              </Targeted>
             ))}
           </View>
         </View>
@@ -215,7 +224,11 @@ export function AppHeader({
         testID={testID}
         style={[styles.largeRow, safeArea && { paddingTop: insets.top + spacing.sm }]}
       >
-        {menu && hasMenu ? <MenuButton testID={testID ? `${testID}-menu` : undefined} /> : null}
+        {menu && hasMenu ? (
+          <Targeted id={menuTutorialTarget}>
+            <MenuButton testID={testID ? `${testID}-menu` : undefined} />
+          </Targeted>
+        ) : null}
         <View style={styles.titleColumn}>
           {titleContent ? null : (
             <>
@@ -242,16 +255,17 @@ export function AppHeader({
         {loading ? <ActivityIndicator size="small" color={colors.textSecondary} /> : null}
         <View style={styles.largeActions}>
           {actions.map((action) => (
-            <IconButton
-              key={action.testID ?? action.icon}
-              bare
-              testID={action.testID}
-              icon={action.icon}
-              onPress={action.onPress}
-              accessibilityLabel={action.accessibilityLabel}
-              disabled={action.disabled}
-              badgeCount={action.badgeCount}
-            />
+            <Targeted key={action.testID ?? action.icon} id={action.tutorialTarget}>
+              <IconButton
+                bare
+                testID={action.testID}
+                icon={action.icon}
+                onPress={action.onPress}
+                accessibilityLabel={action.accessibilityLabel}
+                disabled={action.disabled}
+                badgeCount={action.badgeCount}
+              />
+            </Targeted>
           ))}
         </View>
       </View>
@@ -286,7 +300,9 @@ export function AppHeader({
     <View testID={testID} style={[styles.row, safeArea && { paddingTop: insets.top + spacing.md }]}>
       {menu ? (
         hasMenu ? (
-          <MenuButton testID={testID ? `${testID}-menu` : undefined} bare={false} />
+          <Targeted id={menuTutorialTarget}>
+            <MenuButton testID={testID ? `${testID}-menu` : undefined} bare={false} />
+          </Targeted>
         ) : (
           <View style={styles.spacer} />
         )
@@ -338,33 +354,42 @@ export function AppHeader({
           <ActivityIndicator size="small" color={colors.textSecondary} />
         </View>
       ) : rightAction ? (
-        <IconButton
-          testID={rightAction.testID}
-          icon={rightAction.icon}
-          onPress={rightAction.onPress}
-          accessibilityLabel={rightAction.accessibilityLabel}
-          disabled={rightAction.disabled}
-          badgeCount={rightAction.badgeCount}
-        />
+        <Targeted id={rightAction.tutorialTarget}>
+          <IconButton
+            testID={rightAction.testID}
+            icon={rightAction.icon}
+            onPress={rightAction.onPress}
+            accessibilityLabel={rightAction.accessibilityLabel}
+            disabled={rightAction.disabled}
+            badgeCount={rightAction.badgeCount}
+          />
+        </Targeted>
       ) : (
         <View style={styles.spacer} />
       )}
 
       {/* Mirrors the left side's own secondary-or-spacer slot above. */}
       {showRightSecondary ? (
-        <IconButton
-          testID={rightAction2!.testID}
-          icon={rightAction2!.icon}
-          onPress={rightAction2!.onPress}
-          accessibilityLabel={rightAction2!.accessibilityLabel}
-          disabled={rightAction2!.disabled}
-          badgeCount={rightAction2!.badgeCount}
-        />
+        <Targeted id={rightAction2!.tutorialTarget}>
+          <IconButton
+            testID={rightAction2!.testID}
+            icon={rightAction2!.icon}
+            onPress={rightAction2!.onPress}
+            accessibilityLabel={rightAction2!.accessibilityLabel}
+            disabled={rightAction2!.disabled}
+            badgeCount={rightAction2!.badgeCount}
+          />
+        </Targeted>
       ) : showLeftSecondary ? (
         <View style={styles.spacer} />
       ) : null}
     </View>
   );
+}
+
+/** A header control a first-time tutorial can point at (tutorials/TutorialProvider.tsx). */
+function Targeted({ id, children }: { id: string | undefined; children: ReactNode }) {
+  return id ? <TutorialTarget id={id}>{children}</TutorialTarget> : <>{children}</>;
 }
 
 const styles = StyleSheet.create({

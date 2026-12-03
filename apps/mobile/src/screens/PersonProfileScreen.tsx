@@ -71,6 +71,7 @@ import { MontageViewer } from '../profile/montage/MontageViewer';
 import { ProfileMontage } from '../profile/montage/ProfileMontage';
 import { useSocialSummaries } from '../social/useSocialSummaries';
 import { MaxShowcase } from '../social/MaxShowcase';
+import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { useMaxShowcase } from '../social/useMaxShowcase';
 import { personProfileStyles as styles } from './personProfileStyles';
 import { confirmUnfollow } from '../social/confirmUnfollow';
@@ -270,6 +271,8 @@ export function PersonProfilePage({
     shown !== undefined ||
     ((profile !== null || error !== null) && social.loaded && (own?.ready ?? true));
   const showPage = useShowAllAtOnce(settled);
+  // Your profile's first-time tutorial (the You tab), once it's in.
+  useOfferTutorial('you', isOwn && showPage && profile !== null);
   // The 1RM display case, read as the PRs tab opens.
   const showcase = useMaxShowcase({
     accessToken,
@@ -738,18 +741,20 @@ export function PersonProfilePage({
           <View testID="person-profile-identity" style={styles.top}>
             <View style={styles.identity}>
               {own ? (
-                <TouchableOpacity
-                  testID="profile-avatar"
-                  onPress={own.avatar.onPress}
-                  disabled={own.avatar.saving}
-                  accessibilityRole="button"
-                  accessibilityLabel="Change profile picture"
-                >
-                  {renderAvatar(profile, title)}
-                  <View style={[styles.avatarEditBadge, { backgroundColor: theme.accent }]}>
-                    <Feather name="camera" size={13} color={theme.onAccent} />
-                  </View>
-                </TouchableOpacity>
+                <TutorialTarget id="you.photo">
+                  <TouchableOpacity
+                    testID="profile-avatar"
+                    onPress={own.avatar.onPress}
+                    disabled={own.avatar.saving}
+                    accessibilityRole="button"
+                    accessibilityLabel="Change profile picture"
+                  >
+                    {renderAvatar(profile, title)}
+                    <View style={[styles.avatarEditBadge, { backgroundColor: theme.accent }]}>
+                      <Feather name="camera" size={13} color={theme.onAccent} />
+                    </View>
+                  </TouchableOpacity>
+                </TutorialTarget>
               ) : profile.user.avatarUrl ? (
                 // Their photo opens full screen, to see it properly.
                 <ZoomablePhoto
@@ -1002,7 +1007,11 @@ export function PersonProfilePage({
               </>
             ) : null}
 
-            {profile.rank ? renderRank(profile, title) : null}
+            {profile.rank ? (
+              <TutorialTarget id={own ? 'you.rank' : undefined}>
+                {renderRank(profile, title)}
+              </TutorialTarget>
+            ) : null}
           </View>
 
           {!profile.canSeeActivity ? (
@@ -1052,17 +1061,19 @@ export function PersonProfilePage({
                 </View>
               ) : null}
 
-              <UnderlineTabs
-                testID="person-profile-tab"
-                categories={TABS}
-                active={tab}
-                onSelect={(next) => {
-                  if (next !== tab) haptic('selection');
-                  setTab(next);
-                }}
-                accentColor={theme.accent}
-                compact
-              />
+              <TutorialTarget id={own ? 'you.tabs' : undefined}>
+                <UnderlineTabs
+                  testID="person-profile-tab"
+                  categories={TABS}
+                  active={tab}
+                  onSelect={(next) => {
+                    if (next !== tab) haptic('selection');
+                    setTab(next);
+                  }}
+                  accentColor={theme.accent}
+                  compact
+                />
+              </TutorialTarget>
 
               {/* A tab switched to slides in from its side as it fades (CrossFade's `from`).
                   Workouts are rows reaching the screen's edges; the rest sits in the gutter. */}

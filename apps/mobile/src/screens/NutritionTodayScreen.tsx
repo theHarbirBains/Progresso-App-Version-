@@ -12,6 +12,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { Text } from '../design/Text';
 import { AnimatedBar } from '../design/AnimatedBar';
+import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { BottomSheet } from '../design/BottomSheet';
@@ -485,7 +486,11 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
     </View>
   );
 
-  if (goalsLoading || (isToday && logsLoading) || !showPage) {
+  // Nutrition's first-time tutorial, once the day is in.
+  const pageIn = !(goalsLoading || (isToday && logsLoading) || !showPage);
+  useOfferTutorial('nutrition', pageIn);
+
+  if (!pageIn) {
     return (
       <Screen header={header} contentContainerStyle={styles.content}>
         <SkeletonCards testID="nutrition-today-loading" heights={[44, 212, 104, 116, 88]} />
@@ -657,7 +662,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
               </Card>
             ) : (
               <Card hero testID="nutrition-today-macros" style={styles.hero}>
-                {heroFigure}
+                <TutorialTarget id="nutrition.calories">{heroFigure}</TutorialTarget>
                 {calorieTarget !== null ? (
                   <AnimatedBar
                     testID="nutrition-today-calorie-bar"
@@ -680,108 +685,114 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
           </Animated.View>
 
           <Animated.View style={dayTurn.widgetStyle(1)}>
-            <View testID="nutrition-today-actions">
-              {partHead('Log Food', {
-                label: 'Food Library',
-                onPress: () => logVia('FoodLibrary'),
-                testID: 'log-food-button',
-                spoken: 'Log Food from your Food Library',
-              })}
-              <View style={styles.tiles}>
-                {logWays.map((way) => (
-                  <Press
-                    key={way.key}
-                    testID={way.testID}
-                    onPress={() => logVia(way.key)}
-                    style={styles.tile}
-                    accessibilityRole="button"
-                    accessibilityLabel={way.spoken ?? way.label}
-                  >
-                    {way.icon}
-                    <Text style={styles.tileLabel} numberOfLines={2}>
-                      {way.label}
-                    </Text>
-                  </Press>
-                ))}
+            <TutorialTarget id="nutrition.log">
+              <View testID="nutrition-today-actions">
+                {partHead('Log Food', {
+                  label: 'Food Library',
+                  onPress: () => logVia('FoodLibrary'),
+                  testID: 'log-food-button',
+                  spoken: 'Log Food from your Food Library',
+                })}
+                <View style={styles.tiles}>
+                  {logWays.map((way) => (
+                    <Press
+                      key={way.key}
+                      testID={way.testID}
+                      onPress={() => logVia(way.key)}
+                      style={styles.tile}
+                      accessibilityRole="button"
+                      accessibilityLabel={way.spoken ?? way.label}
+                    >
+                      {way.icon}
+                      <Text style={styles.tileLabel} numberOfLines={2}>
+                        {way.label}
+                      </Text>
+                    </Press>
+                  ))}
+                </View>
               </View>
-            </View>
+            </TutorialTarget>
           </Animated.View>
 
           {dayFailed ? null : (
             <Animated.View style={[dayTurn.widgetStyle(2), styles.foodsWrap]}>
-              <View testID="nutrition-today-foods" style={[styles.part, styles.foodsPart]}>
-                {partHead(isToday ? "Today's Foods" : 'Foods', {
-                  label: 'View All',
-                  onPress: () => navigation.navigate('NutritionHistory'),
-                  testID: 'nutrition-today-view-all',
-                })}
-                {logs.length === 0 ? (
-                  <ScrollView
-                    keyboardDismissMode="on-drag"
-                    testID="nutrition-today-foods-empty"
-                    style={styles.foodsList}
-                    contentContainerStyle={styles.foodsEmptyContent}
-                    nestedScrollEnabled
-                    showsVerticalScrollIndicator={false}
-                  >
-                    <View style={styles.foodsEmpty}>
-                      <Text testID="food-log-empty" style={styles.emptyTitle}>
-                        {isToday ? 'No foods logged today' : 'No foods logged this day'}
-                      </Text>
-                      <PrimaryButton
-                        testID="food-log-empty-log"
-                        label={isToday ? 'Log Your First Meal' : 'Log a Food'}
-                        icon="plus"
-                        size="md"
-                        onPress={() => logVia('FoodLibrary')}
-                        accentColor={accent}
-                        onAccentColor={nutritionTheme.onAccent}
-                      />
-                    </View>
-                    {canCopyYesterday ? (
-                      <View style={styles.foodShortcuts}>
-                        <TextButton
-                          testID="nutrition-today-copy-yesterday"
-                          label="Copy Yesterday"
-                          onPress={() => setCopyOpen(true)}
+              <TutorialTarget id="nutrition.foods" style={styles.foodsTarget}>
+                <View testID="nutrition-today-foods" style={[styles.part, styles.foodsPart]}>
+                  {partHead(isToday ? "Today's Foods" : 'Foods', {
+                    label: 'View All',
+                    onPress: () => navigation.navigate('NutritionHistory'),
+                    testID: 'nutrition-today-view-all',
+                  })}
+                  {logs.length === 0 ? (
+                    <ScrollView
+                      keyboardDismissMode="on-drag"
+                      testID="nutrition-today-foods-empty"
+                      style={styles.foodsList}
+                      contentContainerStyle={styles.foodsEmptyContent}
+                      nestedScrollEnabled
+                      showsVerticalScrollIndicator={false}
+                    >
+                      <View style={styles.foodsEmpty}>
+                        <Text testID="food-log-empty" style={styles.emptyTitle}>
+                          {isToday ? 'No foods logged today' : 'No foods logged this day'}
+                        </Text>
+                        <PrimaryButton
+                          testID="food-log-empty-log"
+                          label={isToday ? 'Log Your First Meal' : 'Log a Food'}
+                          icon="plus"
+                          size="md"
+                          onPress={() => logVia('FoodLibrary')}
+                          accentColor={accent}
+                          onAccentColor={nutritionTheme.onAccent}
                         />
                       </View>
-                    ) : null}
-                  </ScrollView>
-                ) : (
-                  <FoodCarousel
-                    key={day}
-                    logs={logs}
-                    accentColor={accent}
-                    onOpen={(log) => setOpenLogId(log.id)}
-                    onDelete={(log) => void handleDelete(log.id)}
-                    shortcuts={carouselShortcuts}
-                    bleed={spacing.lg}
-                    swipeZone={dayTurn.rowSwipeZone}
-                    reduceMotion={reduceMotion}
-                    focused={focused}
-                  />
-                )}
-              </View>
+                      {canCopyYesterday ? (
+                        <View style={styles.foodShortcuts}>
+                          <TextButton
+                            testID="nutrition-today-copy-yesterday"
+                            label="Copy Yesterday"
+                            onPress={() => setCopyOpen(true)}
+                          />
+                        </View>
+                      ) : null}
+                    </ScrollView>
+                  ) : (
+                    <FoodCarousel
+                      key={day}
+                      logs={logs}
+                      accentColor={accent}
+                      onOpen={(log) => setOpenLogId(log.id)}
+                      onDelete={(log) => void handleDelete(log.id)}
+                      shortcuts={carouselShortcuts}
+                      bleed={spacing.lg}
+                      swipeZone={dayTurn.rowSwipeZone}
+                      reduceMotion={reduceMotion}
+                      focused={focused}
+                    />
+                  )}
+                </View>
+              </TutorialTarget>
             </Animated.View>
           )}
 
           <Animated.View style={dayTurn.widgetStyle(3)}>
-            <WeeklyCalorieBudget
-              layout="summary"
-              onOpenDetails={() => setWeekOpen(true)}
-              title={week.title}
-              today={isToday}
-              consumed={week.earlier === null ? null : week.earlier + consumed.calories}
-              dailyTarget={goals.calories}
-              daysLeft={week.daysLeft}
-              goal={calorieGoal}
-              failed={weekFailed || dayFailed}
-              rangeText={week.rangeText}
-              logging={week.logging}
-              accentColor={accent}
-              onSetTarget={() => navigation.navigate('NutritionGoals')}
-            />
+            <TutorialTarget id="nutrition.week">
+              <WeeklyCalorieBudget
+                layout="summary"
+                onOpenDetails={() => setWeekOpen(true)}
+                title={week.title}
+                today={isToday}
+                consumed={week.earlier === null ? null : week.earlier + consumed.calories}
+                dailyTarget={goals.calories}
+                daysLeft={week.daysLeft}
+                goal={calorieGoal}
+                failed={weekFailed || dayFailed}
+                rangeText={week.rangeText}
+                logging={week.logging}
+                accentColor={accent}
+                onSetTarget={() => navigation.navigate('NutritionGoals')}
+              />
+            </TutorialTarget>
           </Animated.View>
         </>
       )}
@@ -803,7 +814,9 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
         />
       }
     >
-      <RiseIn>{dayBar}</RiseIn>
+      <RiseIn>
+        <TutorialTarget id="nutrition.day">{dayBar}</TutorialTarget>
+      </RiseIn>
       <Animated.View
         testID="nutrition-day-content"
         style={[styles.dayContent, dayTurn.contentStyle]}
@@ -963,6 +976,10 @@ const styles = StyleSheet.create({
   foodsWrap: {
     flexGrow: 1,
     minHeight: 120,
+  },
+  // The foods' tutorial target takes the room the foods do.
+  foodsTarget: {
+    flexGrow: 1,
   },
   foodsPart: {
     flexGrow: 1,

@@ -9,6 +9,7 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
+import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { CalendarLegend } from '../design/CalendarLegend';
 import { isoToLocalDateKey, toLocalDateKey } from '../design/calendarGrid';
 import { useCalendarMonth } from '../design/useCalendarMonth';
@@ -417,6 +418,8 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   // together. After that, a part refreshing on its own (a month swiped to) shows its own.
   const nextPending = nextPlan === undefined && Boolean(themeLoading || activeWorkoutSplitId);
   const showPage = useShowAllAtOnce(!monthLoading && !recentLoading && !nextPending);
+  // The Workouts tab's first-time tutorial, once the page is in.
+  useOfferTutorial('workouts', showPage);
   const monthPending = monthLoading || !showPage;
   // Rest days: the month's days gone by with no workout, from the first one ever -- only once the
   // month's workouts are in, so a workout day never shows a moon while it's read.
@@ -451,115 +454,128 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
       contentContainerStyle={styles.content}
       // Its other pages (Workout Splits, the Exercise Library, Log a Past Workout) are in the side
       // menu, whose button is on the left.
-      header={<AppHeader testID="workout-history-header" title="Workouts" menu />}
+      header={
+        <AppHeader
+          testID="workout-history-header"
+          title="Workouts"
+          menu
+          menuTutorialTarget="workouts.menu"
+        />
+      }
     >
       {/* One widget: what's next -- the workout to resume, the next day, or a start -- over the
           month's calendar. */}
       <Card testID="workout-history-calendar-card">
-        {!showPage ? (
-          <Skeleton testID="workout-history-next-loading" height={176} radius={radii.lg} />
-        ) : activeWorkout ? (
-          <View testID="active-workout-banner">
-            <Text style={[styles.actionLine, { color: colors.textPrimary }]}>
-              You have a workout in progress
-            </Text>
-            {activeAssessment?.state === 'possibly_inactive' ? (
-              <Text
-                testID="active-workout-idle-indicator"
-                style={[styles.actionLine, { color: colors.textSecondary }]}
-              >
-                {`Last set logged ${formatIdleMinutes(activeAssessment.idleMinutes)}`}
+        <TutorialTarget id="workouts.next">
+          {!showPage ? (
+            <Skeleton testID="workout-history-next-loading" height={176} radius={radii.lg} />
+          ) : activeWorkout ? (
+            <View testID="active-workout-banner">
+              <Text style={[styles.actionLine, { color: colors.textPrimary }]}>
+                You have a workout in progress
               </Text>
-            ) : null}
-            <PrimaryButton
-              testID="resume-active-workout"
-              label={`Resume "${activeWorkout.name}"`}
-              onPress={() => navigation.navigate('ActiveWorkout', { workoutId: activeWorkout.id })}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-            />
-          </View>
-        ) : nextPlan ? (
-          <View testID="workout-history-next">
-            <Text style={[feedStyles.nextWorkoutEyebrow, { color: colors.textSecondary }]}>
-              Next Workout
-            </Text>
-            <Text style={[feedStyles.nextWorkoutDayName, { color: colors.textPrimary }]}>
-              {nextPlan.day.name}
-            </Text>
-            {nextPlan.day.muscleGroups.length > 0 ? (
-              <Text style={[feedStyles.nextWorkoutMuscles, { color: colors.textSecondary }]}>
-                {musclesLabel(nextPlan.day)}
-              </Text>
-            ) : null}
-            <Text style={[feedStyles.nextWorkoutMeta, { color: colors.textMuted }]}>
-              {nextPlan.previousDayName
-                ? `Up next after ${nextPlan.previousDayName}`
-                : "Let's get started"}
-            </Text>
-            {/* Start Workout's own page, as Feed's Start Workout opens: the next day suggested,
-                the split's other days, a group, or something different. */}
-            <View style={feedStyles.nextWorkoutAction}>
+              {activeAssessment?.state === 'possibly_inactive' ? (
+                <Text
+                  testID="active-workout-idle-indicator"
+                  style={[styles.actionLine, { color: colors.textSecondary }]}
+                >
+                  {`Last set logged ${formatIdleMinutes(activeAssessment.idleMinutes)}`}
+                </Text>
+              ) : null}
               <PrimaryButton
-                testID="workout-history-start-workout"
-                label="Start Workout"
-                accessibilityLabel={`Start Workout. Next: ${nextPlan.day.name}${
-                  nextPlan.day.muscleGroups.length > 0 ? `, ${musclesLabel(nextPlan.day)}` : ''
-                }`}
-                onPress={() => navigation.navigate('NewWorkout')}
+                testID="resume-active-workout"
+                label={`Resume "${activeWorkout.name}"`}
+                onPress={() =>
+                  navigation.navigate('ActiveWorkout', { workoutId: activeWorkout.id })
+                }
                 accentColor={theme.accent}
                 onAccentColor={theme.onAccent}
               />
             </View>
-          </View>
-        ) : nextPending ? (
-          <Skeleton testID="workout-history-next-loading" height={176} radius={radii.lg} />
-        ) : (
-          <View testID="workout-history-start">
-            <Text style={[styles.actionLine, { color: colors.textPrimary }]}>
-              {activeWorkoutSplitId || themeLoading
-                ? 'Ready to train?'
-                : 'Choose a workout split, and the next day is always one tap away.'}
-            </Text>
-            <PrimaryButton
-              testID="start-new-workout"
-              label="Start New Workout"
-              onPress={() => navigation.navigate('NewWorkout')}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-            />
-            {!activeWorkoutSplitId && !themeLoading ? (
-              <View style={styles.chooseSplitWrap}>
-                <TextButton
-                  testID="workout-history-choose-split"
-                  label="Choose a Workout Split"
-                  onPress={() => navigation.navigate('ChooseWorkoutSplit')}
+          ) : nextPlan ? (
+            <View testID="workout-history-next">
+              <Text style={[feedStyles.nextWorkoutEyebrow, { color: colors.textSecondary }]}>
+                Next Workout
+              </Text>
+              <Text style={[feedStyles.nextWorkoutDayName, { color: colors.textPrimary }]}>
+                {nextPlan.day.name}
+              </Text>
+              {nextPlan.day.muscleGroups.length > 0 ? (
+                <Text style={[feedStyles.nextWorkoutMuscles, { color: colors.textSecondary }]}>
+                  {musclesLabel(nextPlan.day)}
+                </Text>
+              ) : null}
+              <Text style={[feedStyles.nextWorkoutMeta, { color: colors.textMuted }]}>
+                {nextPlan.previousDayName
+                  ? `Up next after ${nextPlan.previousDayName}`
+                  : "Let's get started"}
+              </Text>
+              {/* Start Workout's own page, as Feed's Start Workout opens: the next day suggested,
+                the split's other days, a group, or something different. */}
+              <View style={feedStyles.nextWorkoutAction}>
+                <PrimaryButton
+                  testID="workout-history-start-workout"
+                  label="Start Workout"
+                  accessibilityLabel={`Start Workout. Next: ${nextPlan.day.name}${
+                    nextPlan.day.muscleGroups.length > 0 ? `, ${musclesLabel(nextPlan.day)}` : ''
+                  }`}
+                  onPress={() => navigation.navigate('NewWorkout')}
+                  accentColor={theme.accent}
+                  onAccentColor={theme.onAccent}
                 />
               </View>
-            ) : null}
-          </View>
-        )}
+            </View>
+          ) : nextPending ? (
+            <Skeleton testID="workout-history-next-loading" height={176} radius={radii.lg} />
+          ) : (
+            <View testID="workout-history-start">
+              <Text style={[styles.actionLine, { color: colors.textPrimary }]}>
+                {activeWorkoutSplitId || themeLoading
+                  ? 'Ready to train?'
+                  : 'Choose a workout split, and the next day is always one tap away.'}
+              </Text>
+              <PrimaryButton
+                testID="start-new-workout"
+                label="Start New Workout"
+                onPress={() => navigation.navigate('NewWorkout')}
+                accentColor={theme.accent}
+                onAccentColor={theme.onAccent}
+              />
+              {!activeWorkoutSplitId && !themeLoading ? (
+                <View style={styles.chooseSplitWrap}>
+                  <TextButton
+                    testID="workout-history-choose-split"
+                    label="Choose a Workout Split"
+                    onPress={() => navigation.navigate('ChooseWorkoutSplit')}
+                  />
+                </View>
+              ) : null}
+            </View>
+          )}
+        </TutorialTarget>
 
         <View style={styles.planDivider} />
 
-        <MonthCalendar
-          testID="workout-calendar"
-          year={year}
-          month={month}
-          markedDateKeys={markedDateKeys}
-          markedDescription="workout completed"
-          // A day trained is one of the judges' lights, in chalk; the month follows the finger.
-          markStyle="light"
-          swipeable
-          restDateKeys={restDays}
-          selectedDateKey={selectedDateKey}
-          todayKey={todayKey}
-          accentColor={theme.accent}
-          onAccentColor={theme.onAccent}
-          onSelectDate={calendar.selectDate}
-          onPrevMonth={calendar.prevMonth}
-          onNextMonth={calendar.nextMonth}
-        />
+        <TutorialTarget id="workouts.calendar">
+          <MonthCalendar
+            testID="workout-calendar"
+            year={year}
+            month={month}
+            markedDateKeys={markedDateKeys}
+            markedDescription="workout completed"
+            // A day trained is one of the judges' lights, in chalk; the month follows the finger.
+            markStyle="light"
+            swipeable
+            restDateKeys={restDays}
+            selectedDateKey={selectedDateKey}
+            todayKey={todayKey}
+            accentColor={theme.accent}
+            onAccentColor={theme.onAccent}
+            onSelectDate={calendar.selectDate}
+            onPrevMonth={calendar.prevMonth}
+            onNextMonth={calendar.nextMonth}
+          />
+        </TutorialTarget>
 
         <CalendarLegend
           items={[
@@ -627,62 +643,64 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
         </Card>
       ) : null}
 
-      <Card testID="workout-history-recent">
-        <SectionHeader label="Recent Workouts" />
-        {hasAnyHistory || muscleFilter !== null ? (
-          <View style={styles.muscleFilter}>
-            <FilterChips<MuscleGroup | 'all'>
-              testID="workout-history-muscle-filter"
-              options={[
-                { value: 'all', label: 'All' },
-                ...MUSCLE_GROUPS.filter((group) => group !== 'other').map((group) => ({
-                  value: group,
-                  label: MUSCLE_GROUP_LABELS[group],
-                })),
-              ]}
-              value={muscleFilter ?? 'all'}
-              onChange={chooseMuscle}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-            />
-          </View>
-        ) : null}
+      <TutorialTarget id="workouts.recent">
+        <Card testID="workout-history-recent">
+          <SectionHeader label="Recent Workouts" />
+          {hasAnyHistory || muscleFilter !== null ? (
+            <View style={styles.muscleFilter}>
+              <FilterChips<MuscleGroup | 'all'>
+                testID="workout-history-muscle-filter"
+                options={[
+                  { value: 'all', label: 'All' },
+                  ...MUSCLE_GROUPS.filter((group) => group !== 'other').map((group) => ({
+                    value: group,
+                    label: MUSCLE_GROUP_LABELS[group],
+                  })),
+                ]}
+                value={muscleFilter ?? 'all'}
+                onChange={chooseMuscle}
+                accentColor={theme.accent}
+                onAccentColor={theme.onAccent}
+              />
+            </View>
+          ) : null}
 
-        {recentError ? (
-          <ErrorState testID="workout-history-error" message={recentError} onRetry={loadRecent} />
-        ) : recentPending ? (
-          <SkeletonRows testID="workout-history-loading" count={4} />
-        ) : showEmptyState ? (
-          <EmptyState
-            testID="workout-history-empty"
-            title="No workouts yet. Complete your first workout and your training history will appear here."
-          />
-        ) : showFilteredEmpty && muscleFilter ? (
-          <EmptyState
-            testID="workout-history-filter-empty"
-            title={`No finished workouts with ${MUSCLE_GROUP_LABELS[muscleFilter]} yet.`}
-          />
-        ) : (
-          recentWorkouts.map((workout, index) => (
-            <WorkoutRow
-              key={workout.id}
-              workout={workout}
-              divider={index > 0}
-              onPress={() => navigation.navigate('WorkoutDetail', { workoutId: workout.id })}
-              gymName={gyms.get(workout.id)}
+          {recentError ? (
+            <ErrorState testID="workout-history-error" message={recentError} onRetry={loadRecent} />
+          ) : recentPending ? (
+            <SkeletonRows testID="workout-history-loading" count={4} />
+          ) : showEmptyState ? (
+            <EmptyState
+              testID="workout-history-empty"
+              title="No workouts yet. Complete your first workout and your training history will appear here."
             />
-          ))
-        )}
+          ) : showFilteredEmpty && muscleFilter ? (
+            <EmptyState
+              testID="workout-history-filter-empty"
+              title={`No finished workouts with ${MUSCLE_GROUP_LABELS[muscleFilter]} yet.`}
+            />
+          ) : (
+            recentWorkouts.map((workout, index) => (
+              <WorkoutRow
+                key={workout.id}
+                workout={workout}
+                divider={index > 0}
+                onPress={() => navigation.navigate('WorkoutDetail', { workoutId: workout.id })}
+                gymName={gyms.get(workout.id)}
+              />
+            ))
+          )}
 
-        {recentHasMore ? (
-          <TextButton
-            testID="workout-history-load-more"
-            label="Load More"
-            loading={recentLoadingMore}
-            onPress={handleLoadMoreRecent}
-          />
-        ) : null}
-      </Card>
+          {recentHasMore ? (
+            <TextButton
+              testID="workout-history-load-more"
+              label="Load More"
+              loading={recentLoadingMore}
+              onPress={handleLoadMoreRecent}
+            />
+          ) : null}
+        </Card>
+      </TutorialTarget>
       {activeWorkout && activeAssessment ? (
         <UnfinishedWorkoutSheet
           visible={promptOpen}

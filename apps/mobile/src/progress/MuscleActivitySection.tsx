@@ -7,6 +7,7 @@ import { BottomSheet } from '../design/BottomSheet';
 import { TextButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
+import { TutorialTarget } from '../tutorials/TutorialProvider';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonCards } from '../design/Skeleton';
 import { StatStrip } from '../design/StatStrip';
@@ -521,20 +522,22 @@ export function MuscleActivitySection({
 
   return (
     <SectionScroll testID="muscle-activity-scroll" contentContainerStyle={styles.content}>
-      <SegmentedControl<`${ActivityPeriod}`>
-        testID="muscle-activity-period"
-        options={ACTIVITY_PERIODS.map((value) => ({
-          value: `${value}`,
-          label: `${value}D`,
-          accessibilityLabel: `${value} days`,
-        }))}
-        value={`${period}`}
-        onChange={(value) => setPeriod(Number(value) as ActivityPeriod)}
-        accentColor={accentColor}
-        onAccentColor={onAccentColor}
-        stretch
-        sliding
-      />
+      <TutorialTarget id="progress.period">
+        <SegmentedControl<`${ActivityPeriod}`>
+          testID="muscle-activity-period"
+          options={ACTIVITY_PERIODS.map((value) => ({
+            value: `${value}`,
+            label: `${value}D`,
+            accessibilityLabel: `${value} days`,
+          }))}
+          value={`${period}`}
+          onChange={(value) => setPeriod(Number(value) as ActivityPeriod)}
+          accentColor={accentColor}
+          onAccentColor={onAccentColor}
+          stretch
+          sliding
+        />
+      </TutorialTarget>
 
       <View style={styles.blockTight}>
         <StatStrip
@@ -570,12 +573,14 @@ export function MuscleActivitySection({
 
         {/* A coin, front and back its faces, turning by itself -- just for show (Harbir's pick);
             the muscle opened below stands out on it. */}
-        <MuscleCoin
-          activity={activity}
-          selected={expanded}
-          height={COIN_HEIGHT}
-          sideBySideHeight={FIGURE_HEIGHT}
-        />
+        <TutorialTarget id="progress.map">
+          <MuscleCoin
+            activity={activity}
+            selected={expanded}
+            height={COIN_HEIGHT}
+            sideBySideHeight={FIGURE_HEIGHT}
+          />
+        </TutorialTarget>
 
         {/* The legend, on one line: each colour, then what it means. */}
         <View

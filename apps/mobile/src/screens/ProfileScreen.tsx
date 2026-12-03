@@ -259,11 +259,13 @@ export function ProfileScreen({ navigation }: Props) {
               // The side menu's button on the left: Find People and Settings are in it (Harbir's
               // call, 2026-12-03), so the bar keeps only Edit / Share Profile.
               menu
+              menuTutorialTarget="you.menu"
               rightAction={{
                 icon: 'more-horizontal',
                 onPress: () => setMenuOpen(true),
                 accessibilityLabel: 'Edit or share your profile',
                 testID: 'profile-menu',
+                tutorialTarget: 'you.more',
               }}
             />
           ),
