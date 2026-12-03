@@ -176,6 +176,14 @@ export function PersonProfilePage({
   // Your own, opened like anyone's: Edit Profile and Share Profile behind its "...".
   const [ownMenuOpen, setOwnMenuOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('stats');
+  // Which side a tab switched to comes in from: the next one from the right, one before from the left.
+  const tabIndex = TABS.findIndex((item) => item.key === tab);
+  const lastTabIndex = useRef(tabIndex);
+  const tabFrom = useRef<'left' | 'right'>('right');
+  if (lastTabIndex.current !== tabIndex) {
+    tabFrom.current = tabIndex > lastTabIndex.current ? 'right' : 'left';
+    lastTabIndex.current = tabIndex;
+  }
   const [liftQuery, setLiftQuery] = useState('');
   const [mutualsOpen, setMutualsOpen] = useState(false);
   // Their montage, playing full screen.
@@ -524,7 +532,7 @@ export function PersonProfilePage({
       <>
         {/* Only what the strip on top doesn't already say (Harbir's pick). */}
         {stats ? (
-          <View testID="person-profile-stats">
+          <View testID="person-profile-stats" style={styles.statsTab}>
             <StatStrip
               figures={[
                 {
@@ -1032,9 +1040,13 @@ export function PersonProfilePage({
                 compact
               />
 
-              {/* A tab switched to fades up over the last (CrossFade). Workouts are rows reaching
-                  the screen's edges; the rest sits in the page's gutter. */}
-              <CrossFade swapKey={tab} style={tab === 'workouts' ? styles.tabRows : styles.tabBody}>
+              {/* A tab switched to slides in from its side as it fades (CrossFade's `from`).
+                  Workouts are rows reaching the screen's edges; the rest sits in the gutter. */}
+              <CrossFade
+                swapKey={tab}
+                from={tabFrom.current}
+                style={tab === 'workouts' ? styles.tabRows : styles.tabBody}
+              >
                 {renderTab(profile, title)}
               </CrossFade>
             </>

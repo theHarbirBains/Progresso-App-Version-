@@ -25,7 +25,7 @@ export const WORKOUT_SPLIT_PRESETS: WorkoutSplitPreset[] = [
     days: [
       { name: 'Push', muscleGroups: ['chest', 'shoulders', 'triceps'] },
       { name: 'Pull', muscleGroups: ['back', 'shoulders', 'biceps'] },
-      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves'] },
+      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'adductors', 'glutes', 'calves'] },
     ],
   },
   {
@@ -36,7 +36,7 @@ export const WORKOUT_SPLIT_PRESETS: WorkoutSplitPreset[] = [
         name: 'Upper',
         muscleGroups: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
       },
-      { name: 'Lower', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves'] },
+      { name: 'Lower', muscleGroups: ['quads', 'hamstrings', 'adductors', 'glutes', 'calves'] },
     ],
   },
   {
@@ -53,6 +53,7 @@ export const WORKOUT_SPLIT_PRESETS: WorkoutSplitPreset[] = [
           'triceps',
           'quads',
           'hamstrings',
+          'adductors',
           'glutes',
           'calves',
         ],
@@ -67,7 +68,7 @@ export const WORKOUT_SPLIT_PRESETS: WorkoutSplitPreset[] = [
       { name: 'Back', muscleGroups: ['back'] },
       { name: 'Shoulders', muscleGroups: ['shoulders'] },
       { name: 'Arms', muscleGroups: ['biceps', 'triceps', 'forearms'] },
-      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves'] },
+      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'adductors', 'glutes', 'calves'] },
     ],
   },
   {
@@ -76,7 +77,7 @@ export const WORKOUT_SPLIT_PRESETS: WorkoutSplitPreset[] = [
     days: [
       { name: 'Chest and Back', muscleGroups: ['chest', 'back'] },
       { name: 'Shoulders & Arms', muscleGroups: ['shoulders', 'biceps', 'triceps', 'forearms'] },
-      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves'] },
+      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'adductors', 'glutes', 'calves'] },
     ],
   },
   {
@@ -85,12 +86,12 @@ export const WORKOUT_SPLIT_PRESETS: WorkoutSplitPreset[] = [
     days: [
       { name: 'Push', muscleGroups: ['chest', 'shoulders', 'triceps'] },
       { name: 'Pull', muscleGroups: ['back', 'shoulders', 'biceps'] },
-      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves'] },
+      { name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'adductors', 'glutes', 'calves'] },
       {
         name: 'Upper',
         muscleGroups: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
       },
-      { name: 'Lower', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves'] },
+      { name: 'Lower', muscleGroups: ['quads', 'hamstrings', 'adductors', 'glutes', 'calves'] },
     ],
   },
 ];

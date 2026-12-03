@@ -31,4 +31,27 @@ describe('CrossFade', () => {
     expect(screen.getByText('B')).toBeTruthy();
     expect(opacity()).toBe(0);
   });
+
+  it('slides in from the side it is given, as it fades', () => {
+    const { rerender } = render(
+      <CrossFade swapKey="stats" from="right" testID="fade">
+        <Text>Stats</Text>
+      </CrossFade>,
+    );
+    rerender(
+      <CrossFade swapKey="prs" from="right" testID="fade">
+        <Text>PRs</Text>
+      </CrossFade>,
+    );
+    const right = StyleSheet.flatten(screen.getByTestId('fade').props.style);
+    expect((right.transform as { translateX: number }[])[0]!.translateX).toBeGreaterThan(0);
+
+    rerender(
+      <CrossFade swapKey="stats" from="left" testID="fade">
+        <Text>Stats</Text>
+      </CrossFade>,
+    );
+    const left = StyleSheet.flatten(screen.getByTestId('fade').props.style);
+    expect((left.transform as { translateX: number }[])[0]!.translateX).toBeLessThan(0);
+  });
 });

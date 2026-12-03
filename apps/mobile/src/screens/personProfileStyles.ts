@@ -161,6 +161,10 @@ export const personProfileStyles = StyleSheet.create({
   tabRows: {
     gap: 0,
   },
+  // Stats opens straight on its strip: room under the tabs' hairline before it.
+  statsTab: {
+    paddingTop: spacing.lg,
+  },
   countFigure: {
     ...typeScale.figureS,
     color: colors.textSecondary,
