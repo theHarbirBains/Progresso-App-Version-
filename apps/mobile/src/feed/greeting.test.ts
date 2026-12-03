@@ -83,37 +83,10 @@ describe('firstName', () => {
   });
 });
 
-describe('greetingFor through the holidays (Holiday Decorations on)', () => {
-  it('says Happy holidays through the season, with a seasonal line, marked festive', () => {
-    const greeting = greetingFor(new Date(2026, 11, 10, 9), 'Harbir', true);
-    expect(greeting.headline).toBe('Happy holidays, Harbir');
-    expect(greeting.festive).toBe(true);
-    expect([
-      'Train now, feast later.',
-      'Stay strong through the season.',
-      'A quick session still counts.',
-      'Give yourself the gift of a good workout.',
-    ]).toContain(greeting.line);
-  });
-
-  it('says Merry Christmas on the 24th and 25th, and Happy New Year on the 31st and 1st', () => {
-    expect(greetingFor(new Date(2026, 11, 24, 20), 'Harbir', true).headline).toBe(
-      'Merry Christmas, Harbir',
-    );
-    expect(greetingFor(new Date(2026, 11, 25, 8), null, true).headline).toBe('Merry Christmas');
-    expect(greetingFor(new Date(2026, 11, 31, 23), 'Harbir', true)).toMatchObject({
-      headline: 'Happy New Year, Harbir',
-      line: 'Finish the year strong.',
-    });
-    expect(greetingFor(new Date(2027, 0, 1, 10), 'Harbir', true)).toMatchObject({
-      headline: 'Happy New Year, Harbir',
-      line: 'New year, new PRs.',
-    });
-  });
-
-  it('is the usual greeting otherwise', () => {
+describe('greetingFor through the holidays', () => {
+  it("is the usual greeting -- never a festive one (no holiday features, Harbir's call)", () => {
     const greeting = greetingFor(new Date(2026, 11, 25, 8), 'Harbir');
-    expect(greeting.headline).not.toMatch(/Christmas/);
-    expect(greeting.festive).toBeUndefined();
+    expect(greeting.headline).not.toMatch(/Christmas|holidays/);
+    expect(Object.keys(greeting).sort()).toEqual(['headline', 'line']);
   });
 });

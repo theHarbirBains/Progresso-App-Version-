@@ -3,7 +3,6 @@ import { AttemptBox } from '../design/AttemptBox';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
 import { Glow } from '../design/Glow';
-import { SnowCap } from '../design/HolidayDecorations';
 import { Lights } from '../design/Lights';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
@@ -44,11 +43,9 @@ export function FeedHeroCard({
   onPress,
   accessibilityLabel,
 }: Props) {
-  const { decorating, accent } = useAppTheme();
+  const { accent } = useAppTheme();
   return (
     <Card hero testID={testID} onPress={onPress} accessibilityLabel={accessibilityLabel}>
-      {/* Through the holidays, snow lying along its top (opt-in). */}
-      {decorating ? <SnowCap testID={`${testID}-snow`} /> : null}
       <View style={styles.head}>
         <Text style={styles.title} numberOfLines={2}>
           {title}

@@ -3,8 +3,6 @@ import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppTheme } from '../theme/appThemeContext';
-import { SantaHat } from './HolidayDecorations';
 import { IconButton } from './IconButton';
 import { colors, minTouchTarget, spacing, typeScale } from './theme';
 
@@ -64,7 +62,6 @@ export function LargeTitle({
   scrollY: Animated.Value;
   testID?: string;
 }) {
-  const { decorating } = useAppTheme();
   const scale = scrollY.interpolate({
     inputRange: [-160, 0],
     outputRange: [1.1, 1],
@@ -80,11 +77,10 @@ export function LargeTitle({
       testID={testID}
       style={[styles.largeTitleRow, { opacity, transform: [{ scale }] }]}
     >
-      <View style={styles.largeHatted}>
+      <View style={styles.largeTitleText}>
         <Text style={styles.largeTitle} numberOfLines={1} accessibilityRole="header">
           {title}
         </Text>
-        {decorating ? <SantaHat style={styles.hat} /> : null}
       </View>
     </Animated.View>
   );
@@ -112,7 +108,6 @@ export function AppHeader({
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const { decorating } = useAppTheme();
 
   // A tab's own page whose title is on the page (LargeTitle): a compact bar over it.
   if (large && scrollY) {
@@ -192,11 +187,10 @@ export function AppHeader({
           {titleContent ? null : (
             <>
               {title ? (
-                <View style={styles.largeHatted}>
+                <View style={styles.largeTitleText}>
                   <Text style={styles.largeTitle} numberOfLines={1} accessibilityRole="header">
                     {title}
                   </Text>
-                  {decorating ? <SantaHat style={styles.hat} /> : null}
                 </View>
               ) : null}
               {subtitle ? <Text style={styles.largeSubtitle}>{subtitle}</Text> : null}
@@ -290,16 +284,7 @@ export function AppHeader({
       <View style={styles.titleColumn}>
         {titleContent ?? (
           <>
-            {title && decorating ? (
-              // Through the holidays, a Santa hat on the title's first letter (Settings >
-              // Appearance > Holiday Decorations).
-              <View style={styles.hatted}>
-                <Text style={styles.title} {...titleFit}>
-                  {title}
-                </Text>
-                <SantaHat style={styles.hat} />
-              </View>
-            ) : title ? (
+            {title ? (
               <Text style={styles.title} {...titleFit}>
                 {title}
               </Text>
@@ -369,17 +354,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     textAlign: 'center',
   },
-  // Only as wide as the title, so the hat lands on its first letter.
-  hatted: {
-    alignSelf: 'center',
-  },
-  // Tilted on the first letter's top-left, its trim just resting on the letter.
-  hat: {
-    position: 'absolute',
-    left: -7,
-    top: -8,
-    transform: [{ rotate: '-18deg' }],
-  },
   subtitle: {
     ...typeScale.body,
     color: colors.textSecondary,
@@ -394,7 +368,7 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
     paddingBottom: spacing.sm,
   },
-  largeHatted: {
+  largeTitleText: {
     alignSelf: 'flex-start',
   },
   largeTitle: {

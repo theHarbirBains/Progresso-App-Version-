@@ -4,7 +4,6 @@ import { useState, type ComponentProps, type Ref } from 'react';
 import { View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { BackgroundPattern } from '../design/BackgroundPattern';
-import { HolidayLights, SantaHat } from '../design/HolidayDecorations';
 import { Text } from '../design/Text';
 import { formatCardioTime } from '../cardio/cardioActivities';
 import { formatWeightKg, fromKg, roundWeight } from '../lib/units';
@@ -37,8 +36,6 @@ interface Props {
   data: ShareCardData;
   /** The user's own weight unit -- every weight on the card is shown in it. */
   weightUnit: 'kg' | 'lb';
-  /** Through the holidays (Settings > Appearance > Holiday Decorations): lights, a hat, pines and a deer. */
-  festive: boolean;
   /** The person's own photo, when they've added one (sharePhoto.ts); none leaves the card as it was. */
   photo?: SharePhoto | null;
   /** The photo is drawn (or couldn't be): the card can be captured with it. */
@@ -147,44 +144,11 @@ function Dumbbell({ size, color }: { size: number; color: string }) {
   );
 }
 
-/** A pine, its foot at (x, foot), `h` tall: three tiers and a trunk. */
-function pine(x: number, foot: number, h: number): string {
-  const tier = (top: number, bottom: number, half: number) =>
-    `M${x} ${foot - h * top}L${x + h * half} ${foot - h * bottom}L${x - h * half} ${foot - h * bottom}Z`;
-  return [
-    tier(1, 0.6, 0.2),
-    tier(0.78, 0.32, 0.3),
-    tier(0.52, 0.08, 0.4),
-    `M${x - h * 0.05} ${foot - h * 0.1}h${h * 0.1}v${h * 0.1}h${-h * 0.1}Z`,
-  ].join('');
-}
-
-/** A deer facing left, standing on (x, foot), `s` tall. */
-function deer(x: number, foot: number, s: number) {
-  const k = s / 30;
-  return (
-    <G transform={`translate(${x} ${foot - s}) scale(${k})`}>
-      <Path
-        d="M8 13C8 11 10 10 14 10.5C18 11 23 11 24 13.5C24.5 16 23 18 20 18.5L11 18.5C9 18.2 8 15.5 8 13Z"
-        fill={withAlpha(GOLD, 0.55)}
-      />
-      <Path
-        d="M10 13L7 6.5M7 6.5C6 6.2 4.6 6.4 4 7.2C4.4 7.9 5.6 8 6.7 7.6M24 13.4L26 12.2M10.5 18.5L10 30M12.5 18.6L13 30M20 18.6L20 30M22.2 18L23.2 30M6.7 6.4L5.4 2M5.9 4.1L3.6 2.8M7.2 6.2L9.2 2.2M8.3 4.2L10.6 3.4"
-        stroke={withAlpha(GOLD, 0.55)}
-        strokeWidth={1.3}
-        strokeLinecap="round"
-        fill="none"
-      />
-    </G>
-  );
-}
-
 /**
- * The foot of the image: soft hills in the gold, darkening into the night -- and through the
- * holidays two pines on the left, one on the right and a deer on the far hill. Drawn to its own
+ * The foot of the image: soft hills in the gold, darkening into the night. Drawn to its own
  * height, so a tighter card keeps the same scene, shorter.
  */
-function Landscape({ height: h, festive }: { height: number; festive: boolean }) {
+function Landscape({ height: h }: { height: number }) {
   const w = STORY_CANVAS.width;
   return (
     <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
@@ -192,14 +156,6 @@ function Landscape({ height: h, festive }: { height: number; festive: boolean })
         d={`M0 ${h * 0.55}C90 ${h * 0.3} 170 ${h * 0.62} 260 ${h * 0.42}C300 ${h * 0.34} 335 ${h * 0.4} ${w} ${h * 0.36}L${w} ${h}L0 ${h}Z`}
         fill={withAlpha(GOLD, 0.08)}
       />
-      {festive ? (
-        <>
-          <Path d={pine(22, h * 0.86, h * 0.72)} fill={withAlpha(GOLD, 0.42)} />
-          <Path d={pine(54, h * 0.9, h * 0.5)} fill={withAlpha(GOLD, 0.32)} />
-          <Path d={pine(338, h * 0.74, h * 0.58)} fill={withAlpha(GOLD, 0.38)} />
-          {deer(282, h * 0.62, h * 0.3)}
-        </>
-      ) : null}
       <Path
         d={`M0 ${h * 0.8}C80 ${h * 0.6} 160 ${h * 0.86} 250 ${h * 0.7}C300 ${h * 0.62} 340 ${h * 0.7} ${w} ${h * 0.66}L${w} ${h}L0 ${h}Z`}
         fill={withAlpha(GOLD, 0.16)}
@@ -214,9 +170,7 @@ function Landscape({ height: h, festive }: { height: number; festive: boolean })
 
 /**
  * The shareable workout image, after Harbir's reference: a 9:16 story (360x640pt, captured at
- * 1080x1920) on Holiday Gym's deep green, gold sparkles across it -- and through the holidays a
- * string of lights along the top, a Santa hat on the brand and pines and a deer on the hills at
- * its foot. Then the brand -- and, if they've added one, the person's own photo in a gold ring --
+ * 1080x1920) on a deep green, gold sparkles across it and soft hills at its foot. Then the brand -- and, if they've added one, the person's own photo in a gold ring --
  * WORKOUT COMPLETE, the workout's name and date; its four figures
  * (duration -- start to finish, its cardio in it once -- sets, volume in the user's unit and
  * records held); every exercise's top set in the order done -- its name, which wraps rather than
@@ -232,7 +186,6 @@ function Landscape({ height: h, festive }: { height: number; festive: boolean })
 export function ShareStory({
   data,
   weightUnit,
-  festive,
   photo = null,
   onPhotoLoad,
   onPhotoError,
@@ -334,11 +287,8 @@ export function ShareStory({
         fade={false}
         testID="share-story-stars"
       />
-      {festive ? (
-        <HolidayLights testID="share-story-lights" width={STORY_CANVAS.width} style={{ top: 0 }} />
-      ) : null}
       <View testID="share-story-landscape" style={s.landscape} pointerEvents="none">
-        <Landscape height={d.landscape} festive={festive} />
+        <Landscape height={d.landscape} />
       </View>
 
       <View testID="share-card" style={s.words} onLayout={measure}>
@@ -347,9 +297,6 @@ export function ShareStory({
             <CardText testID="share-card-brand" style={s.brand}>
               Progresso
             </CardText>
-            {festive ? (
-              <SantaHat testID="share-card-hat" size={d.brand * 0.8} style={s.hat} />
-            ) : null}
           </View>
           {photo ? (
             <StoryPhoto

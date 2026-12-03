@@ -12,27 +12,15 @@ import { ThemeChoices } from '../theme/ThemeChoices';
 type Props = RootStackScreenProps<'SettingsAppearance'>;
 
 /**
- * Settings > Appearance: how Progresso looks on this phone. Nine themes, each a plain background
- * colour with a quiet design over its top, a heading face and one accent -- Golden Hour Gym, the
- * plain classic, first -- as tiles in a grid that preview themselves (theme/ThemeChoices), with one
- * line on what a theme changes; and Change with the seasons, off unless the
- * person turns it on, which shows Spring, Summer, Autumn or Winter by the date where they live. Picking a theme turns the seasons off,
- * so a pick always shows. Through the holidays, Snowfall too -- light snow over the app -- and
- * Holiday Decorations, each on unless turned off. Applied at once, and kept on the phone.
+ * Settings > Appearance: how Progresso looks on this phone. Eight themes, each its accent --
+ * Golden Hour Gym, the plain classic, first -- as tiles in a grid that preview themselves
+ * (theme/ThemeChoices), with one line on what a theme changes; and Change with the seasons, off
+ * unless the person turns it on, which shows Spring, Summer, Autumn or Winter by the date where
+ * they live. Picking a theme turns the seasons off, so a pick always shows. Applied at once, and
+ * kept on the phone. (No holiday theme or decorations -- Harbir's call, 2026-12-02.)
  */
 export function SettingsAppearanceScreen({ navigation }: Props) {
-  const {
-    theme,
-    accent,
-    followSeasons,
-    choose,
-    setFollowSeasons,
-    snowSeason,
-    snowfall,
-    setSnowfall,
-    decorations,
-    setDecorations,
-  } = useAppTheme();
+  const { theme, accent, followSeasons, choose, setFollowSeasons } = useAppTheme();
 
   return (
     <Screen
@@ -76,44 +64,6 @@ export function SettingsAppearanceScreen({ navigation }: Props) {
           }
         />
       </Section>
-
-      {/* Only through the holidays (theme/snowSeason.ts): the rest of the year there's no snow. */}
-      {snowSeason ? (
-        <Section title="Holidays">
-          <ListRow
-            testID="appearance-snowfall-row"
-            icon="cloud-snow"
-            title="Snowfall"
-            subtitle="Light snow drifting over the app, until early January."
-            trailing={
-              <Toggle
-                testID="appearance-snowfall"
-                value={snowfall}
-                onValueChange={setSnowfall}
-                accentColor={accent.accent}
-                onAccentColor={accent.onAccent}
-                accessibilityLabel="Snowfall"
-              />
-            }
-          />
-          <ListRow
-            testID="appearance-decorations-row"
-            icon="gift"
-            title="Holiday Decorations"
-            subtitle="A Santa hat on each page's title, and lights along the tab bar."
-            trailing={
-              <Toggle
-                testID="appearance-decorations"
-                value={decorations}
-                onValueChange={setDecorations}
-                accentColor={accent.accent}
-                onAccentColor={accent.onAccent}
-                accessibilityLabel="Holiday Decorations"
-              />
-            }
-          />
-        </Section>
-      ) : null}
     </Screen>
   );
 }

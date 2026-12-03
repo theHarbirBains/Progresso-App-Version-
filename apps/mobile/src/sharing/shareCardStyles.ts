@@ -1,29 +1,28 @@
 import { StyleSheet } from 'react-native';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
-import { themeById } from '../theme/appThemes';
 import { STORY_CANVAS, STORY_GUTTER } from './storyLayout';
 
 // The shareable workout image (ShareCard) and the screen around it. Token-only.
 //
 // The image is a picture that leaves the app, so it paints everything itself, in one palette of
-// its own whatever the app's theme: Holiday Gym's deep forest green and string-light gold (Harbir's
-// reference design), the app's warm off-white for words, Fraunces -- the serif Holiday Gym heads
-// with -- for headings, names and figures, and Plus Jakarta Sans for the rest.
+// its own whatever the app's theme: a deep forest green and string-light gold (Harbir's reference
+// design), the app's warm off-white for words, Fraunces for headings, names and figures, and
+// Plus Jakarta Sans for the rest.
 
-const LOOK = themeById('holiday-gym');
-/** The image's own colours: Holiday Gym's deep evergreen is the card's alone now that a theme is
- * only an accent in the app. */
+/** The card's gold. */
+const GOLD = '#EBC27C';
+/** The image's own colours, the card's alone. */
 export const STORY_PALETTE = {
   background: '#0D1511',
-  gold: LOOK.accent,
+  gold: GOLD,
   text: colors.textPrimary,
   textSoft: colors.textSecondaryBright,
   textQuiet: colors.textSecondary,
   panel: withAlpha(colors.surfaceRaised, 0.7),
-  panelBorder: withAlpha(LOOK.accent, 0.3),
+  panelBorder: withAlpha(GOLD, 0.3),
   rowDivider: withAlpha(colors.textPrimary, 0.07),
-  well: withAlpha(LOOK.accent, 0.09),
+  well: withAlpha(GOLD, 0.09),
 } as const;
 
 // Fraunces is loaded for the card alone (App.tsx): the app itself heads in Barlow Condensed.
@@ -139,7 +138,7 @@ function densityStyles(d: DensitySpec) {
       right: STORY_GUTTER,
       gap: d.panelGap,
     },
-    // The heading: the brand with its hat, WORKOUT COMPLETE between two gold rules, the
+    // The heading: the brand, WORKOUT COMPLETE between two gold rules, the
     // workout's name and its date.
     header: {
       alignItems: 'center',
@@ -153,12 +152,6 @@ function densityStyles(d: DensitySpec) {
       fontFamily: SERIF_HEAVY,
       fontSize: d.brand,
       color: STORY_PALETTE.text,
-    },
-    hat: {
-      position: 'absolute',
-      left: -d.brand * 0.32,
-      top: -d.brand * 0.48,
-      transform: [{ rotate: '-16deg' }],
     },
     kickerRow: {
       flexDirection: 'row',

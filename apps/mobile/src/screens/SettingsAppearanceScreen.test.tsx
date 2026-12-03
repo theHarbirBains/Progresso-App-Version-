@@ -8,9 +8,6 @@ import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SettingsAppearanceScreen } from './SettingsAppearanceScreen';
 
 jest.mock('../profile/ProfileProvider', () => ({ useProfile: jest.fn() }));
-// The holidays, unless a test says otherwise (the real date would make these tests seasonal).
-const mockIsSnowSeason = jest.fn(() => true);
-jest.mock('../theme/snowSeason', () => ({ isSnowSeason: () => mockIsSnowSeason() }));
 
 const mockUseProfile = useProfile as jest.Mock;
 const mockGoBack = jest.fn();
@@ -35,19 +32,22 @@ async function renderScreen() {
 }
 
 beforeEach(async () => {
-  mockIsSnowSeason.mockReturnValue(true);
   await AsyncStorage.clear();
   mockUseProfile.mockReturnValue({ profile: { country: 'CA' } });
 });
 
 describe('SettingsAppearanceScreen', () => {
-  it('offers the nine themes, Golden Hour Gym first and chosen to start, Holiday Gym last', async () => {
+  it('offers the eight themes, Golden Hour Gym first and chosen to start -- no Holiday Gym', async () => {
     await renderScreen();
 
     const tiles = screen.getAllByTestId(/^appearance-theme-/);
-    expect(tiles).toHaveLength(9);
+    expect(tiles).toHaveLength(8);
     expect(tiles[0]).toHaveTextContent(/Golden Hour Gym/);
-    expect(tiles[8]).toHaveTextContent(/Holiday Gym/);
+    expect(tiles[7]).toHaveTextContent(/Winter/);
+    expect(screen.queryByText(/Holiday/)).toBeNull();
+    // No holiday switches, whatever the date.
+    expect(screen.queryByTestId('appearance-snowfall-row')).toBeNull();
+    expect(screen.queryByTestId('appearance-decorations-row')).toBeNull();
     expect(screen.getByTestId('appearance-theme-golden-hour-gym').props.accessibilityState).toEqual(
       expect.objectContaining({ selected: true }),
     );
@@ -67,14 +67,6 @@ describe('SettingsAppearanceScreen', () => {
     expect(forestSample.fontFamily).toBe(alpineSample.fontFamily);
     expect(forestSample.color).toBe('#9DBF7A');
     expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);
-  });
-
-  it('can wear Holiday Gym, its accent the gold of the lights', async () => {
-    await renderScreen();
-
-    fireEvent.press(screen.getByTestId('appearance-theme-holiday-gym'));
-
-    await waitFor(() => expect(screen.getByTestId('shown-theme')).toHaveTextContent('holiday-gym'));
   });
 
   it('changes the whole app’s look at once when a theme is picked', async () => {
@@ -118,40 +110,5 @@ describe('SettingsAppearanceScreen', () => {
     fireEvent.press(screen.getByLabelText('Back'));
     expect(mockGoBack).toHaveBeenCalled();
     expectNoBareText();
-  });
-
-  it('turns the holiday snow on -- off unless chosen -- through the holidays', async () => {
-    await renderScreen();
-
-    const snowfall = screen.getByTestId('appearance-snowfall');
-    expect(snowfall.props.value).toBe(false);
-    expect(screen.getByTestId('appearance-snowfall-row')).toHaveTextContent(/until early January/);
-
-    fireEvent(snowfall, 'valueChange', true);
-
-    expect(screen.getByTestId('appearance-snowfall').props.value).toBe(true);
-  });
-
-  it('turns the holiday decorations on -- off unless chosen -- apart from the snow', async () => {
-    await renderScreen();
-
-    const decorations = screen.getByTestId('appearance-decorations');
-    expect(decorations.props.value).toBe(false);
-    expect(screen.getByTestId('appearance-decorations-row')).toHaveTextContent(
-      /Holiday Decorations.*Santa hat/,
-    );
-
-    fireEvent(decorations, 'valueChange', true);
-
-    expect(screen.getByTestId('appearance-decorations').props.value).toBe(true);
-    expect(screen.getByTestId('appearance-snowfall').props.value).toBe(false);
-  });
-
-  it('has no Snowfall or Decorations switch the rest of the year', async () => {
-    mockIsSnowSeason.mockReturnValue(false);
-    await renderScreen();
-
-    expect(screen.queryByTestId('appearance-snowfall-row')).toBeNull();
-    expect(screen.queryByTestId('appearance-decorations-row')).toBeNull();
   });
 });

@@ -69,9 +69,7 @@ import { useTrainerStatus } from './src/trainer/useTrainerStatus';
 import { FoodLibraryScreen } from './src/screens/FoodLibraryScreen';
 import { FoodSearchScreen } from './src/screens/FoodSearchScreen';
 import { ForgotPasswordScreen } from './src/screens/ForgotPasswordScreen';
-import { LaunchScreen, useHolidayLaunchHeld } from './src/screens/LaunchScreen';
-import { HolidayGarland } from './src/design/HolidayDecorations';
-import { Snowfall } from './src/design/Snowfall';
+import { LaunchScreen } from './src/screens/LaunchScreen';
 import { EditWorkoutScreen } from './src/screens/EditWorkoutScreen';
 import { LogPastWorkoutScreen } from './src/screens/LogPastWorkoutScreen';
 import { NewWorkoutScreen } from './src/screens/NewWorkoutScreen';
@@ -564,13 +562,8 @@ function Root() {
 function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { status } = useAuth();
   // The chosen theme is read before anything shows, so the default accent never flashes first.
-  const { loaded: themeLoaded, snowing, decorating } = useAppTheme();
+  const { loaded: themeLoaded } = useAppTheme();
   const ready = fontsLoaded && status !== 'loading' && themeLoaded;
-  // Through the holidays, with Holiday Decorations turned on (they're off unless chosen), the
-  // launch shows a gym dressed for Christmas and stays about three seconds from the start -- the
-  // app opens behind it meanwhile. Otherwise it goes the moment the app is ready.
-  const holidayLaunch = themeLoaded && decorating;
-  const held = useHolidayLaunchHeld();
 
   return (
     <View style={styles.shell}>
@@ -582,11 +575,7 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
           *seen* pre-sign-in -- a plain flat theme fill, no glow, no mode. */}
       <AppBackgroundLayer />
       {ready ? <Root /> : null}
-      {/* Over every screen through the holidays; touches pass straight through it. */}
-      {ready && snowing ? <Snowfall /> : null}
-      {/* Lights strung across the top of every screen, with Holiday Decorations on. */}
-      {ready && decorating ? <HolidayGarland /> : null}
-      <LaunchScreen ready={ready && (!holidayLaunch || held)} holiday={holidayLaunch} />
+      <LaunchScreen ready={ready} />
     </View>
   );
 }

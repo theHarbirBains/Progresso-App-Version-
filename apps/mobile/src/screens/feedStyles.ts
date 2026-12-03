@@ -28,7 +28,7 @@ export const feedStyles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  // The headline, and the holidays' star beside it.
+  // The headline's own row.
   greetingHeadlineRow: {
     flexDirection: 'row',
     alignItems: 'center',

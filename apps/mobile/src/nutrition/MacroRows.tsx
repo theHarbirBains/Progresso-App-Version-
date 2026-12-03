@@ -1,9 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
-import { CandyStripes } from '../design/HolidayDecorations';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
-import { useAppTheme } from '../theme/appThemeContext';
 import { wholeFigure } from './wholeFigures';
 
 export type MacroKey = 'protein' | 'carbs' | 'fat';
@@ -56,7 +54,6 @@ export function MacroRows({
   spokenSuffix,
   compact = false,
 }: Props) {
-  const { decorating } = useAppTheme();
   return (
     <View style={styles.column}>
       {macros.map((macro, index) => {
@@ -103,10 +100,7 @@ export function MacroRows({
                       styles.barFill,
                       { width: `${fraction * 100}%`, backgroundColor: accentColor },
                     ]}
-                  >
-                    {/* Through the holidays, a candy cane's stripes. */}
-                    {decorating ? <CandyStripes radius={2} /> : null}
-                  </View>
+                  ></View>
                 </View>
               ) : null}
             </View>

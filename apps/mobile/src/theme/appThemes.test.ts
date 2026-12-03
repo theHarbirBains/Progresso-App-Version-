@@ -23,7 +23,7 @@ describe('app themes', () => {
     expect(APP_THEMES[0].accent).toBe(colors.accent);
   });
 
-  it('has the nine themes, each with its own photo (for the launch screen and widgets)', () => {
+  it('has the eight themes, each with its own photo (for the widgets) -- no holiday theme', () => {
     expect(APP_THEMES.map((t) => t.name)).toEqual([
       'Golden Hour Gym',
       'Forest',
@@ -33,9 +33,8 @@ describe('app themes', () => {
       'Summer',
       'Autumn',
       'Winter',
-      'Holiday Gym',
     ]);
-    expect(new Set(APP_THEMES.map((t) => t.photo)).size).toBe(9);
+    expect(new Set(APP_THEMES.map((t) => t.photo)).size).toBe(8);
   });
 
   it('makes a theme only an accent: no background, design or face of its own (one signature look)', () => {

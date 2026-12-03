@@ -146,25 +146,18 @@ async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 500));
 }
 
-function renderShare(options: { festive?: boolean; routeValue?: never } = {}) {
+function renderShare(options: { routeValue?: never } = {}) {
   return render(
     <ProfileProvider>
       <AppThemeContext.Provider
         value={{
-          theme: themeById('holiday-gym'),
-          accent: { accent: '#EBC27C', onAccent: '#1A1206' } as never,
-          chosenId: 'holiday-gym',
+          theme: themeById('forest'),
+          accent: { accent: '#9DBF7A', onAccent: '#1A1206' } as never,
+          chosenId: 'forest',
           followSeasons: false,
           loaded: true,
           choose: () => undefined,
           setFollowSeasons: () => undefined,
-          snowSeason: false,
-          snowfall: false,
-          snowing: false,
-          setSnowfall: () => undefined,
-          decorations: true,
-          decorating: options.festive ?? false,
-          setDecorations: () => undefined,
         }}
       >
         <ShareWorkoutScreen navigation={navigation} route={options.routeValue ?? route} />
@@ -328,15 +321,7 @@ describe('ShareWorkoutScreen -- the card, after the reference', () => {
     await settle();
   });
 
-  it('dresses it for the holidays only while the decorations are on: lights, a hat, the pines and deer', async () => {
-    renderShare({ festive: true });
-    await screen.findByTestId('share-card');
-    expect(screen.getByTestId('share-story-lights', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByTestId('share-card-hat', { includeHiddenElements: true })).toBeTruthy();
-    await settle();
-  });
-
-  it('is plain the rest of the year -- stars, but no lights or hat', async () => {
+  it('is never dressed for the holidays -- stars, but no lights or hat', async () => {
     renderShare();
     await screen.findByTestId('share-card');
     expect(screen.queryByTestId('share-story-lights', { includeHiddenElements: true })).toBeNull();
@@ -345,11 +330,12 @@ describe('ShareWorkoutScreen -- the card, after the reference', () => {
     await settle();
   });
 
-  it("paints its own palette whatever the app's theme: Holiday Gym's deep green", async () => {
+  it("paints its own palette whatever the app's theme: its deep green", async () => {
     renderShare();
     const story = StyleSheet.flatten((await screen.findByTestId('share-story')).props.style);
     expect(story.backgroundColor).toBe('#0D1511');
-    expect(STORY_PALETTE.gold).toBe(themeById('holiday-gym').accent);
+    // Its own gold, not the app's accent (the theme here is Forest's green).
+    expect(STORY_PALETTE.gold).toBe('#EBC27C');
     await settle();
   });
 

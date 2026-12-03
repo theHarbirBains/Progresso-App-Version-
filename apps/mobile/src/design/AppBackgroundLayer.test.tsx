@@ -18,7 +18,7 @@ function wearing(id: string) {
 
 describe('AppBackgroundLayer', () => {
   it('is the plain ground in every theme -- no design, never a photo (a theme is only its accent)', () => {
-    for (const id of ['golden-hour-gym', 'forest', 'holiday-gym']) {
+    for (const id of ['golden-hour-gym', 'forest', 'winter']) {
       const { unmount } = render(
         <AppThemeContext.Provider value={wearing(id)}>
           <AppBackgroundLayer />
@@ -38,7 +38,7 @@ describe('AppBackgroundLayer', () => {
 describe('ScreenBackdrop', () => {
   it("paints the plain ground under a screen's own content, opaque, whatever the theme", () => {
     render(
-      <AppThemeContext.Provider value={wearing('holiday-gym')}>
+      <AppThemeContext.Provider value={wearing('winter')}>
         <ScreenBackdrop>
           <Text>Page</Text>
         </ScreenBackdrop>

@@ -20,7 +20,6 @@ import { fetchShareCardData, type ShareCardData } from '../sharing/shareCardData
 import { shareCardStyles as styles } from '../sharing/shareCardStyles';
 import { SharePhotoControl } from '../sharing/SharePhotoControl';
 import { useSharePhoto } from '../sharing/useSharePhoto';
-import { useAppTheme } from '../theme/appThemeContext';
 
 type Props = RootStackScreenProps<'ShareWorkout'>;
 
@@ -47,8 +46,6 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
   const userId = user?.id ?? '';
   const accessToken = session?.access_token;
   const { theme, weightUnit } = useProgressTheme();
-  // Through the holidays, the image is dressed for them too: lights, a hat, pines and a deer.
-  const { decorating } = useAppTheme();
 
   const storyRef = useRef<ViewInstance>(null);
 
@@ -226,7 +223,6 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
               storyRef={storyRef}
               data={cardData}
               weightUnit={weightUnit}
-              festive={decorating}
               photo={cardPhoto}
               onPhotoLoad={(key) => setPhotoLoad({ key, ok: true })}
               onPhotoError={(key) => setPhotoLoad({ key, ok: false })}

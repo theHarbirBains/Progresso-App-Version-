@@ -5,15 +5,7 @@
 // where a picture is the point: the launch screen and the home-screen widgets.
 
 export type AppThemeId =
-  | 'golden-hour-gym'
-  | 'forest'
-  | 'alpine'
-  | 'coast'
-  | 'spring'
-  | 'summer'
-  | 'autumn'
-  | 'winter'
-  | 'holiday-gym';
+  'golden-hour-gym' | 'forest' | 'alpine' | 'coast' | 'spring' | 'summer' | 'autumn' | 'winter';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -81,13 +73,6 @@ export const APP_THEMES: readonly AppTheme[] = [
     name: 'Winter',
     accent: '#A9C4E0',
     photo: require('../../assets/themes/winter.jpg'),
-  },
-  {
-    // Its accent is the gold of string lights, red staying for delete and errors.
-    id: 'holiday-gym',
-    name: 'Holiday Gym',
-    accent: '#EBC27C',
-    photo: require('../../assets/themes/holiday-gym.jpg'),
   },
 ];
 
