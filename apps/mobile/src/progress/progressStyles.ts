@@ -28,10 +28,6 @@ export const progressStyles = StyleSheet.create({
     right: 0,
     backgroundColor: colors.background,
   },
-  pageTitle: {
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
-  },
   pageError: {
     ...typeScale.footnote,
     color: colors.destructive,

@@ -7,7 +7,6 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { Text } from '../design/Text';
-import { LargeTitle } from '../design/AppHeader';
 import { haptic } from '../design/haptics';
 import { LoadingState } from '../design/LoadingState';
 import { SkeletonCards } from '../design/Skeleton';
@@ -48,9 +47,8 @@ const DEFAULT_SECTION: ProgressSection = 'Muscles';
 /** Overview's three views: this week, all time (what was the All Time tab), nutrition. */
 type OverviewView = 'week' | 'allTime' | 'nutrition';
 
-// The large title's and the title-and-tabs' heights until they're measured (and in tests).
-const TITLE_ESTIMATE = 46;
-const TOP_ESTIMATE = 94;
+// The tabs' height until it's measured (and in tests).
+const TOP_ESTIMATE = 48;
 
 // What the shared history works out to, kept for as long as the history itself is the same
 // object. Progress opens fresh on every visit (a section page), but the history only changes
@@ -119,11 +117,12 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
     askedFor === 'AllTime' ? 'allTime' : 'week',
   );
 
-  // The page: the section's scroll folds the large title into the bar, the tabs pinned under it.
+  // The page: "Progress" large at the very top, in the bar beside the menu button (Harbir's call,
+  // 2026-12-03 -- it sat too low under the bar), easing smaller as the section scrolls; the tabs
+  // pinned under the bar.
   const scrollY = useRef(new Animated.Value(0)).current;
   const { height: windowHeight } = useWindowDimensions();
   const [pageHeight, setPageHeight] = useState(windowHeight);
-  const [titleHeight, setTitleHeight] = useState(TITLE_ESTIMATE);
   const [topHeight, setTopHeight] = useState(TOP_ESTIMATE);
   // Where the section's scroll last came to rest, and where the next section's starts.
   const restY = useRef(0);
@@ -144,25 +143,22 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
       onScrollEnd,
       topInset: topHeight,
       startY,
-      minHeight: pageHeight + titleHeight,
+      minHeight: pageHeight,
     }),
-    [onScroll, onScrollEnd, topHeight, startY, pageHeight, titleHeight],
+    [onScroll, onScrollEnd, topHeight, startY, pageHeight],
   );
-  // Up as far as the section scrolls, never past the title; down with a pull past the top.
+  // Pinned under the bar; down with a pull past the top.
   const fold = scrollY.interpolate({
-    inputRange: [-1, 0, titleHeight],
-    outputRange: [1, 0, -titleHeight],
+    inputRange: [-1, 0],
+    outputRange: [1, 0],
     extrapolateLeft: 'extend',
     extrapolateRight: 'clamp',
   });
-  // The Health prototype (development builds only) scrolls on its own, so it opens with the
-  // title out; every other section opens as far folded as the title was.
-  const unfolds = (section: ProgressSection) => section === 'Health' && HEALTH_PREVIEW_ENABLED;
   const openSection = (section: ProgressSection) => {
-    const y = unfolds(section) ? 0 : Math.min(Math.max(restY.current, 0), titleHeight);
-    restY.current = y;
-    setStartY(y);
-    if (unfolds(section)) scrollY.setValue(0);
+    // Every section opens at its top, the title at its full size.
+    restY.current = 0;
+    setStartY(0);
+    scrollY.setValue(0);
     setActiveSection(section);
   };
   const chooseSection = (section: ProgressSection) => {
@@ -210,9 +206,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
       padded={false}
       rollout={false}
       testID="progress-screen"
-      header={
-        <ProgressHeader testID="progress-header" scrollY={scrollY} />
-      }
+      header={<ProgressHeader testID="progress-header" scrollY={scrollY} />}
     >
       <View
         style={styles.page}
@@ -363,12 +357,6 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
           style={[styles.pageTop, { transform: [{ translateY: fold }] }]}
           onLayout={(event) => setTopHeight(Math.round(event.nativeEvent.layout.height))}
         >
-          <View
-            style={styles.pageTitle}
-            onLayout={(event) => setTitleHeight(Math.round(event.nativeEvent.layout.height))}
-          >
-            <LargeTitle testID="progress-title" title="Progress" scrollY={scrollY} centered />
-          </View>
           <UnderlineTabs
             testID="progress-tabs"
             categories={ownProgressSections()}

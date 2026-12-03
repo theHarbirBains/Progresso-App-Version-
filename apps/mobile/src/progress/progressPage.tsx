@@ -11,9 +11,9 @@ import { spacing } from '../design/theme';
 import { progressStyles } from './progressStyles';
 
 /**
- * Progress's page (Meet Day, Harbir's pick for section 4): its large title and tabs sit over the
- * tab showing, and the tab's own scroll folds the title into the bar while the tabs stay pinned
- * under it. Each tab scrolls in its own view, so this is what each one needs from the page.
+ * Progress's page (Meet Day): its tabs sit pinned over the tab showing, under the bar that carries
+ * "Progress" large (Harbir's call, 2026-12-03), and the tab's own scroll eases the title smaller.
+ * Each tab scrolls in its own view, so this is what each one needs from the page.
  */
 export interface ProgressPage {
   /** The tab's scroll, on the native driver: it folds the title. */

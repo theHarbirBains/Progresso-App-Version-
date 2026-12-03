@@ -538,16 +538,13 @@ describe('ProgressOverviewScreen -- the page', () => {
     await screen.findByTestId('progress-screen');
   }
 
-  it('centres "Progress" over the page', async () => {
+  it('carries "Progress" at the very top, in the bar beside the menu', async () => {
     await ready();
-    // The large title's words, in the page's own title (not the bar's small one), sit centred.
-    let node = within(screen.getByTestId('progress-title')).getByText('Progress').parent;
-    let alignSelf: unknown;
-    while (node && alignSelf === undefined) {
-      alignSelf = StyleSheet.flatten(node.props.style)?.alignSelf;
-      node = node.parent;
-    }
-    expect(alignSelf).toBe('center');
+    expect(
+      within(screen.getByTestId('progress-header')).getByTestId('progress-title'),
+    ).toHaveTextContent('Progress');
+    // Nothing between the bar and the tabs any more.
+    expect(within(screen.getByTestId('progress-top')).queryByText('Progress')).toBeNull();
   });
 
   it('puts the active section on the page itself, under the large title and tabs -- no card round it', async () => {
@@ -562,26 +559,18 @@ describe('ProgressOverviewScreen -- the page', () => {
     }
   });
 
-  it('opens a section as far folded as the title was, so the tabs never move under the finger', async () => {
+  it('opens each section at its top, under the pinned tabs, wherever the last was scrolled to', async () => {
     await ready();
     goToSection('Muscles');
     const muscles = await screen.findByTestId('muscle-activity-scroll');
-    // Under the title and tabs, from the top.
+    // Under the tabs, from the top.
     expect(muscles.props.contentOffset).toEqual({ x: 0, y: 0 });
     expect(StyleSheet.flatten(muscles.props.contentContainerStyle).paddingTop).toBeGreaterThan(0);
 
-    // Scrolled well past the title, then Cardio: it opens with the title folded, no further.
+    // Scrolled well down, then Cardio: it opens at its own top, the title at its full size.
     fireEvent(muscles, 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 600 } } });
     goToSection('Cardio');
-    const cardio = await screen.findByTestId('progress-cardio');
-    const folded = cardio.props.contentOffset.y;
-    expect(folded).toBeGreaterThan(0);
-    expect(folded).toBeLessThan(600);
-
-    // Pulled back to the top, then Overview: the title is out again.
-    fireEvent(cardio, 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
-    goToSection('Overview');
-    expect((await screen.findByTestId('progress-overview-page')).props.contentOffset).toEqual({
+    expect((await screen.findByTestId('progress-cardio')).props.contentOffset).toEqual({
       x: 0,
       y: 0,
     });

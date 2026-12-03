@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Animated } from 'react-native';
 import { SideMenuContext } from '../design/SideMenu';
 import { ProgressHeader } from './ProgressHeader';
@@ -20,12 +20,12 @@ describe('ProgressHeader', () => {
     jest.useRealTimers();
   });
 
-  it("is a compact bar whose small title echoes the page's large one", () => {
+  it('carries "Progress" large in the bar itself, at the top of the page', () => {
     render(<ProgressHeader testID="progress-header" scrollY={new Animated.Value(0)} />);
 
-    expect(
-      screen.getByTestId('progress-header-small-title', { includeHiddenElements: true }),
-    ).toHaveTextContent('Progress');
+    const header = screen.getByTestId('progress-header');
+    expect(within(header).getByTestId('progress-title')).toHaveTextContent('Progress');
+    expect(within(header).getByRole('header')).toHaveTextContent('Progress');
     // No eyebrow, heading or slogan any more.
     expect(screen.queryByText('PROGRESS')).toBeNull();
     expect(screen.queryByText('Track Your Growth')).toBeNull();
