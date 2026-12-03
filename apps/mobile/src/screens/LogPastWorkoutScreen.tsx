@@ -11,6 +11,7 @@ import { logWorkoutForClient } from '../lib/api';
 import { draftValues } from '../workouts/setInputDrafts';
 import type { RootStackScreenProps } from '../navigation/types';
 import { addCardio } from '../cardio/cardioQueries';
+import { newIdempotencyKey } from '../lib/idempotency';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
@@ -38,6 +39,7 @@ import { useLogSplitDays } from '../workouts/useLogSplitDays';
 import {
   addExerciseToWorkout,
   createLoggedWorkout,
+  deleteWorkout,
   createCompletedSets,
 } from '../workouts/workoutQueries';
 import type { WorkoutSplitDay } from '../workouts/workoutSplitQueries';
@@ -86,6 +88,15 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
   const [customExerciseOpen, setCustomExerciseOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
+  // A save in flight, known at once (a double tap), and the keys of the last save that failed.
+  const savingNow = useRef(false);
+  const saveKeys = useRef<{
+    signature: string;
+    workout: string;
+    exercises: string[];
+    sets: string[][];
+    cardio: string[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Which Workout?: the active split's days (a trainer's log for a client has none to offer), the
@@ -162,7 +173,8 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
   }
 
   async function handleSave() {
-    if (!userId || saving) return;
+    // A ref, not just state: two taps in one frame both see `saving` still false.
+    if (!userId || saving || savingNow.current) return;
     setError(null);
 
     const trimmedName = name.trim();
@@ -186,6 +198,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
       return;
     }
 
+    savingNow.current = true;
     setSaving(true);
     try {
       const performedAtIso = date.toISOString();
@@ -214,31 +227,61 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
 
       // Saved as the split day picked, it counts as doing that day (createLoggedWorkout).
       const dayId = dayChoice && split?.days.some((day) => day.id === dayChoice) ? dayChoice : null;
+      const rows = toSave.map((ex) => ({
+        exerciseId: ex.exerciseId,
+        sets: ex.sets.map((set) => ({
+          setIndex: set.setIndex,
+          side: set.side,
+          ...draftValues(set, ex.measurementType, weightUnit),
+          isWarmup: set.isWarmup === true,
+          isDrop: set.isDrop === true,
+        })),
+      }));
+      // Idempotency keys (lib/idempotency.ts) for every row this save makes. Saved again after a
+      // failure, the same workout reuses them, so whatever of it landed is kept, never doubled,
+      // and the rest is added. Changed first, it's a new workout: what of the last landed goes.
+      const signature = JSON.stringify([
+        trimmedName,
+        performedAtIso,
+        completedAtIso,
+        dayId,
+        rows,
+        cardio,
+      ]);
+      let keys = saveKeys.current;
+      if (!keys || keys.signature !== signature) {
+        if (keys) await deleteWorkout(keys.workout).catch(() => undefined);
+        keys = {
+          signature,
+          workout: newIdempotencyKey(),
+          exercises: rows.map(() => newIdempotencyKey()),
+          sets: rows.map((row) => row.sets.map(() => newIdempotencyKey())),
+          cardio: cardio.map(() => newIdempotencyKey()),
+        };
+        saveKeys.current = keys;
+      }
       const workout = await createLoggedWorkout(
         userId,
         trimmedName,
         performedAtIso,
         completedAtIso,
         dayId,
+        keys.workout,
       );
 
-      let orderIndex = 1;
-      for (const ex of toSave) {
-        const workoutExerciseId = await addExerciseToWorkout(workout.id, ex.exerciseId, orderIndex);
-        orderIndex += 1;
-        await createCompletedSets(
-          workoutExerciseId,
-          ex.sets.map((set) => ({
-            setIndex: set.setIndex,
-            side: set.side,
-            ...draftValues(set, ex.measurementType, weightUnit),
-            isWarmup: set.isWarmup === true,
-            isDrop: set.isDrop === true,
-          })),
-          performedAtIso,
+      for (const [index, row] of rows.entries()) {
+        const workoutExerciseId = await addExerciseToWorkout(
+          workout.id,
+          row.exerciseId,
+          index + 1,
+          keys.exercises[index],
         );
+        await createCompletedSets(workoutExerciseId, row.sets, performedAtIso, keys.sets[index]);
       }
-      for (const entry of cardio) await addCardio(workout.id, entry);
+      for (const [index, entry] of cardio.entries()) {
+        await addCardio(workout.id, entry, { id: keys.cardio[index] });
+      }
+      saveKeys.current = null;
 
       // As finishing a live workout does: the split's next day may have moved on.
       if (dayId) void refreshNextWorkout(userId, activeWorkoutSplitId);
@@ -247,6 +290,7 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save workout');
       setSaving(false);
+      savingNow.current = false;
     }
   }
 

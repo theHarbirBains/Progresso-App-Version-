@@ -1,4 +1,5 @@
 import { fetchAllRows } from '../lib/fetchAllRows';
+import { alreadySaved } from '../lib/idempotency';
 import { supabase } from '../lib/supabase';
 import {
   CARDIO_ACTIVITIES,
@@ -110,17 +111,29 @@ export async function fetchCardioFor(workoutIds: string[]): Promise<Map<string, 
 export async function addCardio(
   workoutId: string,
   values: CardioValues,
-  options: { afterStrength?: boolean } = {},
+  /** `id`: its idempotency key (lib/idempotency.ts), the same on a retry. */
+  options: { afterStrength?: boolean; id?: string } = {},
 ): Promise<CardioEntry> {
   const { data, error } = await supabase
     .from('workout_cardio')
     .insert({
+      ...(options.id ? { id: options.id } : {}),
       workout_id: workoutId,
       ...toRow(values),
       after_strength: options.afterStrength === true,
     })
     .select(CARDIO_COLUMNS)
     .single();
+  // Sent before and landed: that activity, read back.
+  if (error && options.id && alreadySaved(error)) {
+    const saved = await supabase
+      .from('workout_cardio')
+      .select(CARDIO_COLUMNS)
+      .eq('id', options.id)
+      .single();
+    if (saved.error) throw new Error(saved.error.message);
+    return toCardioEntry(saved.data as CardioRow);
+  }
   if (error) throw new Error(error.message);
   return toCardioEntry(data as CardioRow);
 }

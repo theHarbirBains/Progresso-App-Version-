@@ -865,7 +865,7 @@ describe('NutritionTodayScreen -- Copy Yesterday', () => {
       fireEvent.press(screen.getByTestId('copy-yesterday-submit'));
     });
 
-    expect(mockCopyFoodLogs).toHaveBeenCalledWith('user-1', ['y-2']);
+    expect(mockCopyFoodLogs).toHaveBeenCalledWith('user-1', ['y-2'], [expect.any(String)]);
     // The copy is in Today's Foods straight away.
     expect(await screen.findByTestId('food-log-row-new-1')).toBeTruthy();
   });

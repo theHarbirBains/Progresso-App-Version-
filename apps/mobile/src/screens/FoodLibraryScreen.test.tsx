@@ -380,6 +380,7 @@ describe('FoodLibraryScreen', () => {
       expect.anything(),
       { amount: 1, unit: 'servings' },
       undefined,
+      expect.any(String),
     );
     // Done returns to Nutrition, not back to the scanner's not-found screen.
     expect(mockDispatch).toHaveBeenCalledWith(StackActions.popToTop());
@@ -573,6 +574,7 @@ describe('FoodLibraryScreen', () => {
       expect.stringMatching(/^(breakfast|lunch|dinner|snack)$/),
       { amount: 1, unit: 'servings' },
       undefined,
+      expect.any(String),
     );
     expect(mockGoBack).toHaveBeenCalled();
   });
@@ -655,6 +657,7 @@ describe('FoodLibraryScreen -- Recent', () => {
       expect.stringMatching(/^(breakfast|lunch|dinner|snack)$/),
       { amount: 2, unit: 'servings' },
       undefined,
+      expect.any(String),
     );
     expect(mockGoBack).toHaveBeenCalled();
   });
@@ -693,6 +696,7 @@ describe('FoodLibraryScreen -- Recent', () => {
         unit: 'servings',
       },
       undefined,
+      expect.any(String),
     );
   });
 
@@ -900,6 +904,7 @@ describe('FoodLibraryScreen -- Usual', () => {
         unit: 'g',
       },
       undefined,
+      expect.any(String),
     );
   });
 
@@ -1013,6 +1018,7 @@ describe('FoodLibraryScreen -- Saved Meals', () => {
       expect.any(String),
       null,
       undefined,
+      expect.any(String),
     );
     expect(mockLogFood).toHaveBeenNthCalledWith(
       2,
@@ -1022,6 +1028,7 @@ describe('FoodLibraryScreen -- Saved Meals', () => {
       expect.any(String),
       { amount: 118, unit: 'g' },
       undefined,
+      expect.any(String),
     );
     // On to Today, where they now are.
     expect(mockDispatch).toHaveBeenCalledWith(StackActions.popToTop());

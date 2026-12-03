@@ -1,4 +1,5 @@
 import { fetchAllRows } from '../lib/fetchAllRows';
+import { alreadySaved } from '../lib/idempotency';
 import { supabase } from '../lib/supabase';
 import { calculateLogTotals, recalculateForQuantity } from './nutritionCalculations';
 import type { QuantityUnit } from './logQuantity';
@@ -172,12 +173,15 @@ export async function logFood(
   entered?: EnteredAmount | null,
   /** When it was eaten, for a past day (nutrition/logDay.ts); now when omitted. */
   loggedAt?: Date,
+  /** Its idempotency key (lib/idempotency.ts): the log's id, the same on a retry. */
+  id?: string,
 ): Promise<FoodLogRow> {
   const totals = calculateLogTotals(food, quantity);
 
   const { data, error } = await supabase
     .from('food_logs')
     .insert({
+      ...(id ? { id } : {}),
       user_id: userId,
       food_id: food.id,
       food_name_snapshot: food.name,
@@ -201,6 +205,19 @@ export async function logFood(
     .select(FOOD_LOG_COLUMNS)
     .single();
 
+  // Sent before and landed: that log, never a second one.
+  if (error && id && alreadySaved(error)) return readFoodLog(id);
+  if (error) throw new Error(error.message);
+  return toFoodLogRow(data as FoodLogDbRow);
+}
+
+/** One log by its id: a retried log's own row, already saved. */
+async function readFoodLog(id: string): Promise<FoodLogRow> {
+  const { data, error } = await supabase
+    .from('food_logs')
+    .select(FOOD_LOG_COLUMNS)
+    .eq('id', id)
+    .single();
   if (error) throw new Error(error.message);
   return toFoodLogRow(data as FoodLogDbRow);
 }
@@ -223,10 +240,13 @@ export async function logQuickEntry(
   entry: QuickEntry,
   mealType: MealType,
   loggedAt?: Date,
+  /** Its idempotency key (lib/idempotency.ts): the log's id, the same on a retry. */
+  id?: string,
 ): Promise<FoodLogRow> {
   const { data, error } = await supabase
     .from('food_logs')
     .insert({
+      ...(id ? { id } : {}),
       user_id: userId,
       food_id: null,
       food_name_snapshot: entry.name,
@@ -244,6 +264,7 @@ export async function logQuickEntry(
     .select(FOOD_LOG_COLUMNS)
     .single();
 
+  if (error && id && alreadySaved(error)) return readFoodLog(id);
   if (error) throw new Error(error.message);
   return toFoodLogRow(data as FoodLogDbRow);
 }
@@ -355,7 +376,12 @@ const COPIED_COLUMNS = `food_id, food_name_snapshot, serving_size, serving_unit,
  * amounts, figures and provenance -- never re-read from the food, which may have changed since.
  * Returns the new logs, in the order given.
  */
-export async function copyFoodLogs(userId: string, logIds: string[]): Promise<FoodLogRow[]> {
+export async function copyFoodLogs(
+  userId: string,
+  logIds: string[],
+  /** Each copy's idempotency key, in the order given: the same on a retry. */
+  ids?: string[],
+): Promise<FoodLogRow[]> {
   if (logIds.length === 0) return [];
   const { data: sources, error } = await supabase
     .from('food_logs')
@@ -372,16 +398,28 @@ export async function copyFoodLogs(userId: string, logIds: string[]): Promise<Fo
     .map((row, index) => {
       const copy: Record<string, unknown> = { ...row, user_id: userId };
       delete copy.id;
+      const key = ids?.[logIds.indexOf(row.id as string)];
+      if (key) copy.id = key;
       // A millisecond apart, so they keep their order in Today's list.
       copy.logged_at = new Date(now + index).toISOString();
       return copy;
     });
   if (copies.length === 0) return [];
 
-  const { data, error: insertError } = await supabase
+  let { data, error: insertError } = await supabase
     .from('food_logs')
     .insert(copies)
     .select(TODAYS_FOOD_LOG_COLUMNS);
+  // Sent before and landed (one statement: all of them or none): those copies, read back.
+  if (insertError && ids && alreadySaved(insertError)) {
+    ({ data, error: insertError } = await supabase
+      .from('food_logs')
+      .select(TODAYS_FOOD_LOG_COLUMNS)
+      .in(
+        'id',
+        copies.map((copy) => copy.id as string),
+      ));
+  }
   if (insertError) throw new Error(insertError.message);
   return ((data ?? []) as FoodLogDbRow[])
     .map(toFoodLogRow)

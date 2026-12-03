@@ -391,6 +391,7 @@ describe('BarcodeScannerScreen logging', () => {
       expect.stringMatching(/^(breakfast|lunch|dinner|snack)$/),
       { amount: 2, unit: 'pieces' },
       undefined,
+      expect.any(String),
     );
     expect(mockDispatch).toHaveBeenCalledWith(StackActions.popToTop());
     expect(mockNavigate).not.toHaveBeenCalledWith('Nutrition');

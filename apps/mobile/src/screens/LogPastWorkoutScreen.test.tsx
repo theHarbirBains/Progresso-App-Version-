@@ -13,6 +13,7 @@ import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';
 import { useDiscardDraftGuard } from '../workouts/useDiscardDraftGuard';
 import { fetchAllOneRepMaxes, fetchAllRepPRs } from '../workouts/prSummaryQueries';
 import {
+  deleteWorkout,
   addExerciseToWorkout,
   createLoggedWorkout,
   createCompletedSets,
@@ -113,6 +114,7 @@ jest.mock('../workouts/workoutQueries', () => ({
   createLoggedWorkout: jest.fn(),
   addExerciseToWorkout: jest.fn(),
   createCompletedSets: jest.fn(),
+  deleteWorkout: jest.fn(async () => undefined),
   fetchPreviousPerformance: jest.fn(async () => null),
 }));
 
@@ -136,6 +138,7 @@ const mockFetchAllExerciseHistory = fetchAllExerciseHistory as jest.Mock;
 const mockFetchAllRepPRs = fetchAllRepPRs as jest.Mock;
 const mockFetchAllOneRepMaxes = fetchAllOneRepMaxes as jest.Mock;
 const mockCreateLoggedWorkout = createLoggedWorkout as jest.Mock;
+const mockDeleteWorkout = deleteWorkout as jest.Mock;
 
 /** Whether the page asks before it's left, as of its last render (useDiscardDraftGuard). */
 function asksBeforeLeaving(): boolean {
@@ -379,6 +382,61 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
     expect(mockCreateLoggedWorkout).not.toHaveBeenCalled();
   });
 
+  describe('never saving the same workout twice (idempotency keys)', () => {
+    async function fillOneSet() {
+      mockFetchExercises.mockResolvedValue([squat]);
+      renderScreen();
+      await screen.findByTestId('log-past-workout-when');
+      fireEvent.changeText(screen.getByTestId('log-past-workout-name'), 'Leg Day');
+      await addExerciseViaPicker(squat);
+      fireEvent.changeText(screen.getByTestId(`${EX}-set-1-weight`), '100');
+      fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '5');
+    }
+    const keyOf = (call: unknown[] | undefined) => call?.[5];
+
+    it('saves once for a double tap', async () => {
+      await fillOneSet();
+      fireEvent.press(screen.getByTestId('log-past-workout-save'));
+      fireEvent.press(screen.getByTestId('log-past-workout-save'));
+
+      await waitFor(() => expect(mockCreateLoggedWorkout).toHaveBeenCalled());
+      await waitFor(() => expect(mockCreateCompletedSets).toHaveBeenCalled());
+      expect(mockCreateLoggedWorkout).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves again with the same keys after a failure part way, so what landed is never doubled', async () => {
+      await fillOneSet();
+      mockAddExerciseToWorkout.mockRejectedValueOnce(new Error('The network connection was lost'));
+      fireEvent.press(screen.getByTestId('log-past-workout-save'));
+      expect(await screen.findByTestId('log-past-workout-error')).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId('log-past-workout-save'));
+      await waitFor(() => expect(mockCreateCompletedSets).toHaveBeenCalled());
+
+      const [first, retry] = mockCreateLoggedWorkout.mock.calls;
+      expect(keyOf(first)).toBeTruthy();
+      expect(keyOf(retry)).toBe(keyOf(first));
+      const [failedExercise, savedExercise] = mockAddExerciseToWorkout.mock.calls;
+      expect(savedExercise![3]).toBe(failedExercise![3]);
+      expect(mockDeleteWorkout).not.toHaveBeenCalled();
+    });
+
+    it('starts a new workout -- taking away what of the last landed -- when it was changed first', async () => {
+      await fillOneSet();
+      mockAddExerciseToWorkout.mockRejectedValueOnce(new Error('The network connection was lost'));
+      fireEvent.press(screen.getByTestId('log-past-workout-save'));
+      expect(await screen.findByTestId('log-past-workout-error')).toBeTruthy();
+
+      fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '6');
+      fireEvent.press(screen.getByTestId('log-past-workout-save'));
+      await waitFor(() => expect(mockCreateCompletedSets).toHaveBeenCalled());
+
+      const [first, second] = mockCreateLoggedWorkout.mock.calls;
+      expect(keyOf(second)).not.toBe(keyOf(first));
+      expect(mockDeleteWorkout).toHaveBeenCalledWith(keyOf(first));
+    });
+  });
+
   it('saves a fully-filled set, drops a second blank one left untouched, then navigates to Workout Detail', async () => {
     mockFetchExercises.mockResolvedValue([squat]);
     renderScreen();
@@ -402,8 +460,9 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
       undefined,
       // Not one of the split's days.
       null,
+      expect.any(String),
     );
-    expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'ex-squat', 1);
+    expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'ex-squat', 1, expect.any(String));
     // The one set filled in, saved in one write with the exercise's others.
     expect(mockCreateCompletedSets).toHaveBeenCalledTimes(1);
     expect(mockCreateCompletedSets).toHaveBeenCalledWith(
@@ -420,6 +479,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
         },
       ],
       expect.any(String),
+      expect.any(Array),
     );
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith('WorkoutDetail', { workoutId: 'w1' }),
@@ -455,6 +515,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
           durationSeconds: 1800,
           distanceM: 5000,
         }),
+        { id: expect.any(String) },
       ),
     );
     expect(mockAddExerciseToWorkout).not.toHaveBeenCalled();
@@ -497,6 +558,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
         expect.objectContaining({ setIndex: 3, weightKg: 75, reps: 9, isDrop: true }),
       ],
       expect.any(String),
+      expect.any(Array),
     );
   });
 
@@ -570,6 +632,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
         }),
       ],
       expect.any(String),
+      expect.any(Array),
     );
   });
 
@@ -824,10 +887,11 @@ describe('LogPastWorkoutScreen -- which workout', () => {
       expect.any(String),
       undefined,
       'd-pull',
+      expect.any(String),
     );
     // Only the exercise with sets filled in is saved.
     expect(mockAddExerciseToWorkout).toHaveBeenCalledTimes(1);
-    expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'ex-row', 1);
+    expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'ex-row', 1, expect.any(String));
     await waitFor(() => expect(mockRefreshNextWorkout).toHaveBeenCalledWith('user-1', 'split-1'));
   });
 
@@ -923,8 +987,8 @@ describe('LogPastWorkoutScreen -- reordering', () => {
 
     await waitFor(() => expect(mockAddExerciseToWorkout).toHaveBeenCalledTimes(2));
     expect(mockAddExerciseToWorkout.mock.calls).toEqual([
-      ['w1', 'ex-split-squat', 1],
-      ['w1', 'ex-squat', 2],
+      ['w1', 'ex-split-squat', 1, expect.any(String)],
+      ['w1', 'ex-squat', 2, expect.any(String)],
     ]);
   });
 });

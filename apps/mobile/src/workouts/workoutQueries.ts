@@ -1,4 +1,5 @@
 import { fetchCardioFor, type CardioEntry } from '../cardio/cardioQueries';
+import { alreadySaved } from '../lib/idempotency';
 import { supabase } from '../lib/supabase';
 import { MACHINE_COLUMNS, machineDetailsOf } from '../exercises/machineDetails';
 import type { LoadType, Pulley, PulleyPosition } from '../exercises/machineLoad';
@@ -426,10 +427,13 @@ export async function createLoggedWorkout(
   performedAt: string,
   completedAt: string = performedAt,
   workoutSplitDayId: string | null = null,
+  /** Its idempotency key (lib/idempotency.ts): the workout's id, the same on a retry. */
+  id?: string,
 ): Promise<WorkoutSummary> {
   const { data, error } = await supabase
     .from('workouts')
     .insert({
+      ...(id ? { id } : {}),
       user_id: userId,
       name,
       performed_at: performedAt,
@@ -439,6 +443,16 @@ export async function createLoggedWorkout(
     .select('id, name, performed_at, completed_at, workout_split_day_id')
     .single();
 
+  // Sent before and landed: that workout, never a second.
+  if (error && id && alreadySaved(error)) {
+    const saved = await supabase
+      .from('workouts')
+      .select('id, name, performed_at, completed_at, workout_split_day_id')
+      .eq('id', id)
+      .single();
+    if (saved.error) throw new Error(saved.error.message);
+    return toWorkoutSummary(saved.data);
+  }
   if (error) throw new Error(error.message);
   return toWorkoutSummary(data);
 }
@@ -546,12 +560,21 @@ export async function addExerciseToWorkout(
   workoutId: string,
   exerciseId: string,
   orderIndex: number,
+  /** Its idempotency key (lib/idempotency.ts): the same on a retry. */
+  id?: string,
 ): Promise<string> {
   const { data, error } = await supabase
     .from('workout_exercises')
-    .insert({ workout_id: workoutId, exercise_id: exerciseId, order_index: orderIndex })
+    .insert({
+      ...(id ? { id } : {}),
+      workout_id: workoutId,
+      exercise_id: exerciseId,
+      order_index: orderIndex,
+    })
     .select('id')
     .single();
+  // Sent before and landed: it's there already.
+  if (error && id && alreadySaved(error)) return id;
   if (error) throw new Error(error.message);
   return data.id;
 }
@@ -640,10 +663,13 @@ export async function createCompletedSets(
     isDrop?: boolean;
   }[],
   completedAt: string,
+  /** Each set's idempotency key, in order: the same on a retry. */
+  ids?: string[],
 ): Promise<void> {
   if (sets.length === 0) return;
   const { error } = await supabase.from('sets').insert(
-    sets.map((set) => ({
+    sets.map((set, index) => ({
+      ...(ids?.[index] ? { id: ids[index] } : {}),
       workout_exercise_id: workoutExerciseId,
       set_index: set.setIndex,
       side: set.side ?? 'none',
@@ -655,6 +681,8 @@ export async function createCompletedSets(
       is_drop: set.isDrop === true,
     })),
   );
+  // Sent before and landed -- one statement, so all of them: they're there already.
+  if (error && ids && alreadySaved(error)) return;
   if (error) throw new Error(error.message);
 }
 

@@ -336,6 +336,7 @@ describe('FoodSearchScreen', () => {
       expect.stringMatching(/^(breakfast|lunch|dinner|snack)$/),
       { amount: 1, unit: 'servings' },
       undefined,
+      expect.any(String),
     );
     expect(mockDispatch).toHaveBeenCalledWith(StackActions.popToTop());
     expect(mockNavigate).not.toHaveBeenCalledWith('Nutrition');
@@ -362,6 +363,7 @@ describe('FoodSearchScreen', () => {
       expect.stringMatching(/^(breakfast|lunch|dinner|snack)$/),
       { amount: 1, unit: 'servings' },
       undefined,
+      expect.any(String),
     );
   });
 

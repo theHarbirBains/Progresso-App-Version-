@@ -169,6 +169,7 @@ describe('FoodLogProvider', () => {
       'lunch',
       undefined,
       undefined,
+      expect.any(String),
     );
     expect(result.current.logs).toHaveLength(2);
     expect(result.current.logs[1].imageUrl).toBe('https://images.example/rice.jpg');
@@ -206,6 +207,71 @@ describe('FoodLogProvider', () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
+  describe('never logging the same food twice (idempotency keys)', () => {
+    const rice = { ...sampleLog, id: 'log-rice', foodId: 'food-2', foodNameSnapshot: 'Rice' };
+    const keyOf = (call: unknown[]) => call[6];
+
+    it('sends a double tap once, both taps getting the one log', async () => {
+      let land: (row: typeof rice) => void = () => {};
+      mockLogFood.mockImplementationOnce(
+        () => new Promise((resolve) => (land = resolve as typeof land)),
+      );
+      const { result } = renderHook(() => useFoodLog(), { wrapper: FoodLogProvider });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      let first: Promise<unknown> = Promise.resolve();
+      let second: Promise<unknown> = Promise.resolve();
+      act(() => {
+        first = result.current.logFoodEntry(sampleFood, 1, 'lunch');
+        second = result.current.logFoodEntry(sampleFood, 1, 'lunch');
+      });
+      // Sent once the food is kept in the library: let it land then.
+      await waitFor(() => expect(mockLogFood).toHaveBeenCalled());
+      await act(async () => {
+        land(rice);
+        await Promise.all([first, second]);
+      });
+
+      expect(mockLogFood).toHaveBeenCalledTimes(1);
+      expect(result.current.logs.filter((log) => log.id === 'log-rice')).toHaveLength(1);
+    });
+
+    it('retries a failed log with the same key, so one that landed after all is not logged again', async () => {
+      const { result } = renderHook(() => useFoodLog(), { wrapper: FoodLogProvider });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      mockLogFood.mockRejectedValueOnce(new Error('The network connection was lost'));
+      await act(async () => {
+        await expect(result.current.logFoodEntry(sampleFood, 1, 'lunch')).rejects.toThrow();
+      });
+      mockLogFood.mockResolvedValueOnce(rice);
+      await act(async () => {
+        await result.current.logFoodEntry(sampleFood, 1, 'lunch');
+      });
+
+      const [failed, retried] = mockLogFood.mock.calls;
+      expect(keyOf(failed!)).toBeTruthy();
+      expect(keyOf(retried!)).toBe(keyOf(failed!));
+    });
+
+    it('logs it again, as a new log, when asked again after it succeeded', async () => {
+      const { result } = renderHook(() => useFoodLog(), { wrapper: FoodLogProvider });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      mockLogFood.mockResolvedValueOnce(rice).mockResolvedValueOnce({ ...rice, id: 'log-rice-2' });
+      await act(async () => {
+        await result.current.logFoodEntry(sampleFood, 1, 'lunch');
+        await result.current.logFoodEntry(sampleFood, 1, 'lunch');
+      });
+
+      const [one, two] = mockLogFood.mock.calls;
+      expect(keyOf(one!)).not.toBe(keyOf(two!));
+      expect(result.current.logs.map((log) => log.id)).toEqual(
+        expect.arrayContaining(['log-rice', 'log-rice-2']),
+      );
+    });
+  });
+
   describe('keeping logged foods in the Food Library', () => {
     it("logs the person's own copy of a food that isn't theirs, keeping the photo", async () => {
       const copy = { ...sampleFood, id: 'food-copy', imageUrl: null };
@@ -226,6 +292,7 @@ describe('FoodLogProvider', () => {
         'lunch',
         undefined,
         undefined,
+        expect.any(String),
       );
       expect(result.current.logs[1].imageUrl).toBe('https://images.example/rice.jpg');
     });
@@ -247,6 +314,7 @@ describe('FoodLogProvider', () => {
         'lunch',
         undefined,
         undefined,
+        expect.any(String),
       );
       expect(mockRecordQuietFailure).toHaveBeenCalledWith(
         'nutrition.keepInLibrary',
@@ -333,7 +401,13 @@ describe('FoodLogProvider', () => {
         await result.current.logQuickEntry(entry, 'lunch');
       });
 
-      expect(mockLogQuickEntry).toHaveBeenCalledWith('user-1', entry, 'lunch', undefined);
+      expect(mockLogQuickEntry).toHaveBeenCalledWith(
+        'user-1',
+        entry,
+        'lunch',
+        undefined,
+        expect.any(String),
+      );
       expect(mockCreateFood).not.toHaveBeenCalled();
       expect(result.current.logs.map((l) => l.id)).toEqual(['log-1', 'log-quick']);
     });
@@ -359,7 +433,15 @@ describe('FoodLogProvider', () => {
         fatG: 25,
         provenance: { confidence: 'user_entered' },
       });
-      expect(mockLogFood).toHaveBeenCalledWith('user-1', food, 1, 'lunch', null, undefined);
+      expect(mockLogFood).toHaveBeenCalledWith(
+        'user-1',
+        food,
+        1,
+        'lunch',
+        null,
+        undefined,
+        expect.any(String),
+      );
       expect(mockLogQuickEntry).not.toHaveBeenCalled();
     });
 

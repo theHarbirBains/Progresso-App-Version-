@@ -1213,3 +1213,67 @@ describe('completedSetsOnly', () => {
     expect(completedSetsOnly([makeSet({ reps: null })])).toHaveLength(0);
   });
 });
+
+describe('idempotency keys (a past workout saved again)', () => {
+  const duplicate = {
+    data: null,
+    error: {
+      code: '23505',
+      message: 'duplicate key value violates unique constraint "workouts_pkey"',
+    },
+  };
+  const row = {
+    id: 'key-1',
+    name: 'Legs',
+    performed_at: '2026-12-01T10:00:00Z',
+    completed_at: '2026-12-01T11:00:00Z',
+    workout_split_day_id: null,
+  };
+
+  it('reads back the workout an earlier send of the same key saved, never making a second', async () => {
+    const { workouts } = mockTables({ workouts: { data: null, error: null } });
+    (workouts!.builder.single as jest.Mock)
+      .mockResolvedValueOnce(duplicate)
+      .mockResolvedValueOnce({ data: row, error: null });
+
+    const saved = await createLoggedWorkout(
+      'user-1',
+      'Legs',
+      row.performed_at,
+      row.completed_at,
+      null,
+      'key-1',
+    );
+
+    expect(saved.id).toBe('key-1');
+    expect(workouts!.calls.insert[0]![0]).toMatchObject({ id: 'key-1', user_id: 'user-1' });
+    expect(workouts!.calls.eq).toContainEqual(['id', 'key-1']);
+  });
+
+  it('still fails on any other error', async () => {
+    const { workouts } = mockTables({ workouts: { data: null, error: null } });
+    (workouts!.builder.single as jest.Mock).mockResolvedValueOnce({
+      data: null,
+      error: { code: '42501', message: 'permission denied' },
+    });
+
+    await expect(
+      createLoggedWorkout('user-1', 'Legs', row.performed_at, row.completed_at, null, 'key-1'),
+    ).rejects.toThrow('permission denied');
+  });
+
+  it("finds an exercise already added by its key -- it's there", async () => {
+    const { workout_exercises } = mockTables({
+      workout_exercises: {
+        data: null,
+        error: {
+          code: '23505',
+          message: 'duplicate key value violates unique constraint "workout_exercises_pkey"',
+        },
+      },
+    });
+
+    await expect(addExerciseToWorkout('w1', 'ex-1', 1, 'key-ex')).resolves.toBe('key-ex');
+    expect(workout_exercises!.calls.insert[0]![0]).toMatchObject({ id: 'key-ex' });
+  });
+});

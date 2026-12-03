@@ -205,7 +205,13 @@ jest.mock('expo-status-bar', () => ({
 
 jest.mock('expo-crypto', () => {
   let callCount = 0;
+  let uuidCount = 0;
   return {
+    // A distinct, well-formed v4 UUID per call (lib/idempotency.ts's keys).
+    randomUUID: jest.fn(() => {
+      uuidCount += 1;
+      return `00000000-0000-4000-8000-${String(uuidCount).padStart(12, '0')}`;
+    }),
     // Varies per call (not just per byte index) so two keys generated in
     // the same test are never accidentally identical -- deterministic
     // randomness would otherwise make a real bug (e.g. reusing one key for

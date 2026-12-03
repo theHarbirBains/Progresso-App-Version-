@@ -9,6 +9,7 @@ import {
 import { AppState, type AppStateStatus } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { haptic } from '../design/haptics';
+import { newIdempotencyKey } from '../lib/idempotency';
 import { recordQuietFailure } from '../lib/sentry';
 import { useSignedInResource } from '../lib/useSignedInResource';
 import {
@@ -82,9 +83,64 @@ const FoodLogContext = createContext<FoodLogContextValue | undefined>(undefined)
 // immediately with no re-fetch -- including NutritionTodayScreen itself no
 // longer needing its old "re-fetch on focus" fallback for a food logged
 // elsewhere.
+/**
+ * One way to log something, in flight or failed: its idempotency keys (lib/idempotency.ts), one
+ * per log it makes, and the request while it's going.
+ */
+interface Attempt {
+  keys: string[];
+  running?: Promise<unknown>;
+  failedAt?: number;
+}
+
+/** How long a failed log's keys wait for its retry: a retry later than this is a new log. */
+const RETRY_WINDOW_MS = 10 * 60_000;
+
+/**
+ * Logging never makes the same log twice (Harbir's quality pass, 2026-12-03). The same log asked
+ * for again while it's going -- a double tap -- is that same request, never a second. Asked for
+ * again after it failed, it's sent with the same keys, so whatever of it landed after all is read
+ * back rather than logged again. Once it succeeds its keys are spent: logging it again on purpose
+ * is a new log.
+ */
+function once<T>(
+  attempts: Map<string, Attempt>,
+  signature: string,
+  keyCount: number,
+  run: (keys: string[]) => Promise<T>,
+): Promise<T> {
+  const last = attempts.get(signature);
+  if (last?.running) return last.running as Promise<T>;
+  const retry =
+    last?.failedAt !== undefined &&
+    Date.now() - last.failedAt < RETRY_WINDOW_MS &&
+    last.keys.length === keyCount;
+  const keys = retry ? last.keys : Array.from({ length: keyCount }, () => newIdempotencyKey());
+  const running = run(keys).then(
+    (result) => {
+      attempts.delete(signature);
+      return result;
+    },
+    (err: unknown) => {
+      attempts.set(signature, { keys, failedAt: Date.now() });
+      throw err;
+    },
+  );
+  attempts.set(signature, { keys, running });
+  return running;
+}
+
+/** Today's logs with these added -- any already there (a retry read back) kept once. */
+function withNew(logs: FoodLogRow[], added: FoodLogRow[]): FoodLogRow[] {
+  const have = new Set(logs.map((log) => log.id));
+  return [...logs, ...added.filter((log) => !have.has(log.id))];
+}
+
 export function FoodLogProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const userId = user?.id;
+  // Each way to log in flight or failed, by what it logs (`once`).
+  const writes = useRef(new Map<string, Attempt>());
   const {
     data: logs,
     loading,
@@ -157,72 +213,100 @@ export function FoodLogProvider({ children }: PropsWithChildren) {
       refetch,
       logFoodEntry: async (food, quantity, mealType, entered, day) => {
         if (!userId) throw new Error('Not signed in');
-        const loggedAt = loggedAtFor(day);
-        const target = await kept(food);
-        const created = await logFood(userId, target, quantity, mealType, entered, loggedAt);
-        // logFood's own return never carries a photo (only the dedicated
-        // today's-list select embeds one) -- carried over here from the food
-        // that was just logged, same as the merge NutritionTodayScreen's own
-        // quantity update already did before this provider existed.
-        const withImage: FoodLogRow = { ...created, imageUrl: target.imageUrl ?? null };
-        if (!loggedAt) setLogs((prev) => [...prev, withImage]);
-        // Every way a food is logged ends here, so this is where it's felt (Meet Day: a food logged).
-        haptic('success');
-        return withImage;
+        const signature = JSON.stringify([
+          'food',
+          food.id ?? null,
+          food.name,
+          food.calories,
+          quantity,
+          mealType,
+          entered ?? null,
+          day ?? null,
+        ]);
+        return once(writes.current, signature, 1, async ([key]) => {
+          const loggedAt = loggedAtFor(day);
+          const target = await kept(food);
+          const created = await logFood(userId, target, quantity, mealType, entered, loggedAt, key);
+          // logFood's own return never carries a photo (only the dedicated
+          // today's-list select embeds one) -- carried over here from the food
+          // that was just logged, same as the merge NutritionTodayScreen's own
+          // quantity update already did before this provider existed.
+          const withImage: FoodLogRow = { ...created, imageUrl: target.imageUrl ?? null };
+          if (!loggedAt) setLogs((prev) => withNew(prev, [withImage]));
+          // Every way a food is logged ends here, so this is where it's felt (Meet Day: a food logged).
+          haptic('success');
+          return withImage;
+        });
       },
       logFoodEntries: async (entries, mealType, day) => {
         if (!userId) throw new Error('Not signed in');
-        const loggedAt = loggedAtFor(day);
-        const created: FoodLogRow[] = [];
-        // One at a time, so a failure part way leaves the ones logged so far in Today.
-        try {
-          for (const entry of entries) {
-            const target = await kept(entry.food);
-            const row = await logFood(
-              userId,
-              target,
-              entry.quantity,
-              mealType,
-              entry.entered,
-              loggedAt,
-            );
-            created.push({ ...row, imageUrl: target.imageUrl ?? null });
+        const signature = JSON.stringify([
+          'meal',
+          entries.map((e) => [e.food.id ?? e.food.name, e.quantity, e.entered ?? null]),
+          mealType,
+          day ?? null,
+        ]);
+        return once(writes.current, signature, entries.length, async (keys) => {
+          const loggedAt = loggedAtFor(day);
+          const created: FoodLogRow[] = [];
+          // One at a time, so a failure part way leaves the ones logged so far in Today -- and a
+          // retry, with the same keys, logs only the rest.
+          try {
+            for (const [index, entry] of entries.entries()) {
+              const target = await kept(entry.food);
+              const row = await logFood(
+                userId,
+                target,
+                entry.quantity,
+                mealType,
+                entry.entered,
+                loggedAt,
+                keys[index],
+              );
+              created.push({ ...row, imageUrl: target.imageUrl ?? null });
+            }
+          } finally {
+            if (!loggedAt && created.length > 0) setLogs((prev) => withNew(prev, created));
           }
-        } finally {
-          if (!loggedAt && created.length > 0) setLogs((prev) => [...prev, ...created]);
-        }
-        haptic('success');
-        return created;
+          haptic('success');
+          return created;
+        });
       },
       logQuickEntry: async (entry, mealType, options = {}) => {
         if (!userId) throw new Error('Not signed in');
-        const loggedAt = loggedAtFor(options.day);
-        let created: FoodLogRow;
-        if (options.saveToLibrary) {
-          const food = await createFood(userId, {
-            name: entry.name,
-            servingSize: 1,
-            servingUnit: 'serving',
-            calories: entry.calories,
-            proteinG: entry.proteinG,
-            carbsG: entry.carbsG,
-            fatG: entry.fatG,
-            provenance: USER_ENTERED,
-          });
-          created = await logFood(userId, food, 1, mealType, null, loggedAt);
-        } else {
-          created = await logQuickEntry(userId, entry, mealType, loggedAt);
-        }
-        if (!loggedAt) setLogs((prev) => [...prev, created]);
-        haptic('success');
-        return created;
+        const signature = JSON.stringify(['quick', entry, mealType, options]);
+        return once(writes.current, signature, 1, async ([key]) => {
+          const loggedAt = loggedAtFor(options.day);
+          let created: FoodLogRow;
+          if (options.saveToLibrary) {
+            const food = await createFood(userId, {
+              name: entry.name,
+              servingSize: 1,
+              servingUnit: 'serving',
+              calories: entry.calories,
+              proteinG: entry.proteinG,
+              carbsG: entry.carbsG,
+              fatG: entry.fatG,
+              provenance: USER_ENTERED,
+            });
+            created = await logFood(userId, food, 1, mealType, null, loggedAt, key);
+          } else {
+            created = await logQuickEntry(userId, entry, mealType, loggedAt, key);
+          }
+          if (!loggedAt) setLogs((prev) => withNew(prev, [created]));
+          haptic('success');
+          return created;
+        });
       },
       copyLogs: async (logIds) => {
         if (!userId) throw new Error('Not signed in');
-        const copies = await copyFoodLogs(userId, logIds);
-        setLogs((prev) => [...prev, ...copies]);
-        haptic('success');
-        return copies;
+        const signature = JSON.stringify(['copy', logIds]);
+        return once(writes.current, signature, logIds.length, async (keys) => {
+          const copies = await copyFoodLogs(userId, logIds, keys);
+          setLogs((prev) => withNew(prev, copies));
+          haptic('success');
+          return copies;
+        });
       },
       updateQuantity: async (log, newQuantity, entered) => {
         const updated = await updateFoodLogQuantity(log, newQuantity, entered);
