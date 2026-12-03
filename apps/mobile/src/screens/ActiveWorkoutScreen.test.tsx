@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
+import { Alert, KeyboardAvoidingView, LayoutAnimation, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { fetchExerciseSettings, saveExerciseSetting } from '../workouts/exerciseSettingsQueries';
 import { useAuth } from '../auth/AuthProvider';
@@ -3171,11 +3171,14 @@ describe('ActiveWorkoutScreen -- a guided workout (a planned day)', () => {
       reps: null,
       completedAt: null,
     });
+    const fold = jest.spyOn(LayoutAnimation, 'configureNext').mockImplementation(() => undefined);
     renderGuided();
 
     fireEvent.press(await screen.findByTestId('active-workout-up-next-start'));
 
     await waitFor(() => expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'ex2', 2));
+    // The one done folds smoothly as the next opens (Harbir's pick).
+    await waitFor(() => expect(fold).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId('exercise-card-we2')).toBeTruthy();
     expect(screen.queryByTestId('exercise-card-we1')).toBeNull();
     // Its untouched set is set aside; the set done stays.
@@ -3183,9 +3186,11 @@ describe('ActiveWorkoutScreen -- a guided workout (a planned day)', () => {
     expect(screen.getByTestId('active-workout-done-we1')).toHaveTextContent(/1 set done/);
     expect(screen.getByTestId('active-workout-up-next-name')).toHaveTextContent('Lat Pulldown');
 
-    // Tapped, the one done opens again.
+    // Tapped, the one done opens again -- folding smoothly too.
     fireEvent.press(screen.getByTestId('active-workout-done-we1'));
     expect(await screen.findByTestId('exercise-card-we1')).toBeTruthy();
+    expect(fold).toHaveBeenCalledTimes(2);
+    fold.mockRestore();
   });
 
   it("adds the next set by itself once a set is filled in, up to the plan's sets", async () => {

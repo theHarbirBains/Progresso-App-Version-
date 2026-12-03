@@ -32,6 +32,7 @@ import { CardioSheet } from '../cardio/CardioSheet';
 import { LiveCardioPage } from '../cardio/LiveCardioPage';
 import { useRecentCardio } from '../cardio/useRecentCardio';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { foldSmoothly } from '../design/smoothLayout';
 import { LivePageTabs } from '../workouts/LivePageTabs';
 import { measurementTypeOf } from '../exercises/movementTypes';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -542,6 +543,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   /** Opens another exercise in a guided workout, setting aside what was left untouched. */
   async function openExercise(exerciseId: string) {
     if (focused && focused.id !== exerciseId) await setAsideUntouched(focused);
+    // The one being done folds to its row as the next opens (Harbir's pick: a smooth fold).
+    foldSmoothly(reduceMotion);
     setFocusId(exerciseId);
   }
 
@@ -849,7 +852,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
       );
       // On a muscle tab, the new exercise's own tab, so it's never added out of sight.
       setMuscleTab((tab) => (tab === 'all' ? tab : exercise.muscleGroup));
-      // Guided: the new exercise is the one being done.
+      // Guided: the new exercise is the one being done -- the last one folding as it opens.
+      if (guidedPlan) foldSmoothly(reduceMotion);
       setFocusId(workoutExerciseId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add exercise');
