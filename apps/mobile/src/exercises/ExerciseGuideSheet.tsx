@@ -8,17 +8,15 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
 import { ErrorState } from '../design/ErrorState';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useAppTheme } from '../theme/appThemeContext';
-import { withAlpha } from '../theme/accentColor';
 import { readExerciseGuide, useBuiltinExtras, type ExerciseGuide } from './builtinExtras';
-import type { Equipment } from './equipment';
 import { ExerciseDemoGuide, guideTitle } from './guide/ExerciseDemoGuide';
 import { EXERCISE_DEMOS } from './guide/exerciseDemos.generated';
 import { BUILTIN_GUIDES, type TechniqueCard } from './illustrations/builtinGuides.generated';
@@ -36,17 +34,6 @@ interface Props {
   exerciseName: string;
   testID?: string;
 }
-
-/** The icon in the ring beside the exercise's name, by its equipment. */
-const EQUIPMENT_ICONS: Record<Equipment, keyof typeof MaterialCommunityIcons.glyphMap> = {
-  dumbbell: 'dumbbell',
-  barbell: 'weight-lifter',
-  kettlebell: 'kettlebell',
-  cable: 'arm-flex',
-  machine: 'seat-recline-normal',
-  bodyweight: 'human-handsup',
-  other: 'dumbbell',
-};
 
 /** The three phases' text: the bundled guide (howto.mjs), or for an exercise without one, its own. */
 function phaseRows(guide: ExerciseGuide): {
@@ -177,13 +164,9 @@ export function ExerciseGuideSheet({
                 {nameAway && state.guide ? guideTitle(state.guide.name).title : 'Exercise Guide'}
               </Text>
             ) : cards ? null : (
-              <>
-                <View style={styles.headerRule} />
-                <Text style={styles.headerText} accessibilityRole="header">
-                  HOW TO DO IT
-                </Text>
-                <View style={styles.headerRule} />
-              </>
+              <Text style={styles.guideHeaderText} accessibilityRole="header">
+                How to Do It
+              </Text>
             )}
           </View>
           <TouchableOpacity
@@ -283,13 +266,7 @@ export function ExerciseGuideBody({
             key="how"
             contentContainerStyle={styles.content}
           >
-            <TitleRow
-              name={shown.name}
-              subtitle={target}
-              equipment={shown.equipment}
-              accent={accent}
-              testID={testID}
-            />
+            <TitleRow name={shown.name} subtitle={target} testID={testID} />
             <HowToPage guide={shown} drawn={!!drawn} accent={accent} testID={testID} />
           </ScrollView>,
           ...(technique.length > 0 && shown.slug
@@ -302,8 +279,6 @@ export function ExerciseGuideBody({
                   <TitleRow
                     name={shown.name}
                     subtitle="Technique & Setup"
-                    equipment={shown.equipment}
-                    accent={accent}
                     testID={`${testID}-technique`}
                   />
                   <TechniquePage
@@ -322,13 +297,7 @@ export function ExerciseGuideBody({
   }
   return (
     <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
-      <TitleRow
-        name={exerciseName}
-        subtitle={null}
-        equipment={shown?.equipment ?? null}
-        accent={accent}
-        testID={testID}
-      />
+      <TitleRow name={exerciseName} subtitle={null} testID={testID} />
       {error ? (
         <ErrorState testID={`${testID}-error`} message={error} onRetry={retry} />
       ) : (
@@ -338,39 +307,26 @@ export function ExerciseGuideBody({
   );
 }
 
-/** The ringed equipment icon beside the exercise's name, with a line in the accent under it. */
+/** The exercise's name, and under it what it targets (or which page this is). */
 function TitleRow({
   name,
   subtitle,
-  equipment,
-  accent,
   testID,
 }: {
   name: string;
   subtitle: string | null;
-  equipment: Equipment | null;
-  accent: string;
   testID: string;
 }) {
   return (
-    <View style={styles.titleRow}>
-      <View style={[styles.titleIcon, { borderColor: accent }]}>
-        <MaterialCommunityIcons
-          name={EQUIPMENT_ICONS[equipment ?? 'other']}
-          size={22}
-          color={accent}
-        />
-      </View>
-      <View style={styles.titleText}>
-        <Text testID={`${testID}-name`} style={styles.name}>
-          {name}
+    <View style={styles.titleText}>
+      <Text testID={`${testID}-name`} style={styles.name}>
+        {name}
+      </Text>
+      {subtitle ? (
+        <Text testID={`${testID}-target`} style={styles.target}>
+          {subtitle}
         </Text>
-        {subtitle ? (
-          <Text testID={`${testID}-target`} style={[styles.target, { color: accent }]}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -523,7 +479,7 @@ function TechniquePage({
   return (
     <View style={styles.sections}>
       {cards.map((c, i) => (
-        <AppCard key={i} testID={`${testID}-card-${i}`}>
+        <View key={i} testID={`${testID}-card-${i}`} style={styles.part}>
           <View style={styles.techniqueRow}>
             <TechniqueVisual
               slug={slug}
@@ -537,7 +493,7 @@ function TechniquePage({
               <Text style={styles.techniqueBody}>{c.text}</Text>
             </View>
           </View>
-        </AppCard>
+        </View>
       ))}
     </View>
   );
@@ -580,7 +536,7 @@ function HowToPage({
       ) : null}
 
       {guide.illustrationUrl ? (
-        <AppCard testID={`${testID}-illustration-card`}>
+        <Card testID={`${testID}-illustration-card`}>
           <Image
             testID={`${testID}-illustration-image`}
             source={{ uri: guide.illustrationUrl }}
@@ -588,33 +544,27 @@ function HowToPage({
             contentFit="contain"
             accessibilityLabel={`How ${guide.name} is done`}
           />
-        </AppCard>
+        </Card>
       ) : drawn ? (
-        <AppCard testID={`${testID}-illustration-card`}>
+        <Card testID={`${testID}-illustration-card`}>
           <ExercisePhases slug={guide.slug} accent={accent} testID={`${testID}-illustration`} />
-        </AppCard>
+        </Card>
       ) : null}
 
-      <AppCard testID={`${testID}-steps`} style={styles.rowsCard}>
+      {/* Each phase a row on a hairline: its number in mono, its name over what to do. */}
+      <View testID={`${testID}-steps`}>
         {rows.map((text, i) =>
           text ? (
-            <View
-              key={i}
-              testID={`${testID}-step-${i}`}
-              style={[styles.stepRow, i > 0 && styles.stepDivider]}
-            >
-              <View style={[styles.stepNumber, { borderColor: accent }]}>
-                <Text style={[styles.stepNumberText, { color: accent }]}>{i + 1}</Text>
+            <View key={i} testID={`${testID}-step-${i}`} style={styles.stepRow}>
+              <Text style={styles.stepNumberText}>{i + 1}</Text>
+              <View style={styles.stepWords}>
+                <Text style={styles.stepLabel}>{labels[i]}</Text>
+                <Text style={styles.stepText}>{text}</Text>
               </View>
-              <Text style={styles.stepLabel} numberOfLines={2}>
-                {labels[i]}
-              </Text>
-              <View style={[styles.stepRule, { backgroundColor: withAlpha(accent, 0.45) }]} />
-              <Text style={styles.stepText}>{text}</Text>
             </View>
           ) : null,
         )}
-      </AppCard>
+      </View>
 
       {tips.length > 0 || mistakes.length > 0 ? (
         <View style={styles.lists}>
@@ -622,7 +572,7 @@ function HowToPage({
             <CueList
               title="Key Tips"
               icon="check"
-              color={accent}
+              color={colors.chalk}
               items={tips}
               testID={`${testID}-tips`}
             />
@@ -642,7 +592,10 @@ function HowToPage({
   );
 }
 
-/** Key Tips or Common Mistakes: a ringed icon and title over its items, each marked the same. */
+/**
+ * Key Tips or Common Mistakes: a section on a hairline, its title over its items -- each tip ticked
+ * in chalk, each mistake crossed in the destructive red. No ringed icons (Meet Day).
+ */
 function CueList({
   title,
   icon,
@@ -657,29 +610,19 @@ function CueList({
   testID: string;
 }) {
   return (
-    <AppCard testID={testID} style={styles.listCard}>
-      <View style={styles.listHeader}>
-        <View
-          style={[
-            styles.listIcon,
-            { backgroundColor: withAlpha(color, 0.14), borderColor: withAlpha(color, 0.5) },
-          ]}
-        >
-          <Feather name={icon} size={14} color={color} />
-        </View>
-        <Text style={styles.listTitle} numberOfLines={2}>
-          {title}
-        </Text>
-      </View>
+    <View testID={testID} style={styles.part}>
+      <Text style={styles.listTitle} accessibilityRole="header">
+        {title}
+      </Text>
       <View style={styles.listItems}>
         {items.map((item, i) => (
           <View key={i} style={styles.listItem}>
-            <Feather name={icon} size={14} color={color} style={styles.listMark} />
+            <Feather name={icon} size={15} color={color} style={styles.listMark} />
             <Text style={styles.listText}>{item}</Text>
           </View>
         ))}
       </View>
-    </AppCard>
+    </View>
   );
 }
 
@@ -730,12 +673,18 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   techniqueTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   techniqueBody: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  // A part of the guide on a hairline (Meet Day): a technique card, Key Tips, Common Mistakes.
+  part: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   page: {
     flex: 1,
@@ -756,19 +705,9 @@ const styles = StyleSheet.create({
     // Centred on the page, not on what the close button leaves.
     marginLeft: 36 + spacing.md,
   },
-  headerRule: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-  },
-  headerText: {
-    ...typeScale.caption,
-    letterSpacing: 3,
-    color: colors.textSecondaryBright,
-  },
-  // The Exercise Guide's header: its title, as a screen's.
+  // The sheet's title (How to Do It, or the Exercise Guide's), as a screen's bar.
   guideHeaderText: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     flex: 1,
     textAlign: 'center',
     color: colors.textPrimary,
@@ -789,29 +728,17 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  titleIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   titleText: {
-    flex: 1,
+    gap: 2,
   },
   name: {
-    ...typeScale.screenTitle,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
+  // What it targets ("Quads / Glutes"), or the page ("Technique & Setup").
   target: {
-    ...typeScale.callout,
-    marginTop: 2,
+    ...typeScale.subhead,
+    color: colors.textSecondary,
   },
   sections: {
     gap: spacing.md,
@@ -823,86 +750,51 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   summary: {
-    ...typeScale.callout,
-    color: colors.textSecondaryBright,
+    ...typeScale.subhead,
+    color: colors.textSecondary,
     flex: 1,
   },
   muscleGroups: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   hostedImage: {
     width: '100%',
     aspectRatio: 16 / 9,
   },
-  rowsCard: {
-    paddingVertical: spacing.xs,
-  },
+  // A phase: its number in mono, its name over what to do, on a hairline.
   stepRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     paddingVertical: spacing.md,
-  },
-  stepDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderTopColor: colors.hairlineStrong,
   },
   stepNumberText: {
-    ...typeScale.label,
+    ...typeScale.figureM,
+    color: colors.textMuted,
+    width: 20,
+  },
+  stepWords: {
+    flex: 1,
+    gap: 2,
   },
   stepLabel: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
-    width: 72,
-  },
-  stepRule: {
-    width: 1,
-    alignSelf: 'stretch',
-    marginVertical: spacing.xs,
   },
   stepText: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
-    flex: 1,
+    ...typeScale.subhead,
+    color: colors.textSecondary,
   },
   lists: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'stretch',
-  },
-  listCard: {
-    flex: 1,
-  },
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingBottom: spacing.sm,
-    marginBottom: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-  },
-  listIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.lg,
   },
   listTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
-    flex: 1,
+    marginBottom: spacing.sm,
   },
   listItems: {
     gap: spacing.sm,
@@ -910,13 +802,13 @@ const styles = StyleSheet.create({
   listItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   listMark: {
-    marginTop: 2,
+    marginTop: 3,
   },
   listText: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flex: 1,
   },

@@ -17,7 +17,7 @@ import { AppCard } from '../../design/AppCard';
 import { PrimaryButton } from '../../design/Button';
 import { SegmentedControl } from '../../design/SegmentedControl';
 import { Text } from '../../design/Text';
-import { colors, guideColors, radii, spacing, typeScale } from '../../design/theme';
+import { colors, radii, spacing, typeScale } from '../../design/theme';
 import { useProfileIfAny } from '../../profile/profileContext';
 import { heatmapFor } from '../../progress/MuscleActivityFigure';
 import { withAlpha } from '../../theme/accentColor';
@@ -315,7 +315,7 @@ export function ExerciseDemoGuide({
           ) : null}
           {steps.length > 0 ? (
             <AppCard testID={`${testID}-steps`}>
-              <SectionHeader icon="format-list-numbered" title="Step-by-Step" accent={accent} />
+              <SectionHeader title="Step-by-Step" />
               {steps.map((step, i) => (
                 <View
                   key={step.title}
@@ -330,9 +330,7 @@ export function ExerciseDemoGuide({
                       accessibilityIgnoresInvertColors
                     />
                   ) : null}
-                  <View style={[styles.stepNumber, { borderColor: accent }]}>
-                    <Text style={[styles.stepNumberText, { color: accent }]}>{i + 1}</Text>
-                  </View>
+                  <Text style={styles.stepNumberText}>{i + 1}</Text>
                   <View style={styles.stepText}>
                     <Text style={styles.stepTitle}>{step.title}</Text>
                     <Text style={styles.stepBody}>{step.text}</Text>
@@ -345,7 +343,7 @@ export function ExerciseDemoGuide({
 
         <View onLayout={placed('muscles')} style={styles.section}>
           <AppCard testID={`${testID}-muscles`}>
-            <SectionHeader icon="arm-flex-outline" title="Muscles Worked" accent={accent} />
+            <SectionHeader title="Muscles Worked" />
             <View style={styles.musclesRow}>
               <GuideMuscleFigure
                 primary={muscles.primary}
@@ -356,14 +354,14 @@ export function ExerciseDemoGuide({
               />
               <View style={styles.muscleKey}>
                 <MuscleKey
-                  color={guideColors.primary}
+                  color={PRIMARY_INK}
                   label="Primary Muscles"
                   names={muscles.primaryNames}
                   testID={`${testID}-primary`}
                 />
                 {muscles.secondaryNames.length > 0 ? (
                   <MuscleKey
-                    color={guideColors.secondary}
+                    color={SECONDARY_INK}
                     label="Secondary Muscles"
                     names={muscles.secondaryNames}
                     testID={`${testID}-secondary`}
@@ -491,19 +489,10 @@ function Hero({
   );
 }
 
-/** A card's heading: its icon in the accent, its title, and a rule under them. */
-function SectionHeader({
-  icon,
-  title,
-  accent,
-}: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  title: string;
-  accent: string;
-}) {
+/** A card's heading: its title, and a rule under it. */
+function SectionHeader({ title }: { title: string }) {
   return (
     <View style={styles.sectionHeader}>
-      <MaterialCommunityIcons name={icon} size={20} color={accent} />
       <Text style={styles.sectionTitle} accessibilityRole="header">
         {title}
       </Text>
@@ -536,32 +525,29 @@ function EquipmentCard({
   const loading = guide.loadType ? LOAD_TYPE_LABELS[guide.loadType as LoadType] : undefined;
   const facts: {
     key: string;
-    icon: keyof typeof MaterialCommunityIcons.glyphMap;
     label: string;
     value: string | null | undefined;
   }[] = [
     {
       key: 'equipment',
-      icon: 'dumbbell',
       label: 'Equipment',
       value: guide.equipment ? EQUIPMENT_LABELS[guide.equipment] : null,
     },
-    { key: 'loading', icon: 'weight', label: 'Loading', value: loading },
+    { key: 'loading', label: 'Loading', value: loading },
     {
       key: 'movement',
-      icon: 'swap-horizontal',
       label: 'Movement',
       value: movementPatternLabel(guide.movementPattern),
     },
-    { key: 'grip', icon: 'hand-back-right-outline', label: 'Grip', value: guide.grip },
-    { key: 'handles', icon: 'link-variant', label: 'Handles', value: guide.attachment },
-    { key: 'primary', icon: 'target', label: 'Primary', value: primaryNames.join(', ') },
+    { key: 'grip', label: 'Grip', value: guide.grip },
+    { key: 'handles', label: 'Handles', value: guide.attachment },
+    { key: 'primary', label: 'Primary', value: primaryNames.join(', ') },
   ];
   const shown = facts.filter((fact) => fact.value);
   const picture = demo.equipment ? Math.round(width * 0.4) : 0;
   return (
     <AppCard testID={`${testID}-equipment`}>
-      <SectionHeader icon="dumbbell" title="Equipment & Details" accent={accent} />
+      <SectionHeader title="Equipment & Details" />
       <View style={styles.equipmentRow}>
         {demo.equipment ? (
           <Image
@@ -579,7 +565,6 @@ function EquipmentCard({
               testID={`${testID}-fact-${fact.key}`}
               style={[styles.fact, i > 0 && styles.factDivided]}
             >
-              <MaterialCommunityIcons name={fact.icon} size={16} color={accent} />
               <Text style={styles.factLabel}>{fact.label}</Text>
               <Text style={styles.factValue}>{fact.value}</Text>
             </View>
@@ -627,9 +612,9 @@ function GuideMuscleFigure({
   const width = Math.round(height * view.aspect);
   const tints = (Object.keys(view.layers) as MuscleGroup[]).flatMap((group) => {
     const color = primary.includes(group)
-      ? guideColors.primary
+      ? PRIMARY_INK
       : secondary.includes(group)
-        ? guideColors.secondary
+        ? SECONDARY_INK
         : null;
     return color ? [{ group, source: view.layers[group]!, color }] : [];
   });
@@ -662,6 +647,10 @@ function GuideMuscleFigure({
 }
 
 /** One line of the muscles' key: its colour, "Primary Muscles", and the muscles. */
+/** The muscles' colours (Meet Day, Harbir's pick for the pilot): chalk, the secondary fainter. */
+const PRIMARY_INK = colors.chalk;
+const SECONDARY_INK = withAlpha(colors.chalk, 0.45);
+
 function MuscleKey({
   color,
   label,
@@ -696,18 +685,10 @@ function TipsCard({
   wide: boolean;
   testID: string;
 }) {
-  const color = kind === 'do' ? guideColors.do : guideColors.avoid;
+  const color = kind === 'do' ? colors.chalk : colors.destructive;
   return (
-    <View
-      testID={testID}
-      style={[
-        styles.tipsCard,
-        !wide && styles.tipsColumn,
-        { borderColor: withAlpha(color, 0.55), backgroundColor: withAlpha(color, 0.07) },
-      ]}
-    >
+    <View testID={testID} style={[styles.tipsCard, !wide && styles.tipsColumn]}>
       <View style={styles.tipsHeader}>
-        <Feather name={kind === 'do' ? 'check-circle' : 'x-circle'} size={20} color={color} />
         <Text style={styles.sectionTitle} accessibilityRole="header">
           {kind === 'do' ? 'Do' : 'Avoid'}
         </Text>
@@ -832,16 +813,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radii.pill,
-    backgroundColor: withAlpha(guideColors.chip, 0.18),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: withAlpha(guideColors.chip, 0.5),
+    borderColor: colors.hairlineStrong,
   },
   chipText: {
-    ...typeScale.label,
+    ...typeScale.footnote,
     color: colors.textPrimary,
   },
   summary: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: spacing.md,
   },
@@ -863,7 +843,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   sectionTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   equipmentRow: {
@@ -885,12 +865,12 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
   },
   factLabel: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
     width: 76,
   },
   factValue: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textPrimary,
     flex: 1,
   },
@@ -926,28 +906,22 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     backgroundColor: colors.surfaceRaised,
   },
-  stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   stepNumberText: {
-    ...typeScale.label,
+    ...typeScale.figureM,
+    color: colors.textMuted,
+    width: 20,
   },
   stepText: {
     flex: 1,
     gap: 2,
   },
   stepTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   stepBody: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
+    ...typeScale.footnote,
+    color: colors.textSecondary,
   },
   musclesRow: {
     flexDirection: 'row',
@@ -978,10 +952,10 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
   },
   tipsCard: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    padding: spacing.md,
+    paddingTop: spacing.md,
     gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   tipsColumn: {
     flex: 1,
@@ -998,8 +972,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   tipText: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
+    ...typeScale.subhead,
+    color: colors.textPrimary,
     flex: 1,
   },
   fullPage: {
