@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
 import { Avatar } from '../design/Avatar';
 import { SecondaryButton } from '../design/Button';
 import { Text } from '../design/Text';
@@ -31,7 +31,7 @@ export function HiddenWorkoutCard({
 }) {
   const name = nameOf(person);
   return (
-    <AppCard testID={testID}>
+    <Card hero testID={testID}>
       <View style={styles.who}>
         <Avatar
           uri={person.avatarUrl}
@@ -59,7 +59,7 @@ export function HiddenWorkoutCard({
         size="md"
         onPress={onOpenProfile}
       />
-    </AppCard>
+    </Card>
   );
 }
 
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   name: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   badge: {
@@ -86,15 +86,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorderStrong,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
   },
   badgeText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   line: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
     marginVertical: spacing.md,
   },

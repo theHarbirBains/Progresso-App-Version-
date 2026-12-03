@@ -147,19 +147,19 @@ export function PersonActionsSheet({
         <>
           <ListRow
             testID={`${testID}-report`}
-            icon="flag"
+            leading={<Glyph name="flag" color={colors.textSecondary} />}
             title={commentId ? 'Report Comment' : workoutId ? 'Report Workout' : `Report ${name}`}
             onPress={() => setStep('report')}
             disabled={busy}
           />
           <ListRow
             testID={`${testID}-block`}
-            icon="slash"
+            leading={<Glyph name="slash" color={colors.destructive} />}
             title={`Block ${name}`}
             subtitle="They can't find, follow or invite you"
             destructive
             chevron={false}
-            divider
+            style={styles.divider}
             onPress={confirmBlock}
             disabled={busy}
           />
@@ -174,7 +174,7 @@ export function PersonActionsSheet({
               key={option}
               testID={`${testID}-reason-${option}`}
               title={REPORT_REASON_LABELS[option]}
-              divider={index > 0}
+              style={index > 0 ? styles.divider : undefined}
               chevron={false}
               accessibilityLabel={`${REPORT_REASON_LABELS[option]}${reason === option ? ', selected' : ''}`}
               trailing={
@@ -214,7 +214,7 @@ export function PersonActionsSheet({
           </Text>
           <ListRow
             testID={`${testID}-block-after-report`}
-            icon="slash"
+            leading={<Glyph name="slash" color={colors.destructive} />}
             title={`Block ${name}`}
             subtitle="They can't find, follow or invite you"
             destructive
@@ -247,7 +247,24 @@ export function PersonActionsSheet({
   );
 }
 
+/** A row's plain glyph (Meet Day: no icon well), as wide as the avatar above it. */
+function Glyph({ name, color }: { name: keyof typeof Feather.glyphMap; color: string }) {
+  return (
+    <View style={styles.glyph}>
+      <Feather name={name} size={20} color={color} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  glyph: {
+    width: 40,
+    alignItems: 'center',
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -259,15 +276,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   name: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   username: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   heading: {
-    ...typeScale.sectionHeading,
+    ...typeScale.headline,
     color: colors.textMuted,
     marginBottom: spacing.sm,
   },
@@ -275,7 +292,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.lg,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
     marginTop: spacing.md,
   },

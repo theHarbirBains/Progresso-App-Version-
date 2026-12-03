@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Alert, TouchableOpacity, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, TouchableOpacity, View, type ScrollViewInstance } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
@@ -8,6 +8,7 @@ import { TextButton } from '../design/Button';
 import { Card } from '../design/Card';
 import { FilterChips } from '../design/FilterChips';
 import { Screen } from '../design/Screen';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { Lights } from '../design/Lights';
 import { RecordMark } from '../design/RecordMark';
 import { RollingNumber } from '../design/RollingNumber';
@@ -117,6 +118,9 @@ interface Figure {
 export function WorkoutDetailScreen({ route, navigation }: Props) {
   const { workoutId, clientId, clientName, authorId, focusComments } = route.params;
   const { refetch: refetchAllTimeStats } = useAllTimeStats();
+  // The page's scroll: a comment posted at the foot of the page is brought into view.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const reduceMotion = useReduceMotionPreference();
 
   // A trainer removes a client's workout from the client's history, or the user
   // removes one of their own, from their own history -- either way it's a soft
@@ -335,6 +339,16 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
       accentColor={theme.accent}
       onAccentColor={theme.onAccent}
       onOpenPerson={(id) => navigation.navigate('PersonProfile', { userId: id })}
+      // At the foot of the page, a comment just posted is scrolled into view with the box under
+      // it; opened at its comments, they're at the top already.
+      onPosted={
+        focusComments
+          ? undefined
+          : () =>
+              requestAnimationFrame(() =>
+                scrollRef.current?.scrollToEnd({ animated: !reduceMotion }),
+              )
+      }
     />
   ) : null;
   // Another person's workout in the group can be edited by their trainer, to fix a set logged
@@ -489,6 +503,8 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
   return (
     <Screen
       contentContainerStyle={styles.content}
+      scrollRef={scrollRef}
+      keyboardAvoiding
       header={
         <AppHeader
           title={workout.name}

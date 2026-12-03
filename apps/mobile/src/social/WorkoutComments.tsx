@@ -1,19 +1,18 @@
-import { Feather } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
+import { haptic } from '../design/haptics';
 import { IconButton } from '../design/IconButton';
 import { ListRow } from '../design/ListRow';
-import { SectionHeader } from '../design/SectionHeader';
+import { Part } from '../design/Part';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
-import { colors, minTouchTarget, spacing, typeScale } from '../design/theme';
+import { colors, fonts, minTouchTarget, spacing, typeScale } from '../design/theme';
 import type { FollowUser } from '../lib/followsApi';
 import {
   deleteComment,
@@ -24,7 +23,9 @@ import {
   type WorkoutComment,
   type WorkoutSocial,
 } from '../lib/api';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { formatCardDate } from '../workouts/workoutFormat';
+import { LikeHeart, useLikePop } from './LikeHeart';
 import { personLabel } from './PeopleList';
 import { PersonActionsSheet } from './PersonActionsSheet';
 
@@ -46,18 +47,25 @@ export function likedByLine(likers: FollowUser[], likeCount: number): string | n
  * its writer (opening their profile), when, and a "..." to delete it (yours, or any on your
  * workout) or report it (someone else's), and a box to add one. Read when the page opens and
  * after each change; nothing from someone blocked either way shows.
+ *
+ * Meet Day (section 6): a part of the page on a hairline, no card. The heart pops as Feed's does
+ * (`LikeHeart`), and a comment you send lands -- springing into place with a light tap -- then
+ * `onPosted` lets the page bring it into view.
  */
 export function WorkoutComments({
   workoutId,
   accentColor,
   onAccentColor,
   onOpenPerson,
+  onPosted,
   testID = 'workout-comments',
 }: {
   workoutId: string;
   accentColor: string;
   onAccentColor: string;
   onOpenPerson: (userId: string) => void;
+  /** After a comment you sent has landed on the page: the page can bring it into view. */
+  onPosted?: () => void;
   testID?: string;
 }) {
   const { user, session } = useAuth();
@@ -69,16 +77,29 @@ export function WorkoutComments({
   const [sending, setSending] = useState(false);
   const [likersOpen, setLikersOpen] = useState(false);
   const [reporting, setReporting] = useState<WorkoutComment | null>(null);
+  // The comments you just sent, landing: they spring into place.
+  const [landing, setLanding] = useState<ReadonlySet<string>>(new Set());
+  const likePop = useLikePop();
 
-  const load = useCallback(async () => {
-    if (!accessToken) return;
+  const load = useCallback(async (): Promise<WorkoutSocial | null> => {
+    if (!accessToken) return null;
     try {
-      setSocial(await getWorkoutSocial(accessToken, workoutId));
+      const next = await getWorkoutSocial(accessToken, workoutId);
+      setSocial(next);
       setError(null);
+      return next;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load likes and comments');
+      return null;
     }
   }, [accessToken, workoutId]);
+
+  // Once a sent comment is on the page, the page may bring it into view.
+  useEffect(() => {
+    if (landing.size > 0) onPosted?.();
+    // Only when a comment lands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landing]);
 
   useEffect(() => {
     void load();
@@ -87,6 +108,7 @@ export function WorkoutComments({
   async function toggleLike() {
     if (!accessToken || !social) return;
     const liking = !social.likedByMe;
+    likePop.pop(liking);
     // Shown at once; put back if it doesn't save.
     setSocial({
       ...social,
@@ -106,10 +128,19 @@ export function WorkoutComments({
     const body = draft.trim();
     if (!accessToken || !body || sending) return;
     setSending(true);
+    const before = new Set(social?.comments.map((comment) => comment.id) ?? []);
     try {
       await postComment(accessToken, workoutId, body);
       setDraft('');
-      await load();
+      const next = await load();
+      // Comment lands (Harbir's pick): yours springs into place, with a light tap.
+      const landed = (next?.comments ?? [])
+        .filter((comment) => !before.has(comment.id) && comment.user.id === me)
+        .map((comment) => comment.id);
+      if (landed.length > 0) {
+        haptic('light');
+        setLanding(new Set(landed));
+      }
     } catch (err) {
       Alert.alert('Comment not posted', err instanceof Error ? err.message : 'Please try again.');
     } finally {
@@ -151,7 +182,14 @@ export function WorkoutComments({
   const likedBy = likedByLine(social.likers, social.likeCount);
 
   return (
-    <AppCard testID={testID}>
+    <Part
+      testID={testID}
+      title={
+        social.comments.length > 0
+          ? `${social.comments.length} ${social.comments.length === 1 ? 'Comment' : 'Comments'}`
+          : 'Comments'
+      }
+    >
       <View style={styles.likeRow}>
         <TouchableOpacity
           testID={`${testID}-like`}
@@ -161,10 +199,12 @@ export function WorkoutComments({
           accessibilityLabel={social.likedByMe ? 'Unlike' : 'Like'}
           accessibilityState={{ selected: social.likedByMe }}
         >
-          <Feather
-            name="heart"
+          <LikeHeart
+            liked={social.likedByMe}
+            accentColor={accentColor}
             size={22}
-            color={social.likedByMe ? accentColor : colors.textSecondary}
+            pop={likePop}
+            sparkTestID={`${testID}-like-spark`}
           />
         </TouchableOpacity>
         {likedBy ? (
@@ -184,60 +224,59 @@ export function WorkoutComments({
         )}
       </View>
 
-      <SectionHeader
-        label={
-          social.comments.length > 0
-            ? `${social.comments.length} ${social.comments.length === 1 ? 'Comment' : 'Comments'}`
-            : 'Comments'
-        }
-      />
       {social.comments.length === 0 ? (
         <Text testID={`${testID}-none`} style={styles.muted}>
           No comments yet.
         </Text>
       ) : (
-        social.comments.map((comment, index) => {
-          const { title } = personLabel(comment.user);
-          return (
-            <View
-              key={comment.id}
-              testID={`${testID}-comment-${comment.id}`}
-              style={[styles.comment, index > 0 && styles.commentDivider]}
-            >
-              <TouchableOpacity
-                onPress={() => onOpenPerson(comment.user.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${title}, open profile`}
-              >
-                <Avatar
-                  uri={comment.user.avatarUrl}
-                  initial={title.charAt(0).toUpperCase()}
-                  size={32}
-                  iconSize={16}
-                  iconColor={colors.textSecondary}
-                />
-              </TouchableOpacity>
-              <View style={styles.commentBody}>
-                <Text style={styles.commentMeta} numberOfLines={1}>
-                  <Text style={styles.commentName}>{title}</Text>
-                  {`  ${formatCardDate(comment.createdAt)}`}
-                </Text>
-                <Text testID={`${testID}-comment-${comment.id}-body`} style={styles.commentText}>
-                  {comment.body}
-                </Text>
-              </View>
-              {comment.canDelete || comment.user.id !== me ? (
-                <IconButton
-                  testID={`${testID}-comment-${comment.id}-more`}
-                  icon="more-horizontal"
-                  onPress={() => commentActions(comment)}
-                  accessibilityLabel={`More options for ${title}'s comment`}
-                  color={colors.textMuted}
-                />
-              ) : null}
-            </View>
-          );
-        })
+        <View>
+          {social.comments.map((comment, index) => {
+            const { title } = personLabel(comment.user);
+            return (
+              <Landing key={comment.id} landing={landing.has(comment.id)}>
+                <View
+                  testID={`${testID}-comment-${comment.id}`}
+                  style={[styles.comment, index > 0 && styles.commentDivider]}
+                >
+                  <TouchableOpacity
+                    onPress={() => onOpenPerson(comment.user.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${title}, open profile`}
+                  >
+                    <Avatar
+                      uri={comment.user.avatarUrl}
+                      initial={title.charAt(0).toUpperCase()}
+                      size={32}
+                      iconSize={16}
+                      iconColor={colors.textSecondary}
+                    />
+                  </TouchableOpacity>
+                  <View style={styles.commentBody}>
+                    <Text style={styles.commentMeta} numberOfLines={1}>
+                      <Text style={styles.commentName}>{title}</Text>
+                      {`  ${formatCardDate(comment.createdAt)}`}
+                    </Text>
+                    <Text
+                      testID={`${testID}-comment-${comment.id}-body`}
+                      style={styles.commentText}
+                    >
+                      {comment.body}
+                    </Text>
+                  </View>
+                  {comment.canDelete || comment.user.id !== me ? (
+                    <IconButton
+                      testID={`${testID}-comment-${comment.id}-more`}
+                      icon="more-horizontal"
+                      onPress={() => commentActions(comment)}
+                      accessibilityLabel={`More options for ${title}'s comment`}
+                      color={colors.textMuted}
+                    />
+                  ) : null}
+                </View>
+              </Landing>
+            );
+          })}
+        </View>
       )}
 
       <View style={styles.composer}>
@@ -271,31 +310,33 @@ export function WorkoutComments({
       >
         <View style={styles.sheet}>
           <Text style={styles.sheetTitle}>Likes</Text>
-          {social.likers.map((liker, index) => {
-            const { title, subtitle } = personLabel(liker);
-            return (
-              <ListRow
-                key={liker.id}
-                testID={`${testID}-liker-${liker.id}`}
-                divider={index > 0}
-                leading={
-                  <Avatar
-                    uri={liker.avatarUrl}
-                    initial={title.charAt(0).toUpperCase()}
-                    size={36}
-                    iconSize={16}
-                    iconColor={colors.textSecondary}
-                  />
-                }
-                title={title}
-                subtitle={subtitle}
-                onPress={() => {
-                  setLikersOpen(false);
-                  onOpenPerson(liker.id);
-                }}
-              />
-            );
-          })}
+          <View>
+            {social.likers.map((liker, index) => {
+              const { title, subtitle } = personLabel(liker);
+              return (
+                <ListRow
+                  key={liker.id}
+                  testID={`${testID}-liker-${liker.id}`}
+                  style={index > 0 ? styles.commentDivider : undefined}
+                  leading={
+                    <Avatar
+                      uri={liker.avatarUrl}
+                      initial={title.charAt(0).toUpperCase()}
+                      size={36}
+                      iconSize={16}
+                      iconColor={colors.textSecondary}
+                    />
+                  }
+                  title={title}
+                  subtitle={subtitle}
+                  onPress={() => {
+                    setLikersOpen(false);
+                    onOpenPerson(liker.id);
+                  }}
+                />
+              );
+            })}
+          </View>
         </View>
       </BottomSheet>
 
@@ -308,16 +349,53 @@ export function WorkoutComments({
           void load();
         }}
       />
-    </AppCard>
+    </Part>
   );
 }
 
+/**
+ * A comment you just sent, landing (Harbir's pick): it springs up into its place. Any other
+ * comment is simply there; under Reduce Motion so is yours.
+ */
+function Landing({ landing, children }: { landing: boolean; children: ReactNode }) {
+  const reduceMotion = useReduceMotionPreference();
+  const arrive = useRef(new Animated.Value(landing && !reduceMotion ? 0 : 1)).current;
+  useEffect(() => {
+    if (!landing || reduceMotion) {
+      arrive.setValue(1);
+      return;
+    }
+    Animated.spring(arrive, {
+      toValue: 1,
+      stiffness: 260,
+      damping: 22,
+      mass: 1,
+      useNativeDriver: true,
+    }).start();
+  }, [landing, reduceMotion, arrive]);
+  return (
+    <Animated.View
+      testID={landing ? 'comment-landing' : undefined}
+      style={{
+        opacity: arrive,
+        transform: [
+          { translateY: arrive.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },
+          { scale: arrive.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+// Meet Day (section 6): a part of the workout's page on a hairline, no card -- the heart and who
+// liked it, the comments on hairlines, the box to add one.
 const styles = StyleSheet.create({
   likeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginBottom: spacing.sm,
   },
   likeButton: {
     width: minTouchTarget,
@@ -332,44 +410,44 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   likedByText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   muted: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textMuted,
   },
   comment: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
   },
   commentDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   commentBody: {
     flex: 1,
     gap: 2,
   },
   commentMeta: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   commentName: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
   commentText: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.sm,
-    marginTop: spacing.md,
   },
   composerInput: {
     flex: 1,
@@ -379,7 +457,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
 });

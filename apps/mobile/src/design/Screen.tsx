@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { useMemo, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
@@ -9,6 +9,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type RefreshControlProps,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -53,6 +54,8 @@ interface Props {
   };
   /** With `scrollY`: drawn in the room a pull opens above the content (LightsRefreshIndicator). */
   pullIndicator?: ReactNode;
+  /** Opt-in: the page's own scroll, for a page that scrolls itself (a comment just posted). */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }
 
 // The one screen frame. Every screen that isn't a special case (Dashboard's
@@ -82,6 +85,7 @@ export function Screen({
   scrollY,
   scrollHandlers,
   pullIndicator,
+  scrollRef,
 }: Props) {
   const insets = useSafeAreaInsets();
   const content = rollout ? <RiseInStack>{children}</RiseInStack> : children;
@@ -111,6 +115,7 @@ export function Screen({
 
   const body = !scroll ? null : scrollY ? (
     <Animated.ScrollView
+      ref={scrollRef}
       keyboardDismissMode="on-drag"
       {...scrollProps}
       onScroll={onScroll}
@@ -122,7 +127,7 @@ export function Screen({
       {content}
     </Animated.ScrollView>
   ) : (
-    <ScrollView keyboardDismissMode="on-drag" {...scrollProps}>
+    <ScrollView ref={scrollRef} keyboardDismissMode="on-drag" {...scrollProps}>
       {content}
     </ScrollView>
   );

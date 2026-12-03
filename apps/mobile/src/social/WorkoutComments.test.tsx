@@ -109,6 +109,61 @@ describe('WorkoutComments', () => {
     expect(screen.getByTestId('workout-comments-input').props.value).toBe('');
   });
 
+  it('lands the comment you sent with a light tap, then lets the page bring it into view', async () => {
+    const Haptics = jest.requireMock<{ impactAsync: jest.Mock }>('expo-haptics');
+    const onPosted = jest.fn();
+    (postComment as jest.Mock).mockResolvedValue({});
+    render(
+      <WorkoutComments
+        workoutId="w1"
+        accentColor="#D99A50"
+        onAccentColor="#000000"
+        onOpenPerson={onOpenPerson}
+        onPosted={onPosted}
+      />,
+    );
+    await screen.findByTestId('workout-comments-input');
+    const sent = {
+      id: 'c3',
+      workoutId: 'w1',
+      user: me,
+      body: 'Great set!',
+      createdAt: '2026-11-10T12:00:00Z',
+      canDelete: true,
+    };
+    (getWorkoutSocial as jest.Mock).mockResolvedValue({
+      ...social,
+      comments: [...social.comments, sent],
+    });
+    Haptics.impactAsync.mockClear();
+
+    fireEvent.changeText(screen.getByTestId('workout-comments-input'), 'Great set!');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('workout-comments-send'));
+    });
+
+    expect(screen.getByTestId('workout-comments-comment-c3')).toHaveTextContent(/Great set!/);
+    // Only the one just sent springs in.
+    expect(screen.getAllByTestId('comment-landing')).toHaveLength(1);
+    expect(Haptics.impactAsync).toHaveBeenCalledWith('light');
+    expect(onPosted).toHaveBeenCalledTimes(1);
+  });
+
+  it('pops the heart with a light tap as it is liked', async () => {
+    const Haptics = jest.requireMock<{ impactAsync: jest.Mock }>('expo-haptics');
+    (likeWorkout as jest.Mock).mockResolvedValue({});
+    renderComments();
+    await screen.findByTestId('workout-comments-like');
+    Haptics.impactAsync.mockClear();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('workout-comments-like'));
+    });
+
+    expect(Haptics.impactAsync).toHaveBeenCalledWith('light');
+    expect(screen.getByTestId('workout-comments-like-spark-0')).toBeTruthy();
+  });
+
   it('deletes your own comment, and reports someone else’s', async () => {
     (deleteComment as jest.Mock).mockResolvedValue(null);
     const alert = jest.spyOn(Alert, 'alert');
