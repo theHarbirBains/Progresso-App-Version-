@@ -78,8 +78,9 @@ describe('PersonExerciseScreen', () => {
       /Bench Press.*Downtown · Wide Grip.*Done in 2 workouts/,
     );
     expect(screen.getByTestId('person-exercise-record-max')).toHaveTextContent(/True 1RM.*120 kg/);
-    expect(screen.getByTestId('person-exercise-record-rep-3')).toHaveTextContent(/3 reps.*110 kg/);
-    expect(screen.getByTestId('person-exercise-record-rep-5')).toHaveTextContent(/5 reps.*100 kg/);
+    // Its PR is the true 1RM: the best at another rep count is never listed as one.
+    expect(screen.queryByTestId('person-exercise-record-rep-3')).toBeNull();
+    expect(screen.queryByTestId('person-exercise-record-rep-5')).toBeNull();
     expect(screen.getByTestId('person-exercise-top-set-w2')).toHaveTextContent(/110 kg × 3/);
     expect(getPersonExercise).toHaveBeenCalledWith('t', 'sam', 'ex-bench');
     expectNoBareText();

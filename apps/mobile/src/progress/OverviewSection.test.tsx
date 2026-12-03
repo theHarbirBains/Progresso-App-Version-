@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ExerciseHistoryGroup } from '../workouts/allExerciseHistoryQueries';
-import type { OneRepMaxWithExercise, RepPRWithExercise } from '../workouts/prSummaryQueries';
+import type { OneRepMaxWithExercise } from '../workouts/prSummaryQueries';
 import { OverviewSection } from './OverviewSection';
 
 const mockNavigate = jest.fn();
@@ -12,19 +12,15 @@ const groups: ExerciseHistoryGroup[] = [
   { exerciseId: 'ex-2', exerciseName: 'Squat', sets: [] },
 ];
 
-const repPRs: RepPRWithExercise[] = [
+// A weighted exercise's PR is its true 1RM.
+const oneRepMaxes: OneRepMaxWithExercise[] = [
   {
     exerciseId: 'ex-1',
     exerciseName: 'Bench Press',
-    muscleGroup: 'chest',
-    bestWeightKg: 100,
-    reps: 8,
+    weightKg: 100,
     achievedAt: '2026-03-01T00:00:00Z',
     sourceSetId: 'set-1',
   },
-];
-
-const oneRepMaxes: OneRepMaxWithExercise[] = [
   {
     exerciseId: 'ex-2',
     exerciseName: 'Squat',
@@ -40,7 +36,6 @@ function renderOverview(overrides: Partial<Parameters<typeof OverviewSection>[0]
   return render(
     <OverviewSection
       groups={groups}
-      repPRs={repPRs}
       oneRepMaxes={oneRepMaxes}
       weightUnit="kg"
       accentColor="#2F80FF"
@@ -80,7 +75,7 @@ describe('OverviewSection', () => {
   it('shows the most recent real PRs as Recent Milestones, most recent first', () => {
     renderOverview();
 
-    const milestone1 = screen.getByTestId('progress-overview-milestone-pr-ex-1-8');
+    const milestone1 = screen.getByTestId('progress-overview-milestone-orm-ex-1');
     const milestone2 = screen.getByTestId('progress-overview-milestone-orm-ex-2');
     expect(milestone1).toHaveTextContent(/Bench Press/);
     expect(milestone2).toHaveTextContent(/Squat/);
@@ -97,7 +92,7 @@ describe('OverviewSection', () => {
   it('navigates to exercise detail when a milestone row is pressed', () => {
     renderOverview();
 
-    fireEvent.press(screen.getByTestId('progress-overview-milestone-pr-ex-1-8'));
+    fireEvent.press(screen.getByTestId('progress-overview-milestone-orm-ex-1'));
 
     expect(mockNavigate).toHaveBeenCalledWith('ProgressExerciseDetail', {
       exerciseId: 'ex-1',
@@ -106,7 +101,7 @@ describe('OverviewSection', () => {
   });
 
   it('does not show the Recent Milestones card when there are no PRs at all', () => {
-    renderOverview({ repPRs: [], oneRepMaxes: [] });
+    renderOverview({ oneRepMaxes: [] });
 
     expect(screen.queryByText('Recent Milestones')).toBeNull();
   });

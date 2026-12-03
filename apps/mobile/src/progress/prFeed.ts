@@ -3,7 +3,6 @@ import { formatSetValues } from '../workouts/setValues';
 import type {
   ExerciseRecordWithExercise,
   OneRepMaxWithExercise,
-  RepPRWithExercise,
 } from '../workouts/prSummaryQueries';
 
 export interface PRFeedRow {
@@ -31,34 +30,17 @@ export interface PRFeedRow {
 }
 
 /**
- * Every personal record Progresso currently tracks -- rep-count PRs, true
- * 1RMs, and a bodyweight or timed exercise's most reps or longest time (all
- * database-maintained, see prSummaryQueries.ts) -- merged into one feed,
- * most recent first. The single shared derivation behind both PRsSection
- * (the full list) and OverviewSection's "Recent Milestones" (the newest
- * few), so the merge/sort logic exists in exactly one place.
+ * Every personal record Progresso shows -- a weighted exercise's true 1RM (its PR: never the
+ * heaviest at another rep count, Harbir's call 2026-12-03) and a bodyweight or timed exercise's
+ * most reps or longest time (all database-maintained, see prSummaryQueries.ts) -- merged into one
+ * feed, most recent first. The single shared derivation behind both PRsSection (the full list)
+ * and OverviewSection's "Recent Milestones" (the newest few), so the merge/sort logic exists in
+ * exactly one place.
  */
 export function mergeAndSortPRs(
-  repPRs: RepPRWithExercise[],
   oneRepMaxes: OneRepMaxWithExercise[],
   exerciseRecords: ExerciseRecordWithExercise[] = [],
 ): PRFeedRow[] {
-  const fromPRs: PRFeedRow[] = repPRs.map((pr) => ({
-    key: `pr-${pr.exerciseId}-${pr.reps}`,
-    exerciseId: pr.exerciseId,
-    exerciseName: pr.exerciseName,
-    photoUrl: pr.exercisePhotoUrl ?? null,
-    gym: pr.exerciseGym ?? null,
-    grip: pr.exerciseGrip ?? null,
-    attachment: pr.exerciseAttachment ?? null,
-    measurementType: 'weight_reps',
-    weightKg: pr.bestWeightKg,
-    reps: pr.reps,
-    durationSeconds: null,
-    achievedAt: pr.achievedAt,
-    recordType: `${pr.reps}-Rep PR`,
-    sourceSetId: pr.sourceSetId,
-  }));
   const fromOrms: PRFeedRow[] = oneRepMaxes.map((orm) => ({
     key: `orm-${orm.exerciseId}`,
     exerciseId: orm.exerciseId,
@@ -91,7 +73,7 @@ export function mergeAndSortPRs(
     recordType: record.measurementType === 'timed' ? 'Longest' : 'Most Reps',
     sourceSetId: record.sourceSetId,
   }));
-  return [...fromPRs, ...fromOrms, ...fromRecords].sort(
+  return [...fromOrms, ...fromRecords].sort(
     (a, b) => new Date(b.achievedAt).getTime() - new Date(a.achievedAt).getTime(),
   );
 }

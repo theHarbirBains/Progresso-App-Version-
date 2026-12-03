@@ -6005,13 +6005,24 @@ async function main() {
       [90, 8],
       [100, 5],
     ]);
-    await workoutWith(bench[1], [[60, 10]]);
+    // A single: a true 1RM, the only kind of PR.
+    await workoutWith(bench[1], [
+      [60, 10],
+      [70, 1],
+    ]);
     // A trainer's logging and a deleted workout are never shown to followers.
     await admin.query(
       "insert into public.trainer_clients (trainer_id, client_id, status) values ($1, $2, 'active')",
       [coach, lifter],
     );
-    await workoutWith(bench[0], [[120, 5]], { loggedBy: coach });
+    await workoutWith(
+      bench[0],
+      [
+        [120, 5],
+        [125, 1],
+      ],
+      { loggedBy: coach },
+    );
     await workoutWith(bench[0], [[150, 1]], { deleted: true });
 
     // A profile's totals: what followers see leaves out a trainer's logging; the person's own
@@ -6023,14 +6034,14 @@ async function main() {
     const ownSee = await totals(true);
     record(
       "A profile's total volume is every finished set's weight x reps, from the workouts that count",
-      Number(followersSee.total_volume_kg) === 90 * 8 + 100 * 5 + 60 * 10 &&
-        Number(ownSee.total_volume_kg) === 90 * 8 + 100 * 5 + 60 * 10 + 120 * 5,
+      Number(followersSee.total_volume_kg) === 90 * 8 + 100 * 5 + 60 * 10 + 70 &&
+        Number(ownSee.total_volume_kg) === 90 * 8 + 100 * 5 + 60 * 10 + 70 + 120 * 5 + 125,
       JSON.stringify({ followersSee, ownSee }),
     );
     record(
-      "A profile counts the records held from the workouts that count, and its busiest month's workouts",
-      followersSee.pr_count === 2 &&
-        ownSee.pr_count === 3 &&
+      "A profile counts the PRs held -- true 1RMs alone, never the best at another rep count -- from the workouts that count, and its busiest month's workouts",
+      followersSee.pr_count === 1 &&
+        ownSee.pr_count === 2 &&
         followersSee.best_month_workouts === 2 &&
         ownSee.best_month_workouts === 3,
       JSON.stringify({ followersSee, ownSee }),
@@ -7253,7 +7264,8 @@ async function main() {
     record(
       "A first workout unlocks several at once -- biceps work counts toward Guns Blazin' alone",
       first.includes('first-steps@1') &&
-        first.includes('first-pr@1') &&
+        // A PR is a true 1RM: sets of ten set none.
+        !first.includes('first-pr@1') &&
         first.includes('guns-blazin@1') &&
         first.includes('tonnage@1') &&
         !first.some((id) => id.startsWith('pecs-appeal') || id.startsWith('quad-squad')),
@@ -7271,9 +7283,12 @@ async function main() {
     const summary = await points(ath);
     record(
       "Lifetime AP is the sum of a person's awards",
-      summary.points === 25 + 50 + 20 + 10 && summary.awards === 4,
+      summary.points === 25 + 20 + 10 && summary.awards === 3,
       JSON.stringify(summary),
     );
+    // A single is a true 1RM: the first one earns First PR.
+    await workout(ath, curl, '2026-09-02T13:00:00Z', [{ weight: 25, reps: 1 }]);
+    record('A true 1RM is a PR: the first single earns First PR', ids(await award(ath)).includes('first-pr@1'));
 
     // One big leg day reaches Quad Squad's first two levels: both awarded, each once.
     await workout(

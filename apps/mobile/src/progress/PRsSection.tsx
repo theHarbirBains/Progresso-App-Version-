@@ -7,7 +7,6 @@ import type { RootStackParamList } from '../navigation/types';
 import type {
   ExerciseRecordWithExercise,
   OneRepMaxWithExercise,
-  RepPRWithExercise,
 } from '../workouts/prSummaryQueries';
 import { mergeAndSortPRs, type PRFeedRow } from './prFeed';
 import { PRFeedRecordRow } from './PRRow';
@@ -32,7 +31,6 @@ type Navigation = {
 };
 
 interface Props {
-  repPRs: RepPRWithExercise[];
   oneRepMaxes: OneRepMaxWithExercise[];
   /** A bodyweight or timed exercise's most reps / longest time. */
   exerciseRecords?: ExerciseRecordWithExercise[];
@@ -59,7 +57,6 @@ interface Props {
 // the existing ShareWorkout flow by resolving a PR's source set back to the
 // workout it was achieved in.
 export function PRsSection({
-  repPRs,
   oneRepMaxes,
   exerciseRecords = EMPTY_RECORDS,
   weightUnit,
@@ -71,8 +68,8 @@ export function PRsSection({
   const [sharing, setSharing] = useState(false);
 
   const rows = useMemo<PRFeedRow[]>(
-    () => mergeAndSortPRs(repPRs, oneRepMaxes, exerciseRecords),
-    [repPRs, oneRepMaxes, exerciseRecords],
+    () => mergeAndSortPRs(oneRepMaxes, exerciseRecords),
+    [oneRepMaxes, exerciseRecords],
   );
 
   const mostRecent = rows[0] ?? null;

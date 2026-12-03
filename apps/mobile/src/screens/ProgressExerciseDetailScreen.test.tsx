@@ -199,7 +199,7 @@ describe('ProgressExerciseDetailScreen', () => {
     expect(screen.queryByText('4W')).toBeNull();
   });
 
-  it('shows the true 1RM and rep PR count when present', async () => {
+  it('shows the true 1RM as its PR, and no rep-count PRs', async () => {
     mockFetchExerciseSetHistory.mockResolvedValue(twoSessionHistory);
     mockFetchOneRepMax.mockResolvedValue({
       weightKg: 140,
@@ -217,7 +217,7 @@ describe('ProgressExerciseDetailScreen', () => {
     expect(await screen.findByTestId('progress-exercise-detail-metric-1rm')).toHaveTextContent(
       /140/,
     );
-    expect(screen.getByTestId('progress-exercise-detail-metric-prs')).toHaveTextContent(/1/);
+    expect(screen.queryByTestId('progress-exercise-detail-metric-prs')).toBeNull();
     // From the sets themselves: the heaviest, and the most weight x reps in one set.
     expect(screen.getByTestId('progress-exercise-detail-record-heaviest')).toHaveTextContent(
       /110kg/,

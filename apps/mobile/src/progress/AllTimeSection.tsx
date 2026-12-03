@@ -13,7 +13,7 @@ import type {
   ExerciseHistoryGroup,
   HistoricalSetWithExercise,
 } from '../workouts/allExerciseHistoryQueries';
-import type { OneRepMaxWithExercise, RepPRWithExercise } from '../workouts/prSummaryQueries';
+import type { OneRepMaxWithExercise } from '../workouts/prSummaryQueries';
 import { formatShortDate } from '../workouts/workoutFormat';
 import type { WorkoutSummary } from '../workouts/workoutQueries';
 import { computeLifetimeMilestones } from './allTimeMilestones';
@@ -36,7 +36,6 @@ interface Props {
   lifetimeStats: LifetimeStats;
   totalCompletedSets: number;
   totalPRs: number;
-  repPRs: RepPRWithExercise[];
   oneRepMaxes: OneRepMaxWithExercise[];
   weightUnit: 'kg' | 'lb';
   accentColor: string;
@@ -95,7 +94,6 @@ export function AllTimeSection({
   lifetimeStats,
   totalCompletedSets,
   totalPRs,
-  repPRs,
   oneRepMaxes,
   weightUnit,
   accentColor,

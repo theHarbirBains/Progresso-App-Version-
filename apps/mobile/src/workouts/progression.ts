@@ -246,9 +246,9 @@ export type RecordMark = 'PR' | '1RM';
  * Which of today's sets are records as they're logged -- what Workout Detail marks once the
  * workout is saved (the database keeps the records; this reads the ones kept before today
  * against today's own completed working sets, the same way):
- * - weight and reps: at each rep count, today's heaviest set (the first, on a tie) is a record
- *   when it beats the heaviest kept before today at that count, or there's none -- "1RM" at one
- *   rep, "PR" otherwise;
+ * - weight and reps: a true 1RM only (Harbir's call, 2026-12-03 -- a PR is a one-rep max):
+ *   today's heaviest single (the first, on a tie) when it beats the heaviest single kept before
+ *   today, or there's none -- "1RM". The heaviest at another rep count is never marked;
  * - bodyweight and timed: today's most reps or longest time, when it beats the record kept
  *   before today, or there's none -- "PR".
  * Only by being better, never by tying. Warm-ups and drops are never records. A record kept from
@@ -278,18 +278,18 @@ export function liveRecordMarks(input: {
     return marks;
   }
 
-  const heaviest = new Map<number, SetRecord>();
+  let heaviestSingle: SetRecord | null = null;
   for (const set of today) {
-    const reps = set.reps ?? 0;
-    if (reps <= 0) continue;
-    const held = heaviest.get(reps);
-    if (!held || (set.weightKg ?? 0) > (held.weightKg ?? 0)) heaviest.set(reps, set);
+    if (set.reps !== 1) continue;
+    if (!heaviestSingle || (set.weightKg ?? 0) > (heaviestSingle.weightKg ?? 0)) {
+      heaviestSingle = set;
+    }
   }
-  for (const [reps, set] of heaviest) {
+  if (heaviestSingle) {
     const before = input.repPRs
-      .filter((pr) => pr.reps === reps && !todayIds.has(pr.sourceSetId))
+      .filter((pr) => pr.reps === 1 && !todayIds.has(pr.sourceSetId))
       .reduce((most, pr) => Math.max(most, pr.bestWeightKg), -Infinity);
-    if ((set.weightKg ?? 0) > before) marks[set.id] = reps === 1 ? '1RM' : 'PR';
+    if ((heaviestSingle.weightKg ?? 0) > before) marks[heaviestSingle.id] = '1RM';
   }
   return marks;
 }

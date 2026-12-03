@@ -444,7 +444,7 @@ describe('WorkoutDetailScreen', () => {
 });
 
 describe('WorkoutDetailScreen current PR/1RM indicators', () => {
-  it('tags the set that is still the current database rep-count record as a PR', async () => {
+  it('never tags the best at another rep count as a PR -- a PR is a true 1RM', async () => {
     mockFetchRepPRs.mockResolvedValue([
       { reps: 8, bestWeightKg: 110, sourceSetId: 's2', achievedAt: '2026-01-01T00:00:00Z' },
     ]);
@@ -453,7 +453,9 @@ describe('WorkoutDetailScreen current PR/1RM indicators', () => {
       wrapper: ProfileProvider,
     });
 
-    expect(await screen.findByTestId('pr-tag-s2')).toHaveTextContent(/PR/);
+    await screen.findByText('Push Day');
+    await waitFor(() => expect(mockFetchRepPRs).toHaveBeenCalled());
+    expect(screen.queryByTestId('pr-tag-s2')).toBeNull();
     expect(screen.queryByTestId('pr-tag-s1')).toBeNull();
   });
 
@@ -553,9 +555,11 @@ describe('WorkoutDetailScreen -- the record (Meet Day)', () => {
   });
 
   it('summarises the workout: muscles, duration, sets, volume and records', async () => {
-    mockFetchRepPRs.mockResolvedValue([
-      { reps: 8, bestWeightKg: 110, sourceSetId: 's2', achievedAt: '2026-01-01T00:00:00Z' },
-    ]);
+    mockFetchOneRepMax.mockResolvedValue({
+      weightKg: 110,
+      sourceSetId: 's2',
+      achievedAt: '2026-01-01T00:00:00Z',
+    });
     await ready();
 
     const summary = within(screen.getByTestId('workout-detail-summary'));
@@ -747,15 +751,17 @@ describe('WorkoutDetailScreen -- the record (Meet Day)', () => {
     expect(card.getByText(/100kg × 10/)).toBeTruthy();
   });
 
-  it('badges a live PR (and a 1RM) on its set, in the mode accent', async () => {
-    mockFetchRepPRs.mockResolvedValue([
-      { reps: 8, bestWeightKg: 110, sourceSetId: 's2', achievedAt: '2026-01-01T00:00:00Z' },
-    ]);
+  it('badges a live 1RM on its set, in the mode accent', async () => {
+    mockFetchOneRepMax.mockResolvedValue({
+      weightKg: 110,
+      sourceSetId: 's2',
+      achievedAt: '2026-01-01T00:00:00Z',
+    });
     await ready();
 
     const badge = await screen.findByTestId('pr-tag-s2');
-    expect(badge).toHaveTextContent('PR');
-    expect(within(badge).getByText('PR')).toBeTruthy();
+    expect(badge).toHaveTextContent('1RM');
+    expect(within(badge).getByText('1RM')).toBeTruthy();
     expect(screen.queryByTestId('pr-tag-s1')).toBeNull();
   });
 

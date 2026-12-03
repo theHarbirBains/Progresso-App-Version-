@@ -37,12 +37,7 @@ import { progressStyles } from '../progress/progressStyles';
 import { TopSetsSection } from '../progress/TopSetsSection';
 import { EditTopSetSheet, type TopSetToEdit } from '../progress/EditTopSetSheet';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import {
-  fetchClientPersonalRecords,
-  fetchClientWorkoutFeed,
-  fetchOpenLiveSession,
-  type ClientRecordRow,
-} from '../trainer/clientQueries';
+import { fetchClientWorkoutFeed, fetchOpenLiveSession } from '../trainer/clientQueries';
 import { trainerClientStatusLabel } from '../trainer/trainerLabels';
 import {
   fetchAllExerciseHistory,
@@ -54,10 +49,8 @@ import { fetchAllCompletedWorkouts } from '../progress/progressStatsQueries';
 import {
   fetchAllExerciseRecords,
   fetchAllOneRepMaxes,
-  fetchAllRepPRs,
   type ExerciseRecordWithExercise,
   type OneRepMaxWithExercise,
-  type RepPRWithExercise,
 } from '../workouts/prSummaryQueries';
 import { formatSetValues } from '../workouts/setValues';
 import type { EnrichedWorkoutSummary } from '../workouts/workoutHistoryEnrichment';
@@ -77,10 +70,9 @@ interface ClientData {
   client: TrainerClient | null;
   workouts: EnrichedWorkoutSummary[];
   hasMore: boolean;
-  records: ClientRecordRow[];
   allWorkouts: WorkoutSummary[];
   allSetHistory: HistoricalSetWithExercise[];
-  repPRs: RepPRWithExercise[];
+  /** The client's PRs: a weighted exercise's PR is its true 1RM. */
   oneRepMaxes: OneRepMaxWithExercise[];
   /** The client's most reps / longest time on bodyweight and timed exercises. */
   exerciseRecords: ExerciseRecordWithExercise[];
@@ -134,10 +126,8 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
           client: null,
           workouts: [],
           hasMore: false,
-          records: [],
           allWorkouts: [],
           allSetHistory: [],
-          repPRs: [],
           oneRepMaxes: [],
           exerciseRecords: [],
         });
@@ -146,28 +136,22 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
       // The same whole-history reads ProgressOverviewScreen's own
       // AllTimeStatsProvider makes for the signed-in user, just scoped to
       // this client -- the trainer RLS policies (trainer_mode migration)
-      // are what actually allow this, same as fetchClientPersonalRecords
-      // already does for rep_prs.
-      const [feed, records, allWorkouts, allSetHistory, repPRs, oneRepMaxes, exerciseRecords] =
-        await Promise.all([
-          fetchClientWorkoutFeed(clientId, 0),
-          fetchClientPersonalRecords(clientId),
-          fetchAllCompletedWorkouts(clientId),
-          fetchAllExerciseHistory(clientId),
-          fetchAllRepPRs(clientId),
-          fetchAllOneRepMaxes(clientId),
-          fetchAllExerciseRecords(clientId),
-        ]);
+      // are what actually allow this.
+      const [feed, allWorkouts, allSetHistory, oneRepMaxes, exerciseRecords] = await Promise.all([
+        fetchClientWorkoutFeed(clientId, 0),
+        fetchAllCompletedWorkouts(clientId),
+        fetchAllExerciseHistory(clientId),
+        fetchAllOneRepMaxes(clientId),
+        fetchAllExerciseRecords(clientId),
+      ]);
       setLiveSession(await fetchOpenLiveSession(clientId, user?.id ?? ''));
       setPage(0);
       setData({
         client,
         workouts: feed.workouts,
         hasMore: feed.hasMore,
-        records,
         allWorkouts,
         allSetHistory,
-        repPRs,
         oneRepMaxes,
         exerciseRecords,
       });
@@ -279,10 +263,7 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
     () => computeLifetimeStats(data?.allWorkouts ?? []),
     [data?.allWorkouts],
   );
-  const totalPRs =
-    (data?.repPRs.length ?? 0) +
-    (data?.oneRepMaxes.length ?? 0) +
-    (data?.exerciseRecords.length ?? 0);
+  const totalPRs = (data?.oneRepMaxes.length ?? 0) + (data?.exerciseRecords.length ?? 0);
   // The four Progress section components type their own `navigation` prop as
   // RootStackScreenProps<'ProgressOverview'>['navigation'] -- cosmetic, since
   // all they ever call on it is `.navigate()`, which accepts any route in the
@@ -466,20 +447,21 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
             {tab === 'records' ? (
               <SettingsGroup testID="trainer-client-records" title="Personal Records">
-                {data?.records.length === 0 && data.exerciseRecords.length === 0 ? (
+                {data?.oneRepMaxes.length === 0 && data.exerciseRecords.length === 0 ? (
                   <SettingsRow
                     first
                     title="No personal records yet"
                     testID="trainer-client-no-records"
                   />
                 ) : null}
-                {data?.records.map((record, index) => (
+                {/* A weighted exercise's PR: its true 1RM. */}
+                {data?.oneRepMaxes.map((max, index) => (
                   <SettingsRow
-                    key={record.id}
-                    testID={`trainer-client-record-${record.id}`}
-                    title={record.exerciseName}
-                    subtitle={`${record.reps} ${record.reps === 1 ? 'rep' : 'reps'}`}
-                    value={`${formatWeightKg(record.bestWeightKg, CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`}
+                    key={max.exerciseId}
+                    testID={`trainer-client-record-${max.exerciseId}`}
+                    title={max.exerciseName}
+                    subtitle="True 1RM"
+                    value={`${formatWeightKg(max.weightKg, CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`}
                     first={index === 0}
                   />
                 ))}
@@ -498,7 +480,7 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                       },
                       CLIENT_WEIGHT_UNIT,
                     )}
-                    first={index === 0 && (data?.records.length ?? 0) === 0}
+                    first={index === 0 && (data?.oneRepMaxes.length ?? 0) === 0}
                   />
                 ))}
               </SettingsGroup>
@@ -522,7 +504,6 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                   {progressSection === 'Overview' ? (
                     <OverviewSection
                       groups={progressGroups}
-                      repPRs={data?.repPRs ?? []}
                       oneRepMaxes={data?.oneRepMaxes ?? []}
                       exerciseRecords={data?.exerciseRecords}
                       weightUnit={CLIENT_WEIGHT_UNIT}
@@ -552,7 +533,6 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                       lifetimeStats={lifetimeStats}
                       totalCompletedSets={workingSets(data?.allSetHistory ?? []).length}
                       totalPRs={totalPRs}
-                      repPRs={data?.repPRs ?? []}
                       oneRepMaxes={data?.oneRepMaxes ?? []}
                       weightUnit={CLIENT_WEIGHT_UNIT}
                       accentColor={theme.accent}

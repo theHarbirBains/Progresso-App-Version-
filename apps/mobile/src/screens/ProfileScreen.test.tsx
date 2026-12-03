@@ -196,14 +196,13 @@ const workoutItem = {
   },
 };
 
-const benchPR = {
-  reps: 5,
-  bestWeightKg: 100,
+// A weighted exercise's PR: its true 1RM.
+const benchMax = {
+  weightKg: 100,
   sourceSetId: 's1',
   achievedAt: '2026-09-01T00:00:00Z',
   exerciseId: 'ex1',
   exerciseName: 'Bench Press',
-  muscleGroup: 'chest',
 };
 
 beforeEach(() => {
@@ -547,7 +546,7 @@ describe('ProfileScreen PRs tab', () => {
         ],
       }),
     );
-    mockFetchAllRepPRs.mockResolvedValue([benchPR]);
+    mockFetchAllOneRepMaxes.mockResolvedValue([benchMax]);
     renderProfile();
     await openTab('prs');
 

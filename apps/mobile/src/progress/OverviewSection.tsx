@@ -7,7 +7,6 @@ import type { ExerciseHistoryGroup } from '../workouts/allExerciseHistoryQueries
 import type {
   ExerciseRecordWithExercise,
   OneRepMaxWithExercise,
-  RepPRWithExercise,
 } from '../workouts/prSummaryQueries';
 import { mergeAndSortPRs } from './prFeed';
 import { PRFeedRecordRow } from './PRRow';
@@ -22,7 +21,6 @@ const EMPTY_RECORDS: ExerciseRecordWithExercise[] = [];
 
 interface Props {
   groups: ExerciseHistoryGroup[];
-  repPRs: RepPRWithExercise[];
   oneRepMaxes: OneRepMaxWithExercise[];
   /** A bodyweight or timed exercise's most reps / longest time. */
   exerciseRecords?: ExerciseRecordWithExercise[];
@@ -39,7 +37,6 @@ interface Props {
 
 export function OverviewSection({
   groups,
-  repPRs,
   oneRepMaxes,
   exerciseRecords = EMPTY_RECORDS,
   weightUnit,
@@ -65,8 +62,8 @@ export function OverviewSection({
       </ScrollView>
     );
   const recentMilestones = useMemo(
-    () => mergeAndSortPRs(repPRs, oneRepMaxes, exerciseRecords).slice(0, RECENT_MILESTONES_LIMIT),
-    [repPRs, oneRepMaxes, exerciseRecords],
+    () => mergeAndSortPRs(oneRepMaxes, exerciseRecords).slice(0, RECENT_MILESTONES_LIMIT),
+    [oneRepMaxes, exerciseRecords],
   );
 
   if (groups.length === 0) {

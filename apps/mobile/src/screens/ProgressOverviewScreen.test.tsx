@@ -450,13 +450,12 @@ describe('ProgressOverviewScreen shell', () => {
 
   it('switches to All Time when "View All" is pressed on the Recent Milestones card', async () => {
     mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
-    mockFetchAllRepPRs.mockResolvedValue([
+    // A weighted exercise's PR is its true 1RM.
+    mockFetchAllOneRepMaxes.mockResolvedValue([
       {
         exerciseId: 'ex-bench',
         exerciseName: 'Bench Press',
-        muscleGroup: 'chest',
-        bestWeightKg: 120,
-        reps: 5,
+        weightKg: 120,
         achievedAt: '2026-02-15T12:00:00Z',
         sourceSetId: 'set-1',
       },

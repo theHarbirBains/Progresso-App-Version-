@@ -10,15 +10,7 @@ import { fetchWorkoutHistory } from '../workouts/workoutQueries';
 // which rows come back, so a trainer with no active link or no Trainer
 // subscription gets nothing here. Writes never come through this file.
 
-export interface ClientRecordRow {
-  id: string;
-  exerciseName: string;
-  reps: number;
-  bestWeightKg: number;
-}
-
 export const CLIENT_WORKOUT_PAGE_SIZE = 20;
-const RECORD_LIMIT = 200;
 
 /**
  * One page of the client's finished workouts, newest first, in the same shape the Feed
@@ -33,29 +25,6 @@ export async function fetchClientWorkoutFeed(
   const { rows, hasMore } = await fetchWorkoutHistory(clientId, page, CLIENT_WORKOUT_PAGE_SIZE);
   const enriched = await enrichWorkoutSummaries(rows);
   return { workouts: enriched.filter((workout) => workout.completedAt !== null), hasMore };
-}
-
-/** The client's rep-count PRs, grouped by exercise name, then by reps. */
-export async function fetchClientPersonalRecords(clientId: string): Promise<ClientRecordRow[]> {
-  const { data, error } = await supabase
-    .from('rep_prs')
-    .select('id, reps, best_weight_kg, exercises(name)')
-    .eq('user_id', clientId)
-    .limit(RECORD_LIMIT);
-  if (error) throw new Error(error.message);
-
-  const rows = ((data ?? []) as Record<string, unknown>[]).map((row) => {
-    const exercise = row.exercises as { name: string } | { name: string }[] | null;
-    const name = Array.isArray(exercise) ? exercise[0]?.name : exercise?.name;
-    return {
-      id: row.id as string,
-      exerciseName: name ?? 'Exercise',
-      reps: row.reps as number,
-      bestWeightKg: Number(row.best_weight_kg),
-    };
-  });
-
-  return rows.sort((a, b) => a.exerciseName.localeCompare(b.exerciseName) || a.reps - b.reps);
 }
 
 /** The trainer's open live session for this client, if one is running. */

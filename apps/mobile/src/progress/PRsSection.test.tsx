@@ -12,14 +12,13 @@ const mockNavigate = jest.fn();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const navigation: any = { navigate: mockNavigate };
 
-const repPR = {
-  reps: 5,
-  bestWeightKg: 120,
+// A weighted exercise's PR is its true 1RM.
+const orm = {
+  weightKg: 120,
   sourceSetId: 'set-1',
   achievedAt: '2026-02-15T12:00:00Z',
   exerciseId: 'ex-bench',
   exerciseName: 'Bench Press',
-  muscleGroup: 'chest' as const,
 };
 
 beforeEach(() => {
@@ -30,13 +29,7 @@ beforeEach(() => {
 describe('PRsSection', () => {
   it('shows the empty state with no PRs', () => {
     render(
-      <PRsSection
-        repPRs={[]}
-        oneRepMaxes={[]}
-        weightUnit="kg"
-        accentColor="#2F80FF"
-        navigation={navigation}
-      />,
+      <PRsSection oneRepMaxes={[]} weightUnit="kg" accentColor="#2F80FF" navigation={navigation} />,
     );
 
     expect(screen.getByTestId('progress-prs-empty')).toHaveTextContent(
@@ -44,17 +37,17 @@ describe('PRsSection', () => {
     );
   });
 
-  it('merges rep PRs and true 1RMs into one feed, sorted most recent first', () => {
+  it('lists each true 1RM, sorted most recent first', () => {
     render(
       <PRsSection
-        repPRs={[repPR]}
         oneRepMaxes={[
+          orm,
           {
             weightKg: 140,
             sourceSetId: 'set-orm',
             achievedAt: '2026-02-20T12:00:00Z',
-            exerciseId: 'ex-bench',
-            exerciseName: 'Bench Press',
+            exerciseId: 'ex-squat',
+            exerciseName: 'Squat',
           },
         ]}
         weightUnit="kg"
@@ -64,22 +57,21 @@ describe('PRsSection', () => {
     );
 
     expect(screen.getByTestId('progress-prs-count')).toHaveTextContent('2 PRs');
-    // The 1RM (Feb 20) was achieved after the rep PR (Feb 15), so it must be first.
-    expect(screen.getByTestId('progress-pr-row-orm-ex-bench')).toHaveTextContent(/140/);
+    // The squat's (Feb 20) was achieved after the bench's (Feb 15), so it must be first.
+    expect(screen.getByTestId('progress-pr-row-orm-ex-squat')).toHaveTextContent(/140/);
   });
 
   it('navigates to exercise detail when a row is pressed', () => {
     render(
       <PRsSection
-        repPRs={[repPR]}
-        oneRepMaxes={[]}
+        oneRepMaxes={[orm]}
         weightUnit="kg"
         accentColor="#2F80FF"
         navigation={navigation}
       />,
     );
 
-    fireEvent.press(screen.getByTestId(`progress-pr-row-pr-${repPR.exerciseId}-5`));
+    fireEvent.press(screen.getByTestId(`progress-pr-row-orm-${orm.exerciseId}`));
 
     expect(mockNavigate).toHaveBeenCalledWith('ProgressExerciseDetail', {
       exerciseId: 'ex-bench',
@@ -90,8 +82,7 @@ describe('PRsSection', () => {
   it('lists most reps and longest time with the PRs, counted, without opening weight charts', () => {
     render(
       <PRsSection
-        repPRs={[repPR]}
-        oneRepMaxes={[]}
+        oneRepMaxes={[orm]}
         exerciseRecords={[
           {
             measurementType: 'timed',
@@ -121,8 +112,7 @@ describe('PRsSection', () => {
     mockFetchWorkoutIdForSet.mockResolvedValue('workout-42');
     render(
       <PRsSection
-        repPRs={[repPR]}
-        oneRepMaxes={[]}
+        oneRepMaxes={[orm]}
         weightUnit="kg"
         accentColor="#2F80FF"
         navigation={navigation}
@@ -141,8 +131,7 @@ describe('PRsSection', () => {
     mockFetchWorkoutIdForSet.mockResolvedValue(null);
     render(
       <PRsSection
-        repPRs={[repPR]}
-        oneRepMaxes={[]}
+        oneRepMaxes={[orm]}
         weightUnit="kg"
         accentColor="#2F80FF"
         navigation={navigation}
@@ -160,8 +149,7 @@ describe('PRsSection', () => {
   it('uses a FlatList by default (ProgressOverviewScreen, where this is the only scrollable content)', () => {
     render(
       <PRsSection
-        repPRs={[repPR]}
-        oneRepMaxes={[]}
+        oneRepMaxes={[orm]}
         weightUnit="kg"
         accentColor="#2F80FF"
         navigation={navigation}
@@ -178,8 +166,7 @@ describe('PRsSection', () => {
   it('renders a plain (non-virtualized) list instead of a FlatList when scrollable is false', () => {
     render(
       <PRsSection
-        repPRs={[repPR]}
-        oneRepMaxes={[]}
+        oneRepMaxes={[orm]}
         weightUnit="kg"
         accentColor="#2F80FF"
         navigation={navigation}
@@ -188,6 +175,6 @@ describe('PRsSection', () => {
     );
 
     expect(screen.UNSAFE_queryAllByType(FlatList)).toHaveLength(0);
-    expect(screen.getByTestId('progress-pr-row-pr-ex-bench-5')).toBeTruthy();
+    expect(screen.getByTestId('progress-pr-row-orm-ex-bench')).toBeTruthy();
   });
 });

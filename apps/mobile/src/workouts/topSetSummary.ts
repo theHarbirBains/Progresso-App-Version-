@@ -22,20 +22,15 @@ export function computeDurationMinutes(
 }
 
 /**
- * "8 Rep PR" / "1RM" when `topSet` is CURRENTLY that record, else null --
- * never "estimated". A 1-rep set only ever checks the true 1RM table; any
- * other rep count only ever checks the matching rep-count PR.
+ * "1RM" when `topSet` is CURRENTLY the true 1RM, else null -- never "estimated". A weighted
+ * exercise's PR is its true 1RM alone (Harbir's call, 2026-12-03): the heaviest at any other rep
+ * count is kept by the database (rep_prs) but is never called a PR.
  */
 export function resolveTopSetPrLabel(
   topSet: Pick<CompletedSetRecord, 'id' | 'reps'>,
-  repPRs: RepPR[],
   oneRepMax: OneRepMax | null,
 ): string | null {
-  if (topSet.reps === 1) {
-    return oneRepMax?.sourceSetId === topSet.id ? '1RM' : null;
-  }
-  const matching = repPRs.find((pr) => pr.reps === topSet.reps);
-  return matching?.sourceSetId === topSet.id ? `${topSet.reps} Rep PR` : null;
+  return topSet.reps === 1 && oneRepMax?.sourceSetId === topSet.id ? '1RM' : null;
 }
 
 /** An exercise's live records, as read back for a workout (prQueries.ts). */
@@ -49,10 +44,10 @@ export interface ExerciseRecords {
 }
 
 /**
- * Whether a logged set is CURRENTLY one of the person's records: for a weighted exercise its rep
- * count's PR or the true 1RM, otherwise the most reps or the longest -- the same source-set check
- * as resolveTopSetPrLabel. Workout Detail's record tags and the share card's Records both count
- * these.
+ * Whether a logged set is CURRENTLY one of the person's records: for a weighted exercise its true
+ * 1RM (its PR -- never the heaviest at another rep count), otherwise the most reps or the longest
+ * -- the same source-set check as resolveTopSetPrLabel. Workout Detail's record tags and the
+ * share card's Records both count these.
  */
 export function isLiveRecord(
   set: { id: string; reps: number | null },
@@ -60,8 +55,5 @@ export function isLiveRecord(
   records: ExerciseRecords,
 ): boolean {
   if (type !== 'weight_reps') return records.record?.sourceSetId === set.id;
-  return (
-    records.repPRs.some((pr) => pr.reps === set.reps && pr.sourceSetId === set.id) ||
-    records.oneRepMax?.sourceSetId === set.id
-  );
+  return records.oneRepMax?.sourceSetId === set.id;
 }

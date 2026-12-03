@@ -3,7 +3,7 @@ import type {
   ExerciseHistoryGroup,
   HistoricalSetWithExercise,
 } from '../workouts/allExerciseHistoryQueries';
-import type { OneRepMaxWithExercise, RepPRWithExercise } from '../workouts/prSummaryQueries';
+import type { OneRepMaxWithExercise } from '../workouts/prSummaryQueries';
 import type { WorkoutSummary } from '../workouts/workoutQueries';
 import { AllTimeSection } from './AllTimeSection';
 import type { LifetimeStats } from './lifetimeStats';
@@ -72,19 +72,16 @@ const completedWorkouts: WorkoutSummary[] = [
   },
 ];
 
-const repPRs: RepPRWithExercise[] = [
+// A weighted exercise's PR is its true 1RM.
+const oneRepMaxes: OneRepMaxWithExercise[] = [
   {
     exerciseId: 'ex-1',
     exerciseName: 'Bench Press',
-    muscleGroup: 'chest',
-    bestWeightKg: 100,
-    reps: 5,
+    weightKg: 100,
     achievedAt: '2026-01-01T00:00:00Z',
     sourceSetId: 'set-1',
   },
 ];
-
-const oneRepMaxes: OneRepMaxWithExercise[] = [];
 
 function renderAllTime(overrides: Partial<Parameters<typeof AllTimeSection>[0]> = {}) {
   return render(
@@ -94,8 +91,7 @@ function renderAllTime(overrides: Partial<Parameters<typeof AllTimeSection>[0]> 
       completedWorkouts={completedWorkouts}
       lifetimeStats={lifetimeStats}
       totalCompletedSets={history.length}
-      totalPRs={repPRs.length + oneRepMaxes.length}
-      repPRs={repPRs}
+      totalPRs={oneRepMaxes.length}
       oneRepMaxes={oneRepMaxes}
       weightUnit="kg"
       accentColor="#2F80FF"

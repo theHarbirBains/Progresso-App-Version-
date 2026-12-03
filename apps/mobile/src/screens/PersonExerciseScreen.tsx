@@ -94,14 +94,6 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
         date: exercise.oneRepMax.achievedAt,
       });
     }
-    for (const pr of exercise.repPRs) {
-      rows.push({
-        key: `rep-${pr.reps}`,
-        label: `${pr.reps} reps`,
-        value: `${formatWeightKg(pr.weightKg, weightUnit)} ${weightUnit}`,
-        date: pr.achievedAt,
-      });
-    }
     if (exercise.mostReps && type === 'bodyweight') {
       rows.push({
         key: 'most-reps',

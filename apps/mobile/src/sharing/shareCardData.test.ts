@@ -123,8 +123,8 @@ describe('fetchShareCardData', () => {
 
     const result = await fetchShareCardData('w1', 'user-1');
 
-    // The 8-rep PR and the true 1RM; the 10-rep set isn't the record any more.
-    expect(result.recordCount).toBe(2);
+    // The true 1RM alone: the best at 8 reps is kept, but never a PR.
+    expect(result.recordCount).toBe(1);
   });
 
   it('names each top set as the card shows it, never ambiguously, and says what kind it is', async () => {
@@ -285,14 +285,14 @@ describe('fetchShareCardData', () => {
     expect(result.topSets).toEqual([]);
   });
 
-  it('labels a rep-count PR only when the top set is the current source', async () => {
+  it('never labels the best at another rep count a PR, even as the current source', async () => {
     mockFetchRepPRs.mockResolvedValue([
       { reps: 8, bestWeightKg: 100, sourceSetId: 's1', achievedAt: '2026-01-01T00:00:00Z' },
     ]);
 
     const result = await fetchShareCardData('w1', 'user-1');
 
-    expect(result.topSets[0].prLabel).toBe('8 Rep PR');
+    expect(result.topSets[0].prLabel).toBeNull();
   });
 
   it('does not label a PR when a different set holds the current record', async () => {

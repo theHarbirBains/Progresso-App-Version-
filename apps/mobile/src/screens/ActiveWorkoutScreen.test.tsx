@@ -2648,7 +2648,7 @@ describe('Progressive overload', () => {
     expect(best).toHaveTextContent(/[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
   });
 
-  it('marks a set that beats the record kept before today, over its lights -- and not one short of it', async () => {
+  it('never marks beating the best at another rep count -- a PR is a true 1RM', async () => {
     const kept = (bestWeightKg: number) => [
       {
         exerciseId: 'ex1',
@@ -2660,16 +2660,16 @@ describe('Progressive overload', () => {
         achievedAt: '2025-12-01T00:00:00Z',
       },
     ];
-    // The first set: 100 kg x 10, done -- past the 95 kept at ten reps.
+    // The first set: 100 kg x 10, done -- past the 95 kept at ten reps, but not a single.
     mockFetchAllRepPRs.mockResolvedValue(kept(95));
     renderScreen();
 
-    expect(await screen.findByTestId('exercise-card-we1-set-s1-record')).toHaveTextContent('PR');
+    await screen.findByTestId('exercise-card-we1-best');
+    expect(screen.queryByTestId('exercise-card-we1-set-s1-record')).toBeNull();
     expect(screen.getByTestId('exercise-card-we1-set-s1-lights')).toHaveProp(
       'accessibilityLabel',
-      'Set 1, done, personal record',
+      'Set 1, done',
     );
-    expect(screen.queryByTestId('exercise-card-we1-set-s2-record')).toBeNull();
   });
 
   it('marks nothing short of the record kept', async () => {

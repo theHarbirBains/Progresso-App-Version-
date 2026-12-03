@@ -198,7 +198,6 @@ function YourRecords({ navigation }: { navigation: Props['navigation'] }) {
         </Text>
       ) : null}
       <PRsSection
-        repPRs={repPRs}
         oneRepMaxes={oneRepMaxes}
         exerciseRecords={exerciseRecords}
         weightUnit={weightUnit}

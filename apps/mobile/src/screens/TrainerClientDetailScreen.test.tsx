@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { listTrainerClients, regenerateTrainerClaimCode } from '../lib/api';
-import { fetchClientPersonalRecords, fetchClientWorkoutFeed } from '../trainer/clientQueries';
+import { fetchClientWorkoutFeed } from '../trainer/clientQueries';
 import { TrainerClientDetailScreen } from './TrainerClientDetailScreen';
 
 jest.mock('../auth/AuthProvider', () => ({
@@ -17,7 +17,6 @@ jest.mock('../lib/api', () => ({
 
 jest.mock('../trainer/clientQueries', () => ({
   fetchClientWorkoutFeed: jest.fn(),
-  fetchClientPersonalRecords: jest.fn(),
   fetchOpenLiveSession: jest.fn(async () => null),
 }));
 
@@ -59,7 +58,6 @@ const mockUseAuth = useAuth as jest.Mock;
 const mockListTrainerClients = listTrainerClients as jest.Mock;
 const mockRegenerate = regenerateTrainerClaimCode as jest.Mock;
 const mockFetchWorkouts = fetchClientWorkoutFeed as jest.Mock;
-const mockFetchRecords = fetchClientPersonalRecords as jest.Mock;
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -127,10 +125,17 @@ beforeEach(() => {
     workouts: [workout('w1', 'Leg Day')],
     hasMore: false,
   });
-  mockFetchRecords
-    .mockReset()
+  // A weighted exercise's PR is its true 1RM.
+  jest
+    .mocked(jest.requireMock('../workouts/prSummaryQueries').fetchAllOneRepMaxes)
     .mockResolvedValue([
-      { id: 'r1', exerciseName: 'Barbell Back Squat', reps: 5, bestWeightKg: 100 },
+      {
+        exerciseId: 'ex-squat',
+        exerciseName: 'Barbell Back Squat',
+        weightKg: 100,
+        sourceSetId: 'set-orm',
+        achievedAt: '2026-09-01T09:00:00.000Z',
+      },
     ]);
   mockNavigate.mockClear();
   mockGoBack.mockClear();
@@ -146,7 +151,9 @@ describe('TrainerClientDetailScreen', () => {
     expect(screen.getByTestId('trainer-client-height-value')).toHaveTextContent(/5 ft 11 in/);
     expect(screen.getByTestId('trainer-client-weight-value')).toHaveTextContent(/176.4 lb/);
     fireEvent.press(screen.getByText('Records'));
-    expect(screen.getByTestId('trainer-client-record-r1')).toHaveTextContent(/Barbell Back Squat/);
+    expect(screen.getByTestId('trainer-client-record-ex-squat')).toHaveTextContent(
+      /Barbell Back Squat.*True 1RM/,
+    );
     expect(mockFetchWorkouts).toHaveBeenCalledWith('client-1', 0);
   });
 
@@ -353,12 +360,11 @@ describe('TrainerClientDetailScreen -- Progress tab', () => {
     // The workouts are All Time's one big figure.
     expect(await screen.findByTestId('progress-all-time-stat-workouts')).toHaveTextContent('2');
     expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/3Sets/);
-    // One rep-count PR plus one true 1RM.
-    expect(screen.getByTestId('progress-all-time-stat-prs')).toHaveTextContent(/2Records/);
+    // Its true 1RM -- a rep-count best is never a PR.
+    expect(screen.getByTestId('progress-all-time-stat-prs')).toHaveTextContent(/1Records/);
 
     expect(fetchAllCompletedWorkouts).toHaveBeenCalledWith('client-1');
     expect(fetchAllExerciseHistory).toHaveBeenCalledWith('client-1');
-    expect(fetchAllRepPRs).toHaveBeenCalledWith('client-1');
     expect(fetchAllOneRepMaxes).toHaveBeenCalledWith('client-1');
     // Progress's tabs, less Nutrition (a trainer doesn't see a client's food) and Steps (on the
     // client's phone only -- here they'd be the trainer's own); no Strength.

@@ -195,7 +195,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   // if its read is slow), so the summary never drops in above what's already showing.
   const weekShown = useShowAllAtOnce(weekSummaries !== null || weekError !== null);
   const sectionReady = contentReady && (activeSection !== 'Overview' || weekShown);
-  const totalPRs = repPRs.length + oneRepMaxes.length + exerciseRecords.length;
+  const totalPRs = oneRepMaxes.length + exerciseRecords.length;
 
   if (loading || themeLoading) {
     // The page's own bar, holding its shape while it's read -- never a bare spinner.
@@ -267,7 +267,6 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                     lifetimeStats={lifetimeStats}
                     totalCompletedSets={workingSets(history).length}
                     totalPRs={totalPRs}
-                    repPRs={repPRs}
                     oneRepMaxes={oneRepMaxes}
                     weightUnit={weightUnit}
                     accentColor={theme.accent}
@@ -285,7 +284,6 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                   <OverviewSection
                     embedded
                     groups={groups}
-                    repPRs={repPRs}
                     oneRepMaxes={oneRepMaxes}
                     exerciseRecords={exerciseRecords}
                     weightUnit={weightUnit}

@@ -327,7 +327,8 @@ describe('progressionForExercise', () => {
       lastTimeFlags: { 1: 'Hit 12! Go up in weight today.' },
       sessionCue: 'Top of your range. Increase the weight next time.',
       // Today's set is the first at its rep count: a record as it's logged.
-      recordMarks: { [base.exercise.sets[0].id]: 'PR' },
+      // 50 x 12 beats the best at 12, but only a true 1RM is a PR.
+      recordMarks: {},
     });
   });
 
@@ -396,43 +397,45 @@ describe('liveRecordMarks', () => {
   });
   const weightedRecords = { measurementType: 'weight_reps' as const, record: null };
 
-  it("marks today's heaviest set at a rep count that beats what was kept before -- PR, or 1RM at one rep", () => {
-    const today = lifts([100, 8], [105, 8], [90, 10], [140, 1]);
+  it("marks only a true 1RM: today's heaviest single that beats the best single before", () => {
+    const today = lifts([100, 8], [105, 8], [140, 1], [145, 1]);
     const marks = liveRecordMarks({
       ...weightedRecords,
-      repPRs: [pr(8, 102), pr(10, 95), pr(1, 135)],
+      repPRs: [pr(8, 102), pr(1, 135)],
       todaySets: today,
     });
 
-    // 105 x 8 beats 102 at 8 (100 x 8 is short of it); 90 x 10 doesn't beat 95.
-    expect(marks).toEqual({ [today[1].id]: 'PR', [today[3].id]: '1RM' });
+    // 105 x 8 beats the best at 8, but the heaviest at another rep count is never a PR; of the
+    // singles, the heavier (145) beats 135.
+    expect(marks).toEqual({ [today[3].id]: '1RM' });
   });
 
-  it('marks a rep count never done before, never a tie, and never a warm-up, a drop or an unfinished set', () => {
+  it('marks a first single, never a tie, and never a warm-up, a drop or an unfinished set', () => {
     const today = [
-      ...lifts([60, 12], [80, 5]),
-      set({ weightKg: 200 * LB, reps: 5, isWarmup: true }),
-      set({ weightKg: 210 * LB, reps: 5, isDrop: true }),
-      set({ weightKg: 220 * LB, reps: 5, completedAt: null }),
+      ...lifts([60, 12], [80, 1]),
+      set({ weightKg: 200 * LB, reps: 1, isWarmup: true }),
+      set({ weightKg: 210 * LB, reps: 1, isDrop: true }),
+      set({ weightKg: 220 * LB, reps: 1, completedAt: null }),
     ];
-    const marks = liveRecordMarks({
-      ...weightedRecords,
-      repPRs: [pr(5, 80)],
-      todaySets: today,
+    // Never a single before: today's first one is a 1RM; the 12-rep set is never a PR.
+    expect(liveRecordMarks({ ...weightedRecords, repPRs: [], todaySets: today })).toEqual({
+      [today[1].id]: '1RM',
     });
-
-    expect(marks).toEqual({ [today[0].id]: 'PR' });
+    // A single that only ties the best before isn't one.
+    expect(liveRecordMarks({ ...weightedRecords, repPRs: [pr(1, 80)], todaySets: today })).toEqual(
+      {},
+    );
   });
 
   it("doesn't count a record read back from one of today's own sets as before today", () => {
-    const today = lifts([110, 6]);
+    const today = lifts([110, 1]);
     const marks = liveRecordMarks({
       ...weightedRecords,
-      repPRs: [pr(6, 110, today[0].id)],
+      repPRs: [pr(1, 110, today[0].id)],
       todaySets: today,
     });
 
-    expect(marks).toEqual({ [today[0].id]: 'PR' });
+    expect(marks).toEqual({ [today[0].id]: '1RM' });
   });
 
   it('marks the most reps or the longest time, when it beats the record kept before today', () => {

@@ -148,7 +148,7 @@ export async function fetchShareCardData(
         const records = await recordsFor(userId, exercise.exerciseId, type);
         const prLabel =
           type === 'weight_reps'
-            ? resolveTopSetPrLabel(topSet as CompletedSetRecord, records.repPRs, records.oneRepMax)
+            ? resolveTopSetPrLabel(topSet as CompletedSetRecord, records.oneRepMax)
             : records.record?.sourceSetId === topSet.id
               ? 'PR'
               : null;

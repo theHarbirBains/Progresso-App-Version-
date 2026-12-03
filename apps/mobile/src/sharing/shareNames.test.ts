@@ -48,9 +48,9 @@ describe('isLiveRecord', () => {
     record: null,
   };
 
-  it("is a weighted set that's its rep count's PR or the true 1RM now", () => {
-    expect(isLiveRecord({ id: 's1', reps: 8 }, 'weight_reps', records)).toBe(true);
+  it("is a weighted set only when it's the true 1RM now -- never the best at another rep count", () => {
     expect(isLiveRecord({ id: 's3', reps: 1 }, 'weight_reps', records)).toBe(true);
+    expect(isLiveRecord({ id: 's1', reps: 8 }, 'weight_reps', records)).toBe(false);
     expect(isLiveRecord({ id: 's2', reps: 8 }, 'weight_reps', records)).toBe(false);
   });
 

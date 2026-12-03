@@ -19,7 +19,7 @@ import { progressStyles as styles } from '../progress/progressStyles';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { fetchExerciseSetHistory, type HistoricalSet } from '../workouts/exerciseHistoryQueries';
 import { summarizeProgress, topSetProgressionDetailed } from '../workouts/exerciseProgress';
-import { fetchOneRepMax, fetchRepPRs, type OneRepMax, type RepPR } from '../workouts/prQueries';
+import { fetchOneRepMax, type OneRepMax } from '../workouts/prQueries';
 import { deriveMilestones } from '../workouts/progressMilestones';
 import { formatVolume } from '../workouts/workoutSummary';
 import { EditTopSetSheet, type TopSetToEdit } from '../progress/EditTopSetSheet';
@@ -77,7 +77,6 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoricalSet[]>([]);
-  const [repPRs, setRepPRs] = useState<RepPR[]>([]);
   const [oneRepMax, setOneRepMax] = useState<OneRepMax | null>(null);
   const [showAllTopSets, setShowAllTopSets] = useState(false);
   // A workout's top set opened to fix it; saving reads the page again.
@@ -95,13 +94,11 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
     if (!hasLoadedOnce.current) setLoading(true);
     setError(null);
     try {
-      const [fetchedHistory, prs, orm] = await Promise.all([
+      const [fetchedHistory, orm] = await Promise.all([
         fetchExerciseSetHistory(userId, exerciseId),
-        fetchRepPRs(userId, exerciseId),
         fetchOneRepMax(userId, exerciseId),
       ]);
       setHistory(fetchedHistory);
-      setRepPRs(prs);
       setOneRepMax(orm);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load progress');
@@ -243,13 +240,6 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
                   ? `${formatVolume(fromKg(records.bestSet, weightUnit))}${weightUnit}`
                   : '–'
               }
-              accent={theme.accent}
-            />
-            <RecordRow
-              testID="progress-exercise-detail-metric-prs"
-              title="Rep PRs"
-              note="The heaviest at each rep count"
-              value={String(repPRs.length)}
               accent={theme.accent}
             />
           </View>
