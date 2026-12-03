@@ -217,8 +217,6 @@ export function CardioProgressSection({
 
   return (
     <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
-      {/* The tab says Cardio: under it, where its figures come from. */}
-      <Text style={styles.lead}>From the cardio in your workouts</Text>
       <SegmentedControl
         testID="progress-cardio-range"
         options={CARDIO_RANGES.map(({ label, value }) => ({ label, value }))}
@@ -670,10 +668,6 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.md,
     paddingBottom: spacing.xxxl,
-  },
-  lead: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
   },
   figures: {
     gap: spacing.lg,

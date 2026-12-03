@@ -216,13 +216,6 @@ export const progressStyles = StyleSheet.create({
     color: colors.textPrimary,
   },
 
-  // Top Sets: a line on what they are, the search and chips, then a row per exercise on hairlines.
-  topSetsSectionSubtitle: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-
   // Search row (Top Sets): the shared TextInput, with space below.
   searchWrap: {
     marginBottom: spacing.md,

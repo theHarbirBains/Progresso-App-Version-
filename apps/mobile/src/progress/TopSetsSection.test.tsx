@@ -76,11 +76,11 @@ beforeEach(() => {
 });
 
 describe('TopSetsSection', () => {
-  it('says what Top Sets are, even when empty -- the tab already names them', () => {
+  it('opens straight on the list -- the tab already names it, with no line under it', () => {
     renderTopSets([set({ reps: 3 })]);
 
     expect(screen.queryByText('Top Sets')).toBeNull();
-    expect(screen.getByText('Your best set for each exercise within your rep range.')).toBeTruthy();
+    expect(screen.queryByText(/Your best set for each exercise/)).toBeNull();
   });
 
   it('shows the empty state with no sets at all', () => {
@@ -89,12 +89,6 @@ describe('TopSetsSection', () => {
     expect(screen.getByTestId('progress-topsets-empty')).toHaveTextContent(
       'Your best sets will appear here as you train.',
     );
-  });
-
-  it('says the same when the list is populated', () => {
-    renderTopSets();
-
-    expect(screen.getByText('Your best set for each exercise within your rep range.')).toBeTruthy();
   });
 
   it('shows one row per exercise, alphabetically, each its heaviest within the rep range', () => {
