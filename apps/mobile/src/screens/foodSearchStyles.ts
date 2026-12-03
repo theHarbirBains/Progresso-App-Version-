@@ -21,6 +21,13 @@ export const foodSearchStyles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xs,
   },
+  // A result's own page: the food's facts, its vitamins and Log Food, 16pt from each side.
+  detailPage: {
+    paddingHorizontal: spacing.lg,
+  },
+  detail: {
+    gap: spacing.xl,
+  },
   logButtonWrap: {
     marginTop: spacing.xxl,
   },

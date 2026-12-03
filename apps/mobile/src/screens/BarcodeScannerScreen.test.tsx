@@ -409,7 +409,7 @@ describe('BarcodeScannerScreen logging', () => {
 });
 
 describe('BarcodeScannerScreen -- one primary action per state', () => {
-  it('shows the found product as the log step: three widgets and one filled button', async () => {
+  it('shows the found product as the log step: the one hero card and one filled button', async () => {
     mockGetFoodByBarcode.mockResolvedValue(oreo);
     render(<BarcodeScannerScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
@@ -421,7 +421,9 @@ describe('BarcodeScannerScreen -- one primary action per state', () => {
     expect(screen.getByTestId('log-food-serving')).toHaveTextContent('1 serving: 3 cookies (34 g)');
     expect(screen.UNSAFE_queryAllByType(PrimaryButton)).toHaveLength(1);
     // Summary, amount, macros, and its vitamins and minerals.
-    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(4);
+    // Meet Day: the one hero card, then the amount, the macros and the vitamins on the page.
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(1);
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
     expect(screen.getByTestId('log-food-nutrients')).toHaveTextContent(/Vitamins & Minerals/);
     expectNoBareText();
   });

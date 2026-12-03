@@ -207,6 +207,7 @@ export function FoodSearchScreen({ navigation, route }: Props) {
     return (
       <Screen
         scrollTestID="food-search-detail-scroll"
+        contentContainerStyle={styles.detailPage}
         header={
           <AppHeader
             title={selected.name}
@@ -216,7 +217,7 @@ export function FoodSearchScreen({ navigation, route }: Props) {
           />
         }
       >
-        <View testID="food-search-detail-card">
+        <View testID="food-search-detail-card" style={styles.detail}>
           <FoodFacts
             name={selected.name}
             imageUrl={selected.imageUrl}
@@ -229,7 +230,6 @@ export function FoodSearchScreen({ navigation, route }: Props) {
             fatG={selected.fatG}
             showAttribution={selected.provider === 'open_food_facts'}
             sourceText={foodSourceText({ provider: selected.provider })}
-            accentColor={theme.accent}
             testIDs={{
               serving: 'food-search-detail-serving',
               calories: 'food-search-detail-calories',

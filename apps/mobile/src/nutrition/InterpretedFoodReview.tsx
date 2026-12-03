@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { ChoiceTile } from '../design/ChoiceTile';
+import { Part } from '../design/Part';
 import { RiseInStack } from '../design/RiseIn';
-import { Section } from '../design/Section';
-import { StatBlock } from '../design/StatBlock';
+import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
-import { colors, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import type {
   Choice,
   ComponentPick,
@@ -95,7 +95,7 @@ export function InterpretedFoodReview({
   return (
     <View style={styles.widgets}>
       <RiseInStack>
-        <AppCard hero topAccent={accentColor} testID="ai-food-review">
+        <Card hero testID="ai-food-review">
           <Text style={styles.eyebrow}>Your food</Text>
           <Text testID="ai-food-review-serving" style={styles.title}>
             {servingLine}
@@ -114,27 +114,26 @@ export function InterpretedFoodReview({
           ) : null}
           {totals ? (
             <View style={styles.statRows}>
-              <View style={styles.statRow}>
-                <StatBlock
-                  testID="ai-food-review-calories"
-                  value={`${wholeFigure(totals.calories)}`}
-                  label="Calories"
-                  valueColor={accentColor}
-                />
-                <StatBlock
-                  testID="ai-food-review-protein"
-                  value={grams(totals.proteinG)}
-                  label="Protein"
-                />
-              </View>
-              <View style={styles.statRow}>
-                <StatBlock
-                  testID="ai-food-review-carbs"
-                  value={grams(totals.carbsG)}
-                  label="Carbs"
-                />
-                <StatBlock testID="ai-food-review-fat" value={grams(totals.fatG)} label="Fat" />
-              </View>
+              <StatStrip
+                figures={[
+                  {
+                    value: `${wholeFigure(totals.calories)}`,
+                    label: 'Calories',
+                    valueTestID: 'ai-food-review-calories',
+                  },
+                  {
+                    value: grams(totals.proteinG),
+                    label: 'Protein',
+                    valueTestID: 'ai-food-review-protein',
+                  },
+                  {
+                    value: grams(totals.carbsG),
+                    label: 'Carbs',
+                    valueTestID: 'ai-food-review-carbs',
+                  },
+                  { value: grams(totals.fatG), label: 'Fat', valueTestID: 'ai-food-review-fat' },
+                ]}
+              />
             </View>
           ) : (
             <Text testID="ai-food-review-incomplete" style={styles.secondary}>
@@ -143,15 +142,15 @@ export function InterpretedFoodReview({
                 : `${pending.length} parts need you below; then the totals appear.`}
             </Text>
           )}
-        </AppCard>
+        </Card>
 
         {pending.map((status) => {
           const index = status.request.index;
           const busy = resolvingIndex === index;
           return (
-            <AppCard key={index} testID={`ai-food-review-component-${index}`}>
+            <View key={index} testID={`ai-food-review-component-${index}`}>
               {status.state === 'choose' ? (
-                <Section title={`Which ${status.request.name} did you mean?`}>
+                <Part title={`Which ${status.request.name} did you mean?`}>
                   <Text style={styles.secondary}>Tap the one closest to what you ate.</Text>
                   <View style={styles.tiles}>
                     {status.choices.map((choice, choiceIndex) => (
@@ -178,11 +177,11 @@ export function InterpretedFoodReview({
                       </ChoiceTile>
                     ))}
                   </View>
-                </Section>
+                </Part>
               ) : null}
 
               {status.state === 'needs_quantity' ? (
-                <Section title={`How much ${status.request.name}?`}>
+                <Part title={`How much ${status.request.name}?`}>
                   <Text style={styles.secondary}>{status.reason}</Text>
                   <View style={styles.amounts}>
                     {status.options.map((option, optionIndex) => (
@@ -224,13 +223,13 @@ export function InterpretedFoodReview({
                       }}
                     />
                   </View>
-                </Section>
+                </Part>
               ) : null}
 
               {status.state === 'not_found' ? (
-                <Section title={status.request.name}>
+                <Part title={status.request.name}>
                   <Text style={styles.secondary}>{status.reason}</Text>
-                </Section>
+                </Part>
               ) : null}
 
               {busy ? (
@@ -239,40 +238,38 @@ export function InterpretedFoodReview({
                   <Text style={styles.caption}>Looking this up…</Text>
                 </View>
               ) : null}
-            </AppCard>
+            </View>
           );
         })}
 
         {figured.length > 0 ? (
-          <AppCard testID="ai-food-review-parts">
-            <Section title="What's in it">
-              {figured.map((status, position) => (
-                <View
-                  key={status.request.index}
-                  testID={`ai-food-review-part-${status.request.index}`}
-                  style={[styles.part, position > 0 && styles.partDivider]}
-                >
-                  <View style={styles.partHead}>
-                    <Text style={styles.partName}>
-                      {`${status.component.quantity.amount} ${status.component.quantity.unit} ${status.component.name}`}
-                    </Text>
-                    <Text style={styles.partCalories}>
-                      {`${wholeFigure(status.component.nutrients.calories)} cal`}
-                    </Text>
-                  </View>
-                  <Text style={styles.caption}>{componentSourceLabel(status)}</Text>
-                  {status.component.provenance.assumptions.map((assumption) => (
-                    <Text key={assumption} style={styles.caption}>
-                      {assumption}
-                    </Text>
-                  ))}
+          <Part testID="ai-food-review-parts" title="What's in it">
+            {figured.map((status, position) => (
+              <View
+                key={status.request.index}
+                testID={`ai-food-review-part-${status.request.index}`}
+                style={[styles.part, position > 0 && styles.partDivider]}
+              >
+                <View style={styles.partHead}>
+                  <Text style={styles.partName}>
+                    {`${status.component.quantity.amount} ${status.component.quantity.unit} ${status.component.name}`}
+                  </Text>
+                  <Text style={styles.partCalories}>
+                    {`${wholeFigure(status.component.nutrients.calories)} cal`}
+                  </Text>
                 </View>
-              ))}
-            </Section>
-          </AppCard>
+                <Text style={styles.caption}>{componentSourceLabel(status)}</Text>
+                {status.component.provenance.assumptions.map((assumption) => (
+                  <Text key={assumption} style={styles.caption}>
+                    {assumption}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </Part>
         ) : null}
 
-        <AppCard testID="ai-food-review-actions">
+        <View testID="ai-food-review-actions">
           <View style={styles.actions}>
             {duplicateName ? (
               <Text testID="ai-food-review-duplicate" style={styles.secondary}>
@@ -301,7 +298,7 @@ export function InterpretedFoodReview({
               onPress={onDescribeAgain}
             />
           </View>
-        </AppCard>
+        </View>
       </RiseInStack>
     </View>
   );
@@ -348,7 +345,7 @@ function ChoiceBody({
       {choice.figures ? (
         <View style={styles.figures}>
           <View style={styles.calories}>
-            <Text style={[styles.caloriesValue, { color: accentColor }]}>
+            <Text style={styles.caloriesValue}>
               {wholeFigure(choice.figures.nutrients.calories)}
             </Text>
             <Text style={styles.caption}>{`cal ${choice.figures.per}`}</Text>
@@ -373,40 +370,39 @@ function Macro({ label, value }: { label: string; value: number }) {
   );
 }
 
+// Meet Day: the one hero card with the totals as a strip of mono figures, then each part that
+// needs the person, what's in it and the actions as parts of the page on hairlines -- no cards.
 const styles = StyleSheet.create({
   widgets: {
-    gap: widgetGap,
-    marginTop: widgetGap,
+    gap: spacing.xl,
+    marginTop: spacing.xl,
   },
   eyebrow: {
-    ...typeScale.sectionHeading,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
     marginTop: spacing.xs,
   },
   secondary: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },
   caption: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   statRows: {
-    gap: widgetGap,
     marginTop: spacing.md,
-  },
-  statRow: {
-    flexDirection: 'row',
-    gap: widgetGap,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
   },
   tiles: {
-    gap: widgetGap,
-    marginTop: spacing.md,
+    gap: spacing.sm,
   },
   choice: {
     gap: spacing.md,
@@ -423,8 +419,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   choiceName: {
-    ...typeScale.callout,
-    fontFamily: typeScale.cardTitle.fontFamily,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
   bestTag: {
@@ -434,7 +430,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   bestText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
   },
   figures: {
     flexDirection: 'row',
@@ -445,7 +441,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   caloriesValue: {
-    ...typeScale.statMedium,
+    ...typeScale.figureL,
+    color: colors.textPrimary,
   },
   macros: {
     flex: 1,
@@ -457,27 +454,25 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   macroValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
     color: colors.textPrimary,
   },
   amounts: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: widgetGap,
-    marginTop: spacing.md,
+    gap: spacing.sm,
   },
   amountTile: {
     minWidth: 96,
   },
   amountText: {
-    ...typeScale.callout,
-    fontFamily: typeScale.cardTitle.fontFamily,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   ownAmount: {
     gap: spacing.sm,
-    marginTop: spacing.md,
   },
   busy: {
     flexDirection: 'row',
@@ -491,7 +486,7 @@ const styles = StyleSheet.create({
   },
   partDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   partHead: {
     flexDirection: 'row',
@@ -500,12 +495,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   partName: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flex: 1,
   },
   partCalories: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
     color: colors.textPrimary,
   },
   actions: {

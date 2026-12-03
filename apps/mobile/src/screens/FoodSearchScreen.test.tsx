@@ -3,6 +3,7 @@ import type { PropsWithChildren } from 'react';
 import { Image, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { AppCard } from '../design/AppCard';
+import { Card } from '../design/Card';
 import { PrimaryButton } from '../design/Button';
 import { fonts } from '../design/theme';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
@@ -253,7 +254,7 @@ describe('FoodSearchScreen', () => {
     expect(screen.getByTestId('food-search-detail-protein')).toHaveTextContent(/31/);
     expect(screen.getByTestId('food-search-detail-carbs')).toHaveTextContent(/0/);
     // 3.6 g of fat, rounded down to the gram.
-    expect(screen.getByTestId('food-search-detail-fat')).toHaveTextContent('3g');
+    expect(screen.getByTestId('food-search-detail-fat')).toHaveTextContent('3 g');
   });
 
   it('shows a dash (never a fabricated 0) for a macro the provider did not report', async () => {
@@ -423,7 +424,7 @@ describe('FoodSearchScreen -- rows, shared nutrition view, one primary action', 
     expect(second.borderTopWidth).toBe(StyleSheet.hairlineWidth);
   });
 
-  it('shows the detail with calories as the accent mono readout and exactly one filled button', async () => {
+  it('shows the detail with calories as the big mono figure and exactly one filled button', async () => {
     await searchTwo();
     fireEvent.press(screen.getByTestId('food-search-result-food-1'));
 
@@ -433,7 +434,9 @@ describe('FoodSearchScreen -- rows, shared nutrition view, one primary action', 
     expect(calories.fontFamily).toBe(fonts.monoBold);
     expect(screen.UNSAFE_queryAllByType(PrimaryButton)).toHaveLength(1);
     // Hero (picture, serving, calories), macros, and its vitamins and minerals.
-    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(3);
+    // Meet Day: the one hero card; the macros and vitamins sit on the page.
+    expect(screen.UNSAFE_queryAllByType(Card)).toHaveLength(1);
+    expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
     expect(screen.getByTestId('food-search-detail-nutrients')).toHaveTextContent(
       /Vitamins & Minerals/,
     );

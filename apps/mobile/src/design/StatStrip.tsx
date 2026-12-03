@@ -11,6 +11,8 @@ export interface StripFigure {
   /** What VoiceOver says, where the figure alone wouldn't read well ("9 of 14 muscles"). */
   accessibilityLabel?: string;
   testID?: string;
+  /** The figure's own text, for a screen that needs to read it alone. */
+  valueTestID?: string;
 }
 
 /**
@@ -29,7 +31,13 @@ export function StatStrip({ figures, testID }: { figures: StripFigure[]; testID?
           accessible
           accessibilityLabel={figure.accessibilityLabel ?? `${figure.value} ${figure.label}`}
         >
-          <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          <Text
+            testID={figure.valueTestID}
+            style={styles.value}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             {figure.value}
           </Text>
           <Text style={styles.label}>{figure.label}</Text>

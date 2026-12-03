@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
-import { StatValue } from '../design/StatValue';
+import { Card } from '../design/Card';
+import { HeroFigure, StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { FoodImage } from './FoodImage';
 import { wholeFigure } from './wholeFigures';
 import { photoCredit } from './foodSource';
@@ -36,13 +36,11 @@ interface Props {
   showAttribution: boolean;
   /** Where the figures come from (foodSource.ts), shown when there's no Open Food Facts credit. */
   sourceText?: string | null;
-  /** The Nutrition accent -- used only for the calorie number, the one that matters most. */
-  accentColor: string;
   testIDs?: FoodFactsTestIDs;
 }
 
 function formatMacro(value: number | null): string {
-  return value === null ? '—' : String(wholeFigure(value));
+  return value === null ? '—' : `${wholeFigure(value)} g`;
 }
 
 interface FoodMacrosProps {
@@ -54,7 +52,10 @@ interface FoodMacrosProps {
   testID?: string;
 }
 
-/** Protein / carbs / fat as three raised blocks in one widget -- FoodFacts' and the log step's. */
+/**
+ * Protein / carbs / fat as one strip of mono figures between hairlines (Meet Day) -- FoodFacts'
+ * and the log step's. One not reported (or, on the log step, no amount yet) is "—", never 0.
+ */
 export function FoodMacros({ proteinG, carbsG, fatG, testIDs = {}, testID }: FoodMacrosProps) {
   const macros = [
     { label: 'Protein', value: proteinG, testID: testIDs.protein },
@@ -62,31 +63,27 @@ export function FoodMacros({ proteinG, carbsG, fatG, testIDs = {}, testID }: Foo
     { label: 'Fat', value: fatG, testID: testIDs.fat },
   ];
   return (
-    <AppCard testID={testID}>
-      <View style={styles.macroRow}>
-        {macros.map((macro) => (
-          <View key={macro.label} style={styles.macro}>
-            <Text style={styles.macroLabel}>{macro.label}</Text>
-            <StatValue
-              testID={macro.testID}
-              size="medium"
-              value={formatMacro(macro.value)}
-              unit={macro.value === null ? undefined : 'g'}
-              color={colors.textPrimary}
-            />
-          </View>
-        ))}
-      </View>
-    </AppCard>
+    <View testID={testID} style={styles.macros}>
+      <StatStrip
+        figures={macros.map((macro) => ({
+          value: formatMacro(macro.value),
+          label: macro.label,
+          valueTestID: macro.testID,
+          accessibilityLabel:
+            macro.value === null
+              ? `${macro.label}, not given`
+              : `${macro.label}, ${wholeFigure(macro.value)} grams`,
+        }))}
+      />
+    </View>
   );
 }
 
 // One food's nutrition at a glance -- Search Food's detail (a scanned product
-// opens straight on LogFoodStep, which shares FoodMacros): two widgets `widgetGap`
-// apart. The hero holds the food's picture (its photo, or a category glyph),
-// the serving as a muted line and the calories as the one large accent
-// readout; the second holds protein / carbs / fat as three raised blocks. The
-// Open Food Facts credit sits beneath as a caption.
+// opens straight on LogFoodStep, which shares FoodMacros), in Meet Day: the one
+// hero card holds the food's picture (its photo, or a category glyph) and its
+// calories as the page's big mono figure, the serving under them; then protein /
+// carbs / fat as one strip of figures. The Open Food Facts credit sits beneath.
 export function FoodFacts({
   name,
   imageUrl,
@@ -99,27 +96,27 @@ export function FoodFacts({
   fatG,
   showAttribution,
   sourceText,
-  accentColor,
   testIDs = {},
 }: Props) {
   return (
     <View style={styles.stack}>
-      <AppCard hero testID={testIDs.summary}>
+      <Card hero testID={testIDs.summary}>
         <View style={styles.summaryRow}>
           <FoodImage testID="food-facts-image" uri={imageUrl} name={name} size={88} zoomable />
           <View style={styles.summaryBody}>
-            <Text testID={testIDs.serving} style={styles.serving}>
-              Serving: {servingLabel?.trim() || `${servingSize} ${servingUnit}`}
-            </Text>
-            <StatValue
+            <HeroFigure
               testID={testIDs.calories}
               value={String(wholeFigure(calories))}
-              unit=" cal"
-              color={accentColor}
+              tail=" cal"
+              label={
+                <Text testID={testIDs.serving} style={styles.serving}>
+                  Serving: {servingLabel?.trim() || `${servingSize} ${servingUnit}`}
+                </Text>
+              }
             />
           </View>
         </View>
-      </AppCard>
+      </Card>
 
       <FoodMacros proteinG={proteinG} carbsG={carbsG} fatG={fatG} testIDs={testIDs} />
 
@@ -139,7 +136,7 @@ export function FoodFacts({
 
 const styles = StyleSheet.create({
   stack: {
-    gap: widgetGap,
+    gap: spacing.lg,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -150,31 +147,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   serving: {
-    ...typeScale.body,
+    ...typeScale.footnote,
     color: colors.textSecondary,
-    marginBottom: spacing.xs,
   },
-  macroRow: {
-    flexDirection: 'row',
-    gap: widgetGap,
-  },
-  // A raised block, like StatBlock but holding a StatValue so its figure can
-  // carry a unit and a testID.
-  macro: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceLift,
-  },
-  macroLabel: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
-    marginBottom: 2,
+  // Protein / carbs / fat: one strip between hairlines.
+  macros: {
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
   },
   attribution: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    marginTop: spacing.xs,
   },
 });

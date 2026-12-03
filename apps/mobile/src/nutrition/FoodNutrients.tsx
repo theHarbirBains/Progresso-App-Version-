@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
-import { AppCard } from '../design/AppCard';
 import { TextButton } from '../design/Button';
+import { Part } from '../design/Part';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, fonts, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { useProfileIfAny } from '../profile/ProfileProvider';
 import { fetchFoodMicronutrients } from './foodQueries';
 import { displayName } from './micronutrients/display';
@@ -21,7 +21,6 @@ import {
 } from './micronutrients/nutrients';
 import { useReferenceChoices } from './micronutrients/referenceSettings';
 import { referencePersonFor, referenceRowFor } from './micronutrients/referenceValues';
-import { TopicHeader } from './micronutrients/TopicHeader';
 
 /** Shown before Show All: the ones that matter most for the amount. */
 const FIRST_SHOWN = 5;
@@ -116,14 +115,11 @@ export function FoodNutrients({
   const shown = showAll ? rows : rows.slice(0, FIRST_SHOWN);
 
   return (
-    <AppCard testID={testID}>
+    <Part testID={testID} title="Vitamins & Minerals">
       <View style={styles.body}>
-        <TopicHeader
-          icon="droplet"
-          title="Vitamins & Minerals"
-          detail={rows.length > 0 ? `${rows.length} with data · % of your daily target` : null}
-          accentColor={accentColor}
-        />
+        {rows.length > 0 ? (
+          <Text style={styles.detail}>{`${rows.length} with data · % of your daily target`}</Text>
+        ) : null}
         {state.status === 'loading' ? (
           <SkeletonRows testID={`${testID}-loading`} count={2} />
         ) : state.status === 'error' ? (
@@ -155,9 +151,7 @@ export function FoodNutrients({
                   <Text style={styles.amount}>
                     {formatAmount(amount)} {unitWithBasis(nutrient)}
                   </Text>
-                  {percent !== null ? (
-                    <Text style={[styles.percent, { color: accentColor }]}>{percent}%</Text>
-                  ) : null}
+                  {percent !== null ? <Text style={styles.percent}>{percent}%</Text> : null}
                 </View>
                 {percent !== null ? <AnimatedBar fraction={fraction} color={accentColor} /> : null}
               </View>
@@ -172,13 +166,18 @@ export function FoodNutrients({
           </>
         )}
       </View>
-    </AppCard>
+    </Part>
   );
 }
 
 const styles = StyleSheet.create({
   body: {
     gap: spacing.md,
+  },
+  detail: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+    marginTop: -spacing.sm,
   },
   row: {
     gap: spacing.xs,
@@ -189,23 +188,22 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   name: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flex: 1,
   },
   amount: {
-    ...typeScale.secondary,
-    fontFamily: fonts.mono,
+    ...typeScale.figureS,
     color: colors.textSecondary,
   },
   percent: {
-    ...typeScale.secondary,
-    fontFamily: fonts.mono,
+    ...typeScale.figureS,
+    color: colors.textPrimary,
     minWidth: 40,
     textAlign: 'right',
   },
   quiet: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 });

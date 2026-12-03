@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { Screen } from '../design/Screen';
-import { Section } from '../design/Section';
+import { Part } from '../design/Part';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import type { FoodInput } from './foodQueries';
 
 interface Props {
@@ -86,37 +85,33 @@ export function AiFoodAdjustStep({
       contentContainerStyle={styles.content}
       header={<AppHeader title="Check the Numbers" onBack={onBack} testID="ai-adjust-header" />}
     >
-      <AppCard>
-        <Section title="Food">
-          <View style={styles.group}>
-            <TextInput testID="ai-adjust-name" label="Name" value={name} onChangeText={setName} />
-            <Text testID="ai-adjust-serving" style={styles.serving}>
-              For {input.servingSize} {input.servingUnit}. You set how much you had next.
-            </Text>
-          </View>
-        </Section>
-      </AppCard>
+      <Part title="Food" first>
+        <View style={styles.group}>
+          <TextInput testID="ai-adjust-name" label="Name" value={name} onChangeText={setName} />
+          <Text testID="ai-adjust-serving" style={styles.serving}>
+            For {input.servingSize} {input.servingUnit}. You set how much you had next.
+          </Text>
+        </View>
+      </Part>
 
-      <AppCard>
-        <Section title="Nutrition">
-          <View style={styles.group}>
-            <Text testID="ai-adjust-source" style={styles.source}>
-              {adjusted ? 'Adjusted by you.' : sourceText(input)}
-            </Text>
-            {FIGURES.map(({ key, label, testID }) => (
-              <TextInput
-                key={key}
-                testID={testID}
-                label={label}
-                keyboardType="decimal-pad"
-                value={figures[key]}
-                onChangeText={(text) => setFigures((prev) => ({ ...prev, [key]: text }))}
-                error={invalid.includes(key) ? 'Enter a number, 0 or more' : undefined}
-              />
-            ))}
-          </View>
-        </Section>
-      </AppCard>
+      <Part title="Nutrition">
+        <View style={styles.group}>
+          <Text testID="ai-adjust-source" style={styles.source}>
+            {adjusted ? 'Adjusted by you.' : sourceText(input)}
+          </Text>
+          {FIGURES.map(({ key, label, testID }) => (
+            <TextInput
+              key={key}
+              testID={testID}
+              label={label}
+              keyboardType="decimal-pad"
+              value={figures[key]}
+              onChangeText={(text) => setFigures((prev) => ({ ...prev, [key]: text }))}
+              error={invalid.includes(key) ? 'Enter a number, 0 or more' : undefined}
+            />
+          ))}
+        </View>
+      </Part>
 
       {error ? (
         <Text testID="ai-adjust-error" style={styles.error}>
@@ -150,22 +145,24 @@ export function AiFoodAdjustStep({
 }
 
 const styles = StyleSheet.create({
+  // Meet Day: the form's parts on hairlines, 16pt from each side -- no cards.
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   group: {
     gap: spacing.lg,
   },
   serving: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   source: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 });

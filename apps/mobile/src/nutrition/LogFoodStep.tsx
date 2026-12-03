@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
+import { Card } from '../design/Card';
 import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';
-import { StatValue } from '../design/StatValue';
+import { HeroFigure } from '../design/StatStrip';
 import { TextInput } from '../design/TextInput';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { FoodImage } from './FoodImage';
 import { FoodMacros } from './FoodFacts';
 import { loggedJustNow } from './duplicateLog';
@@ -254,7 +254,7 @@ export function LogFoodStep({
         />
       }
     >
-      <AppCard hero testID="log-food-summary">
+      <Card hero testID="log-food-summary">
         <View style={styles.foodRow}>
           <FoodImage
             testID="log-food-step-image"
@@ -264,20 +264,21 @@ export function LogFoodStep({
             zoomable
           />
           <View style={styles.summaryBody}>
-            <Text testID="log-food-amount" style={styles.amount}>
-              {amountText()}
-            </Text>
-            <StatValue
+            <HeroFigure
               testID="log-food-calories"
               value={totals ? String(wholeFigure(totals.calories)) : '—'}
-              unit={totals ? ' cal' : undefined}
-              color={accentColor}
+              tail={totals ? ' cal' : undefined}
+              label={
+                <Text testID="log-food-amount" style={styles.amount}>
+                  {amountText()}
+                </Text>
+              }
             />
           </View>
         </View>
-      </AppCard>
+      </Card>
 
-      <AppCard testID="log-food-quantity-card">
+      <View testID="log-food-quantity-card">
         {unitOptions.length > 1 ? (
           <View style={styles.unitSwitch}>
             <SegmentedControl
@@ -322,7 +323,7 @@ export function LogFoodStep({
             ? `Recipe · makes ${food.recipeServings} ${food.recipeServings === 1 ? 'serving' : 'servings'}`
             : `1 serving: ${food.servingLabel?.trim() || `${food.servingSize} ${food.servingUnit}`}`}
         </Text>
-      </AppCard>
+      </View>
 
       <FoodMacros
         testID="log-food-macros"
@@ -393,8 +394,11 @@ export function LogFoodStep({
 }
 
 const styles = StyleSheet.create({
+  // Meet Day: the one hero card, then the amount, the macros and the vitamins on the page, 16pt
+  // from each side -- no more cards.
   content: {
-    gap: widgetGap,
+    gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   foodRow: {
     flexDirection: 'row',
@@ -405,9 +409,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   amount: {
-    ...typeScale.body,
+    ...typeScale.footnote,
     color: colors.textSecondary,
-    marginBottom: spacing.xs,
   },
   unitSwitch: {
     marginBottom: spacing.md,
@@ -416,12 +419,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   serving: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: spacing.sm,
   },
   attribution: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   actions: {
@@ -431,7 +434,7 @@ const styles = StyleSheet.create({
     columnGap: spacing.lg,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
 });
