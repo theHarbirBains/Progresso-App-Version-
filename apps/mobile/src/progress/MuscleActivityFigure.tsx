@@ -28,6 +28,15 @@ export const LEVEL_COLORS: Record<ActivityLevel, string> = {
 const TAP_REACH = 2;
 /** The other muscles' colour while one is chosen: still there, but quiet. */
 const DIMMED = 0.3;
+/** How long a period's new colours take to fade in over the old (Harbir's pick, section 4). */
+const CROSS_FADE_MS = 320;
+/** How long the other muscles take to ease down (or back up) as one is chosen. */
+const EASE_MS = 220;
+
+/** How strongly a group's colour shows, with `selected` the group chosen (or none). */
+function strength(group: MuscleGroup, selected: MuscleGroup | null): number {
+  return selected && group !== selected ? DIMMED : 1;
+}
 
 /** Harbir's figure for the person's sex, or the other's where that one isn't drawn yet. */
 export function heatmapFor(sex: 'male' | 'female'): Record<FigureSide, HeatmapSide> | null {
@@ -62,10 +71,10 @@ export function groupAt(side: HeatmapSide, x: number, y: number): MuscleGroup | 
  * Muscle Activity's heat map, from the front or behind: Harbir's figure (a man's or a woman's, by
  * the person's sex), the body in grey with each muscle group's muscles over it in the colour of its
  * level (LEVEL_COLORS), a soft glow round them; a group chosen stands out -- in its colour, or
- * slate if it's had no recent training -- the rest quieter; a tap on a muscle chooses its
- * group. Turning it round plays a short turn -- narrowing and fading out, then back in from the
- * other side -- and new colours (another period) come in with a soft fade; neither under Reduce
- * Motion.
+ * slate if it's had no recent training -- the rest ease down, quieter; a tap on a muscle chooses
+ * its group. Turning it round plays a short turn -- narrowing and fading out, then back in from the
+ * other side -- and a new period's colours cross-fade over the old ones, the body staying put
+ * (Harbir's pick, section 4); none of it under Reduce Motion.
  */
 export function MuscleActivityFigure({
   activity,
@@ -114,25 +123,54 @@ export function MuscleActivityFigure({
     });
   }, [side, shown, reduceMotion, turn]);
 
-  // A new period's colours come in softly: the figure dips and returns as they change.
-  const settle = useRef(new Animated.Value(1)).current;
-  const firstColors = useRef(true);
+  // A new period's colours cross-fade over the old ones: the old layers fade out on top as the new
+  // ones fade in under them, the body untouched. The levels shown, and the ones they came from.
+  const [levels, setLevels] = useState<{
+    from: Map<MuscleGroup, ActivityLevel> | null;
+    to: Map<MuscleGroup, ActivityLevel>;
+  }>({ from: null, to: levelOf });
+  if (levels.to !== levelOf) setLevels({ from: reduceMotion ? null : levels.to, to: levelOf });
+  const fade = useMemo(() => new Animated.Value(levels.from ? 0 : 1), [levels]);
   useEffect(() => {
-    if (firstColors.current) {
-      firstColors.current = false;
-      return undefined;
-    }
-    if (reduceMotion) return undefined;
-    settle.setValue(0.35);
-    const animation = Animated.timing(settle, {
+    if (!levels.from) return undefined;
+    const animation = Animated.timing(fade, {
       toValue: 1,
-      duration: 260,
+      duration: CROSS_FADE_MS,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (finished) setLevels((now) => (now.from ? { from: null, to: now.to } : now));
+    });
+    return () => animation.stop();
+  }, [levels, fade]);
+
+  // A muscle chosen: the others ease down to quiet (and back up when it's let go).
+  const [choice, setChoice] = useState<{ from: MuscleGroup | null; to: MuscleGroup | null }>({
+    from: selected,
+    to: selected,
+  });
+  if (choice.to !== selected)
+    setChoice({ from: reduceMotion ? selected : choice.to, to: selected });
+  const ease = useMemo(() => new Animated.Value(choice.from !== choice.to ? 0 : 1), [choice]);
+  useEffect(() => {
+    if (choice.from === choice.to) return undefined;
+    const animation = Animated.timing(ease, {
+      toValue: 1,
+      duration: EASE_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();
-  }, [levelOf, reduceMotion, settle]);
+  }, [choice, ease]);
+  const shownStrength = (group: MuscleGroup) =>
+    choice.from === choice.to
+      ? strength(group, choice.to)
+      : ease.interpolate({
+          inputRange: [0, 1],
+          outputRange: [strength(group, choice.from), strength(group, choice.to)],
+        });
 
   if (!art) return null;
   const view = art[shown];
@@ -148,20 +186,54 @@ export function MuscleActivityFigure({
           .join('. ')
       : 'Nothing trained in this period.');
 
-  const layers = (Object.keys(view.layers) as MuscleGroup[]).flatMap((group) => {
-    const color =
-      (levelOf.get(group) ?? 'none') !== 'none' || group === selected
-        ? LEVEL_COLORS[levelOf.get(group) ?? 'none']
-        : null;
-    if (!color) return [];
-    return [{ group, source: view.layers[group]!, color }];
-  });
+  // Each group's coloured muscles, by a set of levels: trained ones in their level's colour, and
+  // the chosen one even untrained (slate).
+  const layersFor = (of: Map<MuscleGroup, ActivityLevel>) =>
+    (Object.keys(view.layers) as MuscleGroup[]).flatMap((group) => {
+      const color =
+        (of.get(group) ?? 'none') !== 'none' || group === selected
+          ? LEVEL_COLORS[of.get(group) ?? 'none']
+          : null;
+      if (!color) return [];
+      return [{ group, source: view.layers[group]!, color }];
+    });
+  const layers = layersFor(levels.to);
+  const leaving = levels.from ? layersFor(levels.from) : [];
+  const drawLayers = (
+    list: ReturnType<typeof layersFor>,
+    key: string,
+    opacity: Animated.Value | Animated.AnimatedInterpolation<number>,
+  ) => (
+    <Animated.View
+      key={key}
+      testID={key === 'from' ? `${testID}-leaving` : undefined}
+      style={[StyleSheet.absoluteFill, { opacity }]}
+      pointerEvents="none"
+    >
+      {list.map(({ group, source, color }) => (
+        <Animated.View
+          key={group}
+          testID={key === 'to' ? `${testID}-strength-${group}` : undefined}
+          style={[StyleSheet.absoluteFill, { opacity: shownStrength(group) }]}
+        >
+          <Image
+            testID={key === 'to' ? `${testID}-layer-${group}` : undefined}
+            source={source}
+            tintColor={color}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            transition={reduceMotion ? 0 : 200}
+          />
+        </Animated.View>
+      ))}
+    </Animated.View>
+  );
 
   return (
     <View style={styles.wrap}>
       <Animated.View
         style={{
-          opacity: Animated.multiply(turn, settle),
+          opacity: turn,
           transform: [{ scaleX: turn.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }],
         }}
       >
@@ -188,20 +260,15 @@ export function MuscleActivityFigure({
               contentFit="contain"
               accessibilityElementsHidden
             />
-            {layers.map(({ group, source, color }) => (
-              <Image
-                key={group}
-                testID={`${testID}-layer-${group}`}
-                source={source}
-                tintColor={color}
-                style={[
-                  StyleSheet.absoluteFill,
-                  { opacity: selected && group !== selected ? DIMMED : 1 },
-                ]}
-                contentFit="contain"
-                transition={reduceMotion ? 0 : 200}
-              />
-            ))}
+            {/* The new colours fade in under the old as those fade out on top. */}
+            {drawLayers(layers, 'to', fade)}
+            {leaving.length > 0
+              ? drawLayers(
+                  leaving,
+                  'from',
+                  fade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                )
+              : null}
           </View>
         </Pressable>
       </Animated.View>

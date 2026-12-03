@@ -284,30 +284,25 @@ export const progressStyles = StyleSheet.create({
   overviewCard: {
     marginBottom: spacing.xxl,
   },
+  // ProgressCardHeader: a part's plain title (title3), its muted line, a link beside.
   overviewCardHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  overviewCardIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.md,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: minTouchTarget,
+    marginBottom: spacing.sm,
   },
   overviewCardTitleColumn: {
     flex: 1,
+    gap: 2,
   },
   overviewCardTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   overviewCardSubtitle: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
-    marginTop: 2,
   },
 
   // Compact lifetime-stats row (shared with ProfileScreen's own stat grid)

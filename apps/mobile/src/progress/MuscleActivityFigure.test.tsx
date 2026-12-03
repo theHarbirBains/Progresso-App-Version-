@@ -5,6 +5,11 @@ import { analyticsColors } from '../design/theme';
 import { groupAt, LEVEL_COLORS, MuscleActivityFigure } from './MuscleActivityFigure';
 import { MUSCLE_HEATMAP, TAP_CODES } from './muscleHeatmap.generated';
 import { muscleActivity } from './muscleActivity';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+
+jest.mock('../navigation/navigationTransitions', () => ({
+  useReduceMotionPreference: jest.fn(() => false),
+}));
 
 const NOW = new Date(2026, 10, 25, 15, 0);
 const activity = muscleActivity(
@@ -32,6 +37,80 @@ function tapAt(x: number, y: number) {
 }
 
 describe('MuscleActivityFigure', () => {
+  beforeEach(() => {
+    jest.mocked(useReduceMotionPreference).mockReturnValue(false);
+  });
+
+  it("cross-fades a new period's colours over the old ones, the old fading out on top", () => {
+    const thirtyDays = muscleActivity(
+      [
+        {
+          workoutId: 'w2',
+          performedAt: new Date(2026, 10, 20, 9).toISOString(),
+          exerciseId: 'squat',
+          exerciseName: 'Squat',
+          muscleGroup: 'quadriceps',
+          measurementType: 'weight_reps',
+          sets: [{ weightKg: 140, reps: 5, isDrop: false }],
+        },
+      ],
+      30,
+      NOW,
+      () => [],
+    );
+    const figure = (shown: typeof activity) => (
+      <MuscleActivityFigure
+        activity={shown}
+        side="front"
+        selected={null}
+        onSelect={jest.fn()}
+        height={300}
+      />
+    );
+    render(figure(activity));
+    expect(screen.queryByTestId('muscle-activity-figure-leaving')).toBeNull();
+
+    screen.rerender(figure(thirtyDays));
+    // The new colours are drawn, and the old ones are still there, fading out over them.
+    expect(screen.getByTestId('muscle-activity-figure-layer-quadriceps')).toBeTruthy();
+    expect(screen.getByTestId('muscle-activity-figure-leaving')).toBeTruthy();
+  });
+
+  it('under Reduce Motion, changes at once: no cross-fade, the others quiet straight away', () => {
+    jest.mocked(useReduceMotionPreference).mockReturnValue(true);
+    const figure = (selected: 'quadriceps' | null) => (
+      <MuscleActivityFigure
+        activity={activity}
+        side="front"
+        selected={selected}
+        onSelect={jest.fn()}
+        height={300}
+      />
+    );
+    render(figure(null));
+    expect(
+      StyleSheet.flatten(screen.getByTestId('muscle-activity-figure-strength-chest').props.style)
+        .opacity,
+    ).toBe(1);
+
+    // Another muscle chosen: chest is quiet at once, with no easing.
+    screen.rerender(figure('quadriceps'));
+    expect(
+      StyleSheet.flatten(screen.getByTestId('muscle-activity-figure-strength-chest').props.style)
+        .opacity,
+    ).toBe(0.3);
+    screen.rerender(
+      <MuscleActivityFigure
+        activity={muscleActivity([], 7, NOW, () => [])}
+        side="front"
+        selected="chest"
+        onSelect={jest.fn()}
+        height={300}
+      />,
+    );
+    expect(screen.queryByTestId('muscle-activity-figure-leaving')).toBeNull();
+  });
+
   it('chooses the group of the muscle tapped -- or the nearest, in a gap -- and nothing off the body', () => {
     const onSelect = jest.fn();
     render(
@@ -81,7 +160,7 @@ describe('MuscleActivityFigure', () => {
       />,
     );
     const opacity = (group: string) =>
-      StyleSheet.flatten(screen.getByTestId(`muscle-activity-figure-layer-${group}`).props.style)
+      StyleSheet.flatten(screen.getByTestId(`muscle-activity-figure-strength-${group}`).props.style)
         .opacity;
     expect(opacity('quadriceps')).toBe(1);
     expect(opacity('chest')).toBe(0.3);

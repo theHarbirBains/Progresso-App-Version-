@@ -242,10 +242,8 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
       /No recent training.*15\+ days/,
     );
     expect(screen.getByTestId('muscle-activity-figure-layer-quadriceps')).toBeTruthy();
-    expect(
-      StyleSheet.flatten(screen.getByTestId('muscle-activity-figure-layer-chest').props.style)
-        .opacity,
-    ).toBe(0.3);
+    // The others ease down to quiet (MuscleActivityFigure's own tests follow the easing).
+    expect(screen.getByTestId('muscle-activity-figure-strength-chest')).toBeTruthy();
 
     tapFigure(0.35, 0.55);
     expect(screen.queryByTestId('muscle-activity-group')).toBeNull();

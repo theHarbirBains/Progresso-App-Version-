@@ -23,7 +23,6 @@ import { computeMuscleGroupVolumeKg } from './muscleGroupProgress';
 import { ProgressEmptyState } from './ProgressEmptyState';
 import { progressStyles as styles } from './progressStyles';
 import { computeTopSets } from './topSets';
-import { ProgressCardHeader } from './ProgressCardHeader';
 
 type Navigation = RootStackScreenProps<'ProgressOverview'>['navigation'];
 

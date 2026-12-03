@@ -4,23 +4,15 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { BottomSheet } from '../design/BottomSheet';
+import { haptic } from '../design/haptics';
 import { TextButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonCards } from '../design/Skeleton';
-import { StatBlock } from '../design/StatBlock';
+import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import {
-  analyticsColors,
-  colors,
-  fonts,
-  minTouchTarget,
-  radii,
-  spacing,
-  typeScale,
-  widgetGap,
-} from '../design/theme';
+import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 import { MuscleFigure } from '../exercises/MuscleFigure';
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups';
 import { fromKg } from '../lib/units';
@@ -125,36 +117,9 @@ function SoftAppear({ children, testID }: { children: ReactNode; testID?: string
   );
 }
 
-/** A small tile of the Training Summary: a figure over its name. */
-function SummaryTile({
-  value,
-  suffix,
-  label,
-  divider,
-  testID,
-}: {
-  value: string;
-  suffix?: string;
-  label: string;
-  /** A hairline on its left, from the figure before it. */
-  divider?: boolean;
-  testID: string;
-}) {
-  return (
-    <View
-      testID={testID}
-      style={[styles.summaryTile, divider && styles.summaryDivider]}
-      accessible
-      accessibilityLabel={`${label}: ${value}${suffix ? ` ${suffix.replace('/', 'of ')}` : ''}`}
-    >
-      <Text style={styles.summaryValue} numberOfLines={1}>
-        {value}
-        {suffix ? <Text style={styles.summarySuffix}>{suffix}</Text> : null}
-      </Text>
-      <Text style={styles.summaryLabel}>{label}</Text>
-    </View>
-  );
-}
+// Training Balance's upper body: magnitude in chalk (Meet Day -- the extra blue went), against the
+// lower body in the accent.
+const UPPER = withAlpha(colors.chalk, 0.55);
 
 /** The figure a row leads with, by its sort: its sets, its volume or its sessions. */
 function rowFigure(
@@ -356,30 +321,30 @@ function GroupDetails({
       </View>
 
       <View style={styles.statGrid}>
-        <View style={styles.statRow}>
-          <StatBlock
-            testID="muscle-activity-group-sessions"
-            value={group.sessions.toLocaleString('en-US')}
-            label={group.sessions === 1 ? 'Session' : 'Sessions'}
-          />
-          <StatBlock
-            testID="muscle-activity-group-sets"
-            value={group.sets.toLocaleString('en-US')}
-            label="Working Sets"
-          />
-        </View>
-        <View style={styles.statRow}>
-          <StatBlock
-            testID="muscle-activity-group-volume"
-            value={group.volumeKg > 0 ? volumeText(group.volumeKg, unit) : '—'}
-            label="Volume"
-          />
-          <StatBlock
-            testID="muscle-activity-group-fourth"
-            value={fourth.value}
-            label={fourth.label}
-          />
-        </View>
+        <StatStrip
+          figures={[
+            {
+              testID: 'muscle-activity-group-sessions',
+              value: group.sessions.toLocaleString('en-US'),
+              label: group.sessions === 1 ? 'Session' : 'Sessions',
+            },
+            {
+              testID: 'muscle-activity-group-sets',
+              value: group.sets.toLocaleString('en-US'),
+              label: 'Working Sets',
+            },
+          ]}
+        />
+        <StatStrip
+          figures={[
+            {
+              testID: 'muscle-activity-group-volume',
+              value: group.volumeKg > 0 ? volumeText(group.volumeKg, unit) : '—',
+              label: 'Volume',
+            },
+            { testID: 'muscle-activity-group-fourth', value: fourth.value, label: fourth.label },
+          ]}
+        />
       </View>
 
       {group.secondarySets > 0 && group.sets > 0 && period !== 7 ? (
@@ -394,7 +359,7 @@ function GroupDetails({
       {group.exercises.length > 0 ? (
         <View style={styles.exerciseList}>
           <Text style={styles.kicker}>
-            EXERCISES · {group.exercises.length.toLocaleString('en-US')}
+            Exercises · {group.exercises.length.toLocaleString('en-US')}
           </Text>
           {exercises.map((exercise, i) => (
             <Pressable
@@ -516,6 +481,7 @@ export function MuscleActivitySection({
 
   // A muscle tapped on the figure: just it in the breakdown, opened; tapped again, every muscle.
   const focus = (group: MuscleGroup) => {
+    haptic('selection');
     if (focused === group) {
       setFocused(null);
       setExpanded(null);
@@ -592,24 +558,29 @@ export function MuscleActivitySection({
         sliding
       />
 
-      <View testID="muscle-activity-summary" style={[styles.summary, styles.blockTight]}>
-        <SummaryTile
-          testID="muscle-activity-count"
-          value={String(trained)}
-          suffix={`/${ACTIVITY_GROUPS.length}`}
-          label="Muscles"
-        />
-        <SummaryTile
-          testID="muscle-activity-sets"
-          divider
-          value={totals.sets.toLocaleString('en-US')}
-          label="Sets"
-        />
-        <SummaryTile
-          testID="muscle-activity-workouts"
-          divider
-          value={totals.workouts.toLocaleString('en-US')}
-          label="Workouts"
+      <View style={styles.blockTight}>
+        <StatStrip
+          testID="muscle-activity-summary"
+          figures={[
+            {
+              testID: 'muscle-activity-count',
+              value: `${trained}/${ACTIVITY_GROUPS.length}`,
+              label: 'Muscles',
+              accessibilityLabel: `Muscles: ${trained} of ${ACTIVITY_GROUPS.length}`,
+            },
+            {
+              testID: 'muscle-activity-sets',
+              value: totals.sets.toLocaleString('en-US'),
+              label: 'Sets',
+              accessibilityLabel: `Sets: ${totals.sets.toLocaleString('en-US')}`,
+            },
+            {
+              testID: 'muscle-activity-workouts',
+              value: totals.workouts.toLocaleString('en-US'),
+              label: 'Workouts',
+              accessibilityLabel: `Workouts: ${totals.workouts.toLocaleString('en-US')}`,
+            },
+          ]}
         />
       </View>
 
@@ -672,7 +643,7 @@ export function MuscleActivitySection({
                 <View
                   style={[
                     styles.balancePart,
-                    { flex: balance.upper.share, backgroundColor: analyticsColors.chart },
+                    { flex: balance.upper.share, backgroundColor: UPPER },
                   ]}
                 />
               ) : null}
@@ -688,7 +659,7 @@ export function MuscleActivitySection({
             <View style={styles.balanceSides}>
               {(
                 [
-                  ['upper', 'Upper Body', analyticsColors.chart],
+                  ['upper', 'Upper Body', UPPER],
                   ['lower', 'Lower Body', accentColor],
                 ] as const
               ).map(([key, label, color], i) => (
@@ -821,42 +792,20 @@ const styles = StyleSheet.create({
   content: {
     paddingBottom: spacing.xxxl,
   },
-  // Each part of the tab: a group of its own (inside the section's card, so never a card).
+  // Each part of the tab: a section on a hairline (Meet Day), never a card.
   block: {
     marginTop: spacing.xxl,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
+  // Training Summary: three figures in one strip, under the period.
   blockTight: {
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
   },
+  // A row pressed lights, never fades.
   pressed: {
-    opacity: 0.7,
-  },
-
-  // Training Summary: three figures in one plain strip, a hairline between them.
-  summary: {
-    flexDirection: 'row',
-  },
-  summaryTile: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: spacing.xs,
-  },
-  summaryDivider: {
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: colors.divider,
-  },
-  summaryValue: {
-    ...typeScale.statMedium,
-    color: colors.textPrimary,
-  },
-  summarySuffix: {
-    ...typeScale.secondary,
-    color: colors.textMuted,
-  },
-  summaryLabel: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
+    backgroundColor: colors.surfaceRaised,
   },
 
   // Front and back side by side, each named under it.
@@ -871,7 +820,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   figureLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   // The legend: one line of dots and days.
@@ -885,7 +834,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   legendLead: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   legendItem: {
@@ -894,11 +843,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   legendDays: {
-    ...typeScale.caption,
+    ...typeScale.figureS,
     color: colors.textSecondaryBright,
   },
   note: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: spacing.md,
     textAlign: 'center',
@@ -934,19 +883,19 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   balanceLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   balancePercent: {
-    ...typeScale.statMedium,
+    ...typeScale.figureL,
     color: colors.textPrimary,
   },
   balanceDetail: {
-    ...typeScale.caption,
+    ...typeScale.figureS,
     color: colors.textMuted,
   },
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: spacing.sm,
   },
@@ -958,7 +907,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sortText: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   sortValue: {
@@ -973,7 +922,7 @@ const styles = StyleSheet.create({
   },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   thumb: {
     width: THUMB,
@@ -998,8 +947,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   rowName: {
-    ...typeScale.body,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   rowWhenLine: {
@@ -1008,7 +956,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   rowWhen: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     flexShrink: 1,
   },
@@ -1018,14 +966,14 @@ const styles = StyleSheet.create({
     minWidth: 52,
   },
   rowFigureValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   rowFigureMuted: {
     color: colors.textMuted,
   },
   rowFigureLabel: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   rowBar: {},
@@ -1054,15 +1002,12 @@ const styles = StyleSheet.create({
     ...typeScale.label,
   },
   levelNote: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
+  // Its figures: two strips of two, aligned.
   statGrid: {
-    gap: widgetGap,
-  },
-  statRow: {
-    flexDirection: 'row',
-    gap: widgetGap,
+    gap: spacing.md,
   },
   alsoRow: {
     flexDirection: 'row',
@@ -1070,7 +1015,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   also: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     flexShrink: 1,
   },
@@ -1078,10 +1023,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    letterSpacing: 0.8,
     marginBottom: spacing.xs,
   },
   exerciseRow: {
@@ -1093,7 +1036,7 @@ const styles = StyleSheet.create({
   },
   exerciseDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   exerciseWords: {
     flex: 1,
@@ -1101,7 +1044,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   exerciseName: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
@@ -1112,30 +1055,31 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   exerciseWhen: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
+  // "Also works it": a quiet chip on a hairline edge, no fill.
   alsoTag: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceLift,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
   },
   alsoTagText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   exerciseFigures: {
     alignItems: 'flex-end',
   },
   exerciseSets: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
+    ...typeScale.figureS,
     color: colors.textPrimary,
   },
   exerciseVolume: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
+    ...typeScale.figureS,
+    color: colors.textMuted,
   },
   viewAll: {
     flexDirection: 'row',
@@ -1145,10 +1089,10 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget,
     marginTop: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   viewAllText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
   },
   filterLine: {
@@ -1158,7 +1102,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   filterText: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 
@@ -1168,7 +1112,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
 });
