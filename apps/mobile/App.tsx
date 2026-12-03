@@ -87,6 +87,8 @@ import { NutrientDetailScreen } from './src/screens/NutrientDetailScreen';
 import { NutritionTodayScreen } from './src/screens/NutritionTodayScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AddPhoneNumberScreen } from './src/screens/AddPhoneNumberScreen';
+import { CatchUpQuestionsScreen } from './src/screens/CatchUpQuestionsScreen';
+import { questionsToCatchUp } from './src/onboarding/catchUpQuestions';
 import { TutorialProvider } from './src/tutorials/TutorialProvider';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { GoodLift } from './src/onboarding/GoodLift';
@@ -178,6 +180,8 @@ function Root() {
   const { profile, loading: profileLoading } = useProfile();
   // A new account between onboarding and the app: saving, then its welcome.
   const welcomeStage = useWelcomeStage();
+  // Who chose Later on the catch-up questions this time (CatchUpQuestionsScreen).
+  const [catchUpLaterFor, setCatchUpLaterFor] = useState<string | null>(null);
   // Trainer Mode: a trainer, with a membership that includes it.
   const membership = useMembership();
   const isTrainer = useTrainerStatus() && membership.trainerMode;
@@ -405,6 +409,17 @@ function Root() {
     // app (screens/AddPhoneNumberScreen.tsx). A new account's comes with its onboarding.
     if (!profileLoading && profile?.onboardingCompletedAt && !profile.phoneNumber) {
       return <AddPhoneNumberScreen />;
+    }
+    // Then, once, onboarding's questions their account never had (onboarding/catchUpQuestions.ts)
+    // -- unless they chose Later this time, after their answers couldn't be saved.
+    const catchUp = profileLoading ? [] : questionsToCatchUp(profile);
+    if (catchUp.length > 0 && catchUpLaterFor !== user?.id) {
+      return (
+        <CatchUpQuestionsScreen
+          questions={catchUp}
+          onLater={() => setCatchUpLaterFor(user?.id ?? null)}
+        />
+      );
     }
     // Never during a live workout (navigation/bottomNavRouting.ts).
     const showGlobalBottomNav = showsTabBar(currentRouteName);

@@ -2,7 +2,7 @@ import { act, render, renderHook, waitFor } from '@testing-library/react-native'
 import { useAuth } from '../auth/AuthProvider';
 import { updateMyProfile } from '../lib/api';
 import { ProfileProvider, useProfile } from './ProfileProvider';
-import { fetchMyProfile } from './profileQueries';
+import { fetchMyProfile, markQuestionsAsked } from './profileQueries';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -14,6 +14,7 @@ jest.mock('../lib/api', () => ({
 
 jest.mock('./profileQueries', () => ({
   fetchMyProfile: jest.fn(),
+  markQuestionsAsked: jest.fn(),
 }));
 
 const mockUseAuth = useAuth as jest.Mock;
@@ -147,6 +148,34 @@ describe('ProfileProvider', () => {
     expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', { displayName: 'New Name' });
     expect(result.current.profile?.displayName).toBe('New Name');
     expect(mockFetchMyProfile).not.toHaveBeenCalled();
+  });
+
+  it("keeps the questions asked when a save's answer doesn't carry them", async () => {
+    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, questionsAsked: ['trainingComfort'] });
+    // The API's answer has no questionsAsked.
+    mockUpdateMyProfile.mockResolvedValue({ ...baseProfile, displayName: 'New Name' });
+    const { result } = renderHook(() => useProfile(), { wrapper: ProfileProvider });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.updateProfile({ displayName: 'New Name' });
+    });
+
+    expect(result.current.profile?.questionsAsked).toEqual(['trainingComfort']);
+  });
+
+  it('notes questions as asked on the account, then in the shared profile', async () => {
+    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, questionsAsked: ['workoutFrequency'] });
+    jest.mocked(markQuestionsAsked).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useProfile(), { wrapper: ProfileProvider });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.markQuestionsAsked(['trainingComfort', 'workoutFrequency']);
+    });
+
+    expect(markQuestionsAsked).toHaveBeenCalledWith(['trainingComfort', 'workoutFrequency']);
+    expect(result.current.profile?.questionsAsked).toEqual(['trainingComfort', 'workoutFrequency']);
   });
 
   it('refetch re-fetches from the server', async () => {

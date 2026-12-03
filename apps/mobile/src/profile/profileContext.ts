@@ -15,6 +15,8 @@ export interface ProfileContextValue {
   refetch: () => Promise<boolean>;
   /** Saves via the same PATCH updateMyProfile already used, then updates the shared cache from the response -- every other screen reading `profile` sees the change immediately, with no extra fetch. */
   updateProfile: (updates: UpdateProfileInput) => Promise<ProfileResponse>;
+  /** Notes onboarding questions as asked (answered or skipped), on the account and in the shared profile. */
+  markQuestionsAsked: (questions: readonly string[]) => Promise<void>;
 }
 
 export const ProfileContext = createContext<ProfileContextValue | undefined>(undefined);

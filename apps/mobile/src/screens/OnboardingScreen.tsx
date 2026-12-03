@@ -93,6 +93,7 @@ import { QuestionSlide, type SlideDirection } from '../onboarding/QuestionSlide'
 import { PermissionStep } from '../onboarding/PermissionStep';
 import { WeightField } from '../onboarding/WeightField';
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
+import { QUESTION_TEXT } from '../onboarding/catchUpQuestions';
 import { requestNotificationPermission } from '../lib/pushNotifications';
 import { useAppTheme } from '../theme/appThemeContext';
 import { WorkoutSplitPresetPicker } from '../workouts/WorkoutSplitPresetPicker';
@@ -782,13 +783,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'trainingComfort' ? (
             <>
-              <Text style={styles.stepTitle}>
-                How confident are you in planning and progressing your workouts?
-              </Text>
-              <Text style={styles.stepExplanation}>
-                Choose what fits best. It sets the rep range Progresso coaches you in -- and when it
-                says to go up in weight.
-              </Text>
+              <Text style={styles.stepTitle}>{QUESTION_TEXT.trainingComfort.title}</Text>
+              <Text style={styles.stepExplanation}>{QUESTION_TEXT.trainingComfort.line}</Text>
               <TrainingComfortSelector
                 testID="onboarding-step-training-comfort"
                 value={draft.trainingComfort}
@@ -799,10 +795,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'workoutFrequency' ? (
             <>
-              <Text style={styles.stepTitle}>How often do you usually want to train?</Text>
-              <Text style={styles.stepExplanation}>
-                Days a week. It&apos;s your weekly goal, which Progress keeps count of.
-              </Text>
+              <Text style={styles.stepTitle}>{QUESTION_TEXT.workoutFrequency.title}</Text>
+              <Text style={styles.stepExplanation}>{QUESTION_TEXT.workoutFrequency.line}</Text>
               <OnboardingAnswers
                 testID="onboarding-step-workout-frequency"
                 answerPrefix="onboarding-frequency"
@@ -818,10 +812,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'averageWorkoutLength' ? (
             <>
-              <Text style={styles.stepTitle}>What&apos;s your average workout length?</Text>
-              <Text style={styles.stepExplanation}>
-                So the programs Progresso suggests fit your time.
-              </Text>
+              <Text style={styles.stepTitle}>{QUESTION_TEXT.averageWorkoutLength.title}</Text>
+              <Text style={styles.stepExplanation}>{QUESTION_TEXT.averageWorkoutLength.line}</Text>
               <OnboardingAnswers
                 testID="onboarding-step-average-workout-length"
                 answerPrefix="onboarding-workout-length"

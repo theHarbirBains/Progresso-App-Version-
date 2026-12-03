@@ -12,7 +12,8 @@ const PROFILE_COLUMNS =
   'rep_range_max, progression_cues_enabled, fitness_goals, membership_tier, ' +
   'notify_follows, notify_likes, notify_comments, findable_by_email, bio, show_rank, ' +
   'phone_e164, findable_by_phone, training_priorities, equipment_access, training_exclusions, ' +
-  'profile_visibility, notify_group_invites, notify_follow_accepted, home_equipment';
+  'profile_visibility, notify_group_invites, notify_follow_accepted, home_equipment, ' +
+  'questions_asked';
 
 interface ProfileRow {
   weight_unit: ProfileResponse['weightUnit'];
@@ -62,6 +63,7 @@ interface ProfileRow {
   notify_group_invites: boolean | null;
   notify_follow_accepted?: boolean | null;
   home_equipment: string[] | null;
+  questions_asked: string[] | null;
 }
 
 function toProfile(userId: string, row: ProfileRow): ProfileResponse {
@@ -117,6 +119,7 @@ function toProfile(userId: string, row: ProfileRow): ProfileResponse {
     notifyGroupInvites: row.notify_group_invites !== false,
     notifyFollowAccepted: row.notify_follow_accepted !== false,
     homeEquipment: row.home_equipment ?? [],
+    questionsAsked: row.questions_asked ?? [],
   };
 }
 
@@ -133,4 +136,13 @@ export async function fetchMyProfile(userId: string): Promise<ProfileResponse> {
   if (error) throw new Error(error.message);
   if (!data) throw new Error('User profile not found');
   return toProfile(userId, data as unknown as ProfileRow);
+}
+
+/**
+ * Notes onboarding questions as asked of the signed-in person -- answered or skipped -- so none is
+ * asked again (catchUpQuestions.ts); the list after, merged on the server in one statement.
+ */
+export async function markQuestionsAsked(questions: readonly string[]): Promise<void> {
+  const { error } = await supabase.rpc('mark_questions_asked', { p_questions: questions });
+  if (error) throw new Error(error.message);
 }

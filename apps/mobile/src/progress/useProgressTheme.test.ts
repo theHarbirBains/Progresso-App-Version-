@@ -17,6 +17,7 @@ function profileContext(overrides: Partial<ProfileContextValue> = {}): ProfileCo
     error: null,
     refetch: jest.fn(),
     updateProfile: jest.fn(),
+    markQuestionsAsked: jest.fn(),
     ...overrides,
   };
 }

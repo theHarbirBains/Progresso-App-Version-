@@ -104,6 +104,12 @@ export interface ProfileResponse {
   /** What they have at home, for home programs (programs/homeEquipment.ts); empty when not
    * answered. */
   homeEquipment: string[];
+  /**
+   * The onboarding questions asked of them after they signed up (onboarding/catchUpQuestions.ts),
+   * answered or skipped. Read with the profile from Supabase; the API's answer to a save doesn't
+   * carry it, so the shared profile keeps what it had (ProfileProvider).
+   */
+  questionsAsked?: string[];
 }
 
 export interface UpdateProfileInput {

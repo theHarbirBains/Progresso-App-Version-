@@ -356,6 +356,35 @@ describe('Authentication flow', () => {
     expect(screen.queryByTestId('feed-screen')).toBeNull();
   });
 
+  it('asks once, before the app, the training basics an older account never had', async () => {
+    mockFetchMyProfile.mockResolvedValueOnce({
+      id: 'user-1',
+      displayName: 'Sam',
+      username: 'sam',
+      weightUnit: 'kg',
+      country: 'CA',
+      onboardingCompletedAt: '2020-01-01T00:00:00.000Z',
+      phoneNumber: '+16045551234',
+      trainingComfort: null,
+      workoutFrequencyDays: 4,
+      averageWorkoutLength: null,
+      questionsAsked: [],
+      repRangeMin: 8,
+      repRangeMax: 12,
+    });
+    render(<App />);
+    await screen.findByTestId('sign-in-email');
+
+    fireEvent.changeText(screen.getByTestId('sign-in-email'), 'athlete@example.com');
+    fireEvent.changeText(screen.getByTestId('sign-in-password'), 'correct-password');
+    fireEvent.press(screen.getByTestId('sign-in-submit'));
+
+    // The two it has no answer to; days a week it has.
+    expect(await screen.findByTestId('catch-up-screen')).toBeTruthy();
+    expect(screen.getByTestId('catch-up-section')).toHaveTextContent('New Questions · 1 of 2');
+    expect(screen.queryByTestId('feed-screen')).toBeNull();
+  });
+
   it('shows an error message on invalid credentials and does not sign in', async () => {
     render(<App />);
     await screen.findByTestId('sign-in-email');

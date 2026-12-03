@@ -2,7 +2,7 @@ import { useContext, useMemo, type PropsWithChildren } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useSignedInResource } from '../lib/useSignedInResource';
 import { updateMyProfile, type ProfileResponse, type UpdateProfileInput } from '../lib/api';
-import { fetchMyProfile } from './profileQueries';
+import { fetchMyProfile, markQuestionsAsked } from './profileQueries';
 import { ProfileContext, type ProfileContextValue } from './profileContext';
 
 export { useProfileIfAny, type ProfileContextValue } from './profileContext';
@@ -58,8 +58,19 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       updateProfile: async (updates: UpdateProfileInput) => {
         if (!accessToken) throw new Error('Not signed in');
         const updated = await updateMyProfile(accessToken, updates);
-        setProfile(updated);
-        return updated;
+        // The API's answer doesn't carry the questions asked: the profile keeps what it had.
+        const kept: ProfileResponse = updated && {
+          ...updated,
+          questionsAsked: updated.questionsAsked ?? profile?.questionsAsked,
+        };
+        setProfile(kept);
+        return kept;
+      },
+      markQuestionsAsked: async (questions: readonly string[]) => {
+        await markQuestionsAsked(questions);
+        if (!profile) return;
+        const asked = new Set([...(profile.questionsAsked ?? []), ...questions]);
+        setProfile({ ...profile, questionsAsked: [...asked].sort() });
       },
     }),
     [profile, loading, error, refetch, setProfile, accessToken],

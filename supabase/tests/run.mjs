@@ -582,6 +582,63 @@ async function main() {
   );
   await admin.query("update public.users set training_priorities = '{}' where id = $1", [userA]);
 
+  // ---- onboarding questions asked after sign-up (catch-up) ----
+  const askedOf = async (user) =>
+    (await admin.query('select questions_asked from public.users where id = $1', [user])).rows[0]
+      .questions_asked;
+  record('An account starts with no catch-up questions asked', (await askedOf(userA)).length === 0);
+  await asUserCommitted(userA, (c) =>
+    c.query("select public.mark_questions_asked(array['workoutFrequency', 'trainingComfort'])"),
+  );
+  await asUserCommitted(userA, (c) =>
+    c.query(
+      "select public.mark_questions_asked(array['trainingComfort', 'averageWorkoutLength'])",
+    ),
+  );
+  record(
+    "Questions asked are added to, each once, never anyone else's",
+    JSON.stringify(await askedOf(userA)) ===
+      JSON.stringify(['averageWorkoutLength', 'trainingComfort', 'workoutFrequency']) &&
+      (await askedOf(userB)).length === 0,
+    JSON.stringify(await askedOf(userA)),
+  );
+  await asUserCommitted(userA, (c) => c.query("select public.mark_questions_asked('{}')"));
+  record('Asking nothing changes nothing', (await askedOf(userA)).length === 3);
+  await expectThrows(
+    asUser(userA, (c) => c.query("select public.mark_questions_asked(array['drop table'])")),
+    'A question that is not a key is refused',
+    /Unknown question/i,
+  );
+  await admin.query("update public.users set questions_asked = array['trainingComfort'] where id = $1", [
+    userB,
+  ]);
+  await asUserCommitted(userA, (c) =>
+    c.query("update public.users set questions_asked = '{}' where id = $1", [userB]),
+  );
+  record(
+    "Nobody changes anyone else's questions asked",
+    JSON.stringify(await askedOf(userB)) === JSON.stringify(['trainingComfort']),
+    JSON.stringify(await askedOf(userB)),
+  );
+  await admin.query("update public.users set questions_asked = '{}' where id = $1", [userB]);
+  await expectThrows(
+    (async () => {
+      const c = connect();
+      await c.connect();
+      try {
+        await c.query('begin');
+        await c.query('set local role anon');
+        await c.query("select public.mark_questions_asked(array['trainingComfort'])");
+      } finally {
+        await c.query('rollback').catch(() => {});
+        await c.end();
+      }
+    })(),
+    'Signed out, nothing can be marked asked',
+    /permission denied/i,
+  );
+  await admin.query("update public.users set questions_asked = '{}' where id = $1", [userA]);
+
   // ---- membership tiers ----
   const tier = await admin.query('select membership_tier from public.users where id = $1', [userA]);
   record(
