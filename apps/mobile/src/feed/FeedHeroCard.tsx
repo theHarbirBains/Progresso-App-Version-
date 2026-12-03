@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { AttemptBox } from '../design/AttemptBox';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
+import { Glow } from '../design/Glow';
 import { SnowCap } from '../design/HolidayDecorations';
 import { Lights } from '../design/Lights';
 import { Text } from '../design/Text';
@@ -112,7 +113,10 @@ export function FeedHeroCard({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <PrimaryButton label={actionLabel} onPress={() => undefined} />
+        {/* The one action on Feed, breathing a faint amber glow (off under Reduce Motion). */}
+        <Glow testID={`${testID}-glow`} color={accent.accent}>
+          <PrimaryButton label={actionLabel} onPress={() => undefined} />
+        </Glow>
       </View>
     </Card>
   );

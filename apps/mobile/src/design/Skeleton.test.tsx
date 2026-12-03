@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import { Skeleton, SkeletonRows } from './Skeleton';
 import { colors, radii } from './theme';
@@ -20,12 +20,29 @@ describe('Skeleton', () => {
     expect(style.borderRadius).toBe(radii.sm);
   });
 
-  it('still renders (as a static block) when Reduce Motion is on', () => {
+  it('sweeps a soft light across itself once it knows its width, kept inside its corners', () => {
+    render(<Skeleton testID="sk" width={200} height={20} />);
+    expect(screen.queryByTestId('sk-shimmer')).toBeNull();
+
+    fireEvent(screen.getByTestId('sk'), 'layout', {
+      nativeEvent: { layout: { width: 200, height: 20, x: 0, y: 0 } },
+    });
+
+    const band = StyleSheet.flatten(screen.getByTestId('sk-shimmer').props.style);
+    expect(band.width).toBe(120);
+    expect(StyleSheet.flatten(screen.getByTestId('sk').props.style).overflow).toBe('hidden');
+  });
+
+  it('still renders, as a still block with no light, when Reduce Motion is on', () => {
     jest.spyOn(navigationTransitions, 'useReduceMotionPreference').mockReturnValue(true);
 
     render(<Skeleton testID="sk" />);
+    fireEvent(screen.getByTestId('sk'), 'layout', {
+      nativeEvent: { layout: { width: 200, height: 20, x: 0, y: 0 } },
+    });
 
     expect(screen.getByTestId('sk')).toBeTruthy();
+    expect(screen.queryByTestId('sk-shimmer')).toBeNull();
   });
 });
 

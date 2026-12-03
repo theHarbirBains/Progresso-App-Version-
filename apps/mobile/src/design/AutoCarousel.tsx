@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Animated,
   ScrollView,
   StyleSheet,
   View,
@@ -12,6 +13,9 @@ import { useScreenFocused } from '../navigation/useScreenFocused';
 import { colors, spacing } from './theme';
 
 export const AUTO_ADVANCE_MS = 3500;
+const DOT = 6;
+// The dot of the slide in view, stretched into a short pill.
+const DOT_ACTIVE = 16;
 
 interface Props<T> {
   items: T[];
@@ -27,8 +31,10 @@ interface Props<T> {
  * A swipeable strip of slides that also moves on by itself: one slide in view at a time, paged
  * by swipe, advancing every few seconds and wrapping back to the first. It holds still while
  * the person is dragging and while its page isn't the one in view, waits a full AUTO_ADVANCE_MS
- * after they swipe before moving on again, and under Reduce Motion it jumps rather than slides. A quiet row of dots says which slide is showing. One slide shows
- * on its own, with no dots and no advancing. Feed's Top Sets and the live workout's Last Time
+ * after they swipe before moving on again, and under Reduce Motion it jumps rather than slides.
+ * A quiet row of dots says which slide is showing: the one in view is a short pill in full ink,
+ * stretching and sliding along as the strip moves (Harbir's pick). One slide shows on its own,
+ * with no dots and no advancing. Feed's Top Sets and the live workout's Last Time
  * both use it, so they move the same way.
  */
 export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, testID }: Props<T>) {
@@ -41,6 +47,8 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
   const indexRef = useRef(start);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const draggingRef = useRef(false);
+  // Where the strip is, followed as it moves, for the dots.
+  const scrollX = useRef(new Animated.Value(0)).current;
   // Bumped by each swipe, to start the wait for the next advance over.
   const [swipes, setSwipes] = useState(0);
   const count = items.length;
@@ -76,9 +84,14 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
 
   return (
     <View>
-      <ScrollView
+      <Animated.ScrollView
         keyboardDismissMode="on-drag"
         ref={scrollRef}
+        // The dots follow the strip as it moves (a width and a colour, so not the native thread).
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+          useNativeDriver: false,
+        })}
+        scrollEventThrottle={16}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -104,17 +117,44 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
             {renderSlide(item, i)}
           </View>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
       {count > 1 ? (
         <View style={styles.dots}>
-          {items.map((item, i) => (
-            <View
-              key={keyOf(item)}
-              testID={testID ? `${testID}-dot-${i}` : undefined}
-              accessibilityState={{ selected: i === index }}
-              style={[styles.dot, i === index ? styles.dotActive : null]}
-            />
-          ))}
+          {items.map((item, i) => {
+            // How near this slide is to the one in view: 1 in view, 0 a slide or more away.
+            const near =
+              width > 0
+                ? scrollX.interpolate({
+                    inputRange: [(i - 1) * width, i * width, (i + 1) * width],
+                    outputRange: [0, 1, 0],
+                    extrapolate: 'clamp',
+                  })
+                : null;
+            return (
+              <Animated.View
+                key={keyOf(item)}
+                testID={testID ? `${testID}-dot-${i}` : undefined}
+                accessibilityState={{ selected: i === index }}
+                style={[
+                  styles.dot,
+                  near
+                    ? {
+                        width: near.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [DOT, DOT_ACTIVE],
+                        }),
+                        backgroundColor: near.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [colors.textMuted, colors.textPrimary],
+                        }),
+                      }
+                    : i === index
+                      ? styles.dotActive
+                      : null,
+                ]}
+              />
+            );
+          })}
         </View>
       ) : null}
     </View>
@@ -129,12 +169,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
     backgroundColor: colors.textMuted,
   },
   dotActive: {
+    width: DOT_ACTIVE,
     backgroundColor: colors.textPrimary,
   },
 });

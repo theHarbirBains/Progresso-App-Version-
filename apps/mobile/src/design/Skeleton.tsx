@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   Animated,
+  Easing,
   StyleSheet,
   View,
   type DimensionValue,
@@ -18,11 +20,18 @@ interface SkeletonProps {
   testID?: string;
 }
 
+/** One pass of the shimmer's light across a placeholder, and the rest before the next. */
+export const SHIMMER_MS = 1100;
+const SHIMMER_REST_MS = 500;
+// The light's own width, as a share of the block it crosses.
+const BAND = 0.6;
+
 // A placeholder block for content that is loading. It exists so a screen can
 // keep its own layout while data arrives (no jump when the real content
-// lands) instead of replacing everything with a centred spinner. The pulse is
-// a slow opacity fade on the native driver, and disappears entirely -- a
-// static block -- under Reduce Motion.
+// lands) instead of replacing everything with a centred spinner. A soft light
+// sweeps across it (Harbir's pick: shimmer loading) -- a faint chalk band on
+// the native driver, every placeholder on the page in step -- and under Reduce
+// Motion it's a still block.
 export function Skeleton({
   width = '100%',
   height = 16,
@@ -31,35 +40,70 @@ export function Skeleton({
   testID,
 }: SkeletonProps) {
   const reduceMotion = useReduceMotionPreference();
-  const pulse = useRef(new Animated.Value(0)).current;
+  const sweep = useRef(new Animated.Value(0)).current;
+  const [blockWidth, setBlockWidth] = useState(0);
 
   useEffect(() => {
-    if (reduceMotion) {
-      pulse.setValue(0);
-      return;
-    }
+    if (reduceMotion) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: true }),
+        Animated.timing(sweep, {
+          toValue: 1,
+          duration: SHIMMER_MS,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.delay(SHIMMER_REST_MS),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [reduceMotion, pulse]);
+  }, [reduceMotion, sweep]);
 
-  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] });
-
+  const band = blockWidth * BAND;
   return (
-    <Animated.View
+    <View
       testID={testID}
+      onLayout={(event) => setBlockWidth(event.nativeEvent.layout.width)}
       style={[
-        { width, height, borderRadius: radius, backgroundColor: colors.surfaceRaised, opacity },
+        styles.block,
+        { width, height, borderRadius: radius, backgroundColor: colors.surfaceRaised },
         style,
       ]}
-    />
+    >
+      {reduceMotion || blockWidth === 0 ? null : (
+        <Animated.View
+          testID={testID ? `${testID}-shimmer` : undefined}
+          pointerEvents="none"
+          style={[
+            styles.band,
+            {
+              width: band,
+              transform: [
+                {
+                  translateX: sweep.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-band, blockWidth],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <LinearGradient
+            colors={['transparent', SHIMMER_LIGHT, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.fill}
+          />
+        </Animated.View>
+      )}
+    </View>
   );
 }
+
+// The light: the chalk of the lights, barely there.
+const SHIMMER_LIGHT = 'rgba(236, 231, 221, 0.07)';
 
 interface SkeletonRowsProps {
   count?: number;
@@ -118,6 +162,19 @@ export function SkeletonCards({ heights = [168, 112, 112], testID }: SkeletonCar
 }
 
 const styles = StyleSheet.create({
+  // The light stays inside the block's own corners.
+  block: {
+    overflow: 'hidden',
+  },
+  band: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+  },
+  fill: {
+    flex: 1,
+  },
   cards: {
     gap: widgetGap,
   },

@@ -1,4 +1,4 @@
-import { ScrollView } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import { AutoCarousel } from './AutoCarousel';
@@ -66,6 +66,16 @@ describe('AutoCarousel', () => {
       jest.advanceTimersByTime(100);
     });
     expect(selected()).toBe(0);
+  });
+
+  it('stretches the dot of the slide in view into a pill, the others small', () => {
+    renderCarousel(['a', 'b', 'c']);
+    fireEvent(screen.UNSAFE_getByType(ScrollView), 'layout', {
+      nativeEvent: { layout: { width: 300, height: 80 } },
+    });
+
+    expect(StyleSheet.flatten(screen.getByTestId('c-dot-0').props.style).width).toBe(16);
+    expect(StyleSheet.flatten(screen.getByTestId('c-dot-1').props.style).width).toBe(6);
   });
 
   it('shows one slide on its own, with no dots and no advancing', () => {
