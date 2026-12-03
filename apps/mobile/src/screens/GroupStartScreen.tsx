@@ -8,7 +8,6 @@ import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
 import { ListRow } from '../design/ListRow';
-import { LoadingState } from '../design/LoadingState';
 import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
 import { SkeletonRows } from '../design/Skeleton';

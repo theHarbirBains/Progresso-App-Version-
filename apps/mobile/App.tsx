@@ -176,7 +176,6 @@ const NUTRITION_SCREENS = {
 
 function Root() {
   const { status, session, user } = useAuth();
-  const { theme: appTheme } = useAppTheme();
   const { profile, loading: profileLoading } = useProfile();
   // A new account between onboarding and the app: saving, then its welcome.
   const welcomeStage = useWelcomeStage();

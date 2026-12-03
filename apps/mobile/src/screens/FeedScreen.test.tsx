@@ -1,7 +1,6 @@
 import { fetchDayPlan } from '../workouts/splitPlanQueries';
-import { fetchPreviousPerformance } from '../workouts/workoutQueries';
+import { fetchActiveWorkout, fetchPreviousPerformance } from '../workouts/workoutQueries';
 import { Alert, StyleSheet } from 'react-native';
-import { fetchActiveWorkout } from '../workouts/workoutQueries';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Avatar } from '../design/Avatar';
 import { Card } from '../design/Card';
@@ -1510,12 +1509,10 @@ describe('FeedScreen -- Daily Steps', () => {
 
     it('shows the steps, but opens nothing', async () => {
       jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(2);
-      jest
-        .mocked(queryStatisticsForQuantity)
-        .mockResolvedValue({
-          sumQuantity: { unit: 'count', quantity: 8412 },
-          sources: [],
-        } as never);
+      jest.mocked(queryStatisticsForQuantity).mockResolvedValue({
+        sumQuantity: { unit: 'count', quantity: 8412 },
+        sources: [],
+      } as never);
       renderScreen();
 
       const widget = await screen.findByTestId('feed-daily-steps');

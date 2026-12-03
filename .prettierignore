@@ -6,3 +6,8 @@ coverage
 .expo
 .turbo
 package-lock.json
+# Agent skills and design-tool scratch: not Progresso's code.
+.agents
+.claude
+.github/skills
+apps/mobile/.impeccable

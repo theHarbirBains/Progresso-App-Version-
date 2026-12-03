@@ -13,7 +13,7 @@ import { colors, fonts } from '../design/theme';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { AllTimeStatsProvider } from '../progress/AllTimeStatsProvider';
 import { fetchAllCompletedWorkouts } from '../progress/progressStatsQueries';
-import { createExercise, updateMyProfile } from '../lib/api';
+import { createExercise } from '../lib/api';
 import { fetchAllExercises } from '../exercises/exerciseQueries';
 import { addCardio, deleteCardio, fetchRecentCardio, updateCardio } from '../cardio/cardioQueries';
 import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';

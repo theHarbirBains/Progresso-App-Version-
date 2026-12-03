@@ -5,7 +5,6 @@ import { Avatar } from '../design/Avatar';
 import { BottomSheet, SheetScrollView } from '../design/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
-import { LoadingState } from '../design/LoadingState';
 import { Part } from '../design/Part';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';

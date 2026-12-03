@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { SecondaryButton, TextButton } from '../design/Button';
 import { SettingsGroup, SettingsNote, SettingsRow } from '../settings/SettingsList';
 import { Text } from '../design/Text';

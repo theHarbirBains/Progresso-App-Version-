@@ -187,7 +187,7 @@ function YourTraining() {
 // bodyweight or timed exercise's best (PRsSection, shared with Progress).
 function YourRecords({ navigation }: { navigation: Props['navigation'] }) {
   const { theme, weightUnit } = useProgressTheme();
-  const { repPRs, oneRepMaxes, exerciseRecords, prsLoading, prsError } = useAllTimeStats();
+  const { oneRepMaxes, exerciseRecords, prsLoading, prsError } = useAllTimeStats();
   if (prsLoading) return <SkeletonCards heights={[220]} />;
 
   return (

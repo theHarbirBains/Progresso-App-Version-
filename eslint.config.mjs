@@ -16,6 +16,10 @@ export default defineConfig([
       '**/.turbo/**',
       '**/coverage/**',
       '**/web-build/**',
+      // Agent skills (Impeccable and others) bundle their own scripts: not Progresso's code.
+      '.agents/**',
+      '.claude/**',
+      '.github/skills/**',
     ],
   },
   js.configs.recommended,
@@ -32,7 +36,11 @@ export default defineConfig([
     },
   },
   {
-    files: ['apps/mobile/jest.setup.js', 'apps/mobile/jest.setup.after-env.js'],
+    files: [
+      'apps/mobile/jest.setup.js',
+      'apps/mobile/jest.setup.after-env.js',
+      'apps/mobile/jest.resolver.js',
+    ],
     languageOptions: {
       globals: globals.jest,
     },

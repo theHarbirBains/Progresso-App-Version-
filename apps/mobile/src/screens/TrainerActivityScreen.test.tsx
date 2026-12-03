@@ -3,7 +3,6 @@ import { useAuth } from '../auth/AuthProvider';
 import { listTrainerClients } from '../lib/api';
 import { forgetShown } from '../lib/lastShown';
 import { fetchClientsActivity } from '../trainer/clientQueries';
-import { WorkspaceContext } from '../workspace/WorkspaceContext';
 import { TrainerActivityScreen } from './TrainerActivityScreen';
 
 jest.mock('../auth/AuthProvider', () => ({

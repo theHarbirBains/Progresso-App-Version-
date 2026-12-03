@@ -5,7 +5,6 @@ import { FilterChips } from '../design/FilterChips';
 import { RiseInStack } from '../design/RiseIn';
 import { SkeletonRows } from '../design/Skeleton';
 import { EmptyState } from '../design/EmptyState';
-import { LoadingState } from '../design/LoadingState';
 import { Text } from '../design/Text';
 import { UnderlineTabs } from '../design/UnderlineTabs';
 import { colors, typeScale, widgetGap } from '../design/theme';

@@ -6,7 +6,6 @@ import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
-import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';

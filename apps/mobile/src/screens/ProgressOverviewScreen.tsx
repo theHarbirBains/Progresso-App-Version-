@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { Text } from '../design/Text';
 import { haptic } from '../design/haptics';
-import { LoadingState } from '../design/LoadingState';
 import { SkeletonCards } from '../design/Skeleton';
 import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';

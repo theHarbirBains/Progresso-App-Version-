@@ -18,7 +18,6 @@ import {
   type HealthPeriod,
   type IPhonePreviewState,
   type MetricKey,
-  type PeriodFigures,
 } from './iphoneHealthSample';
 
 // iPhone-only Health -- a UI PROTOTYPE (Harbir's brief, 2026-11-27, approved): what Health shows

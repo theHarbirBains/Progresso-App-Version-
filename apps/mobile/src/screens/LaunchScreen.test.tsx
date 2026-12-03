@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { act, render, renderHook, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { PROGRESSO_MARK } from '../design/brandMark';
 import { colors } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';

@@ -6,7 +6,6 @@ import { SecondaryButton, PrimaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
-import { LoadingState } from '../design/LoadingState';
 import { haptic } from '../design/haptics';
 import { Screen } from '../design/Screen';
 import { SkeletonRows } from '../design/Skeleton';

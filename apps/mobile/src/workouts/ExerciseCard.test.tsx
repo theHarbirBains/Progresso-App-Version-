@@ -463,22 +463,6 @@ describe('ExerciseCard (unilateral exercise)', () => {
 });
 
 describe('ExerciseCard -- a widget, with its records, last time and today', () => {
-  const previousSession = {
-    dateDisplay: 'Sep 1, 2026',
-    topSetDisplay: '225 lb × 5',
-    topSetNumber: 1,
-    sets: [
-      { setNumber: 1, weightDisplay: '225', unit: 'lb' as const, reps: 5, side: null },
-      {
-        setNumber: 2,
-        weightDisplay: '42.5',
-        unit: 'lb' as const,
-        reps: 10,
-        side: 'right' as const,
-      },
-    ],
-  };
-
   it('is a section on a hairline -- never a card -- with the muscle group as plain text, not a badge', () => {
     render(<ExerciseCard {...baseProps} />);
 

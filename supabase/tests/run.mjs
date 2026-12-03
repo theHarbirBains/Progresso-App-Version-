@@ -591,9 +591,7 @@ async function main() {
     c.query("select public.mark_questions_asked(array['workoutFrequency', 'trainingComfort'])"),
   );
   await asUserCommitted(userA, (c) =>
-    c.query(
-      "select public.mark_questions_asked(array['trainingComfort', 'averageWorkoutLength'])",
-    ),
+    c.query("select public.mark_questions_asked(array['trainingComfort', 'averageWorkoutLength'])"),
   );
   record(
     "Questions asked are added to, each once, never anyone else's",
@@ -609,9 +607,10 @@ async function main() {
     'A question that is not a key is refused',
     /Unknown question/i,
   );
-  await admin.query("update public.users set questions_asked = array['trainingComfort'] where id = $1", [
-    userB,
-  ]);
+  await admin.query(
+    "update public.users set questions_asked = array['trainingComfort'] where id = $1",
+    [userB],
+  );
   await asUserCommitted(userA, (c) =>
     c.query("update public.users set questions_asked = '{}' where id = $1", [userB]),
   );
@@ -7345,7 +7344,10 @@ async function main() {
     );
     // A single is a true 1RM: the first one earns First PR.
     await workout(ath, curl, '2026-09-02T13:00:00Z', [{ weight: 25, reps: 1 }]);
-    record('A true 1RM is a PR: the first single earns First PR', ids(await award(ath)).includes('first-pr@1'));
+    record(
+      'A true 1RM is a PR: the first single earns First PR',
+      ids(await award(ath)).includes('first-pr@1'),
+    );
 
     // One big leg day reaches Quad Squad's first two levels: both awarded, each once.
     await workout(

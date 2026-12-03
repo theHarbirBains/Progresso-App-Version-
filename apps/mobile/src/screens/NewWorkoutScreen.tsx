@@ -11,7 +11,6 @@ import { Glow } from '../design/Glow';
 import { haptic } from '../design/haptics';
 import { Lights } from '../design/Lights';
 import { ListRow } from '../design/ListRow';
-import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
 import { spacing } from '../design/theme';
 import { Section } from '../design/Section';

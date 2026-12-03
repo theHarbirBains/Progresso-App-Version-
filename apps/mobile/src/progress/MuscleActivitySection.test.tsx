@@ -1,4 +1,3 @@
-import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ActivityEntry } from './muscleActivityQueries';
 import { MuscleActivitySection } from './MuscleActivitySection';

@@ -8,7 +8,6 @@ import { AppHeader } from '../design/AppHeader';
 import { SkeletonRows } from '../design/Skeleton';
 import { TextButton } from '../design/Button';
 import { haptic } from '../design/haptics';
-import { LoadingState } from '../design/LoadingState';
 import { RecordMark } from '../design/RecordMark';
 import { Screen } from '../design/Screen';
 import { colors, minTouchTarget, spacing, typeScale, widgetGap } from '../design/theme';
