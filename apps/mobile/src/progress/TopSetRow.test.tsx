@@ -15,7 +15,6 @@ describe('TopSetRow', () => {
         weightDisplay={120}
         reps={10}
         unit="lb"
-        accentColor="#2F80FF"
         testID="row"
       />,
     );
@@ -34,7 +33,6 @@ describe('TopSetRow', () => {
         weightDisplay={225}
         reps={8}
         unit="lb"
-        accentColor="#2F80FF"
         testID="row"
       />,
     );
@@ -44,7 +42,7 @@ describe('TopSetRow', () => {
     expect(screen.getByTestId('row-line')).toHaveTextContent('Chest');
   });
 
-  it('shows the exercise name, muscle group, weight x reps, and the "Top Set" label', () => {
+  it('shows the exercise name, muscle group and weight x reps -- the tab already says Top Sets', () => {
     render(
       <TopSetRow
         exerciseName="Bench Press"
@@ -52,7 +50,6 @@ describe('TopSetRow', () => {
         weightDisplay={225}
         reps={8}
         unit="lb"
-        accentColor="#2F80FF"
         testID="row"
       />,
     );
@@ -60,7 +57,7 @@ describe('TopSetRow', () => {
     expect(screen.getByText('Bench Press')).toBeTruthy();
     expect(screen.getByText('Chest')).toBeTruthy();
     expect(screen.getByTestId('row')).toHaveTextContent(/225lb.*8/);
-    expect(screen.getByText('Top Set')).toBeTruthy();
+    expect(screen.queryByText('Top Set')).toBeNull();
   });
 
   it('calls onPress when tapped', () => {
@@ -72,7 +69,6 @@ describe('TopSetRow', () => {
         weightDisplay={225}
         reps={8}
         unit="lb"
-        accentColor="#2F80FF"
         onPress={onPress}
         testID="row"
       />,

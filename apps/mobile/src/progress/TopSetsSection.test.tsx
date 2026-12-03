@@ -72,11 +72,11 @@ beforeEach(() => {
 });
 
 describe('TopSetsSection', () => {
-  it('shows a compact "Top Sets" title and supporting text, even when empty', () => {
+  it('says what Top Sets are, even when empty -- the tab already names them', () => {
     renderTopSets([set({ reps: 3 })]);
 
-    expect(screen.getByText('Top Sets')).toBeTruthy();
-    expect(screen.getByText('Your best set for each exercise within the rep range.')).toBeTruthy();
+    expect(screen.queryByText('Top Sets')).toBeNull();
+    expect(screen.getByText('Your best set for each exercise within your rep range.')).toBeTruthy();
   });
 
   it('shows the empty state with no qualifying top sets at all', () => {
@@ -87,11 +87,10 @@ describe('TopSetsSection', () => {
     );
   });
 
-  it('shows the same compact title/subtitle when the list is populated', () => {
+  it('says the same when the list is populated', () => {
     renderTopSets();
 
-    expect(screen.getByText('Top Sets')).toBeTruthy();
-    expect(screen.getByText('Your best set for each exercise within the rep range.')).toBeTruthy();
+    expect(screen.getByText('Your best set for each exercise within your rep range.')).toBeTruthy();
   });
 
   it('shows one row per exercise, alphabetically, using each exercise’s best qualifying set', () => {

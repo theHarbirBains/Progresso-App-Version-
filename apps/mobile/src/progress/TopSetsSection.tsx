@@ -66,9 +66,9 @@ export function TopSetsSection({
   // One list: its title, search and muscle chips at its top, so all of it scrolls together.
   const heading = (
     <View>
-      <Text style={styles.topSetsSectionTitle}>Top Sets</Text>
+      {/* The tab says Top Sets: under it, only what they are. */}
       <Text style={styles.topSetsSectionSubtitle}>
-        Your best set for each exercise within the rep range.
+        Your best set for each exercise within your rep range.
       </Text>
       {rows.length > 0 ? (
         <>
@@ -128,7 +128,6 @@ export function TopSetsSection({
           weightDisplay={roundWeight(fromKg(item.weightKg, weightUnit))}
           reps={item.reps}
           unit={weightUnit}
-          accentColor={accentColor}
           onPress={
             opensExercise
               ? () =>

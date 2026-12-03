@@ -215,40 +215,28 @@ export const progressStyles = StyleSheet.create({
     color: colors.textPrimary,
   },
 
-  // Top Sets' own compact intro -- deliberately small (cardTitle scale, not
-  // screenTitle) since the shared ProgressHeader above the tab row already
-  // carries the screen's real title; this is just a one-line label for
-  // which tab's content the user is looking at, not a second page header.
-  topSetsSectionTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-  },
+  // Top Sets: a line on what they are, the search and chips, then a row per exercise on hairlines.
   topSetsSectionSubtitle: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
-    marginTop: 2,
     marginBottom: spacing.md,
   },
 
-  // Search row (Top Sets/Exercises): the shared TextInput, with space below.
+  // Search row (Top Sets): the shared TextInput, with space below.
   searchWrap: {
     marginBottom: spacing.md,
   },
 
-  // TopSetRow -- a standalone glass card per exercise (not a divided list
-  // like PRRow/ExerciseProgressRow), per the Top Sets page's own design
-  // spec. Consistent AppCard spacing between cards comes from FlatList's
-  // ItemSeparatorComponent (see TopSetsSection.tsx), not a margin here, so
-  // this card's own footprint stays identical to every other AppCard.
+  // TopSetRow: a row on a hairline (the list's separator) -- photo, name and its line, then the
+  // set in mono, the pencil and the chevron.
   topSetCard: {
-    minHeight: 56,
+    minHeight: 52,
     justifyContent: 'center',
     paddingVertical: spacing.md,
   },
-  // Hairline between Top Set rows.
   separator: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.hairline,
   },
   topSetRowContent: {
     flexDirection: 'row',
@@ -258,33 +246,24 @@ export const progressStyles = StyleSheet.create({
   },
   topSetRowLeft: {
     flex: 1,
+    gap: 2,
   },
   topSetExerciseName: {
-    ...typeScale.body,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   topSetMuscleGroup: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-    marginTop: 2,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   topSetRowRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  topSetValueColumn: {
-    alignItems: 'flex-end',
+    gap: spacing.xs,
   },
   topSetValue: {
-    ...typeScale.statSmall,
-    fontFamily: fonts.monoBold,
-  },
-  topSetCaption: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-    marginTop: 2,
+    ...typeScale.figureM,
+    color: colors.textPrimary,
   },
 
   emptyStateWrap: {

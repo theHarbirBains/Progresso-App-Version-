@@ -1,6 +1,7 @@
-import { TouchableOpacity, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
+import { Press } from '../design/Press';
 import { colors, minTouchTarget } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine, type MachineDetails } from '../exercises/machineDetails';
@@ -13,7 +14,6 @@ interface Props extends MachineDetails {
   weightDisplay: number;
   reps: number;
   unit: 'kg' | 'lb';
-  accentColor: string;
   onPress?: () => void;
   /** Opens the top set to fix it, when it was logged wrong: a pencil beside the figure. */
   onEdit?: () => void;
@@ -21,13 +21,11 @@ interface Props extends MachineDetails {
 }
 
 /**
- * One row on the Top Sets page: an exercise's single best qualifying set
- * (see topSets.ts) as a plain row -- left side identifies the exercise as
- * the Exercise Library does (its photo, which opens full size on a tap, or
- * its first letter; its name; "Muscle · Gym · Handle"), right side is the
- * number that matters (weight x reps) plus the "Top Set" label and a
- * chevron. Deliberately no date, badge, or streak -- clean and data-focused,
- * per the page's own design spec.
+ * One row on the Top Sets page (Meet Day): an exercise's single best qualifying set (see
+ * topSets.ts) as a row on a hairline -- the exercise as the Exercise Library shows it (its photo,
+ * which opens full size on a tap, or its first letter; its name; "Muscle · Gym · Handle"), then
+ * the set in mono, a pencil to fix it where it can be, and a chevron where it opens the exercise.
+ * Deliberately no date, badge or streak. It lights on press instead of fading.
  */
 export function TopSetRow({
   exerciseName,
@@ -39,19 +37,17 @@ export function TopSetRow({
   weightDisplay,
   reps,
   unit,
-  accentColor,
   onPress,
   onEdit,
   testID,
 }: Props) {
   const line = machineLine({ gym, grip, attachment }, muscleGroupLabel);
   return (
-    <TouchableOpacity
+    <Pressable
       testID={testID}
-      style={styles.topSetCard}
+      style={({ pressed }) => [styles.topSetCard, pressed && !!onPress && styles.rowPressed]}
       onPress={onPress}
       disabled={!onPress}
-      activeOpacity={0.7}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`${exerciseName}, ${line}, top set ${formatWeight(weightDisplay)}${unit} times ${reps}`}
     >
@@ -63,7 +59,7 @@ export function TopSetRow({
           size={40}
         />
         <View style={styles.topSetRowLeft}>
-          <Text style={styles.topSetExerciseName} numberOfLines={1}>
+          <Text style={styles.topSetExerciseName} numberOfLines={2}>
             {exerciseName}
           </Text>
           <Text testID={testID ? `${testID}-line` : undefined} style={styles.topSetMuscleGroup}>
@@ -71,15 +67,12 @@ export function TopSetRow({
           </Text>
         </View>
         <View style={styles.topSetRowRight}>
-          <View style={styles.topSetValueColumn}>
-            <Text style={[styles.topSetValue, { color: accentColor }]}>
-              {formatWeight(weightDisplay)}
-              {unit} × {reps}
-            </Text>
-            <Text style={styles.topSetCaption}>Top Set</Text>
-          </View>
+          <Text style={styles.topSetValue}>
+            {formatWeight(weightDisplay)}
+            {unit} × {reps}
+          </Text>
           {onEdit ? (
-            <TouchableOpacity
+            <Press
               testID={testID ? `${testID}-edit` : undefined}
               onPress={onEdit}
               style={{
@@ -91,12 +84,12 @@ export function TopSetRow({
               accessibilityRole="button"
               accessibilityLabel={`Edit ${exerciseName}'s top set`}
             >
-              <Feather name="edit-2" size={16} color={colors.textSecondary} />
-            </TouchableOpacity>
+              <Feather name="edit-2" size={18} color={colors.textMuted} />
+            </Press>
           ) : null}
           {onPress ? <Feather name="chevron-right" size={20} color={colors.textMuted} /> : null}
         </View>
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 }
