@@ -448,8 +448,10 @@ const local = StyleSheet.create({
   fill: {
     flex: 1,
   },
+  // Summary and History, 16pt in from each side: the shared Screen has no gutter of its own.
   scroll: {
     gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   // A part of the page on a hairline (Meet Day), as Workout Detail's.
   section: {

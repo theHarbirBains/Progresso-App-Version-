@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { fetchExerciseSetHistory } from '../workouts/exerciseHistoryQueries';
@@ -114,6 +115,15 @@ describe('ProgressExerciseDetailScreen', () => {
     expect(await screen.findByTestId('progress-exercise-detail-empty')).toHaveTextContent(
       'Complete a workout to start tracking this exercise.',
     );
+  });
+
+  it('keeps Summary and History 16pt in from each side of the screen', async () => {
+    render(<ProgressExerciseDetailScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+
+    const scroll = await screen.findByTestId('progress-exercise-detail-scroll');
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingHorizontal).toBe(16);
   });
 
   it('shows the current top set and lifetime improvement', async () => {
