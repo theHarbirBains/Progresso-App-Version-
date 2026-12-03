@@ -1,4 +1,11 @@
-import { useMemo, type ReactElement, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
@@ -16,6 +23,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing } from './theme';
 import { RiseInStack } from './RiseIn';
+import { ViewportContext } from './useInView';
 
 interface Props {
   children: ReactNode;
@@ -88,6 +96,18 @@ export function Screen({
   scrollRef,
 }: Props) {
   const insets = useSafeAreaInsets();
+  // The page's scroll, given or its own: what its content shows through (ViewportContext), so
+  // something on the page can tell whether it's been scrolled into view (useInView).
+  const ownScrollRef = useRef<ScrollViewInstance>(null);
+  const pageScrollRef = scrollRef ?? ownScrollRef;
+  const measureViewport = useCallback(
+    (done: (x: number, y: number, width: number, height: number) => void) => {
+      const page = pageScrollRef.current;
+      if (page && typeof page.measureInWindow === 'function') page.measureInWindow(done);
+      else done(0, 0, 0, 0);
+    },
+    [pageScrollRef],
+  );
   const content = rollout ? <RiseInStack>{children}</RiseInStack> : children;
   const topInset = header ? 0 : insets.top + spacing.lg;
   const horizontal = padded ? styles.padded : null;
@@ -115,7 +135,7 @@ export function Screen({
 
   const body = !scroll ? null : scrollY ? (
     <Animated.ScrollView
-      ref={scrollRef}
+      ref={pageScrollRef}
       keyboardDismissMode="on-drag"
       {...scrollProps}
       onScroll={onScroll}
@@ -127,7 +147,7 @@ export function Screen({
       {content}
     </Animated.ScrollView>
   ) : (
-    <ScrollView ref={scrollRef} keyboardDismissMode="on-drag" {...scrollProps}>
+    <ScrollView ref={pageScrollRef} keyboardDismissMode="on-drag" {...scrollProps}>
       {content}
     </ScrollView>
   );
@@ -151,7 +171,11 @@ export function Screen({
   return (
     <View testID={testID} style={[styles.root, { paddingTop: topInset }]}>
       {header}
-      {framed}
+      {scroll ? (
+        <ViewportContext.Provider value={measureViewport}>{framed}</ViewportContext.Provider>
+      ) : (
+        framed
+      )}
     </View>
   );
 }

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
-  ScrollView,
   StyleSheet,
   View,
+  type HostInstance,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
@@ -11,11 +11,17 @@ import {
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useScreenFocused } from '../navigation/useScreenFocused';
 import { colors, spacing } from './theme';
+import { useInView } from './useInView';
 
 export const AUTO_ADVANCE_MS = 3500;
 const DOT = 6;
-// The dot of the slide in view, stretched into a short pill.
-const DOT_ACTIVE = 16;
+const DOT_GAP = 6;
+/** From one dot's start to the next's. */
+const DOT_PITCH = DOT + DOT_GAP;
+// The slide in view: a short pill in full ink over its dot.
+const PILL = 16;
+/** Long enough for an animated page turn to have landed, if the strip never says it has. */
+const SETTLE_MS = 600;
 
 interface Props<T> {
   items: T[];
@@ -29,69 +35,140 @@ interface Props<T> {
 
 /**
  * A swipeable strip of slides that also moves on by itself: one slide in view at a time, paged
- * by swipe, advancing every few seconds and wrapping back to the first. It holds still while
- * the person is dragging and while its page isn't the one in view, waits a full AUTO_ADVANCE_MS
- * after they swipe before moving on again, and under Reduce Motion never moves by itself at all --
- * it's swiped by hand, and the dots still say where it is.
- * A quiet row of dots says which slide is showing: the one in view is a short pill in full ink,
- * stretching and sliding along as the strip moves (Harbir's pick). One slide shows on its own,
- * with no dots and no advancing. Feed's Top Sets and the live workout's Last Time
- * both use it, so they move the same way.
+ * by swipe, advancing every few seconds and going round again from the first. It only moves while
+ * someone can see it (Harbir's call): it holds still while they're dragging, while its page isn't
+ * the one in view, and while it hasn't been scrolled into view on its page (`useInView`) -- the
+ * slide it's on waits, and once it's seen it gives a full AUTO_ADVANCE_MS before moving. It waits
+ * a full turn after a swipe too, and under Reduce Motion never moves by itself at all -- it's
+ * swiped by hand, and the dots still say where it is.
+ *
+ * Going round is seamless: after the last slide it moves on to a copy of the first, then jumps
+ * back to the real one where nobody can tell, rather than rewinding across every slide. The dots
+ * are a quiet row with a short pill in full ink sliding along over the one in view (Harbir's
+ * pick), driven on the native thread with the strip, and the slides aren't drawn again as it
+ * moves -- so nothing on the JavaScript side can make a page turn hitch. One slide shows on its
+ * own, with no dots and no advancing. Feed's Top Sets use it.
  */
 export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, testID }: Props<T>) {
   const reduceMotion = useReduceMotionPreference();
   // Nobody sees it advance while another page is open on top of this one.
-  const inView = useScreenFocused();
+  const focused = useScreenFocused();
+  const count = items.length;
+  const moves = count > 1 && !reduceMotion;
+  // Nor while it's off the screen, above or below what's scrolled into view.
+  const frameRef = useRef<HostInstance>(null);
+  const onScreen = useInView(frameRef, moves && focused);
   const [width, setWidth] = useState(0);
-  const start = initialIndex > 0 && initialIndex < items.length ? initialIndex : 0;
+  const start = initialIndex > 0 && initialIndex < count ? initialIndex : 0;
   const [index, setIndex] = useState(start);
   const indexRef = useRef(start);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const draggingRef = useRef(false);
-  // Where the strip is, followed as it moves, for the dots.
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Where the strip is, followed on the native thread, for the dots' pill.
   const scrollX = useRef(new Animated.Value(0)).current;
   // Bumped by each swipe, to start the wait for the next advance over.
   const [swipes, setSwipes] = useState(0);
-  const count = items.length;
 
-  function goTo(next: number) {
-    indexRef.current = next;
-    setIndex(next);
-    scrollRef.current?.scrollTo({ x: next * width, animated: !reduceMotion });
+  useEffect(
+    () => () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    },
+    [],
+  );
+
+  /** Lands on a page: the copy of the first jumps back to the real first, unseen. */
+  function settle(page: number) {
+    if (settleTimer.current) {
+      clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+    }
+    const real = count > 0 ? page % count : 0;
+    if (page >= count && width > 0) {
+      scrollRef.current?.scrollTo({ x: 0, animated: false });
+    }
+    indexRef.current = real;
+    setIndex(real);
+  }
+
+  function advance() {
+    const next = indexRef.current + 1;
+    indexRef.current = next % count;
+    // The dots say where it's going at once; the slides aren't drawn again.
+    setIndex(next % count);
+    scrollRef.current?.scrollTo({ x: next * width, animated: true });
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => settle(next), SETTLE_MS);
   }
 
   useEffect(() => {
-    // Under Reduce Motion it never moves by itself (Harbir's call): it's swiped by hand only.
-    if (count < 2 || !inView || reduceMotion) return;
+    if (!moves || !focused || !onScreen) return;
     const id = setInterval(() => {
       if (draggingRef.current) return;
-      goTo((indexRef.current + 1) % count);
+      advance();
     }, AUTO_ADVANCE_MS);
     return () => clearInterval(id);
-    // goTo reads width/reduceMotion via closure; restart the timer if either changes, and after
-    // every swipe.
+    // advance reads width and count; start the wait over if either changes, after every swipe,
+    // and each time it comes back into view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, width, reduceMotion, inView, swipes]);
+  }, [moves, count, width, focused, onScreen, swipes]);
 
   function handleMomentumEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
     // Only a swipe of theirs restarts the wait -- not the carousel's own advance settling.
     const swiped = draggingRef.current;
     draggingRef.current = false;
     if (width === 0) return;
-    const next = Math.round(event.nativeEvent.contentOffset.x / width);
-    indexRef.current = next;
-    setIndex(next);
+    settle(Math.round(event.nativeEvent.contentOffset.x / width));
     if (swiped) setSwipes((n) => n + 1);
   }
 
+  // Drawn once for the strip (and again only when the slides or their width change): the
+  // carousel moving on never draws them again.
+  const slides = useMemo(
+    () => (
+      <>
+        {items.map((item, i) => (
+          <View
+            key={keyOf(item)}
+            testID={testID ? `${testID}-slide-${keyOf(item)}` : undefined}
+            style={{ width: width || undefined }}
+          >
+            {renderSlide(item, i)}
+          </View>
+        ))}
+        {count > 1 && items[0] !== undefined ? (
+          // The copy of the first, for going round: hidden from VoiceOver, which has the real one.
+          <View
+            key="loop"
+            style={{ width: width || undefined }}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {renderSlide(items[0], 0)}
+          </View>
+        ) : null}
+      </>
+    ),
+    [items, keyOf, renderSlide, testID, width, count],
+  );
+
+  // The pill: over each slide's dot in turn, and back over the first as the copy comes in.
+  const pillX =
+    width > 0 && count > 1
+      ? scrollX.interpolate({
+          inputRange: Array.from({ length: count + 1 }, (_, i) => i * width),
+          outputRange: Array.from({ length: count + 1 }, (_, i) => (i % count) * DOT_PITCH),
+          extrapolate: 'clamp',
+        })
+      : index * DOT_PITCH;
+
   return (
-    <View>
+    <View ref={frameRef} collapsable={false}>
       <Animated.ScrollView
         keyboardDismissMode="on-drag"
         ref={scrollRef}
-        // The dots follow the strip as it moves (a width and a colour, so not the native thread).
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
-          useNativeDriver: false,
+          useNativeDriver: true,
         })}
         scrollEventThrottle={16}
         horizontal
@@ -110,53 +187,25 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
         }}
         onMomentumScrollEnd={handleMomentumEnd}
       >
-        {items.map((item, i) => (
-          <View
-            key={keyOf(item)}
-            testID={testID ? `${testID}-slide-${keyOf(item)}` : undefined}
-            style={{ width: width || undefined }}
-          >
-            {renderSlide(item, i)}
-          </View>
-        ))}
+        {slides}
       </Animated.ScrollView>
       {count > 1 ? (
-        <View style={styles.dots}>
-          {items.map((item, i) => {
-            // How near this slide is to the one in view: 1 in view, 0 a slide or more away.
-            const near =
-              width > 0
-                ? scrollX.interpolate({
-                    inputRange: [(i - 1) * width, i * width, (i + 1) * width],
-                    outputRange: [0, 1, 0],
-                    extrapolate: 'clamp',
-                  })
-                : null;
-            return (
-              <Animated.View
+        <View style={styles.dotsRow}>
+          <View style={styles.dots}>
+            {items.map((item, i) => (
+              <View
                 key={keyOf(item)}
                 testID={testID ? `${testID}-dot-${i}` : undefined}
                 accessibilityState={{ selected: i === index }}
-                style={[
-                  styles.dot,
-                  near
-                    ? {
-                        width: near.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [DOT, DOT_ACTIVE],
-                        }),
-                        backgroundColor: near.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [colors.textMuted, colors.textPrimary],
-                        }),
-                      }
-                    : i === index
-                      ? styles.dotActive
-                      : null,
-                ]}
+                style={styles.dot}
               />
-            );
-          })}
+            ))}
+            <Animated.View
+              testID={testID ? `${testID}-pill` : undefined}
+              pointerEvents="none"
+              style={[styles.pill, { transform: [{ translateX: pillX }] }]}
+            />
+          </View>
         </View>
       ) : null}
     </View>
@@ -164,11 +213,15 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
 }
 
 const styles = StyleSheet.create({
+  dotsRow: {
+    alignItems: 'center',
+    marginTop: spacing.xs,
+  },
+  // Room either side for the pill, which is wider than a dot.
   dots: {
     flexDirection: 'row',
-    gap: spacing.xs,
-    justifyContent: 'center',
-    marginTop: spacing.xs,
+    gap: DOT_GAP,
+    paddingHorizontal: (PILL - DOT) / 2,
   },
   dot: {
     width: DOT,
@@ -176,8 +229,13 @@ const styles = StyleSheet.create({
     borderRadius: DOT / 2,
     backgroundColor: colors.textMuted,
   },
-  dotActive: {
-    width: DOT_ACTIVE,
+  pill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: PILL,
+    height: DOT,
+    borderRadius: DOT / 2,
     backgroundColor: colors.textPrimary,
   },
 });
