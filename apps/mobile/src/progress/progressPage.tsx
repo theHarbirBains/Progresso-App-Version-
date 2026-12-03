@@ -70,17 +70,16 @@ export function SectionScroll({
   const page = useContext(ProgressPageContext);
   const scroll = useSectionScroll(contentContainerStyle);
   const shared = {
-    keyboardDismissMode: 'on-drag' as const,
     testID,
     style: progressStyles.sectionFill,
     showsVerticalScrollIndicator: false,
   };
   return page ? (
-    <Animated.ScrollView {...shared} {...scroll}>
+    <Animated.ScrollView keyboardDismissMode="on-drag" {...shared} {...scroll}>
       {children}
     </Animated.ScrollView>
   ) : (
-    <ScrollView {...shared} {...scroll}>
+    <ScrollView keyboardDismissMode="on-drag" {...shared} {...scroll}>
       {children}
     </ScrollView>
   );
