@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   RefreshControl,
   ScrollView,
@@ -9,11 +8,10 @@ import {
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
-import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
+import { TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import {
@@ -24,55 +22,47 @@ import {
 import { ZoomablePhoto } from '../design/PhotoLightbox';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
-import { TextInput } from '../design/TextInput';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { UnderlineTabs } from '../design/UnderlineTabs';
-import { ExercisePhoto } from '../exercises/ExercisePhoto';
-import { machineLine } from '../exercises/machineDetails';
 import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
 import {
-  getPersonProfile,
-  getPersonWorkouts,
-  listFollowRequests,
   respondToFollowRequest,
   sendFollowRequest,
   unfollowUser,
-  type EarnedAchievement,
   type FollowUser,
   type FriendsFeedItem,
   type PersonProfile,
 } from '../lib/api';
-import { recallShown, rememberShown } from '../lib/lastShown';
 import { fromKg } from '../lib/units';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 import { compactNumber } from '../social/compactNumber';
-import { AchievementEmblem } from '../achievements/AchievementEmblem';
 import { RankEmblem } from '../achievements/RankEmblem';
 import { rankForPoints } from '../achievements/ranks';
-import { CascadeIn } from '../design/CascadeIn';
 import { CrossFade } from '../design/CrossFade';
 import { haptic } from '../design/haptics';
-import { Part } from '../design/Part';
 import { RingDraw } from '../design/RingDraw';
 import { StatStrip } from '../design/StatStrip';
 import { EmblemGlint } from '../achievements/EmblemGlint';
-import { formatCardDate } from '../workouts/workoutFormat';
-import { setText } from '../social/setText';
 import { PeopleList, personLabel } from '../social/PeopleList';
 import { OwnProfileSheet } from '../social/OwnProfileSheet';
 import { PersonActionsSheet } from '../social/PersonActionsSheet';
+import { ProfileAchievements } from '../social/ProfileAchievements';
+import { ProfileFollowActions } from '../social/ProfileFollowActions';
+import { ProfileFollowCounts } from '../social/ProfileFollowCounts';
+import { ProfileLifts } from '../social/ProfileLifts';
 import { shareProfile } from '../social/shareProfile';
 import { MontageViewer } from '../profile/montage/MontageViewer';
 import { ProfileMontage } from '../profile/montage/ProfileMontage';
+import { usePersonProfile } from '../social/usePersonProfile';
 import { useSocialSummaries } from '../social/useSocialSummaries';
 import { MaxShowcase } from '../social/MaxShowcase';
 import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { useMaxShowcase } from '../social/useMaxShowcase';
-import { personProfileStyles as styles } from './personProfileStyles';
+import { personProfileStyles as styles } from '../social/personProfileStyles';
 import { confirmUnfollow } from '../social/confirmUnfollow';
 
 type Props = RootStackScreenProps<'PersonProfile'>;
@@ -80,8 +70,6 @@ type Tab = 'stats' | 'workouts' | 'prs' | 'achievements';
 /** The rank emblem at the profile's top right. */
 const RANK_EMBLEM_SIZE = 48;
 
-/** Past this many exercises, the PRs tab offers a search. */
-const LIFT_SEARCH_FROM = 6;
 /** All the page asks of its screen's navigation -- PersonProfile's, or the You tab's. */
 type Navigation = Pick<Props['navigation'], 'navigate' | 'push' | 'goBack' | 'addListener'>;
 
@@ -106,14 +94,6 @@ export interface OwnProfile {
   prs?: ReactNode;
   /** Whether what those read is in, so the page shows all at once. */
   ready: boolean;
-}
-
-/** What the You tab last showed, so it opens again at once (lib/lastShown.ts). */
-interface ShownProfile {
-  profile: PersonProfile;
-  workouts: FriendsFeedItem[];
-  hasMore: boolean;
-  requests: number;
 }
 
 const TABS: { key: Tab; label: string; icon: keyof typeof Feather.glyphMap }[] = [
@@ -159,24 +139,26 @@ export function PersonProfilePage({
   navigation: Navigation;
   own?: OwnProfile;
 }) {
-  const { session, user } = useAuth();
-  const accessToken = session?.access_token;
   const { theme, weightUnit } = useProgressTheme();
   const isOwn = own !== undefined;
-  // Your own, from the You tab or opened like anyone's: your follow requests count beside it.
-  const isMine = userId === user?.id;
-
-  const [shown] = useState(() =>
-    isOwn ? recallShown<ShownProfile>(user?.id, 'profile.page') : undefined,
-  );
-  const [fetchedProfile, setProfile] = useState<PersonProfile | null>(shown?.profile ?? null);
-  const [error, setError] = useState<string | null>(null);
-  const [workouts, setWorkouts] = useState<FriendsFeedItem[]>(shown?.workouts ?? []);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(shown?.hasMore ?? false);
-  const [requestCount, setRequestCount] = useState(shown?.requests ?? 0);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // The profile, its workouts and on your own your follow requests, read each time it's in view.
+  const {
+    accessToken,
+    isMine,
+    restored,
+    profile: fetchedProfile,
+    error,
+    workouts,
+    hasMore,
+    requestCount,
+    loadingMore,
+    busy,
+    refreshing,
+    load,
+    refresh,
+    loadMore,
+    run,
+  } = usePersonProfile({ userId, isOwn, navigation });
   const [actionsOpen, setActionsOpen] = useState(false);
   // Your own, opened like anyone's: Edit Profile and Share Profile behind its "...".
   const [ownMenuOpen, setOwnMenuOpen] = useState(false);
@@ -194,56 +176,9 @@ export function PersonProfilePage({
   // Their montage, playing full screen.
   const [montageOpen, setMontageOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!accessToken || !userId) return;
-    setError(null);
-    try {
-      // All at once: the workouts are refused until they accept your follow, which the profile
-      // says -- so a refusal there is no error; and on yours, your follow requests, whose count
-      // simply doesn't show if they can't be read.
-      const [next, first, requests] = await Promise.all([
-        getPersonProfile(accessToken, userId),
-        getPersonWorkouts(accessToken, userId, 0).catch(() => null),
-        isMine ? listFollowRequests(accessToken).catch(() => null) : null,
-      ]);
-      const items = next.canSeeActivity && first ? first.items : [];
-      const more = next.canSeeActivity && first ? first.hasMore : false;
-      const waiting = requests?.length ?? 0;
-      setProfile(next);
-      setWorkouts(items);
-      setHasMore(more);
-      setRequestCount(waiting);
-      setPage(0);
-      if (isOwn) {
-        rememberShown<ShownProfile>(user?.id, 'profile.page', {
-          profile: next,
-          workouts: items,
-          hasMore: more,
-          requests: waiting,
-        });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load this profile');
-    }
-  }, [accessToken, userId, isOwn, isMine, user?.id]);
-
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => void load());
-    return unsubscribe;
-  }, [navigation, load]);
-
   // Pull to refresh (Harbir's pick): Feed's own three lights, reading the profile again.
-  const [refreshing, setRefreshing] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
   const pullHaptics = useLightsRefreshHaptics();
-  async function handleRefresh() {
-    setRefreshing(true);
-    try {
-      await load();
-    } finally {
-      setRefreshing(false);
-    }
-  }
 
   // On yours, who you are comes from the shared profile, which a save changes at once.
   const identity = own?.identity;
@@ -270,8 +205,7 @@ export function PersonProfilePage({
   // own figures -- or what there is after a few seconds. Opened again, the You tab starts from
   // what it last showed.
   const settled =
-    shown !== undefined ||
-    ((profile !== null || error !== null) && social.loaded && (own?.ready ?? true));
+    restored || ((profile !== null || error !== null) && social.loaded && (own?.ready ?? true));
   const showPage = useShowAllAtOnce(settled);
   // Your profile's first-time tutorial (the You tab), once it's in.
   useOfferTutorial('you', isOwn && showPage && profile !== null);
@@ -282,34 +216,6 @@ export function PersonProfilePage({
     exercises: profile?.canSeeActivity ? (profile.exercises ?? null) : null,
     active: tab === 'prs',
   });
-
-  async function loadMore() {
-    if (!accessToken || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const next = await getPersonWorkouts(accessToken, userId, page + 1);
-      setWorkouts((prev) => [...prev, ...next.items]);
-      setHasMore(next.hasMore);
-      setPage(page + 1);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load more workouts');
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
-  async function run(action: () => Promise<unknown>) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await action();
-      await load();
-    } catch (err) {
-      Alert.alert('That did not work', err instanceof Error ? err.message : 'Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function handleUnfollow(target: PersonProfile) {
     if (target.followStatus === 'pending') {
@@ -398,40 +304,6 @@ export function PersonProfilePage({
     );
   }
 
-  function renderAchievement(achievement: EarnedAchievement, index: number) {
-    const levelled = achievement.kind === 'levels';
-    const step = levelled ? `Level ${achievement.level} of ${achievement.levels}` : 'Unlocked';
-    return (
-      <View
-        testID={`person-profile-achievement-${achievement.id}`}
-        style={[styles.achievement, index > 0 && styles.liftDivider]}
-        accessible
-        accessibilityLabel={`${achievement.title}, ${step}, ${achievement.ap} AP. ${achievement.description}. Last on ${formatCardDate(achievement.lastAwardedAt)}`}
-      >
-        <AchievementEmblem
-          icon={achievement.icon as keyof typeof Feather.glyphMap}
-          level={achievement.level}
-          levels={achievement.levels}
-          accentColor={theme.accent}
-          size={40}
-        />
-        <View style={styles.liftText}>
-          <Text style={styles.liftName} numberOfLines={1}>
-            {achievement.title}
-          </Text>
-          <Text style={styles.liftMachine} numberOfLines={2}>
-            {achievement.description}
-          </Text>
-          <Text style={styles.achievementWhen}>
-            {step} · {formatCardDate(achievement.lastAwardedAt)}
-          </Text>
-        </View>
-        <Text style={styles.achievementAp}>+{achievement.ap.toLocaleString('en-US')}</Text>
-      </View>
-    );
-  }
-
-  /** Their lifetime rank: emblem, rank and division, AP and the bar to the next division. */
   /**
    * Their lifetime rank at the top right, level with the photo (Harbir's pick, 2026-12-03): its
    * emblem alone, catching one glint as the page opens; a tap opens every rank. VoiceOver reads the
@@ -471,43 +343,13 @@ export function PersonProfilePage({
   function renderTab(target: PersonProfile, name: string) {
     const stats = target.stats;
     if (tab === 'achievements') {
-      const earned = target.achievements ?? [];
-      const seeAll = own ? (
-        <TextButton
-          testID="profile-all-achievements"
-          label="See All Your Achievements"
-          onPress={() => navigation.navigate('Achievements')}
+      return (
+        <ProfileAchievements
+          achievements={target.achievements ?? []}
+          isSelf={target.isSelf}
+          accent={theme.accent}
+          onSeeAll={own ? () => navigation.navigate('Achievements') : undefined}
         />
-      ) : null;
-      // Only what they've earned -- never what's still ahead.
-      return earned.length === 0 ? (
-        <>
-          <EmptyState
-            testID="person-profile-no-achievements"
-            title="No achievements yet"
-            description={
-              target.isSelf
-                ? 'Finish a workout to earn your first.'
-                : 'Their achievements show here as they earn them.'
-            }
-          />
-          {seeAll}
-        </>
-      ) : (
-        <Part testID="person-profile-achievements" title="Achievements" first>
-          <Text testID="person-profile-achievement-count" style={styles.ranksEarned}>
-            <Text style={styles.countFigure}>{earned.length}</Text> earned
-          </Text>
-          {/* Emblems cascade in (Harbir's pick), the first time the list shows. */}
-          <View>
-            {earned.map((achievement, index) => (
-              <CascadeIn key={achievement.id} index={index}>
-                {renderAchievement(achievement, index)}
-              </CascadeIn>
-            ))}
-          </View>
-          {seeAll}
-        </Part>
       );
     }
     if (tab === 'workouts') {
@@ -548,7 +390,22 @@ export function PersonProfilePage({
               })
             }
           />
-          {renderLifts(target, !showsCase)}
+          <ProfileLifts
+            exercises={target.exercises ?? []}
+            isSelf={target.isSelf}
+            first={!showsCase}
+            query={liftQuery}
+            onQueryChange={setLiftQuery}
+            weightUnit={weightUnit}
+            quietWhenEmpty={Boolean(own?.prs)}
+            onOpen={(lift) =>
+              navigation.navigate('PersonExercise', {
+                userId,
+                exerciseId: lift.exerciseId,
+                name: lift.exerciseName,
+              })
+            }
+          />
           {own?.prs}
         </>
       );
@@ -583,96 +440,6 @@ export function PersonProfilePage({
     );
   }
 
-  /**
-   * Every exercise they've done, the most-done first, each with its best set and opening its top
-   * sets and records -- searchable once there are more than a few. With none, an empty state,
-   * unless your full records below say so.
-   */
-  function renderLifts(target: PersonProfile, first: boolean) {
-    const all = target.exercises ?? [];
-    if (all.length === 0) {
-      return own?.prs ? null : (
-        <EmptyState
-          testID="person-profile-no-lifts"
-          title="No lifts yet"
-          description={`${target.isSelf ? 'Your' : 'Their'} best set on each exercise shows here.`}
-        />
-      );
-    }
-    const query = liftQuery.trim().toLowerCase();
-    const shown = query
-      ? all.filter((lift) =>
-          [lift.exerciseName, machineLine(lift)].some((text) =>
-            text?.toLowerCase().includes(query),
-          ),
-        )
-      : all;
-    return (
-      <Part testID="person-profile-lifts" title="Every Exercise" first={first}>
-        {all.length > LIFT_SEARCH_FROM ? (
-          <View style={styles.liftSearch}>
-            <TextInput
-              testID="person-profile-lift-search"
-              placeholder="Search exercises"
-              accessibilityLabel="Search exercises"
-              value={liftQuery}
-              onChangeText={setLiftQuery}
-              autoCapitalize="none"
-              leftAccessory={<Feather name="search" size={16} color={colors.textMuted} />}
-            />
-          </View>
-        ) : null}
-        {shown.length === 0 ? (
-          <Text testID="person-profile-lift-none" style={styles.liftNone}>
-            No exercise matches &quot;{liftQuery.trim()}&quot;.
-          </Text>
-        ) : null}
-        {shown.map((lift, index) => {
-          const machine = machineLine(
-            lift,
-            `${lift.workouts} ${lift.workouts === 1 ? 'workout' : 'workouts'}`,
-          );
-          const best = setText(lift, lift.measurementType, weightUnit);
-          return (
-            <TouchableOpacity
-              key={lift.exerciseId}
-              testID={`person-profile-lift-${lift.exerciseId}`}
-              style={[styles.lift, index > 0 && styles.liftDivider]}
-              onPress={() =>
-                navigation.navigate('PersonExercise', {
-                  userId,
-                  exerciseId: lift.exerciseId,
-                  name: lift.exerciseName,
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`${lift.exerciseName}, best ${best}. See every top set and record`}
-            >
-              <ExercisePhoto
-                testID={`person-profile-lift-${lift.exerciseId}-photo`}
-                uri={lift.photoUrl}
-                name={lift.exerciseName}
-                size={40}
-              />
-              <View style={styles.liftText}>
-                <Text style={styles.liftName} numberOfLines={1}>
-                  {lift.exerciseName}
-                </Text>
-                {machine ? (
-                  <Text style={styles.liftMachine} numberOfLines={1}>
-                    {machine}
-                  </Text>
-                ) : null}
-              </View>
-              <Text style={styles.liftValue}>{best}</Text>
-              <Feather name="chevron-right" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          );
-        })}
-      </Part>
-    );
-  }
-
   return (
     <Screen
       testID={own ? 'profile-screen' : undefined}
@@ -693,7 +460,7 @@ export function PersonProfilePage({
         <RefreshControl
           testID="person-profile-refresh"
           refreshing={refreshing}
-          onRefresh={() => void handleRefresh()}
+          onRefresh={() => void refresh()}
           tintColor={OWN_REFRESH ? 'transparent' : colors.textMuted}
         />
       }
@@ -807,182 +574,34 @@ export function PersonProfilePage({
               </Text>
             ) : null}
 
-            <View testID="person-profile-counts" style={styles.counts}>
-              <TouchableOpacity
-                testID="person-profile-count-followers"
-                style={styles.count}
-                disabled={!profile.canSeeActivity}
-                onPress={() =>
-                  navigation.navigate('FollowList', {
-                    userId,
-                    which: 'followers',
-                    name: title,
-                  })
-                }
-                accessibilityRole={profile.canSeeActivity ? 'button' : undefined}
-              >
-                <Text style={styles.countText}>
-                  {profile.followerCount} {profile.followerCount === 1 ? 'follower' : 'followers'}
-                </Text>
-              </TouchableOpacity>
-              {isMine && requestCount > 0 ? (
-                <>
-                  <Text style={styles.countDot}>•</Text>
-                  <TouchableOpacity
-                    testID="person-profile-count-requests"
-                    style={styles.count}
-                    onPress={() => navigation.navigate('FindPeople', { tab: 'requests' })}
-                    accessibilityRole="button"
-                  >
-                    <Text style={[styles.countText, { color: theme.accent }]}>
-                      {requestCount} {requestCount === 1 ? 'request' : 'requests'}
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              ) : null}
-              <Text style={styles.countDot}>•</Text>
-              <TouchableOpacity
-                testID="person-profile-count-following"
-                style={styles.count}
-                disabled={!profile.canSeeActivity}
-                onPress={() =>
-                  navigation.navigate('FollowList', {
-                    userId,
-                    which: 'following',
-                    name: title,
-                  })
-                }
-                accessibilityRole={profile.canSeeActivity ? 'button' : undefined}
-              >
-                <Text style={styles.countText}>{profile.followingCount} following</Text>
-              </TouchableOpacity>
-            </View>
+            <ProfileFollowCounts
+              profile={profile}
+              requestCount={isMine ? requestCount : 0}
+              accent={theme.accent}
+              onOpenList={(which) =>
+                navigation.navigate('FollowList', { userId, which, name: title })
+              }
+              onOpenRequests={() => navigation.navigate('FindPeople', { tab: 'requests' })}
+              onOpenMutuals={() => setMutualsOpen(true)}
+            />
 
-            {profile.mutuals.count > 0 ? (
-              <TouchableOpacity
-                testID="person-profile-mutuals"
-                style={styles.mutuals}
-                onPress={() => setMutualsOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`${profile.mutuals.count} mutual ${
-                  profile.mutuals.count === 1 ? 'friend' : 'friends'
-                }`}
-              >
-                <View style={styles.mutualAvatars}>
-                  {profile.mutuals.people.slice(0, 3).map((person, index) => (
-                    <View
-                      key={person.id}
-                      style={[styles.mutualAvatar, index > 0 && styles.mutualAvatarOverlap]}
-                    >
-                      <Avatar
-                        uri={person.avatarUrl}
-                        initial={personLabel(person).title.charAt(0).toUpperCase()}
-                        size={26}
-                        iconSize={12}
-                        iconColor={colors.textSecondary}
-                      />
-                    </View>
-                  ))}
-                </View>
-                <Text style={styles.mutualText} numberOfLines={1}>
-                  {profile.mutuals.count} mutual{' '}
-                  {profile.mutuals.count === 1 ? 'friend' : 'friends'}
-                </Text>
-                <Feather name="chevron-right" size={16} color={colors.textSecondary} />
-              </TouchableOpacity>
-            ) : null}
-
-            {profile.requestId ? (
-              <View testID="person-profile-request" style={styles.request}>
-                <Text style={styles.requestText}>{firstName(profile)} wants to follow you.</Text>
-                <View style={styles.requestActions}>
-                  <SecondaryButton
-                    testID="person-profile-request-decline"
-                    label="Decline"
-                    size="sm"
-                    loading={busy}
-                    onPress={() =>
-                      void run(() =>
-                        respondToFollowRequest(accessToken!, profile.requestId!, 'reject'),
-                      )
-                    }
-                  />
-                  <PrimaryButton
-                    testID="person-profile-request-accept"
-                    label="Accept"
-                    size="sm"
-                    loading={busy}
-                    onPress={() =>
-                      void run(() =>
-                        respondToFollowRequest(accessToken!, profile.requestId!, 'accept'),
-                      )
-                    }
-                    accentColor={theme.accent}
-                    onAccentColor={theme.onAccent}
-                  />
-                </View>
-              </View>
-            ) : null}
-
-            {/* Someone else's: Follow at full size, Share small beside it. Your own has no
-                buttons on the page -- the profile is the page, not its buttons (Harbir's call):
-                Edit Profile and Share Profile are behind the header's "...". */}
-            {profile.isSelf ? null : (
-              <View style={styles.actions}>
-                <View style={styles.action}>
-                  {profile.followStatus === 'accepted' ? (
-                    <PrimaryButton
-                      testID="person-profile-following"
-                      label="Following"
-                      size="md"
-                      loading={busy}
-                      onPress={() => handleUnfollow(profile)}
-                      accentColor={theme.accent}
-                      onAccentColor={theme.onAccent}
-                    />
-                  ) : profile.followStatus === 'pending' ? (
-                    <SecondaryButton
-                      testID="person-profile-requested"
-                      label="Requested"
-                      size="md"
-                      loading={busy}
-                      onPress={() => handleUnfollow(profile)}
-                    />
-                  ) : (
-                    <PrimaryButton
-                      testID="person-profile-follow"
-                      label="Follow"
-                      size="md"
-                      loading={busy}
-                      onPress={() => void run(() => sendFollowRequest(accessToken!, userId))}
-                      accentColor={theme.accent}
-                      onAccentColor={theme.onAccent}
-                    />
-                  )}
-                </View>
-                {/* Someone you follow: invite them to start a live workout together. */}
-                {profile.followStatus === 'accepted' ? (
-                  <SecondaryButton
-                    testID="person-profile-work-out"
-                    label="Train"
-                    icon="users"
-                    size="sm"
-                    onPress={() => navigation.navigate('GroupStart', { invite: userId })}
-                    accessibilityLabel={`Invite ${title} to a live workout`}
-                  />
-                ) : null}
-                <SecondaryButton
-                  testID="person-profile-share"
-                  label="Share"
-                  icon="share"
-                  size="sm"
-                  onPress={() =>
-                    shareProfile({ isSelf: false, username: profile.user.username }, title)
-                  }
-                  accessibilityLabel={`Share ${title}'s profile`}
-                />
-              </View>
-            )}
+            <ProfileFollowActions
+              profile={profile}
+              name={firstName(profile)}
+              title={title}
+              busy={busy}
+              accent={theme.accent}
+              onAccent={theme.onAccent}
+              onRespond={(decision) =>
+                void run(() => respondToFollowRequest(accessToken!, profile.requestId!, decision))
+              }
+              onFollow={() => void run(() => sendFollowRequest(accessToken!, userId))}
+              onUnfollow={() => handleUnfollow(profile)}
+              onTrain={() => navigation.navigate('GroupStart', { invite: userId })}
+              onShare={() =>
+                shareProfile({ isSelf: false, username: profile.user.username }, title)
+              }
+            />
 
             {/* Their montage, once you can see their activity and they've added to it -- one or more,
                 yours just as others see it (it's added to and changed from Edit Profile). Tapped,
