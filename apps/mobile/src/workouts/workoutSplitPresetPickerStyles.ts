@@ -1,54 +1,38 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 
-// Local to WorkoutSplitPresetPicker only -- mirrors chooseWorkoutSplitStyles
-// (same card/chip/button visual language) without touching workoutSplitStyles.ts,
-// which WorkoutSplitsScreen/WorkoutSplitFormScreen also depend on.
+// Local to WorkoutSplitPresetPicker (Meet Day, section 9): its quiet headings, and the lines its
+// answer rows carry under their names.
 export const workoutSplitPresetPickerStyles = StyleSheet.create({
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
     marginBottom: spacing.lg,
   },
+  heading: {
+    ...typeScale.headline,
+    color: colors.textMuted,
+    paddingBottom: spacing.xs,
+  },
   presetList: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
-  presetCard: {
-    marginBottom: spacing.lg,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  presetName: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  presetDescription: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-  chipRow: {
+  days: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  day: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  dayDot: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   createOwnDescription: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 });

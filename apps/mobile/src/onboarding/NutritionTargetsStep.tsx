@@ -7,12 +7,11 @@ import {
   View,
   type TextInputInstance,
 } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { RiseIn } from '../design/RiseIn';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import type { ActivityLevel, FitnessGoal, Gender } from '../lib/api';
 import { ageFromBirthday } from '../nutrition/calorieEstimationInput';
 import { computeCalorieTargets } from '../nutrition/calorieTargets';
@@ -256,6 +255,8 @@ export function NutritionTargetsStep({
       {estimate ? (
         <RiseIn>
           <SegmentedControl
+            sliding
+            stretch
             testID={`${testID}-plan`}
             options={(['lose', 'maintain', 'gain'] as const).map((option) => ({
               value: option,
@@ -275,10 +276,10 @@ export function NutritionTargetsStep({
           accessible={false}
           testID={`${testID}-calories-widget`}
         >
-          <AppCard hero>
+          <View style={styles.calories}>
             <View style={styles.calorieHead}>
               <Feather name="zap" size={14} color={accent.accent} />
-              <Text style={styles.kicker}>DAILY CALORIES</Text>
+              <Text style={styles.kicker}>Daily calories</Text>
               <Feather name="edit-2" size={12} color={colors.textMuted} style={styles.editMark} />
             </View>
             <View style={styles.calorieRow}>
@@ -325,7 +326,7 @@ export function NutritionTargetsStep({
                   ))
                 : null}
             </View>
-          </AppCard>
+          </View>
         </Pressable>
       </RiseIn>
 
@@ -336,11 +337,11 @@ export function NutritionTargetsStep({
             return (
               <Pressable
                 key={macro.key}
-                style={styles.macroCell}
+                style={[styles.macroCell, i > 0 && styles.macroDivided]}
                 onPress={() => macroRefs[macro.key].current?.focus()}
                 accessible={false}
               >
-                <AppCard style={styles.macro}>
+                <View style={styles.macro}>
                   <View style={styles.macroHead}>
                     <MaterialCommunityIcons name={macro.glyph} size={16} color={accent.accent} />
                     <View
@@ -366,7 +367,7 @@ export function NutritionTargetsStep({
                   <Text style={styles.macroShare}>
                     {part === null ? ' ' : `${Math.round(part * 100)}% of calories`}
                   </Text>
-                </AppCard>
+                </View>
               </Pressable>
             );
           })}
@@ -400,9 +401,14 @@ export function NutritionTargetsStep({
   );
 }
 
+// Meet Day (section 9): no cards -- the day's calories as the step's one big mono figure on the
+// page, the macros as three columns divided by hairlines (as a StatStrip is), on a hairline.
 const styles = StyleSheet.create({
   root: {
-    gap: spacing.sm,
+    gap: spacing.lg,
+  },
+  calories: {
+    paddingTop: spacing.sm,
   },
   calorieHead: {
     flexDirection: 'row',
@@ -410,8 +416,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   kicker: {
-    ...typeScale.caption,
-    letterSpacing: 1.5,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   editMark: {
@@ -424,32 +429,39 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   calorieUnit: {
-    ...typeScale.label,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   calorieNote: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
     marginTop: spacing.xs,
   },
   bar: {
     flexDirection: 'row',
-    height: 8,
+    height: 4,
     borderRadius: radii.pill,
     overflow: 'hidden',
-    backgroundColor: colors.divider,
+    backgroundColor: colors.hairlineStrong,
     marginTop: spacing.md,
     gap: 2,
   },
   macros: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   macroCell: {
     flex: 1,
   },
+  macroDivided: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: colors.hairlineStrong,
+  },
   macro: {
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
   macroHead: {
     flexDirection: 'row',
@@ -468,45 +480,43 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   gram: {
-    ...typeScale.label,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   macroLabel: {
-    ...typeScale.label,
-    fontFamily: fonts.display,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   macroShare: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   figureInput: {
     color: colors.textPrimary,
     padding: 0,
     borderBottomWidth: 1,
-    borderBottomColor: colors.glassBorderStrong,
+    borderBottomColor: colors.hairlineStrong,
     minWidth: 40,
   },
   figureLarge: {
-    fontFamily: fonts.monoBold,
+    ...typeScale.figureHero,
     fontSize: 40,
+    lineHeight: 44,
     minWidth: 96,
   },
   figureSmall: {
-    fontFamily: fonts.monoBold,
-    fontSize: 20,
+    ...typeScale.figureL,
     flexShrink: 1,
   },
   note: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
   actions: {
     gap: spacing.xs,
-    marginTop: spacing.xs,
   },
 });

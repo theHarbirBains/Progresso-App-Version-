@@ -2,13 +2,9 @@ import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, LinearGradient, Polyline, Stop } from 'react-native-svg';
-import { AppCard } from '../design/AppCard';
-import { GlyphWell } from '../design/GlyphWell';
-import { RiseIn } from '../design/RiseIn';
 import { Text } from '../design/Text';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
-import { useAppTheme } from '../theme/appThemeContext';
 import { RankEmblem } from './RankEmblem';
 import { TIERS } from './ranks';
 
@@ -26,14 +22,14 @@ const EARN: { icon: keyof typeof Feather.glyphMap; title: string; line: string }
 ];
 
 /**
- * Onboarding's How ranks work, as widgets: where everyone starts -- Bronze V's emblem, "0 AP" and
- * how far Silver is -- then the nine ranks as a climb (each tier's emblem rising left to right
- * along a line that runs from Bronze's colour to Legacy's, Legacy largest at the top, the two
- * ends named with the AP they start at), then three tiles on how points are earned. VoiceOver
- * reads the climb as one line, lowest first.
+ * Onboarding's How ranks work (Meet Day, section 9): where everyone starts -- Bronze V's emblem,
+ * "0 AP" and how far Silver is -- then, under a quiet heading on a hairline, the nine ranks as a
+ * climb (each tier's emblem rising left to right along a line that runs from Bronze's colour to
+ * Legacy's, Legacy largest at the top, the two ends named with the AP they start at), then how
+ * points are earned as rows on hairlines with plain glyphs. No cards. VoiceOver reads the climb as
+ * one line, lowest first.
  */
 export function RankClimb({ testID }: { testID?: string }) {
-  const accent = useAppTheme().accent.accent;
   const [width, setWidth] = useState(0);
   const bronze = TIERS[0]!;
   const silver = TIERS[1]!;
@@ -52,109 +48,110 @@ export function RankClimb({ testID }: { testID?: string }) {
 
   return (
     <View testID={testID} style={styles.root}>
-      <RiseIn>
-        <AppCard hero testID={testID ? `${testID}-start` : undefined}>
-          <View style={styles.start}>
-            <View style={styles.startEmblem}>
-              <View
-                style={[styles.glow, { backgroundColor: withAlpha(bronze.palette.primary, 0.16) }]}
-              />
-              <RankEmblem tierIndex={0} divisionIndex={0} size={64} />
-            </View>
-            <View style={styles.startText}>
-              <Text style={styles.kicker}>YOUR STARTING RANK</Text>
-              <Text style={[styles.startName, { color: bronze.palette.primary }]}>Bronze V</Text>
-              <Text style={styles.startLine}>
-                0 AP · Silver at {silver.floor.toLocaleString('en-US')} AP
-              </Text>
-            </View>
-          </View>
-        </AppCard>
-      </RiseIn>
-
-      <RiseIn>
-        <AppCard>
-          <View style={styles.climbHead}>
-            <Text style={styles.cardTitle}>Nine ranks to climb</Text>
-            <Text style={styles.caption}>For life</Text>
-          </View>
+      <View testID={testID ? `${testID}-start` : undefined} style={styles.start}>
+        <View style={styles.startEmblem}>
           <View
-            testID={testID ? `${testID}-ladder` : undefined}
-            style={styles.climb}
-            onLayout={onLayout}
-            accessible
-            accessibilityLabel={`The nine ranks, from where you start: ${TIERS.map(
-              (tier) => `${tier.name}, from ${tier.floor.toLocaleString('en-US')} AP`,
-            ).join('; ')}.`}
-          >
-            {width > 0 ? (
-              <Svg width={width} height={CLIMB_HEIGHT} style={StyleSheet.absoluteFill}>
-                <Defs>
-                  <LinearGradient id="climb" x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0" stopColor={bronze.palette.primary} />
-                    <Stop offset="1" stopColor={legacy.palette.primary} />
-                  </LinearGradient>
-                </Defs>
-                <Polyline
-                  points={points.map((p) => `${p.x},${p.y}`).join(' ')}
-                  fill="none"
-                  stroke="url(#climb)"
-                  strokeWidth={2}
-                  strokeOpacity={0.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-            ) : null}
-            {width > 0
-              ? TIERS.map((tier, i) => {
-                  const size = i === last ? TOP_EMBLEM : EMBLEM;
-                  return (
-                    <View
-                      key={tier.id}
-                      testID={testID ? `${testID}-ladder-${tier.id}` : undefined}
-                      style={[
-                        styles.rung,
-                        { left: points[i]!.x - size / 2, top: points[i]!.y - size / 2 },
-                      ]}
-                    >
-                      <RankEmblem tierIndex={i} size={size} showDivision={false} />
-                    </View>
-                  );
-                })
-              : null}
-          </View>
-          <View style={styles.ends}>
-            <View>
-              <Text style={[styles.endName, { color: bronze.palette.primary }]}>{bronze.name}</Text>
-              <Text style={styles.caption}>You start here</Text>
-            </View>
-            <View style={styles.endRight}>
-              <Text style={[styles.endName, { color: legacy.palette.primary }]}>{legacy.name}</Text>
-              <Text style={styles.caption}>{legacy.floor.toLocaleString('en-US')} AP</Text>
-            </View>
-          </View>
-        </AppCard>
-      </RiseIn>
+            style={[styles.glow, { backgroundColor: withAlpha(bronze.palette.primary, 0.16) }]}
+          />
+          <RankEmblem tierIndex={0} divisionIndex={0} size={64} />
+        </View>
+        <View style={styles.startText}>
+          <Text style={styles.kicker}>Your starting rank</Text>
+          <Text style={[styles.startName, { color: bronze.palette.primary }]}>Bronze V</Text>
+          <Text style={styles.startLine}>
+            <Text style={styles.figure}>0</Text> AP · Silver at{' '}
+            <Text style={styles.figure}>{silver.floor.toLocaleString('en-US')}</Text> AP
+          </Text>
+        </View>
+      </View>
 
-      <RiseIn>
-        <View style={styles.earnRow}>
-          {EARN.map((item) => (
-            <AppCard key={item.title} style={styles.earn}>
-              <GlyphWell icon={item.icon} accentColor={accent} size={32} />
+      <View style={styles.part}>
+        <View style={styles.climbHead}>
+          <Text accessibilityRole="header" style={styles.partTitle}>
+            Nine ranks to climb
+          </Text>
+          <Text style={styles.caption}>For life</Text>
+        </View>
+        <View
+          testID={testID ? `${testID}-ladder` : undefined}
+          style={styles.climb}
+          onLayout={onLayout}
+          accessible
+          accessibilityLabel={`The nine ranks, from where you start: ${TIERS.map(
+            (tier) => `${tier.name}, from ${tier.floor.toLocaleString('en-US')} AP`,
+          ).join('; ')}.`}
+        >
+          {width > 0 ? (
+            <Svg width={width} height={CLIMB_HEIGHT} style={StyleSheet.absoluteFill}>
+              <Defs>
+                <LinearGradient id="climb" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor={bronze.palette.primary} />
+                  <Stop offset="1" stopColor={legacy.palette.primary} />
+                </LinearGradient>
+              </Defs>
+              <Polyline
+                points={points.map((p) => `${p.x},${p.y}`).join(' ')}
+                fill="none"
+                stroke="url(#climb)"
+                strokeWidth={2}
+                strokeOpacity={0.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          ) : null}
+          {width > 0
+            ? TIERS.map((tier, i) => {
+                const size = i === last ? TOP_EMBLEM : EMBLEM;
+                return (
+                  <View
+                    key={tier.id}
+                    testID={testID ? `${testID}-ladder-${tier.id}` : undefined}
+                    style={[
+                      styles.rung,
+                      { left: points[i]!.x - size / 2, top: points[i]!.y - size / 2 },
+                    ]}
+                  >
+                    <RankEmblem tierIndex={i} size={size} showDivision={false} />
+                  </View>
+                );
+              })
+            : null}
+        </View>
+        <View style={styles.ends}>
+          <View>
+            <Text style={[styles.endName, { color: bronze.palette.primary }]}>{bronze.name}</Text>
+            <Text style={styles.caption}>You start here</Text>
+          </View>
+          <View style={styles.endRight}>
+            <Text style={[styles.endName, { color: legacy.palette.primary }]}>{legacy.name}</Text>
+            <Text style={styles.caption}>
+              <Text style={styles.captionFigure}>{legacy.floor.toLocaleString('en-US')}</Text> AP
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.part}>
+        {EARN.map((item, index) => (
+          <View key={item.title} style={[styles.earn, index > 0 && styles.earnDivider]}>
+            <View style={styles.earnGlyph}>
+              <Feather name={item.icon} size={20} color={colors.textSecondary} />
+            </View>
+            <View style={styles.earnText}>
               <Text style={styles.earnTitle}>{item.title}</Text>
               <Text style={styles.earnLine}>{item.line}</Text>
-            </AppCard>
-          ))}
-        </View>
-      </RiseIn>
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    gap: spacing.sm,
+    gap: spacing.xl,
     marginBottom: spacing.lg,
   },
   start: {
@@ -179,28 +176,41 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   kicker: {
-    ...typeScale.caption,
-    letterSpacing: 1.5,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   startName: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
   },
   startLine: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
+  },
+  figure: {
+    ...typeScale.figureS,
+    color: colors.textSecondaryBright,
+  },
+  // A part of the page: on a hairline, as Part is.
+  part: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   climbHead: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
   },
-  cardTitle: {
-    ...typeScale.cardTitle,
+  partTitle: {
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   caption: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  captionFigure: {
+    ...typeScale.figureS,
     color: colors.textMuted,
   },
   climb: {
@@ -219,26 +229,32 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   endName: {
-    ...typeScale.label,
-    fontFamily: fonts.display,
-  },
-  earnRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
+    ...typeScale.headline,
   },
   earn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  earnDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  earnGlyph: {
+    width: 28,
+    alignItems: 'center',
+  },
+  earnText: {
     flex: 1,
-    padding: spacing.md,
-    gap: spacing.xs,
+    gap: 2,
   },
   earnTitle: {
-    ...typeScale.label,
-    fontFamily: fonts.display,
+    ...typeScale.headline,
     color: colors.textPrimary,
-    marginTop: spacing.xs,
   },
   earnLine: {
-    ...typeScale.caption,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 });

@@ -37,6 +37,8 @@ export interface AnswerRowProps {
   edge?: number;
   /** What VoiceOver reads, where the words on it wouldn't read well alone. */
   accessibilityLabel?: string;
+  /** The lit check's testID, while it's chosen. */
+  checkTestID?: string;
 }
 
 // Lit, the check lands with a little give, as a chosen tile's does.
@@ -63,6 +65,7 @@ export function AnswerRow({
   first = false,
   edge = 0,
   accessibilityLabel,
+  checkTestID,
 }: AnswerRowProps) {
   const { accent } = useAppTheme();
   return (
@@ -106,7 +109,12 @@ export function AnswerRow({
         {description ? <Text style={styles.description}>{description}</Text> : null}
         {extra}
       </View>
-      <AnswerCheck selected={selected} color={accent.accent} onColor={accent.onAccent} />
+      <AnswerCheck
+        selected={selected}
+        color={accent.accent}
+        onColor={accent.onAccent}
+        testID={selected ? checkTestID : undefined}
+      />
     </Pressable>
   );
 }
@@ -116,10 +124,12 @@ function AnswerCheck({
   selected,
   color,
   onColor,
+  testID,
 }: {
   selected: boolean;
   color: string;
   onColor: string;
+  testID?: string;
 }) {
   const reduceMotion = useReduceMotionPreference();
   const lit = useRef(new Animated.Value(selected ? 1 : 0)).current;
@@ -139,13 +149,11 @@ function AnswerCheck({
   }, [selected, reduceMotion, lit]);
 
   return (
-    <View
-      style={styles.check}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    // Read with its row (the row's Pressable groups it): the row says whether it's chosen.
+    <View style={styles.check}>
       <View style={[styles.checkFill, styles.ring]} />
       <Animated.View
+        testID={testID}
         style={[
           styles.checkFill,
           {

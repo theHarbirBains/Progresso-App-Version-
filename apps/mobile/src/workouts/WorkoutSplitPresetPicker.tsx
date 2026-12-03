@@ -1,11 +1,8 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../design/Text';
-import { Feather } from '@expo/vector-icons';
-import { AppCard } from '../design/AppCard';
-import { Badge } from '../design/Badge';
-import { SectionHeader } from '../design/SectionHeader';
-import { colors } from '../design/theme';
+import { spacing } from '../design/theme';
+import { AnswerRow } from '../onboarding/AnswerRow';
 import type { AccentTheme } from '../theme/accentColor';
 import { materializeWorkoutSplitPreset } from './workoutSplitQueries';
 import { WORKOUT_SPLIT_PRESETS, type WorkoutSplitPreset } from './workoutSplitPresets';
@@ -42,18 +39,17 @@ interface Props {
    * be omitted in this mode: a custom split's own builder needs a real
    * account too. */
   materializeImmediately?: boolean;
+  /** How far the screen's edge is beyond the content (AnswerRow's `edge`): onboarding's gutter. */
+  edge?: number;
 }
 
 const CREATE_OWN_DESCRIPTION = 'Name your own days and choose every exercise.';
 
 /**
- * The preset-list + "Build My Own Split" picker shared by
- * ChooseWorkoutSplitScreen (reached from Settings/the tracking gate) and
- * the onboarding split step -- extracted so both use the exact same
- * materialize-and-activate logic rather than two copies of it. Visual
- * treatment (card layout, chips, icon circle, selected state) matches
- * ChooseWorkoutSplitScreen's own preset cards; only the surrounding header
- * differs, since onboarding renders its own title/progress bar around this.
+ * The preset-list + "Build My Own Split" picker -- onboarding's split step, with the
+ * materialize-and-activate logic a screen of its own can use too. Each preset is an answer row
+ * (Meet Day, section 9): its plain glyph, its name, its line and its days in a quiet line under it,
+ * ticked when chosen; "Build My Own Split" the same under a heading of its own.
  */
 export function WorkoutSplitPresetPicker({
   testID,
@@ -66,6 +62,7 @@ export function WorkoutSplitPresetPicker({
   createOwnSelected = false,
   presetsLabel,
   materializeImmediately = true,
+  edge = spacing.lg,
 }: Props) {
   const [busyPresetId, setBusyPresetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,107 +94,77 @@ export function WorkoutSplitPresetPicker({
       ) : null}
 
       {presetsLabel ? (
-        <SectionHeader testID={`${testID}-presets-heading`} label={presetsLabel} />
+        <Text
+          testID={`${testID}-presets-heading`}
+          accessibilityRole="header"
+          style={styles.heading}
+        >
+          {presetsLabel}
+        </Text>
       ) : null}
       <View style={styles.presetList}>
-        {WORKOUT_SPLIT_PRESETS.map((preset) => {
+        {WORKOUT_SPLIT_PRESETS.map((preset, index) => {
           // Being applied now, or (select-only) the one chosen before.
           const busy = busyPresetId === preset.id || selectedPresetId === preset.id;
           const disabled = busyPresetId !== null && busyPresetId !== preset.id;
           return (
-            <AppCard
+            <AnswerRow
               key={preset.id}
               testID={`${testID}-preset-${preset.id}`}
-              onPress={() => handleSelectPreset(preset)}
-              style={[
-                styles.presetCard,
-                busy && { borderColor: theme.accent, borderWidth: 1.5 },
-                disabled && { opacity: 0.4 },
-              ]}
-            >
-              <View style={styles.cardTopRow}>
-                <View style={[styles.iconCircle, busy && { backgroundColor: theme.accentBg }]}>
-                  <Feather
-                    name={PRESET_ICONS[preset.id] ?? 'layers'}
-                    size={18}
-                    color={colors.textPrimary}
-                  />
+              checkTestID={`${testID}-preset-${preset.id}-selected`}
+              first={index === 0}
+              edge={edge}
+              glyph={PRESET_ICONS[preset.id] ?? 'layers'}
+              title={preset.name}
+              description={PRESET_DESCRIPTIONS[preset.id]}
+              extra={
+                // Its days, in a quiet line: "Push · Pull · Legs".
+                <View style={styles.days}>
+                  {preset.days.map((day, i) => (
+                    <Fragment key={day.name}>
+                      {i > 0 ? <Text style={styles.dayDot}>·</Text> : null}
+                      <Text style={styles.day}>{day.name}</Text>
+                    </Fragment>
+                  ))}
                 </View>
-                <Text style={styles.presetName} numberOfLines={1}>
-                  {preset.name}
-                </Text>
-                {busy ? (
-                  <Feather
-                    testID={`${testID}-preset-${preset.id}-selected`}
-                    name="check-circle"
-                    size={20}
-                    color={theme.accent}
-                  />
-                ) : (
-                  <Feather name="chevron-right" size={20} color={colors.textMuted} />
-                )}
-              </View>
-
-              <Text style={styles.presetDescription}>{PRESET_DESCRIPTIONS[preset.id]}</Text>
-
-              <View style={styles.chipRow}>
-                {preset.days.map((day) => (
-                  <Badge
-                    key={day.name}
-                    label={day.name}
-                    color={colors.textSecondary}
-                    backgroundColor={colors.surfaceRaised}
-                  />
-                ))}
-              </View>
-            </AppCard>
+              }
+              selected={busy}
+              disabled={disabled}
+              onPress={() => void handleSelectPreset(preset)}
+            />
           );
         })}
       </View>
 
-      {/* A choice like the presets, not a button: its own heading, card and description say what
-          it does, so it reads as "your own split" rather than as the way to the next step. */}
+      {/* A choice like the presets, not a button: its own heading and line say what it does, so
+          it reads as "your own split" rather than as the way to the next step. */}
       {onCreateOwn ? (
         <>
-          <SectionHeader testID={`${testID}-create-own-heading`} label="Or Build Your Own" />
-          <AppCard
+          <Text
+            testID={`${testID}-create-own-heading`}
+            accessibilityRole="header"
+            style={styles.heading}
+          >
+            Or Build Your Own
+          </Text>
+          <AnswerRow
             testID={`${testID}-create-own`}
+            checkTestID={`${testID}-create-own-selected`}
+            first
+            edge={edge}
+            glyph="edit-2"
+            title="Build My Own Split"
+            extra={
+              <Text testID={`${testID}-create-own-description`} style={styles.createOwnDescription}>
+                {createOwnHelperText ?? CREATE_OWN_DESCRIPTION}
+              </Text>
+            }
+            selected={createOwnSelected}
             onPress={onCreateOwn}
             accessibilityLabel={`Build My Own Split. ${createOwnHelperText ?? CREATE_OWN_DESCRIPTION}${
               createOwnSelected ? '. Selected' : ''
             }`}
-            style={[
-              styles.presetCard,
-              createOwnSelected && { borderColor: theme.accent, borderWidth: 1.5 },
-            ]}
-          >
-            <View style={styles.cardTopRow}>
-              <View
-                style={[
-                  styles.iconCircle,
-                  createOwnSelected && { backgroundColor: theme.accentBg },
-                ]}
-              >
-                <Feather name="edit-2" size={18} color={colors.textPrimary} />
-              </View>
-              <Text style={styles.presetName} numberOfLines={1}>
-                Build My Own Split
-              </Text>
-              {createOwnSelected ? (
-                <Feather
-                  testID={`${testID}-create-own-selected`}
-                  name="check-circle"
-                  size={20}
-                  color={theme.accent}
-                />
-              ) : (
-                <Feather name="chevron-right" size={20} color={colors.textMuted} />
-              )}
-            </View>
-            <Text testID={`${testID}-create-own-description`} style={styles.createOwnDescription}>
-              {createOwnHelperText ?? CREATE_OWN_DESCRIPTION}
-            </Text>
-          </AppCard>
+          />
         </>
       ) : null}
     </View>

@@ -9,7 +9,7 @@ describe('RankClimb', () => {
     render(<RankClimb testID="rank" />);
 
     expect(screen.getByTestId('rank-start')).toHaveTextContent(
-      /YOUR STARTING RANK\s*Bronze V\s*0 AP · Silver at 750 AP/,
+      /Your starting rank\s*Bronze V\s*0 AP · Silver at 750 AP/,
     );
   });
 

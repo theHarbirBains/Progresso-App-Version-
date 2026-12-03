@@ -975,7 +975,6 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
               <RiseIn>
                 <View style={local.programsEntry}>
                   <ProgramsEntryCard
-                    hero={recommended.length === 0}
                     testID="onboarding-programs-open"
                     chosen={chosenProgramName}
                     onPress={() => {
