@@ -452,6 +452,9 @@ describe('PersonProfileScreen', () => {
     expect(screen.getByTestId('person-profile-stats-ap')).toHaveTextContent(
       /2,250.*Achievement Points/,
     );
+    // Only what the strip on top doesn't already say.
+    expect(screen.getByTestId('person-profile-stats')).not.toHaveTextContent(/Last 30 Days/);
+    expect(screen.getByTestId('person-profile-stats')).not.toHaveTextContent(/Total Volume/);
   });
 
   it('searches their exercises once there are more than a few', async () => {

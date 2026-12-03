@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
@@ -24,10 +23,8 @@ import {
 } from '../design/LightsRefresh';
 import { ZoomablePhoto } from '../design/PhotoLightbox';
 import { Screen } from '../design/Screen';
-import { SectionHeader } from '../design/SectionHeader';
 import { SkeletonCards } from '../design/Skeleton';
 import { TextInput } from '../design/TextInput';
-import { StatBlock } from '../design/StatBlock';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { UnderlineTabs } from '../design/UnderlineTabs';
@@ -51,13 +48,16 @@ import { fromKg } from '../lib/units';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import { withAlpha } from '../theme/accentColor';
 import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 import { compactNumber } from '../social/compactNumber';
 import { AchievementEmblem } from '../achievements/AchievementEmblem';
 import { RankEmblem } from '../achievements/RankEmblem';
 import { nextRankLabel, rankForPoints } from '../achievements/ranks';
 import { AnimatedBar } from '../design/AnimatedBar';
+import { CascadeIn } from '../design/CascadeIn';
+import { CrossFade } from '../design/CrossFade';
+import { haptic } from '../design/haptics';
+import { Part } from '../design/Part';
 import { RingDraw } from '../design/RingDraw';
 import { StatStrip } from '../design/StatStrip';
 import { EmblemGlint } from '../achievements/EmblemGlint';
@@ -322,6 +322,7 @@ export function PersonProfilePage({
       <WorkoutFeedCard
         key={item.id}
         idPrefix="person-profile-workout"
+        divider
         workout={{
           id: item.workout.id,
           name: item.workout.splitDayName ?? item.workout.name,
@@ -380,7 +381,6 @@ export function PersonProfilePage({
     const step = levelled ? `Level ${achievement.level} of ${achievement.levels}` : 'Unlocked';
     return (
       <View
-        key={achievement.id}
         testID={`person-profile-achievement-${achievement.id}`}
         style={[styles.achievement, index > 0 && styles.liftDivider]}
         accessible
@@ -404,9 +404,7 @@ export function PersonProfilePage({
             {step} · {formatCardDate(achievement.lastAwardedAt)}
           </Text>
         </View>
-        <Text style={[styles.achievementAp, { color: theme.accent }]}>
-          +{achievement.ap.toLocaleString('en-US')}
-        </Text>
+        <Text style={styles.achievementAp}>+{achievement.ap.toLocaleString('en-US')}</Text>
       </View>
     );
   }
@@ -478,16 +476,20 @@ export function PersonProfilePage({
           {seeAll}
         </>
       ) : (
-        <AppCard testID="person-profile-achievements">
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Achievements</Text>
-            <Text testID="person-profile-achievement-count" style={styles.ranksEarned}>
-              {earned.length} earned
-            </Text>
+        <Part testID="person-profile-achievements" title="Achievements" first>
+          <Text testID="person-profile-achievement-count" style={styles.ranksEarned}>
+            <Text style={styles.countFigure}>{earned.length}</Text> earned
+          </Text>
+          {/* Emblems cascade in (Harbir's pick), the first time the list shows. */}
+          <View>
+            {earned.map((achievement, index) => (
+              <CascadeIn key={achievement.id} index={index}>
+                {renderAchievement(achievement, index)}
+              </CascadeIn>
+            ))}
           </View>
-          {earned.map(renderAchievement)}
           {seeAll}
-        </AppCard>
+        </Part>
       );
     }
     if (tab === 'workouts') {
@@ -520,39 +522,28 @@ export function PersonProfilePage({
     }
     return (
       <>
+        {/* Only what the strip on top doesn't already say (Harbir's pick). */}
         {stats ? (
-          <AppCard testID="person-profile-stats">
-            <View style={styles.statGrid}>
-              {[
-                { id: 'workouts', value: String(stats.workouts), label: 'Workouts' },
-                { id: 'recent', value: String(stats.lastThirtyDays), label: 'Last 30 Days' },
-                { id: 'month', value: String(stats.bestMonthWorkouts), label: 'Busiest Month' },
-                { id: 'prs', value: String(stats.prCount), label: 'PRs Held' },
+          <View testID="person-profile-stats">
+            <StatStrip
+              figures={[
                 {
-                  id: 'volume',
-                  value: `${compactNumber(fromKg(stats.totalVolumeKg, weightUnit))} ${weightUnit}`,
-                  label: 'Total Volume',
+                  testID: 'person-profile-stats-month',
+                  value: String(stats.bestMonthWorkouts),
+                  label: 'Busiest Month',
                 },
                 ...(target.rank
                   ? [
                       {
-                        id: 'ap',
+                        testID: 'person-profile-stats-ap',
                         value: target.rank.points.toLocaleString('en-US'),
                         label: 'Achievement Points',
                       },
                     ]
                   : []),
-              ].map((cell) => (
-                <View key={cell.id} style={styles.statCell}>
-                  <StatBlock
-                    testID={`person-profile-stats-${cell.id}`}
-                    value={cell.value}
-                    label={cell.label}
-                  />
-                </View>
-              ))}
-            </View>
-          </AppCard>
+              ]}
+            />
+          </View>
         ) : null}
         {own?.stats}
       </>
@@ -584,8 +575,7 @@ export function PersonProfilePage({
         )
       : all;
     return (
-      <AppCard testID="person-profile-lifts">
-        <SectionHeader label="Every Exercise" />
+      <Part testID="person-profile-lifts" title="Every Exercise" first>
         {all.length > LIFT_SEARCH_FROM ? (
           <View style={styles.liftSearch}>
             <TextInput
@@ -641,12 +631,12 @@ export function PersonProfilePage({
                   </Text>
                 ) : null}
               </View>
-              <Text style={[styles.liftValue, { color: theme.accent }]}>{best}</Text>
+              <Text style={styles.liftValue}>{best}</Text>
               <Feather name="chevron-right" size={16} color={colors.textMuted} />
             </TouchableOpacity>
           );
         })}
-      </AppCard>
+      </Part>
     );
   }
 
@@ -1034,11 +1024,19 @@ export function PersonProfilePage({
                 testID="person-profile-tab"
                 categories={TABS}
                 active={tab}
-                onSelect={setTab}
+                onSelect={(next) => {
+                  if (next !== tab) haptic('selection');
+                  setTab(next);
+                }}
                 accentColor={theme.accent}
+                compact
               />
 
-              {renderTab(profile, title)}
+              {/* A tab switched to fades up over the last (CrossFade). Workouts are rows reaching
+                  the screen's edges; the rest sits in the page's gutter. */}
+              <CrossFade swapKey={tab} style={tab === 'workouts' ? styles.tabRows : styles.tabBody}>
+                {renderTab(profile, title)}
+              </CrossFade>
             </>
           )}
 

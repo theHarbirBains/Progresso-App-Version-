@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { BottomSheet } from '../design/BottomSheet';
 import { ListRow } from '../design/ListRow';
 import { SkeletonCards } from '../design/Skeleton';
-import { StatBlock } from '../design/StatBlock';
+import { Part } from '../design/Part';
+import { StatStrip } from '../design/StatStrip';
 import { fromKg } from '../lib/units';
 import { useMembership } from '../membership/useMembership';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -20,7 +20,6 @@ import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { computeLifetimeStats } from '../progress/lifetimeStats';
 import { computeMuscleGroupSetCounts } from '../progress/muscleGroupProgress';
 import { PRsSection } from '../progress/PRsSection';
-import { StatTile } from '../progress/StatTile';
 import {
   computeWeeklySetCounts,
   computeWeeklyVolumeKg,
@@ -49,7 +48,6 @@ function formatCount(n: number): string {
 // 2,200 Calories" under it (just "Calories" with no target). Tapping it opens
 // Nutrition Today.
 function TodaysNutritionCard({ navigation }: { navigation: Props['navigation'] }) {
-  const { nutritionTheme } = useProgressTheme();
   const { goals, loading: goalsLoading, error: goalsError } = useNutritionGoals();
   const { logs, loading: logsLoading, error: logsError } = useFoodLog();
   const totals = useMemo(() => sumDailyTotals(logs), [logs]);
@@ -63,33 +61,32 @@ function TodaysNutritionCard({ navigation }: { navigation: Props['navigation'] }
   ];
 
   return (
-    <AppCard
+    // A part of Stats on a hairline (Meet Day); a tap opens Nutrition Today.
+    <Pressable
       testID="profile-nutrition"
-      topAccent={nutritionTheme.accent}
       onPress={() => navigation.navigate('Nutrition')}
+      accessibilityRole="button"
+      accessibilityHint="Opens Nutrition"
+      style={({ pressed }) => pressed && styles.pressed}
     >
-      <Text style={styles.nutritionTitle}>Today&apos;s Calories & Macros</Text>
-      {error ? (
-        <Text testID="profile-nutrition-error" style={styles.errorText}>
-          {error}
-        </Text>
-      ) : null}
-      <View style={styles.statBlockGrid}>
-        {figures.map((figure) => (
-          <View key={figure.id} style={styles.statBlockCell}>
-            <StatBlock
-              testID={`profile-nutrition-${figure.id}`}
-              value={`${wholeFigureText(figure.eaten)}${figure.unit}`}
-              label={
-                figure.goal != null
-                  ? `of ${wholeFigureText(figure.goal)}${figure.unit} ${figure.label}`
-                  : figure.label
-              }
-            />
-          </View>
-        ))}
-      </View>
-    </AppCard>
+      <Part title="Today's Calories & Macros" first>
+        {error ? (
+          <Text testID="profile-nutrition-error" style={styles.errorText}>
+            {error}
+          </Text>
+        ) : null}
+        <StatStrip
+          figures={figures.map((figure) => ({
+            testID: `profile-nutrition-${figure.id}`,
+            value: `${wholeFigureText(figure.eaten)}${figure.unit}`,
+            label:
+              figure.goal != null
+                ? `of ${wholeFigureText(figure.goal)}${figure.unit} ${figure.label}`
+                : figure.label,
+          }))}
+        />
+      </Part>
+    </Pressable>
   );
 }
 
@@ -119,64 +116,70 @@ function YourTraining() {
   if (statsLoading) return <SkeletonCards heights={[320]} />;
 
   return (
-    <AppCard testID="profile-training">
+    <View testID="profile-training" style={styles.parts}>
       {statsError ? (
         <Text testID="profile-stats-error" style={styles.errorText}>
           {statsError}
         </Text>
       ) : null}
-      <Text style={styles.thisWeekTitle}>This Week</Text>
-      <View style={styles.thisWeekRow}>
-        <StatBlock
-          testID="profile-this-week-workouts"
-          value={formatCount(figures.thisWeekWorkouts)}
-          label="Workouts"
+      <Part title="This Week">
+        <StatStrip
+          figures={[
+            {
+              testID: 'profile-this-week-workouts',
+              value: formatCount(figures.thisWeekWorkouts),
+              label: 'Workouts',
+            },
+            {
+              testID: 'profile-this-week-sets',
+              value: formatCount(figures.thisWeekSets),
+              label: 'Sets',
+            },
+            {
+              testID: 'profile-this-week-volume',
+              value: formatCount(figures.thisWeekVolume),
+              label: `Volume (${weightUnit})`,
+            },
+          ]}
         />
-        <StatBlock
-          testID="profile-this-week-sets"
-          value={formatCount(figures.thisWeekSets)}
-          label="Sets"
+      </Part>
+      <Part title="All Time">
+        <StatStrip
+          figures={[
+            {
+              testID: 'profile-stat-tile-sets',
+              value: formatCount(workingSets(allSetHistory).length),
+              label: 'Total Sets',
+            },
+            {
+              testID: 'profile-stat-tile-time',
+              value: formatTotalTime(figures.totalMinutes),
+              label: 'Training Time',
+            },
+          ]}
         />
-        <StatBlock
-          testID="profile-this-week-volume"
-          value={formatCount(figures.thisWeekVolume)}
-          label={`Volume (${weightUnit})`}
-        />
-      </View>
-
-      <View style={styles.statTileGrid}>
-        <StatTile
-          testID="profile-stat-tile-sets"
-          label="Total Sets"
-          value={formatCount(workingSets(allSetHistory).length)}
-        />
-        <StatTile
-          testID="profile-stat-tile-time"
-          label="Training Time"
-          value={formatTotalTime(figures.totalMinutes)}
-        />
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.muscleGroupsTitle}>Most Trained Muscle Groups</Text>
+      </Part>
+      <Part title="Most Trained Muscle Groups">
         {figures.muscleGroupCounts.length === 0 ? (
           <Text style={styles.emptyText}>Your most-trained muscle groups will appear here.</Text>
         ) : (
-          figures.muscleGroupCounts.map((mg) => (
-            <View
-              key={mg.group}
-              testID={`profile-muscle-group-${mg.group}`}
-              style={styles.muscleGroupRow}
-            >
-              <Text style={styles.muscleGroupLabel}>{mg.label}</Text>
-              <Text style={styles.muscleGroupCount}>
-                {mg.count} {mg.count === 1 ? 'set' : 'sets'}
-              </Text>
-            </View>
-          ))
+          <View>
+            {figures.muscleGroupCounts.map((mg, index) => (
+              <View
+                key={mg.group}
+                testID={`profile-muscle-group-${mg.group}`}
+                style={[styles.muscleGroupRow, index > 0 && styles.divider]}
+              >
+                <Text style={styles.muscleGroupLabel}>{mg.label}</Text>
+                <Text style={styles.muscleGroupCount}>
+                  {mg.count} {mg.count === 1 ? 'set' : 'sets'}
+                </Text>
+              </View>
+            ))}
+          </View>
         )}
-      </View>
-    </AppCard>
+      </Part>
+    </View>
   );
 }
 
@@ -188,7 +191,7 @@ function YourRecords({ navigation }: { navigation: Props['navigation'] }) {
   if (prsLoading) return <SkeletonCards heights={[220]} />;
 
   return (
-    <AppCard testID="profile-records">
+    <View testID="profile-records">
       {prsError ? (
         <Text testID="profile-prs-error" style={styles.errorText}>
           {prsError}
@@ -203,7 +206,7 @@ function YourRecords({ navigation }: { navigation: Props['navigation'] }) {
         navigation={navigation}
         scrollable={false}
       />
-    </AppCard>
+    </View>
   );
 }
 

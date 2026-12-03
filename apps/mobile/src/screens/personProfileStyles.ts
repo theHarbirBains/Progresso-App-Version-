@@ -1,5 +1,13 @@
 import { StyleSheet } from 'react-native';
-import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import {
+  colors,
+  fonts,
+  minTouchTarget,
+  radii,
+  spacing,
+  typeScale,
+  widgetGap,
+} from '../design/theme';
 
 // PersonProfileScreen, and the You tab's own profile on it (Meet Day, section 7 -- Harbir's
 // layout kept). The top -- photo, name, bio, counts and buttons -- sits on the page 16pt from each
@@ -145,6 +153,18 @@ export const personProfileStyles = StyleSheet.create({
   action: {
     flex: 1,
   },
+  // What a tab shows: in the page's gutter, its parts apart -- Workouts' rows to the edges.
+  tabBody: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.xl,
+  },
+  tabRows: {
+    gap: 0,
+  },
+  countFigure: {
+    ...typeScale.figureS,
+    color: colors.textSecondary,
+  },
   // The four figures: one mono strip between hairlines, in the page's gutter.
   strip: {
     marginHorizontal: spacing.lg,
@@ -153,29 +173,9 @@ export const personProfileStyles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: colors.hairlineStrong,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  cardTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-  },
-  viewAll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: minTouchTarget,
-    paddingLeft: spacing.md,
-  },
-  viewAllLabel: {
-    ...typeScale.label,
-  },
   ranksEarned: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   // An earned achievement: its emblem at its level, name, what it's for, its level and when --
   // and the AP its levels brought, in the accent.
@@ -186,11 +186,12 @@ export const personProfileStyles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   achievementWhen: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   achievementAp: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
+    color: colors.textPrimary,
   },
   // Their rank, under the buttons: a row on a hairline.
   rank: {
@@ -235,43 +236,36 @@ export const personProfileStyles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   liftDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   liftText: {
     flex: 1,
   },
   liftName: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
   liftMachine: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   liftValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
+    color: colors.textPrimary,
   },
   liftSearch: {
     marginBottom: spacing.sm,
   },
   liftNone: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textMuted,
     paddingVertical: spacing.sm,
   },
-  statGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: widgetGap,
-  },
-  statCell: {
-    // Two to a row, the gap between them shared.
-    width: '48.5%',
-  },
 
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   sheetSubtitle: {

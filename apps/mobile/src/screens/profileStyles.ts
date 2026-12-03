@@ -1,11 +1,8 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 
 // The You tab's own parts only (screens/ProfileScreen.tsx) -- the profile
-// itself is PersonProfilePage's (personProfileStyles.ts). Each part is its own
-// AppCard inside one of the page's tabs -- today's calories and macros, your
-// training, your records -- following the same per-screen-stylesheet
-// convention used throughout the app.
+// itself is PersonProfilePage's (personProfileStyles.ts).
 export const profileStyles = StyleSheet.create({
   // Above the page: a profile or a photo that didn't save, lined up with the
   // page's own words.
@@ -14,76 +11,37 @@ export const profileStyles = StyleSheet.create({
   },
 
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.footnote,
     color: colors.destructive,
-    marginBottom: spacing.md,
   },
-
-  // Calories & Macros widget, atop Stats: its four StatBlocks two to a row,
-  // like the Stats tab's own figures (personProfileStyles' statGrid).
-  nutritionTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-    marginBottom: spacing.md,
+  // Meet Day (section 7): your parts of Stats -- today's calories and macros, this week, all time,
+  // your most-trained groups -- each a Part on a hairline with its figures as a mono strip.
+  parts: {
+    gap: spacing.xl,
   },
-  statBlockGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: widgetGap,
+  pressed: {
+    opacity: 0.7,
   },
-  statBlockCell: {
-    width: '48.5%',
-  },
-
-  // Stats tab's "This Week" row, above the lifetime StatTile grid.
-  thisWeekTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-    marginBottom: spacing.md,
-  },
-  thisWeekRow: {
-    flexDirection: 'row',
-    gap: widgetGap,
-    marginBottom: spacing.xl,
-  },
-
-  section: {
-    marginBottom: spacing.xl,
-  },
-
   emptyText: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textMuted,
-  },
-
-  // StatTile (progress/StatTile.tsx) already sizes itself (flexBasis: 47%,
-  // flexGrow: 1) to sit directly in a wrapping row like this one -- no
-  // extra per-item wrapper needed.
-  statTileGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.xl,
-  },
-
-  // Stats tab -- "Most Trained Muscle Groups": each group and its sets, a
-  // plain list (no bars).
-  muscleGroupsTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-    marginBottom: spacing.md,
   },
   muscleGroupRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   muscleGroupLabel: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   muscleGroupCount: {
-    ...typeScale.secondary,
+    ...typeScale.figureS,
     color: colors.textSecondary,
   },
 
