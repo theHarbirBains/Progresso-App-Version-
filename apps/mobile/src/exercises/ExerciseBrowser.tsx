@@ -12,12 +12,8 @@ import {
   Animated,
   Easing,
   Pressable,
-  SectionList,
   TouchableOpacity,
   View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   type SectionListData,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -43,7 +39,6 @@ import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { ExercisePhoto } from './ExercisePhoto';
 import type { ExerciseRow, ExerciseSource, ExerciseSourceCounts } from './exerciseQueries';
 import { FriendPicker } from './FriendPicker';
-import { LetterScrubber, SCRUBBER_WIDTH } from './LetterScrubber';
 import { gripKindOf, handleTypeOf, type GripKind, type HandleType } from './gripAndHandle';
 import { matchesMovement, movementCategoryOf, type MovementCategory } from './movementCategories';
 import { MuscleBrowseSkeleton, MuscleBrowseStrip } from './MuscleBrowseStrip';
@@ -132,9 +127,6 @@ interface Props {
   testID?: string;
 }
 
-/** The fewest letters worth an index down the edge: a short list is scrolled, not scrubbed. */
-const MIN_INDEX_LETTERS = 4;
-
 /**
  * The Exercise Library's browse layout, shared so every exercise picker looks the same. One page,
  * one scrolling list (Meet Day, Harbir's pick for section 3 -- no cards): the search; Equipment,
@@ -145,8 +137,8 @@ const MIN_INDEX_LETTERS = 4;
  * and whose it is (Built-in, Mine) -- with an (i) on its right (Harbir's library redesign,
  * 2026-12-02): a built-in's opens its How to Do It guide, anyone else's its facts
  * (ExerciseInfoSheet), in the library and every picker alike, so an exercise can be checked without
- * opening or adding it. In Friends the count gives way to a choice of friend (FriendPicker). Down
- * the right edge, once the top has scrolled away, the letters to scrub through (LetterScrubber).
+ * opening or adding it. In Friends the count gives way to a choice of friend (FriendPicker). No
+ * A-Z index down the edge (Harbir took it out, 2026-12-03).
  */
 export function ExerciseBrowser({
   searchInput,
@@ -323,72 +315,15 @@ export function ExerciseBrowser({
   }, [shownRows, searched]);
   const showList = !error && !loading;
 
-  // The index down the right edge: the A-Z list's own letters, once there are enough of them.
-  const letters = useMemo(
-    () => (searched || !showList ? [] : listSections.map((section) => section.title)),
-    [searched, showList, listSections],
-  );
-  const indexed = letters.length >= MIN_INDEX_LETTERS;
-
-  // The list scrolls the whole page: the page's title follows it (`scrollY`), and the index comes
-  // in once the search and filters above the rows have gone off the top.
+  // The list scrolls the whole page: the page's title follows it (`scrollY`).
   const ownScroll = useRef(new Animated.Value(0)).current;
   const scroll = scrollY ?? ownScroll;
-  const listRef = useRef<SectionList<ExerciseRow, { title: string }>>(null);
-  const headerHeight = useRef(0);
-  const [pastTop, setPastTop] = useState(false);
-  const pastTopRef = useRef(false);
   const onScroll = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { y: scroll } } }], {
         useNativeDriver: true,
-        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-          const past =
-            headerHeight.current > 0 &&
-            event.nativeEvent.contentOffset.y > headerHeight.current - INDEX_AFTER;
-          if (past !== pastTopRef.current) {
-            pastTopRef.current = past;
-            setPastTop(past);
-          }
-        },
       }),
     [scroll],
-  );
-
-  // Scrubbing to a letter: straight to its heading. A heading not drawn yet (the list draws a few
-  // screens at a time) is first scrolled near, by the rows' average height, then reached.
-  const jumpTarget = useRef<number | null>(null);
-  const jumpTries = useRef(0);
-  const scrollToSection = useCallback((sectionIndex: number) => {
-    jumpTarget.current = sectionIndex;
-    jumpTries.current = 0;
-    listRef.current?.scrollToLocation({
-      sectionIndex,
-      itemIndex: 0,
-      viewPosition: 0,
-      animated: false,
-    });
-  }, []);
-  const onScrollToIndexFailed = useCallback(
-    (info: { index: number; averageItemLength: number }) => {
-      const target = jumpTarget.current;
-      if (target === null || jumpTries.current >= 3) return;
-      jumpTries.current += 1;
-      listRef.current?.getScrollResponder()?.scrollTo({
-        y: headerHeight.current + info.index * info.averageItemLength,
-        animated: false,
-      });
-      requestAnimationFrame(() => {
-        if (jumpTarget.current !== target) return;
-        listRef.current?.scrollToLocation({
-          sectionIndex: target,
-          itemIndex: 0,
-          viewPosition: 0,
-          animated: false,
-        });
-      });
-    },
-    [],
   );
 
   const renderSectionHeader = useCallback(
@@ -458,12 +393,7 @@ export function ExerciseBrowser({
         .join(' · ');
       const divided = !deletable && index > 0;
       const tappable = !disabled && onRowPress !== undefined;
-      const rowStyle = [
-        styles.row,
-        indexed && styles.rowIndexed,
-        divided && styles.rowDivider,
-        disabled && styles.rowDisabled,
-      ];
+      const rowStyle = [styles.row, divided && styles.rowDivider, disabled && styles.rowDisabled];
       const body = (
         <>
           {photo}
@@ -555,7 +485,6 @@ export function ExerciseBrowser({
       );
     },
     [
-      indexed,
       openInfo,
       isRowDisabled,
       onDeleteMine,
@@ -572,12 +501,7 @@ export function ExerciseBrowser({
 
   // Everything above the rows, scrolling with them.
   const top = (
-    <View
-      testID={`${testID}-top`}
-      onLayout={(event: LayoutChangeEvent) => {
-        headerHeight.current = event.nativeEvent.layout.height;
-      }}
-    >
+    <View testID={`${testID}-top`}>
       {heading}
       <View testID={`${testID}-browse`} style={styles.browse}>
         <TextInput
@@ -694,7 +618,6 @@ export function ExerciseBrowser({
   return (
     <View testID="exercise-library-list" style={styles.flex}>
       <Animated.SectionList
-        ref={listRef}
         keyboardDismissMode="on-drag"
         testID="exercise-library-list-section"
         sections={showList ? listSections : []}
@@ -710,7 +633,6 @@ export function ExerciseBrowser({
         stickySectionHeadersEnabled
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onScrollToIndexFailed={onScrollToIndexFailed}
         contentContainerStyle={styles.listContent}
         accessibilityState={{ busy: switching }}
         ListHeaderComponent={top}
@@ -718,15 +640,6 @@ export function ExerciseBrowser({
         renderSectionHeader={renderSectionHeader}
         renderItem={renderItem}
       />
-      {indexed ? (
-        <LetterScrubber
-          testID={`${testID}-index`}
-          letters={letters}
-          onLetter={scrollToSection}
-          shown={pastTop}
-          accentColor={accent.color}
-        />
-      ) : null}
       {guideFor ? (
         <ExerciseGuideSheet
           testID={`${testID}-guide`}
@@ -752,9 +665,6 @@ export function ExerciseBrowser({
     </View>
   );
 }
-
-/** How close to the rows the list has to scroll before the index comes in. */
-const INDEX_AFTER = 24;
 
 /**
  * All / Built-in / Mine / Friends: each its name over its real count in mono, the chosen one in full

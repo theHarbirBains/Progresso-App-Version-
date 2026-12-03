@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import { colors, minTouchTarget, spacing, typeScale } from '../design/theme';
-import { SCRUBBER_WIDTH } from '../exercises/LetterScrubber';
 
 // The Exercise Library's page (ExerciseBrowser, the library's and every picker's): one list, no
 // cards (Meet Day, section 3). Everything above the rows -- search, filters, sources, the count,
@@ -94,10 +93,6 @@ export const exerciseLibraryStyles = StyleSheet.create({
     paddingLeft: spacing.lg,
     paddingRight: spacing.lg,
     backgroundColor: colors.background,
-  },
-  // With the letters down the edge, the row ends short of them.
-  rowIndexed: {
-    paddingRight: SCRUBBER_WIDTH,
   },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,

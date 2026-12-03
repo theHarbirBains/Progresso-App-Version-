@@ -261,57 +261,12 @@ describe('ExerciseBrowser and a search', () => {
   });
 });
 
-describe('ExerciseBrowser -- one page, and its index down the edge', () => {
-  // A-Z, as the library reads them: B, C, D and M.
-  const longer: ExerciseRow[] = [
-    ...rows,
-    row({ id: 'fly', name: 'Cable Fly', muscleGroup: 'chest', equipment: 'cable' }),
-  ].sort((a, b) => a.name.localeCompare(b.name));
-
+describe('ExerciseBrowser -- one page', () => {
   it('has no cards: the search, filters and sources scroll with the rows, each row on a hairline', () => {
     renderBrowser();
     const list = screen.getByTestId('exercise-library-list-section');
     expect(list).toContainElement(screen.getByTestId('exercise-search'));
     expect(list).toContainElement(screen.getByTestId('exercise-source-all'));
     expect(list).toContainElement(screen.getByTestId('exercise-item-bench'));
-  });
-
-  it('offers the letters once there are four of them, and only once the top has scrolled away', () => {
-    renderBrowser({ rows: longer });
-    expect(screen.getByTestId('exercise-browser-index').props.accessibilityValue).toEqual({
-      text: 'B',
-    });
-    expect(screen.getByTestId('exercise-browser-index-frame').props.pointerEvents).toBe('none');
-
-    fireEvent(screen.getByTestId('exercise-browser-top'), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 400 } },
-    });
-    fireEvent.scroll(screen.getByTestId('exercise-library-list-section'), {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 420 },
-        contentSize: { width: 390, height: 2000 },
-        layoutMeasurement: { width: 390, height: 700 },
-      },
-    });
-    expect(screen.getByTestId('exercise-browser-index-frame').props.pointerEvents).toBe('box-none');
-  });
-
-  it('jumps the list to a letter scrubbed to', () => {
-    const { SectionList } = jest.requireActual<typeof import('react-native')>('react-native');
-    const jump = jest.spyOn(SectionList.prototype, 'scrollToLocation').mockImplementation(() => {});
-    renderBrowser({ rows: longer });
-    // B, C, D, M: the third is D.
-    fireEvent(screen.getByTestId('exercise-browser-index'), 'responderGrant', {
-      nativeEvent: { locationY: 16 * 2 + 4 },
-    });
-    expect(jump).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sectionIndex: 2, itemIndex: 0, animated: false }),
-    );
-    jump.mockRestore();
-  });
-
-  it('offers no index for a short list', () => {
-    renderBrowser();
-    expect(screen.queryByTestId('exercise-browser-index')).toBeNull();
   });
 });
