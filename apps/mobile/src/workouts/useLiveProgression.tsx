@@ -38,7 +38,7 @@ export interface LiveProgression {
     lastSessionSets: SetRecord[] | undefined,
   ) => Pick<
     ReturnType<typeof progressionForExercise>,
-    'allTimeBest' | 'lastTimeFlags' | 'sessionCue'
+    'allTimeBest' | 'lastTimeFlags' | 'sessionCue' | 'recordMarks'
   > & { ownRangeText: string | null; onEditProgression?: () => void };
   /** How many of these exercises have a range of their own. */
   ownRangeCount: (exercises: WorkoutExerciseWithSets[]) => number;
@@ -178,7 +178,7 @@ export function useLiveProgression({
     cardPropsFor(exercise, lastSessionSets) {
       const type = measurementTypeOf(exercise);
       const own = ownRange(exercise);
-      const { allTimeBest, lastTimeFlags, sessionCue } = progressionForExercise({
+      const { allTimeBest, lastTimeFlags, sessionCue, recordMarks } = progressionForExercise({
         exercise,
         lastSessionSets,
         settings,
@@ -191,6 +191,7 @@ export function useLiveProgression({
         allTimeBest,
         lastTimeFlags,
         sessionCue,
+        recordMarks,
         ownRangeText: own
           ? `Own range ${formatRepRange(effectiveRepRange(settings.range, own))}`
           : null,

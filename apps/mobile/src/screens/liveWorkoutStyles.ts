@@ -347,11 +347,12 @@ export const liveWorkoutStyles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
     borderColor: colors.hairline,
   },
-  // A set's three lights, at the row's end: unlit until it's done.
+  // A set's three lights, at the row's end: unlit until it's done -- a record's mark over them.
   setLights: {
     width: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
   },
   // A timed set's one time field, across both columns.
   setInputWide: {

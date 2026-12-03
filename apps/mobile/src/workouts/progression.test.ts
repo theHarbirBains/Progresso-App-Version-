@@ -5,6 +5,7 @@ import {
   findWeightedVariant,
   formatRepRange,
   lastTimeFlags,
+  liveRecordMarks,
   progressionForExercise,
   thisSessionCue,
   topSetOf,
@@ -325,6 +326,8 @@ describe('progressionForExercise', () => {
       },
       lastTimeFlags: { 1: 'Hit 12! Go up in weight today.' },
       sessionCue: 'Top of your range. Increase the weight next time.',
+      // Today's set is the first at its rep count: a record as it's logged.
+      recordMarks: { [base.exercise.sets[0].id]: 'PR' },
     });
   });
 
@@ -382,5 +385,73 @@ describe('exercise-specific ranges and steps', () => {
       override: { range: { min: 3, max: 5 }, incrementKg: 5 },
     });
     expect(result.lastTimeFlags).toEqual({ 1: 'Hit 5! Go up in weight today.' });
+  });
+});
+
+describe('liveRecordMarks', () => {
+  const pr = (reps: number, lb: number, id = `pr-${reps}`) => ({
+    reps,
+    bestWeightKg: lb * LB,
+    sourceSetId: id,
+  });
+  const weightedRecords = { measurementType: 'weight_reps' as const, record: null };
+
+  it("marks today's heaviest set at a rep count that beats what was kept before -- PR, or 1RM at one rep", () => {
+    const today = lifts([100, 8], [105, 8], [90, 10], [140, 1]);
+    const marks = liveRecordMarks({
+      ...weightedRecords,
+      repPRs: [pr(8, 102), pr(10, 95), pr(1, 135)],
+      todaySets: today,
+    });
+
+    // 105 x 8 beats 102 at 8 (100 x 8 is short of it); 90 x 10 doesn't beat 95.
+    expect(marks).toEqual({ [today[1].id]: 'PR', [today[3].id]: '1RM' });
+  });
+
+  it('marks a rep count never done before, never a tie, and never a warm-up, a drop or an unfinished set', () => {
+    const today = [
+      ...lifts([60, 12], [80, 5]),
+      set({ weightKg: 200 * LB, reps: 5, isWarmup: true }),
+      set({ weightKg: 210 * LB, reps: 5, isDrop: true }),
+      set({ weightKg: 220 * LB, reps: 5, completedAt: null }),
+    ];
+    const marks = liveRecordMarks({
+      ...weightedRecords,
+      repPRs: [pr(5, 80)],
+      todaySets: today,
+    });
+
+    expect(marks).toEqual({ [today[0].id]: 'PR' });
+  });
+
+  it("doesn't count a record read back from one of today's own sets as before today", () => {
+    const today = lifts([110, 6]);
+    const marks = liveRecordMarks({
+      ...weightedRecords,
+      repPRs: [pr(6, 110, today[0].id)],
+      todaySets: today,
+    });
+
+    expect(marks).toEqual({ [today[0].id]: 'PR' });
+  });
+
+  it('marks the most reps or the longest time, when it beats the record kept before today', () => {
+    const today = [set({ reps: 12 }), set({ reps: 15 })];
+    expect(
+      liveRecordMarks({
+        measurementType: 'bodyweight',
+        repPRs: [],
+        record: { value: 14, sourceSetId: 'old' },
+        todaySets: today,
+      }),
+    ).toEqual({ [today[1].id]: 'PR' });
+    expect(
+      liveRecordMarks({
+        measurementType: 'timed',
+        repPRs: [],
+        record: { value: 90, sourceSetId: 'old' },
+        todaySets: [set({ durationSeconds: 90 })],
+      }),
+    ).toEqual({});
   });
 });

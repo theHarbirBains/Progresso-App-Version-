@@ -1,6 +1,8 @@
+import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { AttemptBox } from './AttemptBox';
-import { Lights } from './Lights';
+import { LIGHT_STAGGER_MS, Lights } from './Lights';
 import { colors } from './theme';
 
 describe('Lights', () => {
@@ -17,6 +19,47 @@ describe('Lights', () => {
   it('takes its own label where "done" means something more particular', () => {
     render(<Lights done={false} accessibilityLabel="Not started" />);
     expect(screen.getByLabelText('Not started')).toBeTruthy();
+  });
+});
+
+jest.mock('../navigation/navigationTransitions', () => ({
+  useReduceMotionPreference: jest.fn(() => false),
+}));
+
+/** Each light's chalk fill, by its opacity. */
+function fillsOf(testID: string): number[] {
+  return [0, 1, 2].map((i) =>
+    Number(
+      StyleSheet.flatten(
+        screen.getByTestId(`${testID}-light-${i}`, { includeHiddenElements: true }).props.style,
+      ).opacity,
+    ),
+  );
+}
+
+describe('Lights coming on', () => {
+  it('shows lit at once when it first shows done', () => {
+    render(<Lights testID="l" done />);
+    expect(fillsOf('l')).toEqual([1, 1, 1]);
+  });
+
+  it('comes on in turn as it turns done -- never all at once', () => {
+    const { rerender } = render(<Lights testID="l" done={false} />);
+    expect(fillsOf('l')).toEqual([0, 0, 0]);
+
+    rerender(<Lights testID="l" done />);
+    // Coming on, LIGHT_STAGGER_MS apart, on the native thread -- not lit in one jump.
+    expect(fillsOf('l')).toEqual([0, 0, 0]);
+    expect(LIGHT_STAGGER_MS).toBe(60);
+    expect(screen.getByLabelText('Done')).toBeTruthy();
+  });
+
+  it('simply lights under Reduce Motion', () => {
+    jest.mocked(useReduceMotionPreference).mockReturnValue(true);
+    const { rerender } = render(<Lights testID="l" done={false} />);
+    rerender(<Lights testID="l" done />);
+    expect(fillsOf('l')).toEqual([1, 1, 1]);
+    jest.mocked(useReduceMotionPreference).mockReturnValue(false);
   });
 });
 

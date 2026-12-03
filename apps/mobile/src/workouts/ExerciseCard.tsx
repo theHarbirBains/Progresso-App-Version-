@@ -24,7 +24,7 @@ import {
   type LastTimeValue,
   type PreviousSession,
 } from './lastTimePairing';
-import type { AllTimeBest } from './progression';
+import type { AllTimeBest, RecordMark } from './progression';
 import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { SetRow } from './SetRow';
 import { formatSetValues } from './setValues';
@@ -127,6 +127,8 @@ interface Props {
   lastTimeFlags?: Record<number, string> | null;
   /** Said once today's own top set reaches the top of the range, under today's sets. */
   sessionCue?: string | null;
+  /** Today's sets that are records as they're logged (progression.ts's liveRecordMarks), by set id. */
+  recordMarks?: Record<string, RecordMark> | null;
   /** Only for an exercise with a rep range of its own ("Own range 3–5"); the person's own range is shown once, at the top of the workout. */
   ownRangeText?: string | null;
   /** Opens this exercise's own range and weight step, from its menu. Must be stable (see arePropsEqual). */
@@ -238,6 +240,7 @@ function ExerciseCardComponent({
   allTimeBest = null,
   lastTimeFlags = null,
   sessionCue = null,
+  recordMarks = null,
   ownRangeText = null,
   onEditProgression,
   sets,
@@ -559,6 +562,7 @@ function ExerciseCardComponent({
                     lastLeft={lastPairs[position]?.left ?? null}
                     lastRight={lastPairs[position]?.right ?? null}
                     onCopyLast={copyLast}
+                    record={recordMarks?.[set.left.id] ?? recordMarks?.[set.right.id] ?? null}
                     warmup={set.isWarmup}
                     // A drop set is part of the set above it, never a warm-up.
                     onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
@@ -588,6 +592,7 @@ function ExerciseCardComponent({
                     showLast={showLast}
                     last={lastRows[position] ?? null}
                     onCopyLast={copyLast}
+                    record={recordMarks?.[set.id] ?? null}
                     warmup={set.isWarmup}
                     onToggleWarmup={set.isDrop ? undefined : onToggleWarmup}
                     timer={setTimers}
@@ -723,6 +728,16 @@ function flagsEqual(a: Record<number, string> | null, b: Record<number, string> 
   return aKeys.every((key) => a?.[Number(key)] === b?.[Number(key)]);
 }
 
+function marksEqual(
+  a: Record<string, RecordMark> | null,
+  b: Record<string, RecordMark> | null,
+): boolean {
+  if (a === b) return true;
+  const aKeys = Object.keys(a ?? {});
+  if (aKeys.length !== Object.keys(b ?? {}).length) return false;
+  return aKeys.every((key) => a?.[key] === b?.[key]);
+}
+
 function allTimeBestEqual(a: AllTimeBest | null, b: AllTimeBest | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
@@ -779,6 +794,7 @@ export function arePropsEqual(prev: Props, next: Props): boolean {
     (prev.warmupHint == null) === (next.warmupHint == null) &&
     (prev.onAddDropSet === undefined) === (next.onAddDropSet === undefined) &&
     flagsEqual(prev.lastTimeFlags ?? null, next.lastTimeFlags ?? null) &&
+    marksEqual(prev.recordMarks ?? null, next.recordMarks ?? null) &&
     previousSessionEqual(prev.previousSession, next.previousSession) &&
     (prev.lastTime ?? null) === (next.lastTime ?? null) &&
     setsEqual(prev.sets, next.sets) &&

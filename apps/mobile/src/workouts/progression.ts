@@ -239,6 +239,61 @@ export function allTimeBest(input: {
     : null;
 }
 
+/** A record mark on one of today's sets: its rep count's PR, or the true 1RM (a PR at one rep). */
+export type RecordMark = 'PR' | '1RM';
+
+/**
+ * Which of today's sets are records as they're logged -- what Workout Detail marks once the
+ * workout is saved (the database keeps the records; this reads the ones kept before today
+ * against today's own completed working sets, the same way):
+ * - weight and reps: at each rep count, today's heaviest set (the first, on a tie) is a record
+ *   when it beats the heaviest kept before today at that count, or there's none -- "1RM" at one
+ *   rep, "PR" otherwise;
+ * - bodyweight and timed: today's most reps or longest time, when it beats the record kept
+ *   before today, or there's none -- "PR".
+ * Only by being better, never by tying. Warm-ups and drops are never records. A record kept from
+ * one of today's own sets (read back after it saved) doesn't count as before today.
+ */
+export function liveRecordMarks(input: {
+  measurementType: MeasurementType;
+  /** This exercise's rep-count PRs. */
+  repPRs: { reps: number; bestWeightKg: number; sourceSetId: string }[];
+  /** This exercise's most-reps or longest-time record, when it has one. */
+  record: { value: number; sourceSetId: string } | null;
+  /** This workout's own sets of the exercise; only completed working ones count. */
+  todaySets: SetRecord[];
+}): Record<string, RecordMark> {
+  const today = loggedSets(input.todaySets, input.measurementType);
+  const todayIds = new Set(input.todaySets.map((set) => set.id));
+  const marks: Record<string, RecordMark> = {};
+
+  if (input.measurementType !== 'weight_reps') {
+    const value = (set: SetRecord) =>
+      (input.measurementType === 'bodyweight' ? set.reps : set.durationSeconds) ?? 0;
+    const before =
+      input.record && !todayIds.has(input.record.sourceSetId) ? input.record.value : null;
+    let best: SetRecord | null = null;
+    for (const set of today) if (value(set) > 0 && (!best || value(set) > value(best))) best = set;
+    if (best && (before === null || value(best) > before)) marks[best.id] = 'PR';
+    return marks;
+  }
+
+  const heaviest = new Map<number, SetRecord>();
+  for (const set of today) {
+    const reps = set.reps ?? 0;
+    if (reps <= 0) continue;
+    const held = heaviest.get(reps);
+    if (!held || (set.weightKg ?? 0) > (held.weightKg ?? 0)) heaviest.set(reps, set);
+  }
+  for (const [reps, set] of heaviest) {
+    const before = input.repPRs
+      .filter((pr) => pr.reps === reps && !todayIds.has(pr.sourceSetId))
+      .reduce((most, pr) => Math.max(most, pr.bestWeightKg), -Infinity);
+    if ((set.weightKg ?? 0) > before) marks[set.id] = reps === 1 ? '1RM' : 'PR';
+  }
+  return marks;
+}
+
 /**
  * The weighted version of an exercise in the person's library: an active weight-and-reps
  * exercise named "Weighted <name>" (Pull-Up → Weighted Pull-Up). Null when there isn't one.
@@ -310,6 +365,8 @@ export function progressionForExercise(input: {
   allTimeBest: AllTimeBest | null;
   lastTimeFlags: Record<number, string>;
   sessionCue: string | null;
+  /** Today's sets that are records as they're logged (liveRecordMarks), by set id. */
+  recordMarks: Record<string, RecordMark>;
 } {
   const { exercise, settings, lastSessionSets } = input;
   const measurementType = exercise.measurementType ?? 'weight_reps';
@@ -324,18 +381,21 @@ export function progressionForExercise(input: {
     range,
     weightedVariant,
   };
+  const repPRs = input.repPRs.filter((pr) => pr.exerciseId === exercise.exerciseId);
+  const record =
+    input.records.find(
+      (kept) => kept.exerciseId === exercise.exerciseId && kept.measurementType === measurementType,
+    ) ?? null;
   return {
     allTimeBest: allTimeBest({
       measurementType,
       range,
-      repPRs: input.repPRs.filter((pr) => pr.exerciseId === exercise.exerciseId),
-      record:
-        input.records.find(
-          (record) =>
-            record.exerciseId === exercise.exerciseId && record.measurementType === measurementType,
-        ) ?? null,
+      repPRs,
+      record,
       todaySets: exercise.sets,
     }),
+    // Records are records, shown whether or not suggestions are on.
+    recordMarks: liveRecordMarks({ measurementType, repPRs, record, todaySets: exercise.sets }),
     lastTimeFlags:
       settings.enabled && lastSessionSets
         ? lastTimeFlags({

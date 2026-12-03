@@ -3,9 +3,13 @@ import { View } from 'react-native';
 import type { MeasurementType } from '../exercises/movementTypes';
 import { formatDuration } from '../lib/duration';
 import { Lights } from '../design/Lights';
+import { RecordMark } from '../design/RecordMark';
+import { RecordSweep } from '../design/RecordSweep';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { LastCell } from './LastCell';
 import type { LastTimeValue } from './lastTimePairing';
+import type { RecordMark as RecordKind } from './progression';
+import { useSetMoments } from './useSetMoments';
 import { SetNumber } from './SetNumber';
 import { LiveSetActions } from './SetRowActions';
 import { stopSetTimer, useSetTimer } from './setTimers';
@@ -53,6 +57,8 @@ interface Props {
   last?: LastTimeValue | null;
   /** A tap on last time's set copies it in, by this set's id. */
   onCopyLast?: (setId: string, values: LastTimeValue['values']) => void;
+  /** A record as it's logged (progression.ts's liveRecordMarks): its mark sits over its lights. */
+  record?: RecordKind | null;
 
   accentColor: string;
   onAccentColor: string;
@@ -88,11 +94,14 @@ function SetRowComponent({
   showLast = false,
   last = null,
   onCopyLast,
+  record = null,
   accentColor,
   onAccentColor,
   testID,
 }: Props) {
   const timing = useSetTimer(setId);
+  // Done, its lights come on with a tick; a record, its mark pops and a sweep crosses it.
+  const { fresh, flash } = useSetMoments(completed, record);
   const timed = timer && measurementType === 'timed';
   // Saved as it's typed: no check, and its fields (and timer) always open to change.
   const autosaved = onToggleComplete === undefined;
@@ -140,14 +149,30 @@ function SetRowComponent({
         testID={testID}
       />
       <View style={styles.setLights}>
+        {record ? (
+          <RecordMark
+            testID={testID ? `${testID}-record` : undefined}
+            kind={record}
+            color={accentColor}
+            pop={fresh}
+          />
+        ) : null}
         <Lights
           testID={testID ? `${testID}-lights` : undefined}
           done={completed}
           accessibilityLabel={`${drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}, ${
             completed ? 'done' : 'not done'
-          }`}
+          }${record === '1RM' ? ', one rep max' : record ? ', personal record' : ''}`}
         />
       </View>
+      {/* A record just set: a gold sweep crosses the row, once. */}
+      {flash > 0 ? (
+        <RecordSweep
+          key={flash}
+          testID={testID ? `${testID}-sweep` : undefined}
+          color={accentColor}
+        />
+      ) : null}
       <LiveSetActions
         testID={testID}
         setIndex={setIndex}
