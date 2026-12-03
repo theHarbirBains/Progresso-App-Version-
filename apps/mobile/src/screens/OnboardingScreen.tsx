@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { GlyphWell } from '../design/GlyphWell';
-import { RiseIn, RiseInGroup } from '../design/RiseIn';
+import { RiseIn } from '../design/RiseIn';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
@@ -86,6 +86,7 @@ import { SectionHeader } from '../design/SectionHeader';
 import { setWelcomeStage } from '../onboarding/welcomeStage';
 import { TextInput } from '../design/TextInput';
 import { OnboardingProgress } from '../onboarding/OnboardingProgress';
+import { QuestionSlide, type SlideDirection } from '../onboarding/QuestionSlide';
 import { PermissionStep } from '../onboarding/PermissionStep';
 import { WeightField } from '../onboarding/WeightField';
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
@@ -284,6 +285,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
   // Whether the step showing already had its answer when it was reached -- come back to with Back,
   // or picked up from a saved draft -- so Continue can take it forward again.
   const arrival = useRef<{ index: number; answered: boolean } | null>(null);
+  // Which way the question just shown came: on from the one before, or back from the one after.
+  const slideDirection = useRef<SlideDirection>('forward');
 
   // A tapped answer's move to the next question, waiting out CHOSEN_PAUSE_MS.
   const pendingAdvance = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -445,6 +448,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
   const asked = stepsAsked(draft, context);
   const place = stepPlace(step, asked);
   if (arrival.current?.index !== stepIndex) {
+    // Which way it moved, for the slide: the first question comes in as the intro opens onto it.
+    slideDirection.current =
+      arrival.current && stepIndex < arrival.current.index ? 'back' : 'forward';
     arrival.current = { index: stepIndex, answered: isStepAnswered(step, draft) };
   }
   // A question answered as it shows moves on by itself; one already answered when it was reached
@@ -476,6 +482,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
       <View style={styles.header}>
         {stepIndex > 0 ? (
           <IconButton
+            bare
             testID="onboarding-back"
             icon="arrow-left"
             onPress={goBackStep}
@@ -493,7 +500,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
         style={styles.sectionLabel}
         accessibilityLabel={`${place.section}, step ${place.stepInSection} of ${place.stepsInSection}`}
       >
-        {place.section} · {place.stepInSection} of {place.stepsInSection}
+        {place.section} · <Text style={styles.sectionFigure}>{place.stepInSection}</Text> of{' '}
+        <Text style={styles.sectionFigure}>{place.stepsInSection}</Text>
       </Text>
 
       {error ? (
@@ -502,8 +510,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
         </Text>
       ) : null}
 
-      {/* Each question is its own set of widgets, rising in as it opens. */}
-      <RiseInGroup key={step}>
+      {/* Each question slides in as it opens: from the right moving on, from the left going back. */}
+      <QuestionSlide key={step} direction={slideDirection.current} style={styles.body}>
         <View style={styles.body}>
           {step === 'referralSource' ? (
             <>
@@ -1256,7 +1264,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             )
           ) : null}
         </View>
-      </RiseInGroup>
+      </QuestionSlide>
 
       {showContinue ? (
         <View style={styles.footer}>

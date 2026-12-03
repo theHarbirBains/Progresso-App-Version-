@@ -15,14 +15,18 @@ describe('OnboardingProgress', () => {
       />,
     );
 
-    const width = (i: number) =>
-      StyleSheet.flatten(
+    // Each fill spans its bar, scaled from its left end to how far the part has gone.
+    const share = (i: number) => {
+      const style = StyleSheet.flatten(
         screen.getByTestId(`progress-section-${i}-fill`, { includeHiddenElements: true }).props
           .style,
-      ).width;
-    expect(width(0)).toBe('100%');
-    expect(width(1)).toBe('25%');
-    expect(width(2)).toBe('0%');
+      );
+      expect(style.transformOrigin).toBe('left');
+      return (style.transform as { scaleX: number }[])[0]!.scaleX;
+    };
+    expect(share(0)).toBe(1);
+    expect(share(1)).toBe(0.25);
+    expect(share(2)).toBe(0);
     expect(screen.queryByTestId('progress-section-3', { includeHiddenElements: true })).toBeNull();
   });
 });

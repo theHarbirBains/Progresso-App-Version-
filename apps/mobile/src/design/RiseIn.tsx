@@ -40,13 +40,19 @@ const WAVE_WINDOW_MS = 250;
 interface Wave {
   startedAt: number;
   count: number;
+  /** Everything inside simply shows: something around it already moves it in. */
+  still?: boolean;
 }
 
 const WaveContext = createContext<Wave | null>(null);
 
-/** One rollout per screen: wrap the list so its widgets cascade together, not with another screen's. */
-export function RiseInGroup({ children }: { children: ReactNode }) {
-  const wave = useRef<Wave>({ startedAt: -Infinity, count: 0 }).current;
+/**
+ * One rollout per screen: wrap the list so its widgets cascade together, not with another
+ * screen's. `still`: nothing inside rises on its own, because what's around it already moves it
+ * in (onboarding's question slide).
+ */
+export function RiseInGroup({ children, still = false }: { children: ReactNode; still?: boolean }) {
+  const wave = useRef<Wave>({ startedAt: -Infinity, count: 0, still }).current;
   return <WaveContext.Provider value={wave}>{children}</WaveContext.Provider>;
 }
 
@@ -76,10 +82,11 @@ export function RiseIn({
     }
     return Math.min(wave.count++, MAX_STAGGERED) * STAGGER_MS;
   });
-  const progress = useRef(new Animated.Value(0)).current;
+  const still = wave?.still ?? false;
+  const progress = useRef(new Animated.Value(still ? 1 : 0)).current;
 
   useEffect(() => {
-    if (reduceMotion) {
+    if (reduceMotion || still) {
       progress.setValue(1);
       return undefined;
     }
@@ -91,7 +98,7 @@ export function RiseIn({
     });
     animation.start();
     return () => animation.stop();
-  }, [reduceMotion, delay, progress]);
+  }, [reduceMotion, still, delay, progress]);
 
   return (
     <Animated.View
