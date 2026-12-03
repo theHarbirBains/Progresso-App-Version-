@@ -4,7 +4,6 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { BottomSheet } from '../design/BottomSheet';
-import { haptic } from '../design/haptics';
 import { TextButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { ListRow } from '../design/ListRow';
@@ -18,7 +17,8 @@ import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups
 import { fromKg } from '../lib/units';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
-import { LEVEL_COLORS, MuscleActivityFigure } from './MuscleActivityFigure';
+import { LEVEL_COLORS } from './MuscleActivityFigure';
+import { MuscleCoin } from './MuscleCoin';
 import { SectionScroll } from './progressPage';
 import {
   ACTIVITY_GROUPS,
@@ -44,6 +44,8 @@ import { fetchMuscleActivity, type ActivityEntry } from './muscleActivityQueries
 import { ProgressCardHeader } from './ProgressCardHeader';
 
 const FIGURE_HEIGHT = 270;
+/** The coin, one face at a time: taller than either figure side by side. */
+const COIN_HEIGHT = 340;
 /** How many muscles Muscle Breakdown lists before View All Muscles. */
 const ROWS_SHOWN = 6;
 /** How many of a group's exercises its row lists, opened. */
@@ -58,11 +60,6 @@ function volumeText(kg: number, unit: 'kg' | 'lb'): string {
 
 const plural = (n: number, one: string, many: string) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-
-/** A level's days, short, for the legend's one line: "1–2 days" -> "1–2d". */
-function shortDays(note: string): string {
-  return note.replace(/ days?$/, 'd');
-}
 
 /** A level's swatch, in its colour. */
 function Swatch({ color, size = 12 }: { color: string; size?: number }) {
@@ -442,7 +439,6 @@ export function MuscleActivitySection({
   const userId = user?.id ?? '';
   const [period, setPeriod] = useState<ActivityPeriod>(30);
   // A muscle tapped on the figure: the breakdown shows just it.
-  const [focused, setFocused] = useState<MuscleGroup | null>(null);
   // The row opened, if any.
   const [expanded, setExpanded] = useState<MuscleGroup | null>(null);
   const [sort, setSort] = useState<BreakdownSort>('recent');
@@ -479,25 +475,9 @@ export function MuscleActivitySection({
   );
   const sorted = useMemo(() => (activity ? sortBreakdown(activity, sort) : []), [activity, sort]);
 
-  // A muscle tapped on the figure: just it in the breakdown, opened; tapped again, every muscle.
-  const focus = (group: MuscleGroup) => {
-    haptic('selection');
-    if (focused === group) {
-      setFocused(null);
-      setExpanded(null);
-      return;
-    }
-    setFocused(group);
-    setExpanded(group);
-  };
-  // A row tapped: opened or closed where it is, and turned to on the figure.
+  // A row tapped: opened or closed where it is, and standing out on the coin.
   const toggle = (group: MuscleGroup) => {
-    if (expanded === group) {
-      setExpanded(null);
-      if (focused === group) setFocused(null);
-      return;
-    }
-    setExpanded(group);
+    setExpanded(expanded === group ? null : group);
   };
 
   if (!activity || !totals) {
@@ -521,8 +501,6 @@ export function MuscleActivitySection({
   const hasBalance = balance.upper.volumeKg + balance.lower.volumeKg > 0;
   const now = read!.at;
   const days = `${period} days`;
-  const highlighted = focused ?? expanded;
-  const focusedGroup = focused ? activity.find((group) => group.group === focused) : undefined;
   const rows = showAll ? sorted : sorted.slice(0, ROWS_SHOWN);
 
   const row = (group: GroupActivity, index: number) => (
@@ -590,24 +568,16 @@ export function MuscleActivitySection({
           subtitle={trained > 0 ? undefined : `Nothing logged in the last ${days} yet.`}
         />
 
-        {/* Front and back side by side: a tap on either shows that muscle. */}
-        <View style={styles.figures}>
-          {(['front', 'back'] as const).map((figureSide) => (
-            <View key={figureSide} style={styles.figureColumn}>
-              <MuscleActivityFigure
-                testID={figureSide === 'front' ? 'muscle-activity-figure' : 'muscle-activity-rear'}
-                activity={activity}
-                side={figureSide}
-                selected={highlighted}
-                onSelect={focus}
-                height={FIGURE_HEIGHT}
-              />
-              <Text style={styles.figureLabel}>{figureSide === 'front' ? 'Front' : 'Back'}</Text>
-            </View>
-          ))}
-        </View>
+        {/* A coin, front and back its faces, turning by itself -- just for show (Harbir's pick);
+            the muscle opened below stands out on it. */}
+        <MuscleCoin
+          activity={activity}
+          selected={expanded}
+          height={COIN_HEIGHT}
+          sideBySideHeight={FIGURE_HEIGHT}
+        />
 
-        {/* The legend, on one line: when each colour was last trained. */}
+        {/* The legend, on one line: each colour, then what it means. */}
         <View
           testID="muscle-activity-legend"
           style={styles.legend}
@@ -616,16 +586,22 @@ export function MuscleActivitySection({
             (level) => `${ACTIVITY_LEVEL_LABELS[level]}, ${ACTIVITY_LEVEL_NOTES[level]}`,
           ).join('. ')}
         >
-          <Text style={styles.legendLead}>Last trained</Text>
           {ACTIVITY_LEVELS.map((level) => (
             <View key={level} style={styles.legendItem}>
               <Swatch color={LEVEL_COLORS[level]} size={8} />
-              <Text style={styles.legendDays}>{shortDays(ACTIVITY_LEVEL_NOTES[level])}</Text>
+              <Text style={styles.legendName}>{ACTIVITY_LEVEL_LABELS[level]}</Text>
             </View>
           ))}
         </View>
+        <Text testID="muscle-activity-legend-notes" style={styles.legendNotes}>
+          {ACTIVITY_LEVELS.map(
+            (level) => `${ACTIVITY_LEVEL_LABELS[level]}: ${ACTIVITY_LEVEL_NOTES[level]}`,
+          ).join(' · ')}
+        </Text>
 
-        <Text style={styles.note}>From your logged sets, not how recovered a muscle is.</Text>
+        <Text style={styles.note}>
+          From your logged sets alone: Fatigued counts your working sets, never a recovery estimate.
+        </Text>
       </View>
 
       <View testID="muscle-activity-balance" style={styles.block}>
@@ -692,70 +668,46 @@ export function MuscleActivitySection({
         <ProgressCardHeader
           title="Muscle Breakdown"
           action={
-            focusedGroup ? undefined : (
-              <TouchableOpacity
-                testID="muscle-activity-sort"
-                onPress={() => setSortOpen(true)}
-                hitSlop={12}
-                style={styles.sortButton}
-                accessibilityRole="button"
-                accessibilityLabel={`Sort: ${BREAKDOWN_SORT_LABELS[sort]}`}
-              >
-                <Text style={styles.sortText}>
-                  Sort:{' '}
-                  <Text style={[styles.sortValue, { color: accentColor }]}>
-                    {BREAKDOWN_SORT_LABELS[sort]}
-                  </Text>
+            <TouchableOpacity
+              testID="muscle-activity-sort"
+              onPress={() => setSortOpen(true)}
+              hitSlop={12}
+              style={styles.sortButton}
+              accessibilityRole="button"
+              accessibilityLabel={`Sort: ${BREAKDOWN_SORT_LABELS[sort]}`}
+            >
+              <Text style={styles.sortText}>
+                Sort:{' '}
+                <Text style={[styles.sortValue, { color: accentColor }]}>
+                  {BREAKDOWN_SORT_LABELS[sort]}
                 </Text>
-                <Feather name="chevron-down" size={14} color={colors.textSecondary} />
-              </TouchableOpacity>
-            )
+              </Text>
+              <Feather name="chevron-down" size={14} color={colors.textSecondary} />
+            </TouchableOpacity>
           }
         />
 
-        {focusedGroup ? (
-          <>
-            <View style={styles.filterLine}>
-              <Text testID="muscle-activity-filter" style={styles.filterText}>
-                Showing {MUSCLE_GROUP_LABELS[focusedGroup.group]}
-              </Text>
-              <TextButton
-                testID="muscle-activity-show-all"
-                label="Show All Muscles"
-                onPress={() => setFocused(null)}
-              />
-            </View>
-            {row(focusedGroup, 0)}
-          </>
-        ) : (
-          <>
-            {rows.map((group, index) =>
-              index < ROWS_SHOWN ? (
-                row(group, index)
-              ) : (
-                <SoftAppear key={group.group}>{row(group, index)}</SoftAppear>
-              ),
-            )}
-            {sorted.length > ROWS_SHOWN ? (
-              <TouchableOpacity
-                testID="muscle-activity-view-all"
-                onPress={() => setShowAll((all) => !all)}
-                style={styles.viewAll}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showAll }}
-              >
-                <Text style={[styles.viewAllText, { color: accentColor }]}>
-                  {showAll ? 'Show Fewer' : 'View All Muscles'}
-                </Text>
-                <Feather
-                  name={showAll ? 'chevron-up' : 'chevron-down'}
-                  size={16}
-                  color={accentColor}
-                />
-              </TouchableOpacity>
-            ) : null}
-          </>
+        {rows.map((group, index) =>
+          index < ROWS_SHOWN ? (
+            row(group, index)
+          ) : (
+            <SoftAppear key={group.group}>{row(group, index)}</SoftAppear>
+          ),
         )}
+        {sorted.length > ROWS_SHOWN ? (
+          <TouchableOpacity
+            testID="muscle-activity-view-all"
+            onPress={() => setShowAll((all) => !all)}
+            style={styles.viewAll}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showAll }}
+          >
+            <Text style={[styles.viewAllText, { color: accentColor }]}>
+              {showAll ? 'Show Fewer' : 'View All Muscles'}
+            </Text>
+            <Feather name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={accentColor} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <BottomSheet
@@ -808,22 +760,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
 
-  // Front and back side by side, each named under it.
-  figures: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.xl,
-    marginTop: spacing.md,
-  },
-  figureColumn: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  figureLabel: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-  },
-  // The legend: one line of dots and days.
+  // The legend: one line of dots and names.
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -842,9 +779,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  legendDays: {
-    ...typeScale.figureS,
+  legendName: {
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
+  },
+  // What each colour means, under the dots.
+  legendNotes: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: spacing.sm,
   },
   note: {
     ...typeScale.footnote,
@@ -1094,16 +1038,6 @@ const styles = StyleSheet.create({
   viewAllText: {
     ...typeScale.subhead,
     fontFamily: fonts.semibold,
-  },
-  filterLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  filterText: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
   },
 
   // The sort sheet.

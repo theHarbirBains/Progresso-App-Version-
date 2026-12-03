@@ -12,8 +12,8 @@ import { MUSCLE_HEATMAP, TAP_CODES, type HeatmapSide } from './muscleHeatmap.gen
 export type FigureSide = 'front' | 'back';
 
 /**
- * Each level's colour (analyticsColors): coral for recently trained, amber for frequently, a muted
- * teal for less recently, slate for no recent training -- the same on every figure, a man's or a
+ * Each level's colour (analyticsColors): coral for Fatigued, amber for Worked, a muted teal for
+ * Fresh, slate for Neglected -- the same on every figure, a man's or a
  * woman's, and in the legend, the rows and their bars. On the figure, a muscle with no recent
  * training keeps the body's own grey (no colour, no glow -- a glow means training), unless chosen.
  */
@@ -71,8 +71,8 @@ export function groupAt(side: HeatmapSide, x: number, y: number): MuscleGroup | 
  * Muscle Activity's heat map, from the front or behind: Harbir's figure (a man's or a woman's, by
  * the person's sex), the body in grey with each muscle group's muscles over it in the colour of its
  * level (LEVEL_COLORS), a soft glow round them; a group chosen stands out -- in its colour, or
- * slate if it's had no recent training -- the rest ease down, quieter; a tap on a muscle chooses
- * its group. Turning it round plays a short turn -- narrowing and fading out, then back in from the
+ * slate if it's had no recent training -- the rest ease down, quieter; with `onSelect`, a tap on a
+ * muscle chooses its group (the Muscles tab's coin has none: just for show). Turning it round plays a short turn -- narrowing and fading out, then back in from the
  * other side -- and a new period's colours cross-fade over the old ones, the body staying put
  * (Harbir's pick, section 4); none of it under Reduce Motion.
  */
@@ -87,7 +87,8 @@ export function MuscleActivityFigure({
   activity: readonly GroupActivity[];
   side: FigureSide;
   selected: MuscleGroup | null;
-  onSelect: (group: MuscleGroup) => void;
+  /** A tap on a muscle chooses its group; without it the figure is just for show. */
+  onSelect?: (group: MuscleGroup) => void;
   height: number;
   testID?: string;
 }) {
@@ -240,14 +241,18 @@ export function MuscleActivityFigure({
         <Pressable
           testID={`${testID}-${shown}`}
           style={{ width, height }}
-          onPress={(event) => {
-            const group = groupAt(
-              view,
-              event.nativeEvent.locationX / width,
-              event.nativeEvent.locationY / height,
-            );
-            if (group) onSelect(group);
-          }}
+          onPress={
+            onSelect
+              ? (event) => {
+                  const group = groupAt(
+                    view,
+                    event.nativeEvent.locationX / width,
+                    event.nativeEvent.locationY / height,
+                  );
+                  if (group) onSelect(group);
+                }
+              : undefined
+          }
           accessible
           accessibilityRole="image"
           accessibilityLabel={label}

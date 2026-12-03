@@ -143,8 +143,9 @@ describe('MuscleActivityFigure', () => {
         height={300}
       />,
     );
+    // One set of chest today: worked this week (amber), short of fatigued.
     expect(screen.getByTestId('muscle-activity-figure-layer-chest').props.tintColor).toBe(
-      analyticsColors.recent,
+      analyticsColors.frequent,
     );
     expect(screen.queryByTestId('muscle-activity-figure-layer-quadriceps')).toBeNull();
   });
@@ -229,7 +230,7 @@ describe('MuscleActivityFigure', () => {
         height={300}
       />,
     );
-    expect(screen.getByLabelText(/Chest: Recently trained/)).toBeTruthy();
+    expect(screen.getByLabelText(/Chest: Worked/)).toBeTruthy();
   });
 
   it('gives each level its own colour -- coral, amber, teal and slate -- whatever the theme', () => {
@@ -240,5 +241,10 @@ describe('MuscleActivityFigure', () => {
       none: analyticsColors.none,
     });
     expect(new Set(Object.values(LEVEL_COLORS)).size).toBe(4);
+  });
+
+  it('is just for show without onSelect: a tap chooses nothing', () => {
+    render(<MuscleActivityFigure activity={activity} side="front" selected={null} height={300} />);
+    expect(screen.getByTestId('muscle-activity-figure-front').props.onPress).toBeUndefined();
   });
 });

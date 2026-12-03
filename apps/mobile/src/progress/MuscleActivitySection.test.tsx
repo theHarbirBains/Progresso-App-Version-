@@ -72,13 +72,6 @@ beforeEach(() => {
   mockOpenExercise.mockClear();
 });
 
-/** A tap on the figure from the front, at a point 0-1 across and down. */
-function tapFigure(x: number, y: number) {
-  const figure = screen.getByTestId('muscle-activity-figure-front');
-  const { width, height } = figure.props.style as { width: number; height: number };
-  fireEvent.press(figure, { nativeEvent: { locationX: x * width, locationY: y * height } });
-}
-
 /** Muscle Breakdown's rows, top to bottom, by muscle group. */
 function breakdownOrder(): string[] {
   return within(screen.getByTestId('muscle-activity-breakdown'))
@@ -100,15 +93,18 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     expect(screen.getByTestId('muscle-activity-map')).toHaveTextContent(/Muscle Heat Map/);
   });
 
-  it('says what each colour means, in days', async () => {
+  it('says what each colour means: fatigued, worked, fresh, neglected', async () => {
     await renderScreen();
-    // The legend on one line -- its levels named in full for VoiceOver.
+    // The legend on one line, what each means under it -- read out in full by VoiceOver.
     const legend = screen.getByTestId('muscle-activity-legend');
-    expect(legend).toHaveTextContent(/Last trained.*1–2d.*3–7d.*8–14d.*15\+d/);
+    expect(legend).toHaveTextContent(/Fatigued.*Worked.*Fresh.*Neglected/);
     expect(legend.props.accessibilityLabel).toMatch(
-      /Recently trained, 1–2 days.*Frequently trained, 3–7 days.*Less trained, 8–14 days.*No recent training, 15\+ days/,
+      /Fatigued, 10\+ sets in 3 days.*Worked, this week.*Fresh, 8–14 days.*Neglected, 15\+ days/,
     );
-    expect(screen.getByText(/not how recovered a muscle is/)).toBeTruthy();
+    expect(screen.getByTestId('muscle-activity-legend-notes')).toHaveTextContent(
+      /Fatigued: 10\+ sets in 3 days · Worked: this week · Fresh: 8–14 days · Neglected: 15\+ days/,
+    );
+    expect(screen.getByText(/never a recovery estimate/)).toBeTruthy();
   });
 
   it('weighs the upper body against the lower, by volume', async () => {
@@ -210,7 +206,7 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
       expanded: true,
     });
     expect(screen.getByTestId('muscle-activity-group-level')).toHaveTextContent(
-      /Recently trained.*1–2 days/,
+      /Worked.*this week/,
     );
     // Its figures as blocks of their own.
     expect(screen.getByTestId('muscle-activity-group-sessions')).toHaveTextContent('1Session');
@@ -231,26 +227,20 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     expect(screen.queryByTestId('muscle-activity-group')).toBeNull();
   });
 
-  it('shows just the muscle tapped on the figure, opened and standing out -- tapped again, every muscle', async () => {
+  it('turns the heat map like a coin, just for show -- the row opened stands out on it', async () => {
     await renderScreen();
-    // A thigh.
-    tapFigure(0.35, 0.55);
+    expect(screen.getByTestId('muscle-activity-coin')).toBeTruthy();
+    // Nothing on it is tapped.
+    expect(screen.getByTestId('muscle-activity-figure-front').props.onPress).toBeUndefined();
+    expect(screen.queryByTestId('muscle-activity-filter')).toBeNull();
 
-    expect(breakdownOrder()).toEqual(['quadriceps']);
-    expect(screen.getByTestId('muscle-activity-filter')).toHaveTextContent('Showing Quadriceps');
-    expect(screen.getByTestId('muscle-activity-group-level')).toHaveTextContent(
-      /No recent training.*15\+ days/,
-    );
-    expect(screen.getByTestId('muscle-activity-figure-layer-quadriceps')).toBeTruthy();
-    // The others ease down to quiet (MuscleActivityFigure's own tests follow the easing).
+    fireEvent.press(screen.getByTestId('muscle-activity-row-chest'));
+    // Opened below: on both faces, the chest in its colour, the rest eased down.
     expect(screen.getByTestId('muscle-activity-figure-strength-chest')).toBeTruthy();
-
-    tapFigure(0.35, 0.55);
-    expect(screen.queryByTestId('muscle-activity-group')).toBeNull();
     expect(breakdownOrder()).toHaveLength(6);
   });
 
-  it('shows the front and the back together -- no side to switch', async () => {
+  it('has the front and the back on it together -- no side to switch', async () => {
     await renderScreen();
     expect(screen.getByTestId('muscle-activity-figure-front')).toBeTruthy();
     expect(screen.getByTestId('muscle-activity-rear-back')).toBeTruthy();

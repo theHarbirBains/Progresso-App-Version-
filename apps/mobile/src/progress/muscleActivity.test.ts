@@ -1,6 +1,7 @@
 import type { MuscleGroup } from '../exercises/muscleGroups';
 import {
   ACTIVITY_GROUPS,
+  ACTIVITY_LEVEL_LABELS,
   ACTIVITY_LEVEL_NOTES,
   levelFor,
   muscleActivity,
@@ -105,7 +106,7 @@ describe('muscleActivity', () => {
     };
     // Its own list wins over anything else known of it.
     const activity = muscleActivity([custom], 30, NOW, () => ['triceps']);
-    expect(groupOf(activity, 'forearms')).toMatchObject({ secondarySets: 3, level: 'recent' });
+    expect(groupOf(activity, 'forearms')).toMatchObject({ secondarySets: 3, level: 'frequent' });
     expect(groupOf(activity, 'triceps').secondarySets).toBe(0);
   });
 
@@ -125,12 +126,16 @@ describe('muscleActivity', () => {
     expect(groupOf(activity, 'core')).toMatchObject({ sets: 1, volumeKg: 0, level: 'frequent' });
   });
 
-  it('colours each group by when it was last trained: 1–2, 3–7, 8–14 days, or longer', () => {
+  it('colours each group by its load: fatigued, worked this week, fresh, or neglected', () => {
     const activity = muscleActivity(
       [
-        entry({ daysAgo: 1, muscleGroup: 'back', exerciseId: 'row' }),
-        // The last time counts, however often before it.
-        entry({ daysAgo: 2, muscleGroup: 'quadriceps', exerciseId: 'squat' }),
+        // Back: 10 working sets in the last 3 days -- fatigued.
+        entry({ daysAgo: 0, muscleGroup: 'back', exerciseId: 'row', setCount: 6 }),
+        entry({ daysAgo: 2, muscleGroup: 'back', exerciseId: 'row', setCount: 4 }),
+        // Chest: 9 sets in 3 days, short of it -- worked this week.
+        entry({ daysAgo: 1, muscleGroup: 'chest', exerciseId: 'bench', setCount: 9 }),
+        // Quads: the last time counts, however often before it.
+        entry({ daysAgo: 5, muscleGroup: 'quadriceps', exerciseId: 'squat' }),
         entry({ daysAgo: 20, muscleGroup: 'quadriceps', exerciseId: 'squat' }),
         entry({ daysAgo: 9, muscleGroup: 'calves', exerciseId: 'calf' }),
         entry({ daysAgo: 16, muscleGroup: 'glutes', exerciseId: 'thrust' }),
@@ -140,24 +145,34 @@ describe('muscleActivity', () => {
       secondaryOf,
     );
     expect(groupOf(activity, 'back').level).toBe('recent');
+    expect(groupOf(activity, 'chest').level).toBe('frequent');
     expect(groupOf(activity, 'quadriceps').level).toBe('frequent');
     expect(groupOf(activity, 'calves').level).toBe('less');
     expect(groupOf(activity, 'glutes').level).toBe('none');
     expect(groupOf(activity, 'glutes').sets).toBe(3);
     expect(groupOf(activity, 'hamstrings').level).toBe('none');
-    // Biceps only as a muscle a row also works: worked yesterday, all the same.
-    expect(groupOf(activity, 'biceps').level).toBe('recent');
+    // Biceps only as a muscle a row also works: worked this week, never fatigued by it --
+    // fatigue counts a muscle's own working sets.
+    expect(groupOf(activity, 'biceps').level).toBe('frequent');
+    expect(ACTIVITY_LEVEL_LABELS).toEqual({
+      recent: 'Fatigued',
+      frequent: 'Worked',
+      less: 'Fresh',
+      none: 'Neglected',
+    });
     expect(ACTIVITY_LEVEL_NOTES).toEqual({
-      recent: '1–2 days',
-      frequent: '3–7 days',
+      recent: '10+ sets in 3 days',
+      frequent: 'this week',
       less: '8–14 days',
       none: '15+ days',
     });
   });
 
-  it('draws each band from the day, today its first', () => {
-    expect(levelFor(daysAgo(0, 1), NOW)).toBe('recent');
-    expect(levelFor(daysAgo(1, 0), NOW)).toBe('recent');
+  it('draws each band from the day, today its first -- fatigue from the sets alone', () => {
+    // Fatigued: 10 working sets in the last 3 days, whenever last.
+    expect(levelFor(daysAgo(0, 1), NOW, 10)).toBe('recent');
+    expect(levelFor(daysAgo(0, 1), NOW, 9)).toBe('frequent');
+    expect(levelFor(daysAgo(1, 0), NOW)).toBe('frequent');
     expect(levelFor(daysAgo(2, 23), NOW)).toBe('frequent');
     expect(levelFor(daysAgo(6), NOW)).toBe('frequent');
     expect(levelFor(daysAgo(7), NOW)).toBe('less');
