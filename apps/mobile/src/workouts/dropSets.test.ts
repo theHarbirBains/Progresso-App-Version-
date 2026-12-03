@@ -1,6 +1,6 @@
 import { dropSetSlot, rowsRemovedWith, setLabels, type DropSetRow } from './dropSets';
 import { computeTopSets } from '../progress/topSets';
-import { topSetProgression } from './exerciseProgress';
+import { topSetProgressionDetailed } from './exerciseProgress';
 import type { HistoricalSetWithExercise } from './exerciseHistoryGrouping';
 import { completedSetsOnly } from './setCompletion';
 import { bestLoggedSet, loggedSets } from './setValues';
@@ -120,6 +120,6 @@ describe('what a drop set counts toward', () => {
       movementType: 'bilateral',
     })) as HistoricalSetWithExercise[];
     expect(computeTopSets(history).map((top) => top.setId)).toEqual(['s1']);
-    expect(topSetProgression(history).map((point) => point.weightKg)).toEqual([100]);
+    expect(topSetProgressionDetailed(history).map((point) => point.setId)).toEqual(['s1']);
   });
 });

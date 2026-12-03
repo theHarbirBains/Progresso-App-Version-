@@ -39,21 +39,6 @@ export interface TrainerRequest {
   requestedAt: string;
 }
 
-export interface TrainerActivity {
-  id: string;
-  trainerId: string;
-  clientId: string | null;
-  action: string;
-  targetTable: string | null;
-  targetId: string | null;
-  details: Record<string, unknown>;
-  createdAt: string;
-  /** Who did the action. Null if that account has no display name. */
-  trainerName: string | null;
-  /** Who the action was about. Null for an action with no client. */
-  clientName: string | null;
-}
-
 /** A logged set holds what its exercise measures: weight and reps, reps only, or a duration. */
 export interface LoggedSetInput {
   setIndex: number;
@@ -166,10 +151,6 @@ export function endTrainerLink(accessToken: string, trainerId: string): Promise<
     accessToken,
     { method: 'POST' },
   );
-}
-
-export function listTrainerActivity(accessToken: string): Promise<TrainerActivity[]> {
-  return request<TrainerActivity[]>('/api/v1/trainer/actions', accessToken);
 }
 
 /** A client tracked before they have an account. The code is shown once, to give to the client. */

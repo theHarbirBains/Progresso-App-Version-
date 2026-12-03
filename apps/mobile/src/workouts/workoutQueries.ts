@@ -248,31 +248,6 @@ export async function fetchWorkoutsForMonth(
   return (data ?? []).map(toWorkoutSummary);
 }
 
-/**
- * Every completed workout performed within [start, end) local time -- for
- * Dashboard's "Weekly Process" widget, which needs an arbitrary Mon-Sun
- * range rather than a whole calendar month (a week can span two months, so
- * this can't reuse fetchWorkoutsForMonth's single-month query).
- */
-export async function fetchWorkoutsForDateRange(
-  userId: string,
-  start: Date,
-  end: Date,
-): Promise<WorkoutSummary[]> {
-  const { data, error } = await supabase
-    .from('workouts')
-    .select('id, name, performed_at, completed_at, workout_split_day_id')
-    .eq('user_id', userId)
-    .not('completed_at', 'is', null)
-    .is('deleted_at', null)
-    .gte('performed_at', start.toISOString())
-    .lt('performed_at', end.toISOString())
-    .order('performed_at', { ascending: false });
-
-  if (error) throw new Error(error.message);
-  return (data ?? []).map(toWorkoutSummary);
-}
-
 export async function fetchWorkoutDetail(workoutId: string): Promise<WorkoutDetail> {
   const { data: workout, error: workoutError } = await supabase
     .from('workouts')

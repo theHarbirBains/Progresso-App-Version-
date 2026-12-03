@@ -13,7 +13,6 @@ import {
   fetchPreviousPerformance,
   fetchWorkoutDetail,
   fetchWorkoutHistory,
-  fetchWorkoutsForDateRange,
   fetchWorkoutsForMonth,
   removeExerciseFromWorkout,
   reorderExercises,
@@ -225,52 +224,6 @@ describe('fetchWorkoutsForMonth', () => {
     mockTables({ workouts: { data: [], error: null } });
 
     await expect(fetchWorkoutsForMonth('user-1', 2026, 9)).resolves.toEqual([]);
-  });
-});
-
-describe('fetchWorkoutsForDateRange', () => {
-  it('maps rows and filters to only completed, non-deleted workouts in range', async () => {
-    const { workouts } = mockTables({
-      workouts: {
-        data: [
-          {
-            id: 'w1',
-            name: 'Push Day',
-            performed_at: '2026-09-08T00:00:00Z',
-            completed_at: '2026-09-08T01:00:00Z',
-            workout_split_day_id: 'day-push',
-          },
-        ],
-        error: null,
-      },
-    });
-
-    const start = new Date('2026-09-07T00:00:00Z');
-    const end = new Date('2026-09-14T00:00:00Z');
-    const result = await fetchWorkoutsForDateRange('user-1', start, end);
-
-    expect(result).toEqual([
-      {
-        id: 'w1',
-        name: 'Push Day',
-        performedAt: '2026-09-08T00:00:00Z',
-        completedAt: '2026-09-08T01:00:00Z',
-        workoutSplitDayId: 'day-push',
-      },
-    ]);
-    expect(workouts.calls.eq).toEqual([['user_id', 'user-1']]);
-    expect(workouts.calls.not).toEqual([['completed_at', 'is', null]]);
-    expect(workouts.calls.is).toEqual([['deleted_at', null]]);
-    expect(workouts.calls.gte).toEqual([['performed_at', start.toISOString()]]);
-    expect(workouts.calls.lt).toEqual([['performed_at', end.toISOString()]]);
-  });
-
-  it('returns an empty array for a range with no workouts', async () => {
-    mockTables({ workouts: { data: [], error: null } });
-
-    await expect(
-      fetchWorkoutsForDateRange('user-1', new Date('2026-09-07'), new Date('2026-09-14')),
-    ).resolves.toEqual([]);
   });
 });
 

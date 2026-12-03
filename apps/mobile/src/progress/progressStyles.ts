@@ -100,36 +100,6 @@ export const progressStyles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // MetricCard
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  metricCard: {
-    flexBasis: '47%',
-    flexGrow: 1,
-  },
-  metricLabel: {
-    ...typeScale.secondary,
-    fontFamily: fonts.semibold,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  metricValue: {
-    ...typeScale.statMedium,
-    fontFamily: fonts.monoBold,
-    color: colors.textPrimary,
-  },
-  metricUnit: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  metricEmpty: {
-    ...typeScale.secondary,
-    color: colors.textMuted,
-  },
-
   // ProgressExerciseDetailScreen's Top Sets: each workout's heaviest set, newest first, as divided
   // rows -- the date, and the set as a mono readout.
   workoutTopSetRow: {

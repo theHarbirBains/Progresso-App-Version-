@@ -49,9 +49,7 @@ jest.mock('../nutrition/foodLogQueries', () => ({
   logFood: jest.fn(),
 }));
 
-jest.mock('../nutrition/foodQueries', () => ({
-  fetchFoodsByIds: jest.fn(),
-}));
+jest.mock('../nutrition/foodQueries', () => ({}));
 
 jest.mock('../nutrition/nutritionGoalQueries', () => ({
   fetchNutritionGoals: jest.fn(),

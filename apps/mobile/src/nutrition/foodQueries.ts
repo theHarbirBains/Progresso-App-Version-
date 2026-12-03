@@ -387,13 +387,6 @@ export async function fetchFoodMicronutrients(foodId: string): Promise<NutrientA
   return readAmounts((data as { micronutrients?: unknown } | null)?.micronutrients);
 }
 
-export async function fetchFoodsByIds(ids: string[]): Promise<FoodRow[]> {
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.from('foods').select(FOOD_COLUMNS).in('id', ids);
-  if (error) throw new Error(error.message);
-  return ((data ?? []) as FoodDbRow[]).map(toFoodRow);
-}
-
 /**
  * The user's own active food with exactly this name (case-insensitive, trimmed),
  * or null. Used to stop AI Food Search adding a second copy of a food the

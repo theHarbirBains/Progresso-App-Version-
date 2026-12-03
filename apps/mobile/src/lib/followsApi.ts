@@ -40,44 +40,6 @@ export function listFollowing(accessToken: string): Promise<FollowUser[]> {
   return request<FollowUser[]>('/api/v1/follows/following', accessToken);
 }
 
-// The notifications bell's Activity section: pending requests, the ones you
-// accepted recently (new followers, with whether you follow them back), and
-// follows you sent that were accepted recently, merged and sorted server-side
-// (see FollowsService.listNotifications) -- distinct from listFollowRequests,
-// which stays the full management list for Find People's Requests tab.
-export type FollowNotification =
-  | { kind: 'request'; followId: string; user: FollowUser; at: string; followingBack: FollowStatus }
-  | {
-      kind: 'follower';
-      followId: string;
-      user: FollowUser;
-      at: string;
-      followingBack: FollowStatus;
-    }
-  | { kind: 'accepted'; followId: string; user: FollowUser; at: string }
-  | {
-      kind: 'like';
-      id: string;
-      user: FollowUser;
-      workoutId: string;
-      workoutName: string;
-      at: string;
-    }
-  | {
-      kind: 'comment';
-      id: string;
-      user: FollowUser;
-      workoutId: string;
-      workoutName: string;
-      body: string;
-      at: string;
-    };
-
-export function listFollowNotifications(accessToken: string): Promise<FollowNotification[]> {
-  // `followers=1`: this app shows the requests you accepted, as new followers.
-  return request<FollowNotification[]>('/api/v1/follows/notifications?followers=1', accessToken);
-}
-
 export function sendFollowRequest(
   accessToken: string,
   targetUserId: string,

@@ -3,7 +3,6 @@ import {
   createFood,
   fetchAllFoods,
   fetchFoods,
-  fetchFoodsByIds,
   fetchRecentFoods,
   fetchUsualFoods,
   findOwnFoodByName,
@@ -395,22 +394,6 @@ describe('recipes', () => {
     await updateFood('food-1', { calories: 100 });
 
     expect(builder.update).toHaveBeenCalledWith({ calories: 100 });
-  });
-});
-
-describe('fetchFoodsByIds', () => {
-  it('reads those foods', async () => {
-    const { calls } = mockTable({ data: [dbRow], error: null });
-
-    const foods = await fetchFoodsByIds(['food-1']);
-
-    expect(calls.in).toEqual([['id', ['food-1']]]);
-    expect(foods.map((food) => food.id)).toEqual(['food-1']);
-  });
-
-  it('reads nothing for no ids', async () => {
-    await expect(fetchFoodsByIds([])).resolves.toEqual([]);
-    expect(mockFrom).not.toHaveBeenCalled();
   });
 });
 
