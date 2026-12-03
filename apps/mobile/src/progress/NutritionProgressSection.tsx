@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
+import { AnimatedBar } from '../design/AnimatedBar';
 import { TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
-import { SectionHeader } from '../design/SectionHeader';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonRows } from '../design/Skeleton';
-import { StatBlock } from '../design/StatBlock';
+import { HeroFigure, StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { dayFromKey, dayKey } from '../lib/dayKey';
-import { CalorieRing } from '../nutrition/CalorieRing';
 import { fetchIntakeForRange, type Intake } from '../nutrition/foodLogQueries';
 import { MacroRows } from '../nutrition/MacroRows';
 import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
@@ -29,7 +28,6 @@ const RANGES: { label: string; value: Range; days: number | null }[] = [
 
 /** A day's calories count as on target when no more than this share off it. */
 const TOLERANCE = 0.1;
-const RING_SIZE = 116;
 
 export interface NutritionDay {
   key: string;
@@ -166,6 +164,8 @@ export function NutritionProgressSection({
         onChange={setRange}
         accentColor={accentColor}
         onAccentColor={onAccentColor}
+        sliding
+        stretch
       />
 
       {error ? (
@@ -180,18 +180,35 @@ export function NutritionProgressSection({
         </Text>
       ) : (
         <>
-          <View testID="progress-nutrition-average">
-            <SectionHeader label="Average Day" />
-            <View style={styles.averageRow}>
-              <CalorieRing
-                testID="progress-nutrition-ring"
-                consumed={average.calories}
-                goal={goals?.calories ?? null}
-                accentColor={accentColor}
-                size={RING_SIZE}
-                strokeWidth={12}
-                spokenPeriod="a day on average"
+          <View testID="progress-nutrition-average" style={styles.average}>
+            <Text style={progressStyles.partTitle} accessibilityRole="header">
+              Average Day
+            </Text>
+            {/* Calories a day on average lead, as the big figure -- the Nutrition screen's hero. */}
+            <HeroFigure
+              testID="progress-nutrition-calories"
+              value={wholeFigureText(average.calories)}
+              label={
+                goals?.calories != null
+                  ? `cal a day on average · target ${wholeFigureText(goals.calories)}`
+                  : 'cal a day on average'
+              }
+              accessibilityLabel={
+                goals?.calories != null
+                  ? `${wholeFigure(average.calories)} of ${wholeFigure(goals.calories)} calories a day on average`
+                  : `${wholeFigure(average.calories)} calories a day on average`
+              }
+            />
+            {goals?.calories != null && goals.calories > 0 ? (
+              <AnimatedBar
+                testID="progress-nutrition-calorie-bar"
+                height={8}
+                fraction={average.calories / goals.calories}
+                color={accentColor}
+                lit={average.calories >= goals.calories}
               />
+            ) : null}
+            <View style={styles.macros}>
               <MacroRows
                 testIDPrefix="progress-nutrition-"
                 spokenSuffix="a day on average"
@@ -216,19 +233,22 @@ export function NutritionProgressSection({
           </View>
 
           <View style={styles.blocks}>
-            <StatBlock
-              testID="progress-nutrition-logged"
-              value={span !== null ? `${days.length} of ${span}` : days.length.toLocaleString()}
-              label="Days Logged"
-            />
-            <StatBlock
-              testID="progress-nutrition-on-target"
-              value={
-                withTarget.length > 0
-                  ? `${withTarget.filter(onTarget).length} of ${withTarget.length}`
-                  : '—'
-              }
-              label="Days on Calories"
+            <StatStrip
+              figures={[
+                {
+                  value: span !== null ? `${days.length} of ${span}` : days.length.toLocaleString(),
+                  label: 'Days Logged',
+                  testID: 'progress-nutrition-logged',
+                },
+                {
+                  value:
+                    withTarget.length > 0
+                      ? `${withTarget.filter(onTarget).length} of ${withTarget.length}`
+                      : '—',
+                  label: 'Days on Calories',
+                  testID: 'progress-nutrition-on-target',
+                },
+              ]}
             />
           </View>
           <Text testID="progress-nutrition-note" style={styles.caption}>
@@ -302,31 +322,34 @@ export function NutritionProgressSection({
   );
 }
 
+// Meet Day (section 5): the average day's calories as the big figure with its bar, the three
+// macros as a strip, the days logged and on target as a strip between hairlines, then the days.
 const styles = StyleSheet.create({
   content: {
-    gap: widgetGap,
+    gap: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
   embedded: {
-    gap: widgetGap,
-  },
-  // The average day: the ring beside the three macros, as on the Nutrition screen.
-  averageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.lg,
-    marginTop: spacing.sm,
+  },
+  average: {
+    gap: spacing.md,
+  },
+  macros: {
+    marginTop: spacing.xs,
   },
   blocks: {
-    flexDirection: 'row',
-    gap: widgetGap,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
   },
   caption: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   empty: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: spacing.md,
   },

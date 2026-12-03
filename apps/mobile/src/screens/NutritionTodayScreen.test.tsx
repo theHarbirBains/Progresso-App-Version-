@@ -152,8 +152,8 @@ function openFood(logId: string) {
   fireEvent.press(screen.getByTestId(`food-log-row-${logId}`));
 }
 
-// CalorieRing hides its own value text from the accessibility tree (its
-// single accessibilityLabel covers it) -- see CalorieRing.test.tsx.
+// The bars are hidden from the accessibility tree (each figure's own label covers them), and so
+// are the hero's words, read as one line.
 const includeHidden = { includeHiddenElements: true };
 
 describe('NutritionTodayScreen', () => {

@@ -603,13 +603,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
                   />
                 ) : null}
                 <View style={styles.macros}>
-                  <MacroRows
-                    macros={macros}
-                    accentColor={accent}
-                    strip
-                    onLit={tick}
-                    resetKey={day}
-                  />
+                  <MacroRows macros={macros} accentColor={accent} onLit={tick} resetKey={day} />
                 </View>
                 <MicronutrientsWidget
                   onPress={() => navigation.navigate('Micronutrients', { day })}

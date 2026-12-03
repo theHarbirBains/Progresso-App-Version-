@@ -106,18 +106,23 @@ describe('NutritionProgressSection', () => {
     const [, start] = (fetchIntakeForRange as jest.Mock).mock.calls[0]!;
     expect((start as Date).getTime()).toBe(0);
     // 2,225 cal, 120 g protein, 250.5 g carbs and 70.5 g fat a day -- each rounded down.
+    // The average day's calories lead, as the big figure (Meet Day), with its bar -- lit, since
+    // the average reached the target.
     await waitFor(() =>
       expect(
-        screen.getByTestId('progress-nutrition-ring-value', { includeHiddenElements: true }),
-      ).toHaveTextContent('2225'),
+        screen.getByTestId('progress-nutrition-calories', { includeHiddenElements: true }),
+      ).toHaveTextContent('2,225'),
     );
-    expect(screen.getByTestId('progress-nutrition-ring').props.accessibilityLabel).toBe(
-      '2225 of 2000 calories a day on average',
+    expect(screen.getByTestId('progress-nutrition-average')).toHaveTextContent(
+      /cal a day on average · target 2,000/,
     );
-    expect(screen.getByTestId('progress-nutrition-protein-consumed')).toHaveTextContent('120g');
-    expect(screen.getByTestId('progress-nutrition-protein-goal')).toHaveTextContent('/ 150g');
-    expect(screen.getByTestId('progress-nutrition-carbs-consumed')).toHaveTextContent('250g');
-    expect(screen.getByTestId('progress-nutrition-fat-consumed')).toHaveTextContent('70g');
+    expect(
+      screen.getByTestId('progress-nutrition-calorie-bar-lit', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.getByTestId('progress-nutrition-protein-consumed')).toHaveTextContent('120');
+    expect(screen.getByTestId('progress-nutrition-protein-goal')).toHaveTextContent('/150 g');
+    expect(screen.getByTestId('progress-nutrition-carbs-consumed')).toHaveTextContent('250');
+    expect(screen.getByTestId('progress-nutrition-fat-consumed')).toHaveTextContent('70');
     expect(screen.getByTestId('progress-nutrition-fat-row').props.accessibilityLabel).toBe(
       'Fat, 70 of 70 grams a day on average',
     );
@@ -171,10 +176,12 @@ describe('NutritionProgressSection', () => {
     renderSection();
 
     expect(await screen.findByTestId('progress-nutrition-protein-consumed')).toHaveTextContent(
-      '140g',
+      '140',
     );
     expect(screen.queryByTestId('progress-nutrition-protein-goal')).toBeNull();
-    expect(screen.queryByTestId('progress-nutrition-protein-bar')).toBeNull();
+    expect(
+      screen.queryByTestId('progress-nutrition-protein-bar', { includeHiddenElements: true }),
+    ).toBeNull();
   });
 });
 
