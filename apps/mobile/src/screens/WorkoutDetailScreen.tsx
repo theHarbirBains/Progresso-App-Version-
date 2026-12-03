@@ -20,6 +20,7 @@ import { listTrainerClients } from '../lib/trainerApi';
 import { friendWorkoutDetail } from '../social/friendWorkout';
 import { HiddenWorkoutCard } from '../social/HiddenWorkoutCard';
 import { GymPicker } from '../gyms/GymPicker';
+import { WORKOUT_GYMS_OPEN } from '../gyms/gymsAvailability';
 import {
   fetchWorkoutGym,
   removeWorkoutGym,
@@ -198,8 +199,9 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
         const detail = await fetchWorkoutDetail(workoutId);
         if (cancelled) return;
         setWorkout(detail);
-        // Its gym, for your own workout (a trainer's view of a client's has none).
-        if (!clientId) {
+        // Its gym, for your own workout (a trainer's view of a client's has none) -- while the
+        // gym is in the app at all (gyms/gymsAvailability.ts).
+        if (WORKOUT_GYMS_OPEN && !clientId) {
           void fetchWorkoutGym(workoutId)
             .then((found) => {
               if (!cancelled) setGym(found);
@@ -590,7 +592,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                 {lastStat}
               </View>
             )}
-            {isOwn && !clientId && shown.id === workoutId ? (
+            {WORKOUT_GYMS_OPEN && isOwn && !clientId && shown.id === workoutId ? (
               <TouchableOpacity
                 testID="workout-detail-gym-row"
                 style={styles.gymLine}
@@ -774,7 +776,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
           ) : null}
         </>
       )}
-      {isOwn && !clientId ? (
+      {WORKOUT_GYMS_OPEN && isOwn && !clientId ? (
         <GymPicker
           visible={gymPickerOpen}
           userId={userId}

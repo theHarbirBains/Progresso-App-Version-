@@ -19,6 +19,14 @@ import { WorkoutDetailScreen } from './WorkoutDetailScreen';
 import { fetchMyProfile } from '../profile/profileQueries';
 import { getGroup } from '../lib/api';
 
+// The gym a workout was done at is out of the app for now (gyms/gymsAvailability.ts); a test can
+// open it to check what it does once it's back.
+let mockGymsOpen = false;
+jest.mock('../gyms/gymsAvailability', () => ({
+  get WORKOUT_GYMS_OPEN() {
+    return mockGymsOpen;
+  },
+}));
 jest.mock('../profile/profileQueries', () => ({
   fetchMyProfile: jest.fn(),
 }));
@@ -1176,7 +1184,20 @@ describe("WorkoutDetailScreen -- a friend's workout", () => {
     expect(screen.getByTestId('workout-detail-hidden')).toHaveTextContent(/Pat Doe/);
   });
 
+  it('has no gym while the gym is out of the app: no row, no picker, nothing read', async () => {
+    jest.mocked(fetchWorkoutGym).mockClear();
+    render(<WorkoutDetailScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+
+    await screen.findByTestId('workout-detail-delete');
+    expect(screen.queryByTestId('workout-detail-gym-row')).toBeNull();
+    expect(screen.queryByText(/Add Gym/)).toBeNull();
+    expect(fetchWorkoutGym).not.toHaveBeenCalled();
+  });
+
   it("says where your own workout was done, to change or take off -- never on a friend's", async () => {
+    mockGymsOpen = true;
     const gym = {
       workoutId: 'w1',
       name: 'Fit4Less Downtown',
@@ -1198,9 +1219,11 @@ describe("WorkoutDetailScreen -- a friend's workout", () => {
     });
     expect(removeWorkoutGym).toHaveBeenCalledWith('w1');
     expect(screen.getByTestId('workout-detail-gym-row')).toHaveTextContent(/Add Gym/);
+    mockGymsOpen = false;
   });
 
   it("never shows a friend's gym", async () => {
+    mockGymsOpen = true;
     const { getFriendWorkout } = jest.requireMock('../lib/api') as { getFriendWorkout: jest.Mock };
     getFriendWorkout.mockResolvedValue(theirs);
     jest.mocked(fetchWorkoutGym).mockClear();
@@ -1215,6 +1238,7 @@ describe("WorkoutDetailScreen -- a friend's workout", () => {
     await screen.findByTestId('workout-detail-author');
     expect(screen.queryByTestId('workout-detail-gym-row')).toBeNull();
     expect(fetchWorkoutGym).not.toHaveBeenCalled();
+    mockGymsOpen = false;
   });
 
   it('has likes and comments on your own finished workout too', async () => {

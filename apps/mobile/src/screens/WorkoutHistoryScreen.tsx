@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import { WORKOUT_GYMS_OPEN } from '../gyms/gymsAvailability';
 import { fetchGymsForWorkouts } from '../gyms/workoutGyms';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -145,6 +146,8 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
   // Each listed workout's gym, by workout -- read with the list, never in its way.
   const [gyms, setGyms] = useState<ReadonlyMap<string, string>>(new Map());
   const loadGyms = useCallback(async (ids: string[]) => {
+    // Not while the gym is out of the app (gyms/gymsAvailability.ts): nothing read, none named.
+    if (!WORKOUT_GYMS_OPEN) return;
     try {
       const found = await fetchGymsForWorkouts(ids);
       setGyms((current) => {

@@ -25,6 +25,14 @@ import {
 } from '../workouts/workoutQueries';
 import { WorkoutHistoryScreen } from './WorkoutHistoryScreen';
 
+// The gym a workout was done at is out of the app for now (gyms/gymsAvailability.ts); a test can
+// open it to check what it does once it's back.
+let mockGymsOpen = false;
+jest.mock('../gyms/gymsAvailability', () => ({
+  get WORKOUT_GYMS_OPEN() {
+    return mockGymsOpen;
+  },
+}));
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
 }));
@@ -314,7 +322,18 @@ describe('WorkoutHistoryScreen', () => {
     await settle();
   });
 
+  it('names no gym while the gym is out of the app, and reads none', async () => {
+    jest.mocked(fetchGymsForWorkouts).mockClear();
+    mockFetchWorkoutHistory.mockResolvedValue({ rows: [enrichedFixture({})], hasMore: false });
+    renderScreen();
+
+    expect(await screen.findByTestId('workout-item-w1')).toHaveTextContent(/Push/);
+    await settle();
+    expect(fetchGymsForWorkouts).not.toHaveBeenCalled();
+  });
+
   it('says where each workout was done, when they said', async () => {
+    mockGymsOpen = true;
     mockFetchWorkoutHistory.mockResolvedValue({ rows: [enrichedFixture({})], hasMore: false });
     jest.mocked(fetchGymsForWorkouts).mockResolvedValueOnce(
       new Map([
@@ -339,6 +358,7 @@ describe('WorkoutHistoryScreen', () => {
       expect(screen.getByTestId('workout-item-w1')).toHaveTextContent(/Fit4Less Downtown/),
     );
     await settle();
+    mockGymsOpen = false;
   });
 
   it('navigates to WorkoutDetail when a recent workout card is pressed', async () => {
