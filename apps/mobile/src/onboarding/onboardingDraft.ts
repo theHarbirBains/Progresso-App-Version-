@@ -74,8 +74,8 @@ export interface OnboardingDraft {
    * nutrition goals once the account exists; null until chosen, or when skipped. */
   nutritionTargets: TargetValues | null;
   skippedNutritionTargets: boolean;
-  /** Went past How ranks work. */
-  ranksSeen: boolean;
+  /** Went past How Progresso works. */
+  howItWorksSeen: boolean;
   /** Went past Your plan is ready. */
   summarySeen: boolean;
   /** Answered the Apple Health question: true if they asked to connect, false for Not Now. Kept
@@ -153,7 +153,7 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   activityLevel: null,
   nutritionTargets: null,
   skippedNutritionTargets: false,
-  ranksSeen: false,
+  howItWorksSeen: false,
   summarySeen: false,
   appleHealthAsked: null,
   trainingComfort: null,
@@ -179,8 +179,23 @@ export const EMPTY_DRAFT: OnboardingDraft = {
 // signed-in app -- so a local completion screen rendered by this same
 // component would never actually be reachable. createAccount is the last
 // step there is.
+// Purpose first (Harbir's call, 2026-12-03): what they're here for and what they'll use Progresso
+// for, then their training, then the details their targets need, then what it all sets up -- the
+// account made last.
 export const STEP_ORDER = [
-  'referralSource',
+  'fitnessGoal',
+  'membership',
+  'trainingComfort',
+  'workoutFrequency',
+  'averageWorkoutLength',
+  // What they'd like to prioritize, where they train and what they'd leave out: what the
+  // workout programs are recommended from (programs/recommendations.ts).
+  'trainingPriorities',
+  'equipmentAccess',
+  // What they have at home isn't asked here (Harbir's call, 2026-12-02 -- home workouts are
+  // coming as a feature of their own); Settings > Workout Preferences > Home Equipment still is.
+  'trainingExclusions',
+  'workoutSplit',
   // Where location is there to ask: the country they're in goes first in the list.
   'location',
   'country',
@@ -188,28 +203,17 @@ export const STEP_ORDER = [
   'birthday',
   'weight',
   'height',
-  'fitnessGoal',
-  // What they'd like to prioritize, where they train and what they'd leave out: what the
-  // workout programs are recommended from (programs/recommendations.ts).
-  'trainingPriorities',
-  'trainingComfort',
-  'workoutFrequency',
-  'averageWorkoutLength',
-  'equipmentAccess',
-  // What they have at home isn't asked here (Harbir's call, 2026-12-02 -- home workouts are
-  // coming as a feature of their own); Settings > Workout Preferences > Home Equipment still is.
-  'trainingExclusions',
-  'membership',
   // With Nutrition in the membership: how active they are, then their daily targets.
   'activityLevel',
   'nutritionTargets',
-  'workoutSplit',
-  'ranks',
+  // What everything they answered sets up -- ranks among it.
+  'howItWorks',
   'emailPreference',
   'pushNotifications',
   // Where Apple Health is there to ask.
   'appleHealth',
   'trainerCode',
+  'referralSource',
   // Everything chosen, at a glance, before the account is made.
   'summary',
   'createAccount',
@@ -221,28 +225,35 @@ export const STEP_ORDER = [
  * of STEP_ORDER is in exactly one, in the same order.
  */
 export const STEP_SECTIONS: readonly { title: string; steps: readonly OnboardingStep[] }[] = [
-  {
-    title: 'About You',
-    steps: ['referralSource', 'location', 'country', 'gender', 'birthday', 'weight', 'height'],
-  },
+  { title: 'Your Goals', steps: ['fitnessGoal', 'membership'] },
   {
     title: 'Your Training',
     steps: [
-      'fitnessGoal',
-      'trainingPriorities',
       'trainingComfort',
       'workoutFrequency',
       'averageWorkoutLength',
+      'trainingPriorities',
       'equipmentAccess',
       'trainingExclusions',
+      'workoutSplit',
     ],
   },
   {
-    title: 'Your Plan',
-    steps: ['membership', 'activityLevel', 'nutritionTargets', 'workoutSplit', 'ranks'],
+    title: 'About You',
+    steps: [
+      'location',
+      'country',
+      'gender',
+      'birthday',
+      'weight',
+      'height',
+      'activityLevel',
+      'nutritionTargets',
+    ],
   },
+  { title: 'How It Works', steps: ['howItWorks'] },
   { title: 'Staying in Touch', steps: ['emailPreference', 'pushNotifications', 'appleHealth'] },
-  { title: 'Your Account', steps: ['trainerCode', 'summary', 'createAccount'] },
+  { title: 'Your Account', steps: ['trainerCode', 'referralSource', 'summary', 'createAccount'] },
 ];
 
 /** Where a step sits: its part, its place in that part, and how far through each part it is. */
@@ -374,8 +385,8 @@ export function isStepAnswered(step: OnboardingStep, draft: OnboardingDraft): bo
       return draft.activityLevel != null;
     case 'nutritionTargets':
       return draft.nutritionTargets != null || draft.skippedNutritionTargets;
-    case 'ranks':
-      return draft.ranksSeen;
+    case 'howItWorks':
+      return draft.howItWorksSeen;
     case 'summary':
       return draft.summarySeen;
     case 'appleHealth':

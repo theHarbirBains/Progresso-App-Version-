@@ -65,6 +65,8 @@ import { countryFromLocation, locationAvailable } from '../onboarding/countryFro
 import { GetStartedIntro } from '../onboarding/GetStartedIntro';
 import { NutritionTargetsStep } from '../onboarding/NutritionTargetsStep';
 import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
+import { HowProgressoWorks } from '../onboarding/HowProgressoWorks';
+import { includesNutrition, includesTrainerMode } from '../membership/membershipTiers';
 import { PLAN_BUILT_MS, PlanSummary } from '../onboarding/PlanSummary';
 import { OnboardingPrograms } from '../programs/OnboardingPrograms';
 import { ProgramsEntryCard } from '../programs/ProgramsEntryCard';
@@ -113,8 +115,8 @@ const CONTINUE_STEPS = new Set<OnboardingStep>([
   'trainingExclusions',
   // The trainer's code is typed.
   'trainerCode',
-  // How ranks work is read, then moved on from.
-  'ranks',
+  // How Progresso works is read, then moved on from.
+  'howItWorks',
   // Your plan is ready is looked over, then moved on from.
   'summary',
 ]);
@@ -312,7 +314,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
   function advance() {
     cancelPendingAdvance();
     // How ranks work and Your plan is ready are answered by moving on from them.
-    if (STEP_ORDER[stepIndex] === 'ranks') updateDraft({ ranksSeen: true });
+    if (STEP_ORDER[stepIndex] === 'howItWorks') updateDraft({ howItWorksSeen: true });
     if (STEP_ORDER[stepIndex] === 'summary') updateDraft({ summarySeen: true });
     goToStep(stepFrom(stepIndex, 1));
   }
@@ -334,7 +336,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
   function canContinue(step: OnboardingStep): boolean {
     // How ranks work and Your plan is ready are only read.
-    return step === 'ranks' || step === 'summary' || isStepAnswered(step, draft);
+    return step === 'howItWorks' || step === 'summary' || isStepAnswered(step, draft);
   }
 
   async function handleCreateAccount(fields: CreateAccountFields) {
@@ -533,10 +535,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'referralSource' ? (
             <>
               <Text style={styles.stepTitle}>Where did you hear about us?</Text>
-              {/* The very first screen: what's ahead, and that nothing here is final. */}
-              <Text testID="onboarding-intro" style={styles.stepExplanation}>
-                A few quick questions to set up Progresso. You can change any answer later in
-                Settings.
+              <Text style={styles.stepExplanation}>
+                Just so we know -- it helps more people find Progresso.
               </Text>
               <OnboardingAnswers
                 testID="onboarding-step-referral-source"
@@ -585,6 +585,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'country' ? (
             <>
               <Text style={styles.stepTitle}>Where are you from?</Text>
+              <Text style={styles.stepExplanation}>
+                It reads your phone number the right way, and finds your friends in your contacts.
+              </Text>
               <CountryStep
                 testID="onboarding-step-country"
                 value={draft.country}
@@ -598,7 +601,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>What is your sex?</Text>
               <Text style={styles.stepExplanation}>
-                It&apos;s used to work out your calorie and nutrient targets.
+                It&apos;s used for your calorie and nutrient targets, and the body on your muscle
+                map.
               </Text>
               <OnboardingAnswers
                 testID="onboarding-step-gender"
@@ -622,6 +626,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'birthday' ? (
             <>
               <Text style={styles.stepTitle}>When&apos;s your birthday?</Text>
+              <Text style={styles.stepExplanation}>
+                Used for your calorie and nutrient targets.
+              </Text>
               <View style={local.wheels}>
                 {/* The date the wheels give, and the age it makes, above them. */}
                 <View style={local.birthdayHead}>
@@ -663,6 +670,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'weight' ? (
             <>
               <Text style={styles.stepTitle}>What&apos;s your weight?</Text>
+              <Text style={styles.stepExplanation}>Used for your protein and calorie targets.</Text>
               <WeightField
                 testID="onboarding-step-weight"
                 unit={draft.weightUnit}
@@ -676,6 +684,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'height' ? (
             <>
               <Text style={styles.stepTitle}>What&apos;s your height?</Text>
+              <Text style={styles.stepExplanation}>
+                Used with your weight for your calorie targets.
+              </Text>
               <View style={local.wheels}>
                 <HeightWheelPicker
                   testID="onboarding-step-height"
@@ -691,8 +702,14 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'fitnessGoal' ? (
             <>
               <Text style={styles.stepTitle}>What are your fitness goals?</Text>
+              {/* The very first screen: what's ahead, and that nothing here is final. */}
+              <Text testID="onboarding-intro" style={styles.stepExplanation}>
+                A few quick questions to set Progresso up around you. You can change any answer
+                later in Settings.
+              </Text>
               <Text style={styles.stepExplanation}>
-                Pick up to {MAX_FITNESS_GOALS}.
+                Pick up to {MAX_FITNESS_GOALS} -- they shape your daily targets and what Progresso
+                suggests.
                 {draft.fitnessGoals.length > 0
                   ? ` ${draft.fitnessGoals.length} of ${MAX_FITNESS_GOALS} picked.`
                   : ''}
@@ -750,7 +767,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 How confident are you in planning and progressing your workouts?
               </Text>
               <Text style={styles.stepExplanation}>
-                Choose the option that best describes your experience.
+                Choose what fits best. It sets the rep range Progresso coaches you in -- and when it
+                says to go up in weight.
               </Text>
               <TrainingComfortSelector
                 testID="onboarding-step-training-comfort"
@@ -763,7 +781,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'workoutFrequency' ? (
             <>
               <Text style={styles.stepTitle}>How often do you usually want to train?</Text>
-              <Text style={styles.stepExplanation}>Days a week.</Text>
+              <Text style={styles.stepExplanation}>
+                Days a week. It&apos;s your weekly goal, which Progress keeps count of.
+              </Text>
               <OnboardingAnswers
                 testID="onboarding-step-workout-frequency"
                 answerPrefix="onboarding-frequency"
@@ -780,6 +800,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'averageWorkoutLength' ? (
             <>
               <Text style={styles.stepTitle}>What&apos;s your average workout length?</Text>
+              <Text style={styles.stepExplanation}>
+                So the programs Progresso suggests fit your time.
+              </Text>
               <OnboardingAnswers
                 testID="onboarding-step-average-workout-length"
                 answerPrefix="onboarding-workout-length"
@@ -869,7 +892,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>Choose your membership</Text>
               <Text style={styles.stepExplanation}>
-                All free for now. You can change it any time in Settings.
+                It decides what Progresso shows you: workouts, food tracking, coaching. All free for
+                now -- change it any time in Settings.
               </Text>
               <MembershipChoices
                 testID="onboarding-step-membership"
@@ -934,10 +958,19 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             </>
           ) : null}
 
-          {step === 'ranks' ? (
+          {step === 'howItWorks' ? (
             <>
-              <Text style={styles.stepTitle}>How ranks work</Text>
-              <View testID="onboarding-step-ranks">
+              <Text style={styles.stepTitle}>How Progresso works</Text>
+              <View testID="onboarding-step-how-it-works">
+                <Text style={styles.stepExplanation}>
+                  What it does with everything you log -- set up by your answers.
+                </Text>
+                <HowProgressoWorks
+                  testID="onboarding-how-it-works"
+                  nutrition={includesNutrition(draft.membershipTier ?? 'workouts')}
+                  coaching={includesTrainerMode(draft.membershipTier ?? 'workouts')}
+                />
+                <Text style={local.ranksTitle}>Your rank</Text>
                 <Text style={styles.stepExplanation}>
                   Everything you do in Progresso earns points toward a rank that&apos;s yours for
                   life, from Bronze to Legacy.
@@ -959,7 +992,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
             <>
               <Text style={styles.stepTitle}>Choose your workout split</Text>
               <Text style={styles.stepExplanation}>
-                Start from a workout program or a ready-made split, or build your own.
+                Start from a workout program or a ready-made split, or build your own. Start Workout
+                opens on its next day each time.
               </Text>
               {/* The programs that fit their answers best, each opening its page in the sheet. */}
               {recommended.length > 0 ? (
@@ -1079,7 +1113,10 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'emailPreference' ? (
             <>
               <Text style={styles.stepTitle}>Would you like to receive emails from Progresso?</Text>
-              <Text style={styles.stepExplanation}>You can change this any time in Settings.</Text>
+              <Text style={styles.stepExplanation}>
+                If you&apos;d like to hear from us by email. You can change this any time in
+                Settings.
+              </Text>
               <OnboardingAnswers
                 testID="onboarding-step-email-preference"
                 answerPrefix="onboarding-email"
@@ -1260,7 +1297,7 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
         </View>
       ) : null}
 
-      {stepIndex === 0 && step === 'referralSource' ? (
+      {stepIndex === 0 ? (
         <View style={styles.footer}>
           <TextButton
             testID="onboarding-switch-to-sign-in"
@@ -1306,6 +1343,13 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 }
 
 const local = StyleSheet.create({
+  // How Progresso works: the rank after what it does.
+  ranksTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+  },
   // The recommended programs, while programs are open.
   cards: {
     gap: spacing.sm,

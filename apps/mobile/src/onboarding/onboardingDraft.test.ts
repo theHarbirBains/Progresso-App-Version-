@@ -74,7 +74,7 @@ const FULL_DRAFT: OnboardingDraft = {
   membershipTier: 'everything',
   activityLevel: 'moderately_active',
   nutritionTargets: { calories: 2400, proteinG: 141, carbsG: 290, fatG: 52 },
-  ranksSeen: true,
+  howItWorksSeen: true,
   summarySeen: true,
   trainingComfort: 'knows_basics',
   workoutFrequencyDays: 4,
@@ -102,18 +102,19 @@ describe('isStepAnswered / computeStartStepIndex', () => {
   });
 
   it('resumes at the first unanswered step for a partially-completed draft', () => {
+    // Purpose first: goals, the membership, then their training.
     const draft = {
       ...EMPTY_DRAFT,
-      referralSource: 'tiktok',
-      country: 'CA',
-      gender: 'male',
+      fitnessGoals: ['build_muscle'],
+      membershipTier: 'workouts',
+      trainingComfort: 'knows_basics',
     } as OnboardingDraft;
 
-    expect(isStepAnswered('referralSource', draft)).toBe(true);
-    expect(isStepAnswered('country', draft)).toBe(true);
-    expect(isStepAnswered('gender', draft)).toBe(true);
-    expect(isStepAnswered('weight', draft)).toBe(false);
-    expect(computeStartStepIndex(draft)).toBe(STEP_ORDER.indexOf('weight'));
+    expect(isStepAnswered('fitnessGoal', draft)).toBe(true);
+    expect(isStepAnswered('membership', draft)).toBe(true);
+    expect(isStepAnswered('trainingComfort', draft)).toBe(true);
+    expect(isStepAnswered('workoutFrequency', draft)).toBe(false);
+    expect(computeStartStepIndex(draft)).toBe(STEP_ORDER.indexOf('workoutFrequency'));
   });
 
   it('treats workoutSplit as answered when the user chose to create their own instead of a preset', () => {
@@ -141,24 +142,24 @@ describe('isStepAnswered / computeStartStepIndex', () => {
     expect(
       stepApplies('appleHealth', FULL_DRAFT, { healthAvailable: true, locationAvailable: false }),
     ).toBe(true);
-    // From membership with Workouts alone: past both Nutrition steps, to the split.
+    // From height with Workouts alone: past both Nutrition steps, to How Progresso works.
     expect(
       nextStepIndex(
-        STEP_ORDER.indexOf('membership'),
+        STEP_ORDER.indexOf('height'),
         1,
         { ...FULL_DRAFT, membershipTier: 'workouts' },
         none,
       ),
-    ).toBe(STEP_ORDER.indexOf('workoutSplit'));
+    ).toBe(STEP_ORDER.indexOf('howItWorks'));
     // And back again.
     expect(
       nextStepIndex(
-        STEP_ORDER.indexOf('workoutSplit'),
+        STEP_ORDER.indexOf('howItWorks'),
         -1,
         { ...FULL_DRAFT, membershipTier: 'workouts' },
         none,
       ),
-    ).toBe(STEP_ORDER.indexOf('membership'));
+    ).toBe(STEP_ORDER.indexOf('height'));
   });
 
   it('only takes a birthday 13 years ago or more', () => {
@@ -439,25 +440,33 @@ describe('onboarding in named parts', () => {
       { ...EMPTY_DRAFT, membershipTier: 'workouts' },
       { healthAvailable: false, locationAvailable: false },
     );
-    // Without Nutrition, Your Plan is the membership, the split and ranks.
+    // Purpose first: Your Goals, then Your Training, the split last of it.
     expect(stepPlace('workoutSplit', asked)).toEqual({
-      section: 'Your Plan',
-      stepInSection: 2,
-      stepsInSection: 3,
+      section: 'Your Training',
+      stepInSection: 7,
+      stepsInSection: 7,
       progress: [
-        { steps: 6, done: 6 },
-        // Goals, priorities, experience, days, length, where they train, what to leave out.
+        // Goals and the membership.
+        { steps: 2, done: 2 },
+        // Experience, days, length, priorities, where they train, what to leave out, the split.
         { steps: 7, done: 7 },
-        { steps: 3, done: 2 },
+        // Without Nutrition or location: country, sex, birthday, weight, height.
+        { steps: 5, done: 0 },
+        { steps: 1, done: 0 },
         { steps: 2, done: 0 },
-        // The trainer's code, Your plan is ready, and Create your account.
-        { steps: 3, done: 0 },
+        // The trainer's code, where they heard, Your plan is ready, Create your account.
+        { steps: 4, done: 0 },
       ],
     });
-    expect(stepPlace('referralSource', asked)).toMatchObject({
-      section: 'About You',
+    expect(stepPlace('fitnessGoal', asked)).toMatchObject({
+      section: 'Your Goals',
       stepInSection: 1,
-      stepsInSection: 6,
+      stepsInSection: 2,
+    });
+    expect(stepPlace('referralSource', asked)).toMatchObject({
+      section: 'Your Account',
+      stepInSection: 2,
+      stepsInSection: 4,
     });
   });
 });

@@ -374,7 +374,8 @@ describe('Authentication flow', () => {
 
     fireEvent.press(screen.getByTestId('sign-in-switch'));
 
-    expect(await screen.findByTestId('onboarding-step-referral-source')).toBeTruthy();
+    // Purpose first: what they're here for.
+    expect(await screen.findByTestId('onboarding-step-fitness-goal')).toBeTruthy();
     // Onboarding is the one flow that never shows the bottom navigation.
     expect(screen.queryByTestId('app-bottom-nav')).toBeNull();
   });
@@ -400,7 +401,7 @@ describe('Authentication flow', () => {
           membershipTier: 'everything',
           activityLevel: 'moderately_active',
           skippedNutritionTargets: true,
-          ranksSeen: true,
+          howItWorksSeen: true,
           summarySeen: true,
           trainingComfort: 'knows_basics',
           workoutFrequencyDays: 4,

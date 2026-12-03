@@ -142,35 +142,53 @@ async function settle() {
   });
 }
 
+/** Your Goals and Your Training answered: what comes before About You (purpose first). */
+const GOALS_AND_TRAINING: Partial<OnboardingDraft> = {
+  fitnessGoals: ['build_muscle'],
+  membershipTier: 'everything',
+  trainingComfort: 'knows_basics',
+  workoutFrequencyDays: 4,
+  averageWorkoutLength: '45_60',
+  trainingPriorities: ['glutes'],
+  equipmentAccess: 'full_gym',
+  trainingExclusions: [],
+  selectedSplitPresetId: 'ppl',
+};
+
+async function storeDraft(draft: Partial<OnboardingDraft>) {
+  await AsyncStorage.setItem(
+    '@progresso/onboardingDraft',
+    JSON.stringify({ stepIndex: 0, draft: { ...EMPTY_DRAFT, ...draft } }),
+  );
+}
+
 describe('OnboardingScreen', () => {
-  it('starts at the referral-source step for a brand-new draft', async () => {
+  it('starts at their goals for a brand-new draft, saying what the questions are for', async () => {
     renderScreen();
 
-    expect(await screen.findByTestId('onboarding-step-referral-source')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-fitness-goal')).toBeTruthy();
+    expect(screen.getByTestId('onboarding-intro')).toHaveTextContent(
+      /A few quick questions to set Progresso up around you/,
+    );
     expect(screen.queryByTestId('onboarding-back')).toBeNull();
   });
 
   it('offers a Sign In link only on the first step', async () => {
     renderScreen();
-    await screen.findByTestId('onboarding-step-referral-source');
+    await screen.findByTestId('onboarding-step-fitness-goal');
 
     fireEvent.press(screen.getByTestId('onboarding-switch-to-sign-in'));
     expect(mockSwitchToSignIn).toHaveBeenCalled();
 
-    fireEvent.press(screen.getByTestId('onboarding-referral-source-tiktok'));
+    fireEvent.press(screen.getByTestId('onboarding-step-fitness-goal-build_muscle'));
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
 
-    expect(await screen.findByTestId('onboarding-step-country')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-membership')).toBeTruthy();
     expect(screen.queryByTestId('onboarding-switch-to-sign-in')).toBeNull();
   });
 
   it('resumes at the first unanswered step for a partially-completed draft', async () => {
-    await AsyncStorage.setItem(
-      '@progresso/onboardingDraft',
-      JSON.stringify({
-        stepIndex: 2,
-        draft: { referralSource: 'tiktok', country: 'CA', gender: null },
-      }),
-    );
+    await storeDraft({ ...GOALS_AND_TRAINING, country: 'CA', gender: null });
 
     renderScreen();
 
@@ -178,10 +196,9 @@ describe('OnboardingScreen', () => {
   });
 
   it('does not nest the country list or a wheel picker inside the outer ScrollView', async () => {
+    await storeDraft(GOALS_AND_TRAINING);
     renderScreen();
-    await screen.findByTestId('onboarding-step-referral-source');
 
-    fireEvent.press(screen.getByTestId('onboarding-referral-source-tiktok'));
     expect(await screen.findByTestId('onboarding-step-country')).toBeTruthy();
     expect(screen.queryByTestId('onboarding-scroll')).toBeNull();
   });
@@ -205,36 +222,35 @@ describe('OnboardingScreen', () => {
 
   it('Back moves to the previous step', async () => {
     renderScreen();
-    await screen.findByTestId('onboarding-step-referral-source');
-    fireEvent.press(screen.getByTestId('onboarding-referral-source-tiktok'));
-    await screen.findByTestId('onboarding-step-country');
+    await screen.findByTestId('onboarding-step-fitness-goal');
+    fireEvent.press(screen.getByTestId('onboarding-step-fitness-goal-build_muscle'));
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
+    await screen.findByTestId('onboarding-step-membership');
 
     fireEvent.press(screen.getByTestId('onboarding-back'));
 
-    expect(await screen.findByTestId('onboarding-step-referral-source')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-fitness-goal')).toBeTruthy();
   });
 
   it('moves on by itself once an answer is tapped, showing it as chosen first', async () => {
+    await storeDraft({ fitnessGoals: ['build_muscle'], membershipTier: 'workouts' });
     renderScreen();
-    await screen.findByTestId('onboarding-step-referral-source');
+    await screen.findByTestId('onboarding-step-training-comfort');
 
-    fireEvent.press(screen.getByTestId('onboarding-referral-source-tiktok'));
+    fireEvent.press(screen.getByTestId('onboarding-step-training-comfort-knows_basics'));
 
     // Still here a moment, the answer ticked...
-    expect(screen.getByTestId('onboarding-step-referral-source')).toBeTruthy();
+    expect(screen.getByTestId('onboarding-step-training-comfort')).toBeTruthy();
     expect(
-      screen.getByTestId('onboarding-referral-source-tiktok').props.accessibilityState,
+      screen.getByTestId('onboarding-step-training-comfort-knows_basics').props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(screen.queryByTestId('onboarding-continue')).toBeNull();
     // ...then the next question.
-    expect(await screen.findByTestId('onboarding-step-country')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-workout-frequency')).toBeTruthy();
   });
 
   it('stays back when Back is pressed straight after an answer is tapped', async () => {
-    await AsyncStorage.setItem(
-      '@progresso/onboardingDraft',
-      JSON.stringify({ stepIndex: 1, draft: { referralSource: 'tiktok' } }),
-    );
+    await storeDraft(GOALS_AND_TRAINING);
     renderScreen();
     await screen.findByTestId('onboarding-step-country');
 
@@ -242,21 +258,15 @@ describe('OnboardingScreen', () => {
     fireEvent.press(await screen.findByTestId('onboarding-step-country-option-CA'));
     fireEvent.press(screen.getByTestId('onboarding-back'));
 
-    expect(await screen.findByTestId('onboarding-step-referral-source')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-workout-split')).toBeTruthy();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 400));
     });
-    expect(screen.getByTestId('onboarding-step-referral-source')).toBeTruthy();
+    expect(screen.getByTestId('onboarding-step-workout-split')).toBeTruthy();
   });
 
   it('takes a typed weight, waiting for one in range before Continue', async () => {
-    await AsyncStorage.setItem(
-      '@progresso/onboardingDraft',
-      JSON.stringify({
-        stepIndex: STEP_ORDER.indexOf('weight'),
-        draft: { referralSource: 'tiktok', country: 'CA', gender: 'male', weightUnit: 'lb' },
-      }),
-    );
+    await storeDraft({ ...GOALS_AND_TRAINING, country: 'CA', gender: 'male', weightUnit: 'lb' });
     renderScreen();
     await screen.findByTestId('onboarding-step-weight');
     const continueButton = () => screen.getByTestId('onboarding-continue');
@@ -282,27 +292,11 @@ describe('OnboardingScreen', () => {
   });
 
   it('offers the three memberships, moving on once one is tapped', async () => {
-    await AsyncStorage.setItem(
-      '@progresso/onboardingDraft',
-      JSON.stringify({
-        stepIndex: STEP_ORDER.indexOf('membership'),
-        draft: {
-          referralSource: 'tiktok',
-          country: 'CA',
-          gender: 'male',
-          weightValue: 80,
-          fitnessGoals: ['build_muscle'],
-          trainingComfort: 'knows_basics',
-          workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
-          trainingPriorities: ['glutes'],
-          equipmentAccess: 'full_gym',
-          trainingExclusions: [],
-        },
-      }),
-    );
+    await storeDraft({ fitnessGoals: ['build_muscle'] });
     renderScreen();
     await screen.findByTestId('onboarding-step-membership');
+    // Why it's asked, in a line.
+    expect(screen.getByText(/It decides what Progresso shows you/)).toBeTruthy();
 
     // All three at once, each in a few short lines.
     expect(screen.getByTestId('onboarding-step-membership-card-workouts')).toHaveTextContent(
@@ -316,8 +310,8 @@ describe('OnboardingScreen', () => {
     );
     fireEvent.press(screen.getByTestId('onboarding-step-membership-workouts'));
 
-    // No Nutrition in it, so no daily targets: on to the split, with no theme to pick.
-    expect(await screen.findByTestId('onboarding-step-workout-split')).toBeTruthy();
+    // On to their training, with no theme to pick.
+    expect(await screen.findByTestId('onboarding-step-training-comfort')).toBeTruthy();
     expect(screen.queryByText('Pick your look')).toBeNull();
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
@@ -337,7 +331,7 @@ describe('OnboardingScreen', () => {
           weightValue: 80,
           fitnessGoals: ['build_muscle'],
           membershipTier: 'everything',
-          ranksSeen: true,
+          howItWorksSeen: true,
           summarySeen: true,
           activityLevel: 'moderately_active',
           skippedNutritionTargets: true,
@@ -364,8 +358,8 @@ describe('OnboardingScreen', () => {
     expect(continueButton().props.accessibilityState).toMatchObject({ disabled: false });
 
     fireEvent.press(continueButton());
-    // Then everything chosen, at a glance, before the account is made.
-    expect(await screen.findByTestId('onboarding-step-summary')).toBeTruthy();
+    // Then how they heard of Progresso, and everything chosen at a glance before the account.
+    expect(await screen.findByTestId('onboarding-step-referral-source')).toBeTruthy();
   });
 
   it('lets the workout split be skipped for now, setting up no split', async () => {
@@ -380,7 +374,7 @@ describe('OnboardingScreen', () => {
           weightValue: 80,
           fitnessGoals: ['build_muscle'],
           membershipTier: 'everything',
-          ranksSeen: true,
+          howItWorksSeen: true,
           summarySeen: true,
           activityLevel: 'moderately_active',
           skippedNutritionTargets: true,
@@ -399,7 +393,8 @@ describe('OnboardingScreen', () => {
 
     fireEvent.press(screen.getByTestId('onboarding-skip-workout-split'));
 
-    expect(await screen.findByTestId('onboarding-step-ranks')).toBeTruthy();
+    // Their training done: on to About You.
+    expect(await screen.findByTestId('onboarding-step-country')).toBeTruthy();
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
       expect(stored.draft).toMatchObject({
@@ -414,9 +409,58 @@ describe('OnboardingScreen', () => {
   it('walks through the entire onboarding flow end-to-end, creating the account only at the very end', async () => {
     renderScreen();
 
-    await screen.findByTestId('onboarding-step-referral-source');
-    fireEvent.press(screen.getByTestId('onboarding-referral-source-tiktok'));
+    // Purpose first: what they're here for. Several goals can be picked, so this one takes Continue.
+    await screen.findByTestId('onboarding-step-fitness-goal');
+    fireEvent.press(screen.getByTestId('onboarding-step-fitness-goal-build_muscle'));
+    fireEvent.press(screen.getByTestId('onboarding-step-fitness-goal-get_stronger'));
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
 
+    // Then what they'll use Progresso for.
+    await screen.findByTestId('onboarding-step-membership');
+    fireEvent.press(screen.getByTestId('onboarding-step-membership-workouts_nutrition'));
+
+    // Their training.
+    await screen.findByTestId('onboarding-step-training-comfort');
+    expect(
+      screen.getByText('How confident are you in planning and progressing your workouts?'),
+    ).toBeTruthy();
+    expect(screen.getByText(/It sets the rep range Progresso coaches you in/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('onboarding-step-training-comfort-knows_basics'));
+
+    await screen.findByTestId('onboarding-step-workout-frequency');
+    fireEvent.press(screen.getByTestId('onboarding-frequency-4'));
+
+    await screen.findByTestId('onboarding-step-average-workout-length');
+    fireEvent.press(screen.getByTestId('onboarding-workout-length-45_60'));
+
+    // Up to three priorities, each on the figure; Balanced Development is an answer on its own.
+    await screen.findByTestId('onboarding-step-training-priorities');
+    expect(screen.getByText('What would you like to prioritize in the gym?')).toBeTruthy();
+    expect(screen.getByText(/you'll still train everything/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('onboarding-priority-glutes'));
+    fireEvent.press(screen.getByTestId('onboarding-priority-back'));
+    fireEvent.press(screen.getByTestId('onboarding-priority-arms'));
+    expect(screen.getByTestId('onboarding-priority-core')).toBeDisabled();
+    fireEvent.press(screen.getByTestId('onboarding-priority-arms'));
+    expect(screen.getByTestId('onboarding-priority-core')).not.toBeDisabled();
+    expect(screen.getByTestId('onboarding-skip-training-priorities')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
+
+    await screen.findByTestId('onboarding-step-equipment-access');
+    expect(screen.getByText('Where do you train?')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('onboarding-equipment-full_gym'));
+
+    // Never what they have at home (Harbir's call): straight on to what they'd leave out.
+    expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
+    // Glutes is a priority, so it can't be left out; Train Everything answers and moves on.
+    await screen.findByTestId('onboarding-step-training-exclusions');
+    expect(screen.getByTestId('onboarding-exclusion-glutes')).toBeDisabled();
+    fireEvent.press(screen.getByTestId('onboarding-exclusion-none'));
+
+    await screen.findByTestId('onboarding-step-workout-split');
+    fireEvent.press(screen.getByTestId('onboarding-step-workout-split-preset-ppl'));
+
+    // About them, each saying what it's used for.
     await screen.findByTestId('onboarding-step-country');
     fireEvent.changeText(screen.getByTestId('onboarding-step-country-search'), 'Canada');
     fireEvent.press(await screen.findByTestId('onboarding-step-country-option-CA'));
@@ -437,57 +481,12 @@ describe('OnboardingScreen', () => {
     fireEvent.press(screen.getByTestId('onboarding-continue'));
 
     await screen.findByTestId('onboarding-step-weight');
+    expect(screen.getByText('Used for your protein and calorie targets.')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('onboarding-step-weight-input'), '176');
     fireEvent.press(screen.getByTestId('onboarding-continue'));
 
     await screen.findByTestId('onboarding-step-height');
     fireEvent.press(screen.getByTestId('onboarding-continue'));
-
-    await screen.findByTestId('onboarding-step-fitness-goal');
-    // Several goals can be picked, so this one takes Continue.
-    fireEvent.press(screen.getByTestId('onboarding-step-fitness-goal-build_muscle'));
-    fireEvent.press(screen.getByTestId('onboarding-step-fitness-goal-get_stronger'));
-    fireEvent.press(screen.getByTestId('onboarding-continue'));
-
-    // Up to three priorities, each on the figure; Balanced Development is an answer on its own.
-    await screen.findByTestId('onboarding-step-training-priorities');
-    expect(screen.getByText('What would you like to prioritize in the gym?')).toBeTruthy();
-    expect(screen.getByText(/you'll still train everything/)).toBeTruthy();
-    fireEvent.press(screen.getByTestId('onboarding-priority-glutes'));
-    fireEvent.press(screen.getByTestId('onboarding-priority-back'));
-    fireEvent.press(screen.getByTestId('onboarding-priority-arms'));
-    expect(screen.getByTestId('onboarding-priority-core')).toBeDisabled();
-    fireEvent.press(screen.getByTestId('onboarding-priority-arms'));
-    expect(screen.getByTestId('onboarding-priority-core')).not.toBeDisabled();
-    expect(screen.getByTestId('onboarding-skip-training-priorities')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('onboarding-continue'));
-
-    await screen.findByTestId('onboarding-step-training-comfort');
-    expect(
-      screen.getByText('How confident are you in planning and progressing your workouts?'),
-    ).toBeTruthy();
-    expect(screen.getByText('Choose the option that best describes your experience.')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('onboarding-step-training-comfort-knows_basics'));
-
-    await screen.findByTestId('onboarding-step-workout-frequency');
-    fireEvent.press(screen.getByTestId('onboarding-frequency-4'));
-
-    await screen.findByTestId('onboarding-step-average-workout-length');
-    fireEvent.press(screen.getByTestId('onboarding-workout-length-45_60'));
-
-    await screen.findByTestId('onboarding-step-equipment-access');
-    expect(screen.getByText('Where do you train?')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('onboarding-equipment-full_gym'));
-
-    // Never what they have at home (Harbir's call): straight on to what they'd leave out.
-    expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
-    // Glutes is a priority, so it can't be left out; Train Everything answers and moves on.
-    await screen.findByTestId('onboarding-step-training-exclusions');
-    expect(screen.getByTestId('onboarding-exclusion-glutes')).toBeDisabled();
-    fireEvent.press(screen.getByTestId('onboarding-exclusion-none'));
-
-    await screen.findByTestId('onboarding-step-membership');
-    fireEvent.press(screen.getByTestId('onboarding-step-membership-workouts_nutrition'));
 
     // With Nutrition: how active, then the daily targets worked out from it.
     await screen.findByTestId('onboarding-step-activity-level');
@@ -505,11 +504,10 @@ describe('OnboardingScreen', () => {
     expect(screen.getByTestId('onboarding-step-nutrition-targets-fat')).toHaveProp('value', '52');
     fireEvent.press(screen.getByTestId('onboarding-step-nutrition-targets-use'));
 
-    await screen.findByTestId('onboarding-step-workout-split');
-    fireEvent.press(screen.getByTestId('onboarding-step-workout-split-preset-ppl'));
-
-    // How ranks work, read and moved on from.
-    await screen.findByTestId('onboarding-step-ranks');
+    // How Progresso works, from what they chose -- food with Nutrition, no coaching without it.
+    await screen.findByTestId('onboarding-step-how-it-works');
+    expect(screen.getByTestId('onboarding-how-it-works-food')).toBeTruthy();
+    expect(screen.queryByTestId('onboarding-how-it-works-coaching')).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-continue'));
 
     await screen.findByTestId('onboarding-step-email-preference');
@@ -520,6 +518,10 @@ describe('OnboardingScreen', () => {
 
     await screen.findByTestId('onboarding-step-trainer-code');
     fireEvent.press(screen.getByTestId('onboarding-no-trainer-code'));
+
+    // How they heard of Progresso, near the end.
+    await screen.findByTestId('onboarding-step-referral-source');
+    fireEvent.press(screen.getByTestId('onboarding-referral-source-tiktok'));
 
     // Everything chosen, at a glance.
     const summary = await screen.findByTestId('onboarding-step-summary');
@@ -613,7 +615,7 @@ describe('OnboardingScreen', () => {
           heightUnit: 'cm',
           fitnessGoals: ['build_muscle'],
           membershipTier: 'everything',
-          ranksSeen: true,
+          howItWorksSeen: true,
           summarySeen: true,
           activityLevel: 'moderately_active',
           skippedNutritionTargets: true,
@@ -704,7 +706,7 @@ describe('OnboardingScreen', () => {
           heightUnit: 'cm',
           fitnessGoals: ['build_muscle'],
           membershipTier: 'everything',
-          ranksSeen: true,
+          howItWorksSeen: true,
           summarySeen: true,
           activityLevel: 'moderately_active',
           skippedNutritionTargets: true,
@@ -761,60 +763,41 @@ describe('OnboardingScreen', () => {
   });
 
   it('lets the user choose "Create Your Own" instead of a preset, and skips materializing a split', async () => {
-    await AsyncStorage.setItem(
-      '@progresso/onboardingDraft',
-      JSON.stringify({
-        stepIndex: STEP_ORDER.indexOf('workoutSplit'),
-        draft: {
-          referralSource: 'tiktok',
-          country: 'CA',
-          gender: 'male',
-          birthday: '2000-06-15',
-          weightValue: 80,
-          weightUnit: 'kg',
-          heightValue: 180,
-          heightUnit: 'cm',
-          fitnessGoals: ['build_muscle'],
-          membershipTier: 'everything',
-          ranksSeen: true,
-          summarySeen: true,
-          activityLevel: 'moderately_active',
-          skippedNutritionTargets: true,
-          hasTrainerCode: false,
-          trainingComfort: 'knows_basics',
-          repRangeMin: 8,
-          repRangeMax: 12,
-          workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
-          trainingPriorities: ['glutes'],
-          equipmentAccess: 'full_gym',
-          trainingExclusions: [],
-        },
-      }),
-    );
+    await storeDraft({
+      ...GOALS_AND_TRAINING,
+      selectedSplitPresetId: null,
+      referralSource: 'tiktok',
+      country: 'CA',
+      gender: 'male',
+      birthday: '2000-06-15',
+      weightValue: 80,
+      weightUnit: 'kg',
+      heightValue: 180,
+      heightUnit: 'cm',
+      activityLevel: 'moderately_active',
+      skippedNutritionTargets: true,
+      howItWorksSeen: true,
+      summarySeen: true,
+      emailOptIn: true,
+      pushNotificationsOptIn: false,
+      hasTrainerCode: false,
+    });
 
-    renderScreen();
+    const { unmount } = renderScreen();
     await screen.findByTestId('onboarding-step-workout-split');
 
+    // Chosen, it moves on by itself.
     fireEvent.press(screen.getByTestId('onboarding-step-workout-split-create-own'));
-
-    fireEvent.press(await screen.findByTestId('onboarding-continue'));
-    expect(await screen.findByTestId('onboarding-step-email-preference')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-country')).toBeTruthy();
+    await settle();
     const stored = await AsyncStorage.getItem('@progresso/onboardingDraft');
     const draft = JSON.parse(stored as string).draft;
     expect(draft.wantsCustomSplit).toBe(true);
     expect(draft.selectedSplitPresetId).toBeNull();
 
-    fireEvent.press(screen.getByTestId('onboarding-email-yes'));
-    await screen.findByTestId('onboarding-step-push-notifications');
-    fireEvent.press(screen.getByTestId('onboarding-step-push-notifications-skip'));
-
-    await screen.findByTestId('onboarding-step-trainer-code');
-    fireEvent.press(screen.getByTestId('onboarding-no-trainer-code'));
-
-    await screen.findByTestId('onboarding-step-summary');
-    fireEvent.press(screen.getByTestId('onboarding-continue'));
-
+    // Picked up again later with everything else answered: straight to the account.
+    unmount();
+    renderScreen();
     await screen.findByTestId('onboarding-step-create-account');
     fireEvent.changeText(screen.getByTestId('onboarding-create-account-display-name'), 'Harbir');
     fireEvent.changeText(screen.getByTestId('onboarding-create-account-last-name'), 'Bains');
@@ -865,7 +848,7 @@ describe('OnboardingScreen', () => {
           heightUnit: 'cm',
           fitnessGoals: ['build_muscle'],
           membershipTier: 'everything',
-          ranksSeen: true,
+          howItWorksSeen: true,
           summarySeen: true,
           activityLevel: 'moderately_active',
           skippedNutritionTargets: true,
@@ -923,7 +906,7 @@ describe('OnboardingScreen', () => {
     heightUnit: 'cm',
     fitnessGoals: ['build_muscle'],
     membershipTier: 'everything',
-    ranksSeen: true,
+    howItWorksSeen: true,
     summarySeen: true,
     activityLevel: 'moderately_active',
     skippedNutritionTargets: true,
@@ -1001,7 +984,7 @@ describe('OnboardingScreen -- notifications step', () => {
     weightValue: 80,
     fitnessGoals: ['build_muscle'],
     membershipTier: 'everything',
-    ranksSeen: true,
+    howItWorksSeen: true,
     summarySeen: true,
     activityLevel: 'moderately_active',
     skippedNutritionTargets: true,
@@ -1111,7 +1094,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     activityLevel: 'moderately_active',
     skippedNutritionTargets: true,
     selectedSplitPresetId: 'ppl',
-    ranksSeen: true,
+    howItWorksSeen: true,
     summarySeen: true,
     emailOptIn: true,
     pushNotificationsOptIn: false,
@@ -1142,7 +1125,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     fireEvent.press(screen.getByTestId('program-added-continue'));
 
     // On to the next question, with the program remembered in place of a preset.
-    expect(await screen.findByTestId('onboarding-step-ranks')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-country')).toBeTruthy();
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
       expect(stored.draft).toMatchObject({
@@ -1191,13 +1174,13 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
   it('lets each of the new questions be skipped, saving nothing for it', async () => {
     await startAt('trainingPriorities', { trainingPriorities: [] });
     fireEvent.press(await screen.findByTestId('onboarding-skip-training-priorities'));
-    await screen.findByTestId('onboarding-step-training-comfort');
+    await screen.findByTestId('onboarding-step-equipment-access');
 
     await startAt('equipmentAccess', { equipmentAccess: null });
     fireEvent.press(await screen.findByTestId('onboarding-skip-equipment-access'));
     await screen.findByTestId('onboarding-step-training-exclusions');
     fireEvent.press(screen.getByTestId('onboarding-skip-training-exclusions'));
-    await screen.findByTestId('onboarding-step-membership');
+    await screen.findByTestId('onboarding-step-workout-split');
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
       expect(stored.draft).toMatchObject({
@@ -1241,8 +1224,8 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
   it('finds the country the phone is in and lists it first, once allowed', async () => {
     jest.mocked(locationAvailable).mockReturnValue(true);
     jest.mocked(countryFromLocation).mockResolvedValue({ status: 'found', country: 'CA' });
-    renderScreen();
-    fireEvent.press(await screen.findByTestId('onboarding-referral-source-tiktok'));
+    await startAt('workoutSplit', { selectedSplitPresetId: null, country: null });
+    fireEvent.press(await screen.findByTestId('onboarding-step-workout-split-preset-ppl'));
 
     const step = await screen.findByTestId('onboarding-step-location');
     expect(step).toHaveTextContent(/Find your country.*Never sent to Progresso or kept/);
@@ -1267,8 +1250,8 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
 
   it('goes on to the plain list without asking when Not Now is tapped', async () => {
     jest.mocked(locationAvailable).mockReturnValue(true);
-    renderScreen();
-    fireEvent.press(await screen.findByTestId('onboarding-referral-source-tiktok'));
+    await startAt('workoutSplit', { selectedSplitPresetId: null, country: null });
+    fireEvent.press(await screen.findByTestId('onboarding-step-workout-split-preset-ppl'));
 
     fireEvent.press(await screen.findByTestId('onboarding-step-location-skip'));
 
@@ -1340,7 +1323,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     fireEvent.changeText(screen.getByTestId('onboarding-step-nutrition-targets-calories'), '2500');
     fireEvent.press(screen.getByTestId('onboarding-step-nutrition-targets-use'));
 
-    await screen.findByTestId('onboarding-step-workout-split');
+    await screen.findByTestId('onboarding-step-how-it-works');
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
       expect(stored.draft.nutritionTargets).toMatchObject({ calories: 2500, proteinG: 140 });
@@ -1351,7 +1334,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     await startAt('nutritionTargets', { skippedNutritionTargets: false });
     fireEvent.press(await screen.findByTestId('onboarding-step-nutrition-targets-skip'));
 
-    await screen.findByTestId('onboarding-step-workout-split');
+    await screen.findByTestId('onboarding-step-how-it-works');
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
       expect(stored.draft).toMatchObject({
@@ -1361,11 +1344,37 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     });
   });
 
-  it('says what ranks are, opens the full explanation as a page, then moves on', async () => {
-    await startAt('ranks', { ranksSeen: false });
-    const ranks = await screen.findByTestId('onboarding-step-ranks');
+  it('says what Progresso does with what they log, from what they chose', async () => {
+    await startAt('howItWorks', { howItWorksSeen: false, membershipTier: 'everything' });
+    await screen.findByTestId('onboarding-step-how-it-works');
 
-    // A line on the step; the detail is a page of its own.
+    expect(screen.getByTestId('onboarding-how-it-works-prs')).toHaveTextContent(
+      /PRs are true 1RMs.*never an estimate/,
+    );
+    expect(screen.getByTestId('onboarding-how-it-works-top-sets')).toHaveTextContent(
+      /Top sets in your rep range/,
+    );
+    expect(screen.getByTestId('onboarding-how-it-works-muscles')).toBeTruthy();
+    // Food and coaching only where the membership has them.
+    expect(screen.getByTestId('onboarding-how-it-works-food')).toBeTruthy();
+    expect(screen.getByTestId('onboarding-how-it-works-coaching')).toBeTruthy();
+  });
+
+  it('leaves food and coaching out of How Progresso works for Workouts', async () => {
+    await startAt('howItWorks', { howItWorksSeen: false, membershipTier: 'workouts' });
+    await screen.findByTestId('onboarding-step-how-it-works');
+
+    expect(screen.getByTestId('onboarding-how-it-works-friends')).toBeTruthy();
+    expect(screen.queryByTestId('onboarding-how-it-works-food')).toBeNull();
+    expect(screen.queryByTestId('onboarding-how-it-works-coaching')).toBeNull();
+  });
+
+  it('says what ranks are, opens the full explanation as a page, then moves on', async () => {
+    await startAt('howItWorks', { howItWorksSeen: false });
+    const ranks = await screen.findByTestId('onboarding-step-how-it-works');
+
+    // The nine ranks as a ladder, a line on the step; the detail is a page of its own.
+    expect(screen.getByTestId('onboarding-rank-ladder')).toBeTruthy();
     expect(ranks).toHaveTextContent(/a rank that's yours for life, from Bronze to Legacy/);
     expect(screen.queryByText('Earn Achievement Points')).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-ranks-open'));
@@ -1418,12 +1427,12 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     );
     fireEvent.press(screen.getByTestId('onboarding-no-trainer-code'));
 
-    expect(await screen.findByTestId('onboarding-step-summary')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-referral-source')).toBeTruthy();
   });
 
   it('builds the plan as it opens, then Looks Good glows', async () => {
-    await startAt('trainerCode', { hasTrainerCode: null });
-    fireEvent.press(await screen.findByTestId('onboarding-no-trainer-code'));
+    await startAt('referralSource', { referralSource: null });
+    fireEvent.press(await screen.findByTestId('onboarding-referral-source-tiktok'));
     await screen.findByTestId('onboarding-step-summary');
     expect(screen.queryByTestId('onboarding-looks-good-glow')).toBeNull();
     expect(await screen.findByTestId('onboarding-looks-good-glow')).toBeTruthy();
@@ -1483,48 +1492,47 @@ describe('OnboardingScreen -- finding your way', () => {
 
   it('says which part each question is in, and how far through it, from the first', async () => {
     renderScreen();
-    await screen.findByTestId('onboarding-step-referral-source');
+    await screen.findByTestId('onboarding-step-fitness-goal');
 
-    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('About You · 1 of 6');
+    // Purpose first: their goals, then their training, then about them.
+    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('Your Goals · 1 of 2');
     expect(screen.getByTestId('onboarding-intro')).toHaveTextContent(
-      /A few quick questions to set up Progresso/,
+      /A few quick questions to set Progresso up around you/,
     );
     // A bar per part, not a dash per question.
     expect(
       screen.getAllByTestId(/^onboarding-progress-section-\d+$/, { includeHiddenElements: true }),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   it('takes an answered question forward with Continue after going back to it', async () => {
-    await startAt('trainingComfort', { trainingComfort: null });
-    await screen.findByTestId('onboarding-step-training-comfort');
-    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('Your Training · 3 of 7');
+    await startAt('workoutFrequency', { workoutFrequencyDays: null });
+    await screen.findByTestId('onboarding-step-workout-frequency');
+    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('Your Training · 2 of 7');
 
-    fireEvent.press(screen.getByTestId('onboarding-back'));
-    await screen.findByTestId('onboarding-step-training-priorities');
-    fireEvent.press(screen.getByTestId('onboarding-back'));
-    await screen.findByTestId('onboarding-step-fitness-goal');
-    fireEvent.press(screen.getByTestId('onboarding-back'));
-    await screen.findByTestId('onboarding-step-height');
     fireEvent.press(screen.getByTestId('onboarding-back'));
     // A pick-one question, already answered: Continue, rather than answering again.
-    await screen.findByTestId('onboarding-step-weight');
+    await screen.findByTestId('onboarding-step-training-comfort');
+    expect(
+      screen.getByTestId('onboarding-step-training-comfort-knows_basics').props.accessibilityState,
+    ).toMatchObject({ selected: true });
     fireEvent.press(screen.getByTestId('onboarding-back'));
-    await screen.findByTestId('onboarding-step-birthday');
+    await screen.findByTestId('onboarding-step-membership');
     fireEvent.press(screen.getByTestId('onboarding-back'));
-    await screen.findByTestId('onboarding-step-gender');
-    expect(screen.getByTestId('onboarding-gender-male').props.accessibilityState).toMatchObject({
-      selected: true,
-    });
+    await screen.findByTestId('onboarding-step-fitness-goal');
 
     fireEvent.press(screen.getByTestId('onboarding-continue'));
-    expect(await screen.findByTestId('onboarding-step-birthday')).toBeTruthy();
+    await screen.findByTestId('onboarding-step-membership');
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
+    await screen.findByTestId('onboarding-step-training-comfort');
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
+    expect(await screen.findByTestId('onboarding-step-workout-frequency')).toBeTruthy();
   });
 
   it('tells a preset apart from building your own, and shows the one chosen on coming back', async () => {
-    // Picked up at How ranks work, then back to the split chosen before.
-    await startAt('ranks', { wantsCustomSplit: true });
-    await screen.findByTestId('onboarding-step-ranks');
+    // Picked up at their country, then back to the split chosen before.
+    await startAt('country', { country: null, wantsCustomSplit: true });
+    await screen.findByTestId('onboarding-step-country');
     fireEvent.press(screen.getByTestId('onboarding-back'));
     await screen.findByTestId('onboarding-step-workout-split');
 
@@ -1540,15 +1548,8 @@ describe('OnboardingScreen -- finding your way', () => {
       'Name your own days and choose every exercise. It opens as soon as your account is made.',
     );
     expect(screen.getByTestId('onboarding-step-workout-split-create-own-selected')).toBeTruthy();
-    // On to How ranks work: the nine ranks as a ladder, with the full explanation a tap away.
-    fireEvent.press(screen.getByTestId('onboarding-continue'));
-    await screen.findByTestId('onboarding-step-ranks');
-    expect(screen.getByTestId('onboarding-rank-ladder')).toBeTruthy();
-    expect(screen.getByTestId('onboarding-ranks-open')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('onboarding-back'));
-    await screen.findByTestId('onboarding-step-workout-split');
     // Already answered when reached: Continue goes on without choosing again.
     fireEvent.press(screen.getByTestId('onboarding-continue'));
-    expect(await screen.findByTestId('onboarding-step-ranks')).toBeTruthy();
+    expect(await screen.findByTestId('onboarding-step-country')).toBeTruthy();
   });
 });

@@ -41,6 +41,8 @@ export async function loadOnboardingDraft(): Promise<StoredDraft | null> {
     // A draft from before several goals could be picked kept its one goal on its own.
     if (stored.fitnessGoal && !stored.fitnessGoals) draft.fitnessGoals = [stored.fitnessGoal];
     delete (draft as { fitnessGoal?: unknown }).fitnessGoal;
+    // How ranks work became How Progresso works: a draft that saw the old step sees the new one.
+    delete (draft as { ranksSeen?: unknown }).ranksSeen;
     // Goals onboarding no longer offers (General Health, Other) can't be unticked, so they go.
     draft.fitnessGoals = draft.fitnessGoals.filter(isOfferedGoal);
     return { draft, stepIndex: parsed.stepIndex };
