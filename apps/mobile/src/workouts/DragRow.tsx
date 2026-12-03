@@ -31,7 +31,8 @@ export function DragRow({ item, children }: Props) {
         },
       ],
     }),
-    [lifted, offset],
+    // No dependency list: on the phone the worklet captures what it reads by itself (a list there
+    // is ignored, with a warning).
   );
 
   if (!item) return <View>{children}</View>;
