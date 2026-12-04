@@ -12,36 +12,42 @@ import { wholeFigure, wholeFigureText } from '../nutrition/wholeFigures';
 // left out instead, and plistSafe strips anything else unsafe on the way out.
 
 /**
- * What every home-screen widget wears, beside what it shows: the app theme's accent and photo
- * (widgetLook.ts), and the day the entry is for. Each may be missing -- before the app has handed
- * a widget anything, or where the photo couldn't be kept -- and the widget has its own fallback.
+ * What every home-screen widget wears, beside what it shows: the app theme's accent and the glow
+ * worked from it (widgetLook.ts), and the day the entry is for. Each may be missing -- before the
+ * app has handed a widget anything -- and the widget has its own fallback.
  */
 export interface WidgetLook {
   /** The theme's accent, "#RRGGBB". */
   accent?: string;
-  /** The accent worked into the app's fill, opaque: the widget's own background without a photo. */
+  /** The accent worked into the app's fill, opaque: the faint glow at the widget's top. */
   glow?: string;
-  /** The theme's photo cut for each size, as file URLs in the App Group, where a widget can read them. */
-  photoSmall?: string;
-  photoMedium?: string;
   /** The entry's day, "Sun, Nov 1". */
   day?: string;
 }
 
 /** The theme's part of the look -- everything but the day. */
-const THEME_KEYS = ['accent', 'glow', 'photoSmall', 'photoMedium'] as const;
+const THEME_KEYS = ['accent', 'glow'] as const;
+/**
+ * What older versions put in the look -- the theme's photo, before the widgets wore the app's
+ * plain fill (Harbir's call, 2026-12-03) -- taken off an entry as it's dressed again.
+ */
+const RETIRED_KEYS = ['photoSmall', 'photoMedium'] as const;
 
 /** `props` in `look`: its theme replaced outright, so nothing of a theme before stays behind. */
 export function withLook<P extends WidgetLook>(props: P, look: WidgetLook): P {
-  const dressed = { ...props };
-  for (const key of THEME_KEYS) delete dressed[key];
+  const dressed = { ...props } as Record<string, unknown>;
+  for (const key of [...THEME_KEYS, ...RETIRED_KEYS]) delete dressed[key];
   for (const key of THEME_KEYS) if (look[key] !== undefined) dressed[key] = look[key];
-  return dressed;
+  return dressed as P;
 }
 
-/** Whether `props` already wears `look`'s theme. */
+/** Whether `props` already wears `look`'s theme -- with nothing an older version left on it. */
 export function wearsLook(props: WidgetLook, look: WidgetLook): boolean {
-  return THEME_KEYS.every((key) => props[key] === look[key]);
+  const kept = props as Record<string, unknown>;
+  return (
+    THEME_KEYS.every((key) => props[key] === look[key]) &&
+    RETIRED_KEYS.every((key) => kept[key] === undefined)
+  );
 }
 
 /** One of Today's Nutrition's macros: "92 / 180 g", and how far along it is when it has a target. */

@@ -3,7 +3,6 @@ import { widgetShown } from '../testUtils/widgetShown';
 import { themeById } from '../theme/appThemes';
 import { homeWidgets } from './homeWidgets';
 import { themeLook } from './widgetLook';
-import { keepWidgetPhotos } from './widgetPhotos';
 import { dayLabel, WIDGET_DAYS_AHEAD } from './widgetProps';
 import {
   applyWidgetTheme,
@@ -18,7 +17,6 @@ import { showWorkoutActivity } from './workoutActivity';
 const { nextWorkoutWidget, nutritionWidget, stepsWidget, workoutActivity } = homeWidgets();
 
 jest.mock('../lib/sentry', () => ({ recordQuietFailure: jest.fn() }));
-jest.mock('./widgetPhotos', () => ({ keepWidgetPhotos: jest.fn().mockResolvedValue({}) }));
 
 const TARGETS = { calories: 2000, proteinG: 150, carbsG: 220, fatG: 60 };
 const PLAN = {
@@ -150,18 +148,13 @@ describe('the theme', () => {
   const MONDAY = new Date(2026, 10, 2, 9);
   const shown = { signedIn: true, steps: '8,412', caption: 'As of 9:00 AM', day: 'Mon, Nov 2' };
 
-  it("dresses what each widget shows in the theme's accent and photo, keeping each entry", async () => {
-    (keepWidgetPhotos as jest.Mock).mockResolvedValueOnce({
-      photoSmall: 'file:///group/forest-small.jpg',
-      photoMedium: 'file:///group/forest-medium.jpg',
-    });
+  it("dresses what each widget shows in the theme's accent, keeping each entry -- an old photo taken off", async () => {
     (stepsWidget.getTimeline as jest.Mock).mockResolvedValueOnce([
-      { date: MONDAY, props: { ...shown, accent: '#D99A50' } },
+      { date: MONDAY, props: { ...shown, accent: '#D99A50', photoSmall: 'file:///old.jpg' } },
     ]);
 
     await applyWidgetTheme(themeById('forest'));
 
-    expect(keepWidgetPhotos).toHaveBeenCalledWith('forest');
     expect(stepsWidget.updateTimeline).toHaveBeenCalledWith([
       {
         date: MONDAY,
@@ -169,8 +162,6 @@ describe('the theme', () => {
           ...shown,
           accent: '#9DBF7A',
           glow: expect.stringMatching(/^#[0-9A-F]{6}$/),
-          photoSmall: 'file:///group/forest-small.jpg',
-          photoMedium: 'file:///group/forest-medium.jpg',
         },
       },
     ]);
@@ -184,7 +175,6 @@ describe('the theme', () => {
 
   it('leaves a widget alone that already wears it', async () => {
     const alpine = themeById('alpine');
-    (keepWidgetPhotos as jest.Mock).mockResolvedValueOnce({});
     (stepsWidget.getTimeline as jest.Mock).mockResolvedValueOnce([
       { date: MONDAY, props: { ...shown, ...themeLook(alpine) } },
     ]);
@@ -195,7 +185,6 @@ describe('the theme', () => {
   });
 
   it('dates an entry from before the widgets were dated', async () => {
-    (keepWidgetPhotos as jest.Mock).mockResolvedValueOnce({});
     const { day: _day, ...undated } = shown;
     (stepsWidget.getTimeline as jest.Mock).mockResolvedValueOnce([
       { date: MONDAY, props: { ...undated, ...themeLook(themeById('coast')) } },
@@ -204,21 +193,5 @@ describe('the theme', () => {
     await applyWidgetTheme(themeById('coast'));
 
     expect(widgetShown(stepsWidget)).toMatchObject({ steps: '8,412', day: dayLabel(MONDAY) });
-  });
-
-  it("still wears the theme's accent when its photo can't be kept, and says why", async () => {
-    const failure = new Error('No App Group');
-    (keepWidgetPhotos as jest.Mock).mockRejectedValueOnce(failure);
-    (stepsWidget.getTimeline as jest.Mock).mockResolvedValueOnce([
-      { date: MONDAY, props: { ...shown, accent: '#D99A50', photoSmall: 'file:///old.jpg' } },
-    ]);
-
-    await applyWidgetTheme(themeById('winter'));
-
-    expect(recordQuietFailure).toHaveBeenCalledWith('widget.photo', failure);
-    const dressed = widgetShown(stepsWidget);
-    expect(dressed).toMatchObject({ accent: '#A9C4E0' });
-    // Not another theme's photo.
-    expect(dressed?.photoSmall).toBeUndefined();
   });
 });

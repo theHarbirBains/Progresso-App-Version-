@@ -293,9 +293,8 @@ jest.mock('expo-widgets', () => ({
   })),
 }));
 
-// The widgets' theme photos are copied from the app into the App Group (widgets/widgetPhotos.ts)
-// with expo-file-system and expo-asset, both native. A test has no App Group, so by default there
-// is nowhere to keep a photo and the widgets go without; widgetPhotos.test.ts fakes one.
+// expo-file-system and expo-asset are native: by default a test has no files and no App Group,
+// and a suite that keeps files (the share card's photo) fakes its own.
 jest.mock('expo-file-system', () => ({
   Paths: { appleSharedContainers: {} },
   Directory: jest.fn(),

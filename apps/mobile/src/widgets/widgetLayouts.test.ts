@@ -104,10 +104,21 @@ const TINTED = { widgetFamily: 'systemSmall', widgetRenderingMode: 'accented', d
 const LOOK = {
   accent: '#9DBF7A',
   glow: '#2E3226',
-  photoSmall: 'file:///group/forest-small.jpg',
-  photoMedium: 'file:///group/forest-medium.jpg',
   day: 'Sun, Nov 1',
 };
+
+/** The app's stronger hairline (design/theme.ts), as the widgets write it: "#RRGGBBAA". */
+const HAIRLINE = '#F5E6D229';
+
+/** The widget's own backdrop: what containerBackground paints it with. */
+const backdropOf = (tree: unknown) =>
+  modifierOf(nodesIn(tree)[0]!, 'containerBackground')?.[0] as { colors: string[] } | undefined;
+
+/** The heading's row: what it is, and the date. */
+const headingOf = (tree: unknown) =>
+  nodesIn(tree).find(
+    (n) => n.type === 'HStack' && nodesIn(n).some((child) => child.type === 'Spacer'),
+  );
 
 describe("Today's Nutrition", () => {
   const props = {
@@ -120,7 +131,7 @@ describe("Today's Nutrition", () => {
 
   it('shows the date, the calories left in a ring, and opens Nutrition', () => {
     const tree = run(layoutOf(nutritionWidget), props, SMALL);
-    expect(textsIn(tree)).toEqual(['Sun, Nov 1', '1,240', 'calories left']);
+    expect(textsIn(tree)).toEqual(['Nutrition', 'Sun, Nov 1', '1,240', 'calories left']);
     // The ring: its track, then the share eaten (760 of 2,000) swept round in the accent -- as
     // tall as the space allows, so the same at any size.
     const rings = nodesIn(tree).filter((n) => n.type === 'Circle');
@@ -137,8 +148,8 @@ describe("Today's Nutrition", () => {
   it('adds protein, carbs and fat, each with its bar, when it is wide', () => {
     const tree = run(layoutOf(nutritionWidget), props, MEDIUM);
     expect(textsIn(tree)).toEqual([
-      'Sun, Nov 1',
       'Nutrition',
+      'Sun, Nov 1',
       '1,240',
       'calories left',
       'Protein',
@@ -151,21 +162,22 @@ describe("Today's Nutrition", () => {
     expect(nodesIn(tree).filter((n) => n.type === 'ProgressView')).toHaveLength(3);
   });
 
-  it("draws the theme's photo for its size, and its accent", () => {
-    expect(photoOf(run(layoutOf(nutritionWidget), props, SMALL))).toBe(LOOK.photoSmall);
-    expect(photoOf(run(layoutOf(nutritionWidget), props, MEDIUM))).toBe(LOOK.photoMedium);
+  it("sits on the app's plain fill with a glow of the theme's accent at the top -- never a photo", () => {
+    for (const family of [SMALL, MEDIUM, TINTED]) {
+      const tree = run(layoutOf(nutritionWidget), props, family);
+      expect(photoOf(tree)).toBeUndefined();
+      expect(backdropOf(tree)?.colors).toEqual([LOOK.glow, colors.background]);
+    }
     const colours = coloursIn(run(layoutOf(nutritionWidget), props, MEDIUM));
     expect(colours).toContain(LOOK.accent);
     expect(colours).not.toContain(colors.accent);
   });
 
-  it('leaves the photo out where iOS tints the widget, and the ring empty with nothing eaten', () => {
-    expect(photoOf(run(layoutOf(nutritionWidget), props, TINTED))).toBeUndefined();
+  it('leaves the ring empty with nothing eaten, and full in the accent over the target', () => {
     const fresh = { ...props, progress: 0 };
     expect(
       nodesIn(run(layoutOf(nutritionWidget), fresh, SMALL)).filter((n) => n.type === 'Circle'),
     ).toHaveLength(1);
-    // Over the target, the whole way round in the accent.
     const over = run(layoutOf(nutritionWidget), { ...props, progress: 1 }, SMALL);
     const full = nodesIn(over).filter((n) => n.type === 'Circle')[1];
     expect((modifierOf(full, 'strokeBorder') as [{ content: unknown }])[0].content).toBe(
@@ -173,25 +185,23 @@ describe("Today's Nutrition", () => {
     );
   });
 
-  it('centres "Nutrition" across the top of the wide one, the date on the left', () => {
-    const tree = run(layoutOf(nutritionWidget), props, MEDIUM);
-    // The heading: the one stack holding just the date and the name.
-    const heading = nodesIn(tree).find(
-      (n) => n.type === 'ZStack' && textsIn(n).join('|') === 'Sun, Nov 1|Nutrition',
-    );
-    // A row with the date pushed left, and the name on top of it, centred.
-    expect(heading).toBeDefined();
-    const [left, centred] = [heading!.props.children].flat() as Node[];
-    expect(textsIn(left)).toEqual(['Sun, Nov 1']);
-    expect(nodesIn(left).some((n) => n.type === 'Spacer')).toBe(true);
-    expect(textsIn(centred)).toEqual(['Nutrition']);
+  it('heads it with what it is on the left and the date on the right, over a hairline', () => {
+    for (const family of [SMALL, MEDIUM]) {
+      const tree = run(layoutOf(nutritionWidget), props, family);
+      expect(textsIn(headingOf(tree))).toEqual(['Nutrition', 'Sun, Nov 1']);
+      const hairline = nodesIn(tree).find((n) => modifierOf(n, 'background')?.[0] === HAIRLINE);
+      expect(hairline).toBeDefined();
+    }
+    // No glass panels, pills or glyph chips.
+    const wide = run(layoutOf(nutritionWidget), props, MEDIUM);
+    expect(nodesIn(wide).filter((n) => n.type === 'Image')).toHaveLength(0);
   });
 
   it("says Nutrition isn't in the membership, with no figures, when it isn't", () => {
     const tree = run(layoutOf(nutritionWidget), { ...NUTRITION_LOCKED, ...LOOK }, MEDIUM);
     expect(textsIn(tree)).toEqual([
-      'Sun, Nov 1',
       'Nutrition',
+      'Sun, Nov 1',
       "Nutrition isn't in your membership.",
       'Change it in Progresso: Settings, then Membership.',
     ]);
@@ -202,9 +212,9 @@ describe("Today's Nutrition", () => {
       'Sign in to Progresso to see today.',
     );
     const before = run(layoutOf(nutritionWidget), {}, SMALL);
-    expect(textsIn(before)).toEqual(['Open Progresso to see today.']);
-    // The original amber, and no photo, before it has been handed any.
-    expect(coloursIn(before)).toContain(colors.accent);
+    expect(textsIn(before)).toEqual(['Nutrition', 'Open Progresso to see today.']);
+    // The app's plain fill, with no glow before it has been handed a theme, and no photo.
+    expect(backdropOf(before)?.colors).toEqual([colors.background, colors.background]);
     expect(photoOf(before)).toBeUndefined();
   });
 });
@@ -223,19 +233,29 @@ describe('Next Workout', () => {
       { ...nextWorkoutProps(null, plan), ...LOOK },
       SMALL,
     );
-    expect(textsIn(tree)).toEqual(['Sun, Nov 1', 'Next Workout', 'Pull', 'Back', 'Start']);
+    expect(textsIn(tree)).toEqual(['Next Workout', 'Sun, Nov 1', 'Pull', 'Back', 'Start']);
     expect(urlOf(tree)).toBe('progresso://workouts/new');
-    expect(photoOf(tree)).toBe(LOOK.photoSmall);
+    expect(photoOf(tree)).toBeUndefined();
+    // Start as the app's own: filled in the accent, its ink on it.
+    const start = nodesIn(tree).find((n) => n.type === 'Text' && n.props.children === 'Start')!;
+    expect(modifierOf(start, 'background')?.[0]).toBe(LOOK.accent);
+    expect(modifierOf(start, 'foregroundStyle')?.[0]).toBe(colors.onAccent);
   });
 
-  it('heads the wide one with what it is, the day in a card beside Start', () => {
+  it('heads the wide one with what it is, the day flat on the fill beside Start', () => {
     const tree = run(
       layoutOf(nextWorkoutWidget),
       { ...nextWorkoutProps(null, plan), ...LOOK },
       MEDIUM,
     );
-    expect(textsIn(tree)).toEqual(['Sun, Nov 1', 'Next Workout', 'Pull', 'Back', 'Start']);
-    expect(photoOf(tree)).toBe(LOOK.photoMedium);
+    expect(textsIn(tree)).toEqual(['Next Workout', 'Sun, Nov 1', 'Pull', 'Back', 'Start']);
+    expect(photoOf(tree)).toBeUndefined();
+    // No card round it.
+    expect(
+      nodesIn(tree).some((n) =>
+        (n.props.modifiers ?? []).some((m) => m.modifier === 'strokeBorder'),
+      ),
+    ).toBe(false);
   });
 
   it('shows the workout going with Resume, opening it', () => {
@@ -270,8 +290,8 @@ describe("Today's Steps", () => {
       { signedIn: true, steps: '8,412', caption: 'As of 3:42 PM', ...LOOK },
       SMALL,
     );
-    expect(textsIn(tree)).toEqual(['Sun, Nov 1', '8,412', 'Steps', 'As of 3:42 PM']);
-    expect(photoOf(tree)).toBe(LOOK.photoSmall);
+    expect(textsIn(tree)).toEqual(['Today', 'Sun, Nov 1', '8,412', 'Steps', 'As of 3:42 PM']);
+    expect(photoOf(tree)).toBeUndefined();
   });
 
   it('shows a dash with no count, or once signed out', () => {
@@ -283,13 +303,15 @@ describe("Today's Steps", () => {
           SMALL,
         ),
       ),
-    ).toEqual(['—', 'Steps', 'Open Progresso to update']);
+    ).toEqual(['Today', '—', 'Steps', 'Open Progresso to update']);
     expect(textsIn(run(layoutOf(stepsWidget), SIGNED_OUT_STEPS, SMALL))).toEqual([
+      'Today',
       '—',
       'Steps',
       'Sign in to Progresso',
     ]);
     expect(textsIn(run(layoutOf(stepsWidget), {}, SMALL))).toEqual([
+      'Today',
       '—',
       'Steps',
       'Open Progresso to see your steps',
@@ -337,8 +359,14 @@ it("uses the app's own colours (design/theme.ts), and the original accent when i
       expect(layout).toContain(colour);
     }
   }
-  expect(layoutOf(nextWorkoutWidget)).toContain(colors.heroAction);
   expect(layoutOf(nextWorkoutWidget)).toContain(colors.onAccent);
+  // The app's stronger hairline, written as the widgets need it.
+  const [r, g, b, a] = colors.hairlineStrong.match(/[\d.]+/g)!.map(Number);
+  const hex = (n: number) => Math.round(n).toString(16).toUpperCase().padStart(2, '0');
+  expect(HAIRLINE).toBe(`#${hex(r!)}${hex(g!)}${hex(b!)}${hex(a! * 255)}`);
+  for (const target of [nutritionWidget, nextWorkoutWidget, stepsWidget]) {
+    expect(layoutOf(target)).toContain(HAIRLINE);
+  }
 });
 
 it('never draws a colour iOS would refuse, whatever accent it is handed', () => {

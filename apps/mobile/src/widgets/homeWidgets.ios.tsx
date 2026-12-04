@@ -12,7 +12,6 @@ import {
   activityBackgroundTint,
   aspectRatio,
   background,
-  clipped,
   containerBackground,
   font,
   foregroundStyle,
@@ -23,9 +22,7 @@ import {
   monospacedDigit,
   multilineTextAlignment,
   padding,
-  resizable,
   rotationEffect,
-  shadow,
   shapes,
   strokeBorder,
   tint,
@@ -45,19 +42,20 @@ import type {
 // 'widget': it is turned into a string when the app is built and run by the widget itself,
 // outside the app, with only its props -- so it can't use anything from this file or the app,
 // only the SwiftUI views and modifiers imported above, under exactly those names (they are what
-// the widget's own runtime provides). That's why the colours are written out in each one, and
-// why each draws its own backdrop and date: the app's fill, text and quiet text (design/theme.ts
-// -- widgetLayouts.test.ts checks they still match), and the theme's accent and photo from its
-// props, with the original amber where it has none. The app's fonts aren't in the widget, so it
-// uses the system face, smaller figures in its monospaced design like the app's mono readouts.
-// Props may be empty before the app has run once, so each one copes with that.
+// the widget's own runtime provides). That's why the colours are written out in each one: the
+// app's fill, text, quiet text and hairline (design/theme.ts -- widgetLayouts.test.ts checks they
+// still match), and the theme's accent from its props, with the original amber where it has none.
+// The app's fonts aren't in the widget, so it uses the system face, its figures in the monospaced
+// design like the app's mono readouts. Props may be empty before the app has run once, so each
+// one copes with that.
 //
-// Each widget fills its whole face (contentMarginsDisabled in app.json): the theme's photo, a
-// darkening of the app's fill over it (65% at the top to 88% at the bottom, so text and captions
-// keep AA contrast over even a white pixel of snow or sky), then the content inset by its own
-// padding -- a heading row along the top (the date on the left, the widget's name centred on a
-// wide one), and its body stretched to fill the rest, whatever size iPhone it's on. Where iOS
-// draws widgets tinted or clear, there's no photo -- the system draws their background.
+// They wear the app's own look (Meet Day -- Harbir's call, 2026-12-03, "fit the new theme"): the
+// app's plain dark fill with a faint glow of the theme's accent at the top, never a photo; a quiet
+// heading along the top -- what it is on the left, the date on the right -- over a hairline; then
+// its body, flat on the fill, no glass panels, pills or glyph chips; and one touch of the accent
+// each: Nutrition's ring and bars, Next Workout's Start, the steps' word. Each fills its whole face
+// (contentMarginsDisabled in app.json), inset by its own padding, whatever size iPhone it's on.
+// Where iOS draws widgets tinted or clear, the system draws their background.
 //
 // Loading this file does nothing but define the layouts: it's loaded after the app starts
 // (loadWidgets.ts), and Metro treats any failure while a file loads then as fatal, whatever
@@ -69,6 +67,7 @@ const NutritionToday = (props: NutritionWidgetProps, environment: WidgetEnvironm
   const FILL = '#12110F';
   const INK = '#F5F0E8';
   const QUIET = '#B6ADA1';
+  const HAIRLINE = '#F5E6D229';
   const HEX = /^#[0-9A-Fa-f]{6}$/;
   const ACCENT =
     typeof props.accent === 'string' && HEX.test(props.accent) ? props.accent : '#D99A50';
@@ -76,94 +75,58 @@ const NutritionToday = (props: NutritionWidgetProps, environment: WidgetEnvironm
   const CLEAR = '#00000000';
   const FULL = { minWidth: 0, maxWidth: 4000, minHeight: 0, maxHeight: 4000 };
   const wide = environment.widgetFamily === 'systemMedium';
-  // Tinted or clear (accented), or on the Lock Screen or in StandBy at night (vibrant): no photo.
-  const fullColor = !/accented|vibrant/i.test(String(environment.widgetRenderingMode ?? ''));
-  const photo = fullColor ? (wide ? props.photoMedium : props.photoSmall) : undefined;
-  const glass = (radius: number) => [
-    background(`${FILL}A6`, shapes.roundedRectangle({ cornerRadius: radius })),
-    strokeBorder({
-      content: `${ACCENT}38`,
-      style: { lineWidth: 1 },
-      shape: 'roundedRectangle',
-      cornerRadius: radius,
-    }),
-  ];
-  const day = props.day ? (
+  const rule = (
     <HStack
-      spacing={5}
+      spacing={0}
       modifiers={[
-        padding({ horizontal: 9, vertical: 4 }),
-        background(`${FILL}A6`, shapes.capsule()),
-        strokeBorder({ content: `${ACCENT}59`, style: { lineWidth: 1 }, shape: 'capsule' }),
+        frame({ height: 1 }),
+        frame({ minWidth: 0, maxWidth: 4000 }),
+        background(HAIRLINE),
       ]}
     >
-      <Image systemName="calendar" size={11} color={ACCENT} />
-      <Text
-        modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(INK), lineLimit(1)]}
-      >
-        {props.day}
-      </Text>
+      <Spacer />
     </HStack>
-  ) : null;
+  );
+  // What it is on the left, the date on the right, over a hairline.
+  const heading = (
+    <VStack alignment="leading" spacing={7}>
+      <HStack spacing={6}>
+        <Text
+          modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(QUIET), lineLimit(1)]}
+        >
+          Nutrition
+        </Text>
+        <Spacer />
+        {props.day ? (
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(QUIET), lineLimit(1)]}>
+            {props.day}
+          </Text>
+        ) : null}
+      </HStack>
+      {rule}
+    </VStack>
+  );
   const face = (...content: ReactNode[]) => (
-    <ZStack
+    <VStack
+      alignment="leading"
+      spacing={10}
       modifiers={[
+        padding({ all: 14 }),
+        frame({ ...FULL, alignment: 'topLeading' }),
         containerBackground(
           {
             type: 'linearGradient',
             colors: [GLOW, FILL],
             startPoint: { x: 0.5, y: 0 },
-            endPoint: { x: 0.5, y: 1 },
+            endPoint: { x: 0.5, y: 0.7 },
           },
           'widget',
         ),
         widgetURL('progresso://nutrition'),
       ]}
     >
-      {photo ? (
-        <Image
-          uiImage={photo}
-          modifiers={[resizable(), aspectRatio({ contentMode: 'fill' }), frame(FULL), clipped()]}
-        />
-      ) : null}
-      <VStack
-        alignment="leading"
-        spacing={8}
-        modifiers={[
-          padding({ all: 12 }),
-          frame({ ...FULL, alignment: 'topLeading' }),
-          background({
-            type: 'linearGradient',
-            colors: [`${FILL}A6`, `${FILL}E0`],
-            startPoint: { x: 0.5, y: 0 },
-            endPoint: { x: 0.5, y: 1 },
-          }),
-        ]}
-      >
-        {content}
-      </VStack>
-    </ZStack>
-  );
-  // Wide: the date on the left, "Nutrition" centred across the top. Small: the date and the glyph.
-  const heading = wide ? (
-    <ZStack>
-      <HStack spacing={0}>
-        {day}
-        <Spacer />
-      </HStack>
-      <HStack spacing={5}>
-        <Image systemName="fork.knife" size={13} color={ACCENT} />
-        <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(INK)]}>
-          Nutrition
-        </Text>
-      </HStack>
-    </ZStack>
-  ) : (
-    <HStack spacing={5}>
-      {day}
-      <Spacer />
-      <Image systemName="fork.knife" size={13} color={ACCENT} />
-    </HStack>
+      {content}
+    </VStack>
   );
   if (props.locked) {
     return face(
@@ -189,10 +152,10 @@ const NutritionToday = (props: NutritionWidgetProps, environment: WidgetEnvironm
     );
   }
   // Calories as a ring as tall as the space below the heading: the day's target all the way
-  // round as a faint track, the share eaten filled in the accent from the top, clockwise. The
+  // round as a hairline track, the share eaten filled in the accent from the top, clockwise. The
   // share is drawn as a sweep of the accent (one colour per 5 degrees, then clear), so it's right
   // at any size.
-  const LINE = 7;
+  const LINE = 6;
   const SWEEP = 72;
   const eaten =
     typeof props.progress === 'number' ? Math.min(1, Math.max(0, props.progress)) : null;
@@ -203,8 +166,8 @@ const NutritionToday = (props: NutritionWidgetProps, environment: WidgetEnvironm
     <ZStack modifiers={[aspectRatio({ ratio: 1, contentMode: 'fit' }), layoutPriority(1)]}>
       <Circle
         modifiers={[
-          foregroundStyle(`${FILL}8C`),
-          strokeBorder({ content: `${ACCENT}38`, style: { lineWidth: LINE }, shape: 'circle' }),
+          foregroundStyle(CLEAR),
+          strokeBorder({ content: HAIRLINE, style: { lineWidth: LINE }, shape: 'circle' }),
         ]}
       />
       {lit === 0 ? null : (
@@ -220,14 +183,13 @@ const NutritionToday = (props: NutritionWidgetProps, environment: WidgetEnvironm
               shape: 'circle',
             }),
             rotationEffect(-90),
-            shadow({ radius: 5, color: `${ACCENT}99` }),
           ]}
         />
       )}
-      <VStack spacing={0} modifiers={[padding({ all: LINE + 9 })]}>
+      <VStack spacing={1} modifiers={[padding({ all: LINE + 8 })]}>
         <Text
           modifiers={[
-            font({ size: 34, weight: 'bold' }),
+            font({ size: 28, weight: 'bold', design: 'monospaced' }),
             foregroundStyle(INK),
             minimumScaleFactor(0.4),
             lineLimit(1),
@@ -237,7 +199,7 @@ const NutritionToday = (props: NutritionWidgetProps, environment: WidgetEnvironm
         </Text>
         <Text
           modifiers={[
-            font({ size: 11 }),
+            font({ size: 10 }),
             foregroundStyle(QUIET),
             minimumScaleFactor(0.6),
             lineLimit(1),
@@ -258,57 +220,44 @@ const NutritionToday = (props: NutritionWidgetProps, environment: WidgetEnvironm
       </HStack>,
     );
   }
-  const ICONS: Record<string, 'figure.strengthtraining.traditional' | 'leaf.fill' | 'drop.fill'> = {
-    Protein: 'figure.strengthtraining.traditional',
-    Carbs: 'leaf.fill',
-    Fat: 'drop.fill',
-  };
-  // Protein, carbs and fat share the height beside the ring, a glass row each.
+  // Protein, carbs and fat beside the ring, a row each on hairlines: its name, the grams against
+  // its target in the mono face, and a thin bar of the accent.
+  const macros = props.macros ?? [];
   return face(
     heading,
-    <HStack spacing={12} modifiers={[frame(FULL)]}>
+    <HStack spacing={16} modifiers={[frame(FULL)]}>
       {ring}
-      <VStack spacing={5} modifiers={[frame(FULL)]}>
-        {(props.macros ?? []).map((item) => (
-          <HStack
+      <VStack spacing={0} modifiers={[frame(FULL)]}>
+        {macros.map((item, index) => (
+          <VStack
             key={item.label}
-            spacing={8}
-            modifiers={[
-              padding({ horizontal: 10, vertical: 4 }),
-              frame({ ...FULL, alignment: 'leading' }),
-              ...glass(10),
-            ]}
+            alignment="leading"
+            spacing={5}
+            modifiers={[frame({ ...FULL, alignment: 'leading' })]}
           >
-            {ICONS[item.label] ? (
-              <Image
-                systemName={ICONS[item.label]}
-                size={12}
-                color={ACCENT}
-                modifiers={[frame({ width: 16 })]}
-              />
-            ) : null}
-            <VStack alignment="leading" spacing={3}>
-              <HStack spacing={0}>
-                <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(INK)]}>
-                  {item.label}
-                </Text>
-                <Spacer />
-                <Text
-                  modifiers={[
-                    font({ size: 11, weight: 'semibold', design: 'monospaced' }),
-                    foregroundStyle(INK),
-                    minimumScaleFactor(0.7),
-                    lineLimit(1),
-                  ]}
-                >
-                  {item.amount}
-                </Text>
-              </HStack>
-              {typeof item.progress !== 'number' ? null : (
-                <ProgressView value={item.progress} modifiers={[tint(ACCENT)]} />
-              )}
-            </VStack>
-          </HStack>
+            {index > 0 ? rule : null}
+            <Spacer />
+            <HStack spacing={0}>
+              <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(QUIET)]}>
+                {item.label}
+              </Text>
+              <Spacer />
+              <Text
+                modifiers={[
+                  font({ size: 12, weight: 'semibold', design: 'monospaced' }),
+                  foregroundStyle(INK),
+                  minimumScaleFactor(0.7),
+                  lineLimit(1),
+                ]}
+              >
+                {item.amount}
+              </Text>
+            </HStack>
+            {typeof item.progress !== 'number' ? null : (
+              <ProgressView value={item.progress} modifiers={[tint(ACCENT)]} />
+            )}
+            <Spacer />
+          </VStack>
         ))}
       </VStack>
     </HStack>,
@@ -320,98 +269,65 @@ const NextWorkout = (props: NextWorkoutWidgetProps, environment: WidgetEnvironme
   const FILL = '#12110F';
   const INK = '#F5F0E8';
   const QUIET = '#B6ADA1';
-  const CREAM = '#F2E3CD';
-  const ON_CREAM = '#12110F';
+  const HAIRLINE = '#F5E6D229';
+  const ON_ACCENT = '#12110F';
   const HEX = /^#[0-9A-Fa-f]{6}$/;
   const ACCENT =
     typeof props.accent === 'string' && HEX.test(props.accent) ? props.accent : '#D99A50';
   const GLOW = typeof props.glow === 'string' && HEX.test(props.glow) ? props.glow : FILL;
   const FULL = { minWidth: 0, maxWidth: 4000, minHeight: 0, maxHeight: 4000 };
   const wide = environment.widgetFamily === 'systemMedium';
-  // Tinted or clear (accented), or on the Lock Screen or in StandBy at night (vibrant): no photo.
-  const fullColor = !/accented|vibrant/i.test(String(environment.widgetRenderingMode ?? ''));
-  const photo = fullColor ? (wide ? props.photoMedium : props.photoSmall) : undefined;
-  const day = props.day ? (
-    <HStack
-      spacing={5}
-      modifiers={[
-        padding({ horizontal: 9, vertical: 4 }),
-        background(`${FILL}A6`, shapes.capsule()),
-        strokeBorder({ content: `${ACCENT}59`, style: { lineWidth: 1 }, shape: 'capsule' }),
-      ]}
-    >
-      <Image systemName="calendar" size={11} color={ACCENT} />
-      <Text
-        modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(INK), lineLimit(1)]}
+  // What it is (Next Workout, Workout in Progress) on the left, the date on the right, over a
+  // hairline.
+  const heading = (title: string) => (
+    <VStack alignment="leading" spacing={7}>
+      <HStack spacing={6}>
+        <Text
+          modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(QUIET), lineLimit(1)]}
+        >
+          {title}
+        </Text>
+        <Spacer />
+        {props.day ? (
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(QUIET), lineLimit(1)]}>
+            {props.day}
+          </Text>
+        ) : null}
+      </HStack>
+      <HStack
+        spacing={0}
+        modifiers={[
+          frame({ height: 1 }),
+          frame({ minWidth: 0, maxWidth: 4000 }),
+          background(HAIRLINE),
+        ]}
       >
-        {props.day}
-      </Text>
-    </HStack>
-  ) : null;
+        <Spacer />
+      </HStack>
+    </VStack>
+  );
   const face = (url: string, ...content: ReactNode[]) => (
-    <ZStack
+    <VStack
+      alignment="leading"
+      spacing={wide ? 10 : 4}
       modifiers={[
+        padding({ all: 14 }),
+        frame({ ...FULL, alignment: 'topLeading' }),
         containerBackground(
           {
             type: 'linearGradient',
             colors: [GLOW, FILL],
             startPoint: { x: 0.5, y: 0 },
-            endPoint: { x: 0.5, y: 1 },
+            endPoint: { x: 0.5, y: 0.7 },
           },
           'widget',
         ),
         widgetURL(url),
       ]}
     >
-      {photo ? (
-        <Image
-          uiImage={photo}
-          modifiers={[resizable(), aspectRatio({ contentMode: 'fill' }), frame(FULL), clipped()]}
-        />
-      ) : null}
-      <VStack
-        alignment="leading"
-        spacing={wide ? 8 : 2}
-        modifiers={[
-          padding({ all: 12 }),
-          frame({ ...FULL, alignment: 'topLeading' }),
-          background({
-            type: 'linearGradient',
-            colors: [`${FILL}A6`, `${FILL}E0`],
-            startPoint: { x: 0.5, y: 0 },
-            endPoint: { x: 0.5, y: 1 },
-          }),
-        ]}
-      >
-        {content}
-      </VStack>
-    </ZStack>
+      {content}
+    </VStack>
   );
-  // Wide: the date on the left, what it is (Next Workout, Workout in Progress) centred across the
-  // top. Small: the date and the glyph.
-  const heading = (title: string) =>
-    wide ? (
-      <ZStack>
-        <HStack spacing={0}>
-          {day}
-          <Spacer />
-        </HStack>
-        <HStack spacing={5}>
-          <Image systemName="dumbbell.fill" size={13} color={ACCENT} />
-          <Text
-            modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(INK), lineLimit(1)]}
-          >
-            {title}
-          </Text>
-        </HStack>
-      </ZStack>
-    ) : (
-      <HStack spacing={5}>
-        {day}
-        <Spacer />
-        <Image systemName="dumbbell.fill" size={13} color={ACCENT} />
-      </HStack>
-    );
   if (!props.signedIn) {
     return face(
       'progresso://feed',
@@ -430,7 +346,7 @@ const NextWorkout = (props: NextWorkoutWidgetProps, environment: WidgetEnvironme
         font({ size: wide ? 24 : 20, weight: 'heavy' }),
         foregroundStyle(INK),
         minimumScaleFactor(0.6),
-        lineLimit(1),
+        lineLimit(wide ? 1 : 2),
       ]}
     >
       {props.title}
@@ -441,51 +357,28 @@ const NextWorkout = (props: NextWorkoutWidgetProps, environment: WidgetEnvironme
       {props.detail}
     </Text>
   );
+  // Start (or Resume) as the app's own: filled in the accent, the ink that reads on it.
   const action = (
     <Text
       modifiers={[
         font({ size: 13, weight: 'bold' }),
-        foregroundStyle(ON_CREAM),
-        padding({ horizontal: 14, vertical: 6 }),
-        background(CREAM, shapes.capsule()),
+        foregroundStyle(ON_ACCENT),
+        padding({ horizontal: 16, vertical: 7 }),
+        background(ACCENT, shapes.capsule()),
       ]}
     >
       {props.action}
     </Text>
   );
   if (!wide) {
-    // The date at the top, the day in the middle, its button at the bottom.
-    return face(
-      props.url,
-      heading(props.eyebrow),
-      <Spacer />,
-      <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(ACCENT)]}>
-        {props.eyebrow}
-      </Text>,
-      title,
-      detail,
-      <Spacer />,
-      action,
-    );
+    // The heading, the day under it, its button at the foot.
+    return face(props.url, heading(props.eyebrow), <Spacer />, title, detail, <Spacer />, action);
   }
-  // The day in a glass card filling everything below the heading, its button beside it.
+  // The day flat on the fill under the heading, its button beside it.
   return face(
     props.url,
     heading(props.eyebrow),
-    <HStack
-      spacing={12}
-      modifiers={[
-        padding({ horizontal: 14, vertical: 10 }),
-        frame({ ...FULL, alignment: 'leading' }),
-        background(`${FILL}A6`, shapes.roundedRectangle({ cornerRadius: 16 })),
-        strokeBorder({
-          content: `${ACCENT}38`,
-          style: { lineWidth: 1 },
-          shape: 'roundedRectangle',
-          cornerRadius: 16,
-        }),
-      ]}
-    >
+    <HStack spacing={12} modifiers={[frame({ ...FULL, alignment: 'leading' })]}>
       <VStack alignment="leading" spacing={4}>
         {title}
         {detail}
@@ -496,129 +389,95 @@ const NextWorkout = (props: NextWorkoutWidgetProps, environment: WidgetEnvironme
   );
 };
 
-const StepsToday = (props: StepsWidgetProps, environment: WidgetEnvironment) => {
+const StepsToday = (props: StepsWidgetProps) => {
   'widget';
   const FILL = '#12110F';
   const INK = '#F5F0E8';
   const QUIET = '#B6ADA1';
+  const HAIRLINE = '#F5E6D229';
   const HEX = /^#[0-9A-Fa-f]{6}$/;
   const ACCENT =
     typeof props.accent === 'string' && HEX.test(props.accent) ? props.accent : '#D99A50';
   const GLOW = typeof props.glow === 'string' && HEX.test(props.glow) ? props.glow : FILL;
   const FULL = { minWidth: 0, maxWidth: 4000, minHeight: 0, maxHeight: 4000 };
-  // Tinted or clear (accented), or on the Lock Screen or in StandBy at night (vibrant): no photo.
-  const fullColor = !/accented|vibrant/i.test(String(environment.widgetRenderingMode ?? ''));
-  const photo = fullColor ? props.photoSmall : undefined;
-  // The date and the glyph along the top; the count, large, in a glass card filling the rest.
+  // The heading over a hairline; the count, large in the mono face, at the foot.
   return (
-    <ZStack
+    <VStack
+      alignment="leading"
+      spacing={2}
       modifiers={[
+        padding({ all: 14 }),
+        frame({ ...FULL, alignment: 'topLeading' }),
         containerBackground(
           {
             type: 'linearGradient',
             colors: [GLOW, FILL],
             startPoint: { x: 0.5, y: 0 },
-            endPoint: { x: 0.5, y: 1 },
+            endPoint: { x: 0.5, y: 0.7 },
           },
           'widget',
         ),
         widgetURL('progresso://feed'),
       ]}
     >
-      {photo ? (
-        <Image
-          uiImage={photo}
-          modifiers={[resizable(), aspectRatio({ contentMode: 'fill' }), frame(FULL), clipped()]}
-        />
-      ) : null}
-      <VStack
-        alignment="leading"
-        spacing={8}
-        modifiers={[
-          padding({ all: 12 }),
-          frame({ ...FULL, alignment: 'topLeading' }),
-          background({
-            type: 'linearGradient',
-            colors: [`${FILL}A6`, `${FILL}E0`],
-            startPoint: { x: 0.5, y: 0 },
-            endPoint: { x: 0.5, y: 1 },
-          }),
-        ]}
-      >
-        <HStack spacing={5}>
-          {props.day ? (
-            <HStack
-              spacing={5}
-              modifiers={[
-                padding({ horizontal: 9, vertical: 4 }),
-                background(`${FILL}A6`, shapes.capsule()),
-                strokeBorder({
-                  content: `${ACCENT}59`,
-                  style: { lineWidth: 1 },
-                  shape: 'capsule',
-                }),
-              ]}
-            >
-              <Image systemName="calendar" size={11} color={ACCENT} />
-              <Text
-                modifiers={[
-                  font({ size: 12, weight: 'semibold' }),
-                  foregroundStyle(INK),
-                  lineLimit(1),
-                ]}
-              >
-                {props.day}
-              </Text>
-            </HStack>
-          ) : null}
+      <VStack alignment="leading" spacing={7}>
+        <HStack spacing={6}>
+          <Text
+            modifiers={[
+              font({ size: 12, weight: 'semibold' }),
+              foregroundStyle(QUIET),
+              lineLimit(1),
+            ]}
+          >
+            Today
+          </Text>
           <Spacer />
-          <Image systemName="figure.walk" size={13} color={ACCENT} />
+          {props.day ? (
+            <Text modifiers={[font({ size: 12 }), foregroundStyle(QUIET), lineLimit(1)]}>
+              {props.day}
+            </Text>
+          ) : null}
         </HStack>
-        <VStack
-          alignment="leading"
-          spacing={1}
+        <HStack
+          spacing={0}
           modifiers={[
-            padding({ horizontal: 12, vertical: 8 }),
-            frame({ ...FULL, alignment: 'bottomLeading' }),
-            background(`${FILL}A6`, shapes.roundedRectangle({ cornerRadius: 14 })),
-            strokeBorder({
-              content: `${ACCENT}38`,
-              style: { lineWidth: 1 },
-              shape: 'roundedRectangle',
-              cornerRadius: 14,
-            }),
+            frame({ height: 1 }),
+            frame({ minWidth: 0, maxWidth: 4000 }),
+            background(HAIRLINE),
           ]}
         >
-          <Text
-            modifiers={[
-              font({ size: 34, weight: 'bold' }),
-              foregroundStyle(INK),
-              minimumScaleFactor(0.5),
-              lineLimit(1),
-            ]}
-          >
-            {props.signedIn && props.steps ? props.steps : '—'}
-          </Text>
-          <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(ACCENT)]}>
-            Steps
-          </Text>
-          <Text
-            modifiers={[
-              font({ size: 11 }),
-              foregroundStyle(QUIET),
-              minimumScaleFactor(0.8),
-              lineLimit(1),
-            ]}
-          >
-            {props.signedIn === false
-              ? 'Sign in to Progresso'
-              : props.caption
-                ? props.caption
-                : 'Open Progresso to see your steps'}
-          </Text>
-        </VStack>
+          <Spacer />
+        </HStack>
       </VStack>
-    </ZStack>
+      <Spacer />
+      <Text
+        modifiers={[
+          font({ size: 34, weight: 'bold', design: 'monospaced' }),
+          foregroundStyle(INK),
+          minimumScaleFactor(0.5),
+          lineLimit(1),
+        ]}
+      >
+        {props.signedIn && props.steps ? props.steps : '—'}
+      </Text>
+      <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(ACCENT)]}>
+        Steps
+      </Text>
+      <Text
+        modifiers={[
+          font({ size: 11 }),
+          foregroundStyle(QUIET),
+          minimumScaleFactor(0.8),
+          lineLimit(1),
+        ]}
+      >
+        {props.signedIn === false
+          ? 'Sign in to Progresso'
+          : props.caption
+            ? props.caption
+            : 'Open Progresso to see your steps'}
+      </Text>
+    </VStack>
   );
 };
 

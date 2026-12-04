@@ -4,9 +4,8 @@ import { DEFAULT_THEME_ID, themeById, type AppTheme } from '../theme/appThemes';
 import type { WidgetLook } from './widgetProps';
 
 // The app theme the home-screen widgets and the Lock Screen card wear (Settings > Appearance):
-// its accent, a glow worked from it for a widget without its photo, and the photo itself once
-// it's been kept where the widgets can read it (widgetPhotos.ts). Set by WidgetSync whenever the
-// theme changes, and added to everything handed to a widget (widgetUpdates.ts).
+// its accent, and a glow worked from it for the top of the app's plain fill. Set by WidgetSync
+// whenever the theme changes, and added to everything handed to a widget (widgetUpdates.ts).
 
 /** The theme's accent, and its glow on the app's own fill (opaque, as a widget's background must be). */
 export function themeLook(theme: AppTheme): WidgetLook {

@@ -154,9 +154,9 @@ describe('the timelines', () => {
 });
 
 describe('the look', () => {
-  const FOREST = { accent: '#9DBF7A', glow: '#2E3226', photoSmall: 'file:///s.jpg' };
+  const FOREST = { accent: '#9DBF7A', glow: '#2E3226' };
 
-  it('dresses props in a theme, leaving nothing of the one before -- and keeps the day', () => {
+  it('dresses props in a theme, leaving nothing of the one before -- an old photo neither -- and keeps the day', () => {
     const before = {
       signedIn: true,
       day: 'Sun, Nov 1',
@@ -169,7 +169,9 @@ describe('the look', () => {
 
   it('knows when props already wear a theme', () => {
     expect(wearsLook({ ...FOREST, day: 'Sun, Nov 1' }, FOREST)).toBe(true);
-    expect(wearsLook({ ...FOREST, photoMedium: 'file:///m.jpg' }, FOREST)).toBe(false);
+    // An entry an older version left a photo on is dressed again, to take it off.
+    const withOldPhoto = { ...FOREST, photoMedium: 'file:///m.jpg' };
+    expect(wearsLook(withOldPhoto, FOREST)).toBe(false);
     expect(wearsLook({ accent: '#D99A50' }, FOREST)).toBe(false);
   });
 });

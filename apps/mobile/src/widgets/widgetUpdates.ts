@@ -6,7 +6,6 @@ import type { NextWorkoutPlan } from '../workouts/nextWorkout';
 import type { HomeWidget, HomeWidgets } from './homeWidgetsTypes';
 import { withWidgets } from './loadWidgets';
 import { setWidgetLook, themeLook, widgetLook } from './widgetLook';
-import { keepWidgetPhotos } from './widgetPhotos';
 import {
   clockTime,
   dailyTimeline,
@@ -151,19 +150,13 @@ export function showNextWorkoutWidget(
 }
 
 /**
- * Dresses the widgets in the app's theme: its photo kept where they can read it, then everything
- * they're showing redone in it (and the Lock Screen card's next start). Nothing is redone when a
- * widget already wears it, as on most launches.
+ * Dresses the widgets in the app's theme: everything they're showing redone in its accent (and
+ * the Lock Screen card's next start). Nothing is redone when a widget already wears it, as on
+ * most launches.
  */
 export function applyWidgetTheme(theme: AppTheme): Promise<void> {
   return inTurn('theme', async (widgets) => {
     const look = themeLook(theme);
-    try {
-      Object.assign(look, await keepWidgetPhotos(theme.id));
-    } catch (error) {
-      // Without its photo the theme still shows, on its glow.
-      recordQuietFailure('widget.photo', error);
-    }
     setWidgetLook(look);
     await redress(widgets.nutritionWidget);
     await redress(widgets.nextWorkoutWidget);
