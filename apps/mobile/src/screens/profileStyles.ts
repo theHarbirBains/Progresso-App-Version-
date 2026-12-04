@@ -18,11 +18,4 @@ export const profileStyles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
-
-  // Profile picture BottomSheet (Choose Photo / Remove Photo).
-  avatarSheetTitle: {
-    ...typeScale.sectionHeading,
-    color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
 });

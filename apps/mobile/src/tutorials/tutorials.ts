@@ -140,7 +140,7 @@ export const TUTORIALS: Record<TutorialKey, Tutorial> = {
       {
         target: 'you.photo',
         title: 'Your Photo',
-        text: 'Tap to choose or change your profile picture.',
+        text: 'Tap to see it full size. Change it in Edit Profile, from the ··· at the top.',
       },
       {
         target: 'you.rank',

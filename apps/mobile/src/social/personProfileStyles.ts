@@ -33,26 +33,6 @@ export const personProfileStyles = StyleSheet.create({
     ...typeScale.display,
     color: colors.textSecondary,
   },
-  // Your own: the photo's place while a new one saves, and the camera saying it can be changed,
-  // sitting on the ring's lower right, ringed in the background.
-  avatarSaving: {
-    width: 72,
-    height: 72,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarEditBadge: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 28,
-    height: 28,
-    borderRadius: radii.pill,
-    borderWidth: 2,
-    borderColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   identityText: {
     flex: 1,
     gap: spacing.xs,

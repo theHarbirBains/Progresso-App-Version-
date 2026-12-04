@@ -1,5 +1,5 @@
 import { FlatList, Image } from 'react-native';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../auth/AuthProvider';
@@ -568,160 +568,24 @@ describe('ProfileScreen PRs tab', () => {
 });
 
 describe('ProfileScreen profile picture', () => {
-  it('shows the initial-letter fallback when no picture is set', async () => {
+  it('shows the initial-letter fallback when no picture is set -- with no camera, nothing to change here', async () => {
     renderProfile();
 
-    expect(await screen.findByTestId('profile-avatar')).toHaveTextContent(/H/);
-    expect(screen.getByTestId('profile-avatar').props.accessibilityLabel).toBe(
-      'Change profile picture',
-    );
+    expect(await screen.findByTestId('person-profile-identity')).toHaveTextContent(/H/);
+    expect(screen.queryByTestId('profile-avatar')).toBeNull();
+    expect(screen.queryByLabelText('Change profile picture')).toBeNull();
+    expect(screen.queryByTestId('person-profile-photo-zoom')).toBeNull();
   });
 
-  it('displays the saved picture once the profile has one', async () => {
+  it("shows the saved picture, opening full screen like anyone else's -- changed in Edit Profile", async () => {
     mockFetchMyProfile.mockResolvedValue({ ...baseProfile, avatarUrl: AVATAR });
     renderProfile();
-    await screen.findByTestId('person-profile-name');
 
     await waitFor(() =>
-      expect(screen.getByTestId('profile-avatar').findByType(Image).props.source).toEqual({
+      expect(screen.getByTestId('person-profile-photo-zoom').findByType(Image).props.source).toEqual({
         uri: AVATAR,
       }),
     );
-  });
-
-  it('tapping the avatar opens the picture sheet, offering Choose Photo but not Remove Photo when none is set', async () => {
-    renderProfile();
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-
-    expect(screen.getByTestId('profile-avatar-choose-photo')).toBeTruthy();
-    expect(screen.queryByTestId('profile-avatar-remove-photo')).toBeNull();
-  });
-
-  it('offers Remove Photo once a picture is already set', async () => {
-    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, avatarUrl: AVATAR });
-    renderProfile();
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-
-    expect(screen.getByTestId('profile-avatar-remove-photo')).toBeTruthy();
-  });
-
-  it('selecting and uploading a photo saves it and shows it at once', async () => {
-    mockLaunchImageLibraryAsync.mockResolvedValue({
-      canceled: false,
-      assets: [{ uri: 'file:///tmp/photo.jpg' }],
-    });
-    mockUploadAvatar.mockResolvedValue(`${AVATAR}?v=1`);
-    mockUpdateMyProfile.mockResolvedValue({ ...baseProfile, avatarUrl: `${AVATAR}?v=1` });
-    renderProfile();
-
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('profile-avatar-choose-photo'));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(mockUploadAvatar).toHaveBeenCalledWith('user-1', 'file:///tmp/photo.jpg');
-    expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', {
-      avatarUrl: `${AVATAR}?v=1`,
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId('profile-avatar').findByType(Image).props.source).toEqual({
-        uri: `${AVATAR}?v=1`,
-      }),
-    );
-  });
-
-  it("a new photo's file replaces the old one only once the profile shows it", async () => {
-    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, avatarUrl: AVATAR });
-    mockLaunchImageLibraryAsync.mockResolvedValue({
-      canceled: false,
-      assets: [{ uri: 'file:///tmp/photo.jpg' }],
-    });
-    const fresh = AVATAR.replace('avatar.jpg', '1795-ab12.jpg');
-    mockUploadAvatar.mockResolvedValue(fresh);
-    mockRemoveAvatarFile.mockResolvedValue(undefined);
-    mockUpdateMyProfile.mockResolvedValue({ ...baseProfile, avatarUrl: fresh });
-    renderProfile();
-
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('profile-avatar-choose-photo'));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    await waitFor(() => expect(mockRemoveAvatarFile).toHaveBeenCalledWith('user-1', AVATAR));
-    expect(mockUpdateMyProfile.mock.invocationCallOrder[0]).toBeLessThan(
-      mockRemoveAvatarFile.mock.invocationCallOrder[0]!,
-    );
-  });
-
-  it('removing the photo deletes the file and clears the profile field, reverting to the fallback', async () => {
-    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, avatarUrl: AVATAR });
-    mockUpdateMyProfile.mockResolvedValue({ ...baseProfile, avatarUrl: null });
-    renderProfile();
-
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('profile-avatar-remove-photo'));
-      await Promise.resolve();
-    });
-
-    expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', { avatarUrl: null });
-    // Its file goes once the profile no longer points at it.
-    await waitFor(() => expect(mockRemoveAvatarFile).toHaveBeenCalledWith('user-1', AVATAR));
-    await waitFor(() => expect(screen.getByTestId('profile-avatar')).toHaveTextContent(/H/));
-  });
-
-  it('does nothing when the picker is cancelled', async () => {
-    renderProfile();
-
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('profile-avatar-choose-photo'));
-      await Promise.resolve();
-    });
-
-    expect(mockUploadAvatar).not.toHaveBeenCalled();
-    expect(mockUpdateMyProfile).not.toHaveBeenCalledWith('token-123', expect.anything());
-  });
-
-  it('shows an error and keeps the previous picture when the upload fails', async () => {
-    mockLaunchImageLibraryAsync.mockResolvedValue({
-      canceled: false,
-      assets: [{ uri: 'file:///tmp/photo.jpg' }],
-    });
-    mockUploadAvatar.mockRejectedValue(new Error('Upload failed: network error'));
-    renderProfile();
-
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('profile-avatar-choose-photo'));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(await screen.findByTestId('profile-avatar-error')).toHaveTextContent(
-      'Upload failed: network error',
-    );
-    expect(mockUpdateMyProfile).not.toHaveBeenCalledWith('token-123', expect.anything());
-    expect(screen.getByTestId('profile-avatar')).toHaveTextContent(/H/);
-  });
-
-  it('shows an error when photo library permission is denied, without opening the picker', async () => {
-    mockRequestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: false });
-    renderProfile();
-
-    fireEvent.press(await screen.findByTestId('profile-avatar'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('profile-avatar-choose-photo'));
-      await Promise.resolve();
-    });
-
-    expect(screen.getByTestId('profile-avatar-error')).toHaveTextContent(
-      /Photo library permission is required/,
-    );
-    expect(mockLaunchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('profile-avatar-choose-photo')).toBeNull();
   });
 });

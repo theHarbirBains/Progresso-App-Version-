@@ -3,8 +3,6 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { BottomSheet } from '../design/BottomSheet';
-import { ListRow } from '../design/ListRow';
 import { SkeletonCards } from '../design/Skeleton';
 import { Part } from '../design/Part';
 import { StatStrip } from '../design/StatStrip';
@@ -15,7 +13,6 @@ import { useFoodLog } from '../nutrition/FoodLogProvider';
 import { sumDailyTotals } from '../nutrition/nutritionCalculations';
 import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { useProfile } from '../profile/ProfileProvider';
-import { useAvatarPhoto } from '../profile/useAvatarPhoto';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { computeLifetimeStats } from '../progress/lifetimeStats';
 import { computeMuscleGroupSetCounts } from '../progress/muscleGroupProgress';
@@ -164,8 +161,8 @@ function YourRecords({ navigation }: { navigation: Props['navigation'] }) {
 // under PRs, and under Stats today's calories and macros (with Nutrition in
 // your membership), this week and your muscle groups. The header has Find
 // People, your @username, "..." (Edit Profile and Share Profile, kept off the
-// page itself) and Settings, and tapping your photo chooses, changes or
-// removes it (useAvatarPhoto).
+// page itself) and Settings. Your photo is changed in Edit Profile (Harbir's
+// call, 2026-12-03): tapped here, it opens full screen like anyone's.
 export function ProfileScreen({ navigation }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
@@ -175,24 +172,15 @@ export function ProfileScreen({ navigation }: Props) {
   const { loading: goalsLoading } = useNutritionGoals();
   const { loading: logsLoading } = useFoodLog();
   const { statsLoading, prsLoading } = useAllTimeStats();
-  const avatar = useAvatarPhoto(userId);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const notices =
-    profileError || avatar.error ? (
-      <View style={styles.notices}>
-        {profileError ? (
-          <Text testID="profile-error" style={styles.errorText}>
-            {profileError}
-          </Text>
-        ) : null}
-        {avatar.error ? (
-          <Text testID="profile-avatar-error" style={styles.errorText}>
-            {avatar.error}
-          </Text>
-        ) : null}
-      </View>
-    ) : null;
+  const notices = profileError ? (
+    <View style={styles.notices}>
+      <Text testID="profile-error" style={styles.errorText}>
+        {profileError}
+      </Text>
+    </View>
+  ) : null;
 
   return (
     <>
@@ -226,7 +214,6 @@ export function ProfileScreen({ navigation }: Props) {
                 bio: profile.bio,
               }
             : null,
-          avatar: { onPress: avatar.openSheet, saving: avatar.saving },
           notices,
           stats: (
             <>
@@ -255,30 +242,6 @@ export function ProfileScreen({ navigation }: Props) {
           shareProfile({ isSelf: true, username: profile?.username ?? null }, name);
         }}
       />
-
-      <BottomSheet
-        visible={avatar.sheetOpen}
-        onClose={avatar.closeSheet}
-        testID="profile-avatar-sheet"
-      >
-        <Text style={styles.avatarSheetTitle}>Profile Picture</Text>
-        <ListRow
-          testID="profile-avatar-choose-photo"
-          icon="image"
-          title="Choose Photo"
-          onPress={avatar.choosePhoto}
-        />
-        {profile?.avatarUrl ? (
-          <ListRow
-            testID="profile-avatar-remove-photo"
-            icon="trash-2"
-            title="Remove Photo"
-            destructive
-            divider
-            onPress={avatar.removePhoto}
-          />
-        ) : null}
-      </BottomSheet>
     </>
   );
 }

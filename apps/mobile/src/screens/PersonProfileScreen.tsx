@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   RefreshControl,
   ScrollView,
@@ -75,7 +74,6 @@ type Tab = 'stats' | 'workouts' | 'prs' | 'achievements';
 const RANK_EMBLEM_SIZE = 48;
 /** The header's frame: the 72pt picture at its middle, as big as it is without one. */
 const PROFILE_FRAME = 72 / PICTURE_SHARE;
-const FRAME_INSET = (PROFILE_FRAME - 72) / 2;
 
 /** All the page asks of its screen's navigation -- PersonProfile's, or the You tab's. */
 type Navigation = Pick<Props['navigation'], 'navigate' | 'push' | 'goBack' | 'addListener'>;
@@ -94,7 +92,6 @@ export interface OwnProfile {
         bio: string | null;
       })
     | null;
-  avatar: { onPress: () => void; saving: boolean };
   /** Above the page: a photo that didn't save, say. */
   notices?: ReactNode;
   stats?: ReactNode;
@@ -297,15 +294,11 @@ export function PersonProfilePage({
 
   /**
    * Their photo in the frame of the highest rank they've reached (social/RankFrame.tsx), settling
-   * in as the page opens -- or, where you can't see their rank, in a ring of the accent. On yours, a
-   * spinner in its place while one saves.
+   * in as the page opens -- or, where you can't see their rank, in a ring of the accent. Yours too:
+   * it's changed in Edit Profile, never from here (Harbir's call, 2026-12-03).
    */
   function renderAvatar(target: PersonProfile, title: string) {
-    const picture = own?.avatar.saving ? (
-      <View style={styles.avatarSaving}>
-        <ActivityIndicator testID="profile-avatar-saving" color={theme.accent} />
-      </View>
-    ) : (
+    const picture = (
       <Avatar
         uri={target.user.avatarUrl}
         initial={title.charAt(0).toUpperCase()}
@@ -543,43 +536,20 @@ export function PersonProfilePage({
         <>
           <View testID="person-profile-identity" style={styles.top}>
             <View style={styles.identity}>
-              {own ? (
-                <TutorialTarget id="you.photo">
-                  <TouchableOpacity
-                    testID="profile-avatar"
-                    onPress={own.avatar.onPress}
-                    disabled={own.avatar.saving}
-                    accessibilityRole="button"
-                    accessibilityLabel="Change profile picture"
+              {/* The photo opens full screen, to see it properly -- yours as anyone's. */}
+              <TutorialTarget id={own ? 'you.photo' : undefined}>
+                {profile.user.avatarUrl ? (
+                  <ZoomablePhoto
+                    uri={profile.user.avatarUrl}
+                    name={title}
+                    testID="person-profile-photo"
                   >
                     {renderAvatar(profile, title)}
-                    <View
-                      style={[
-                        styles.avatarEditBadge,
-                        { backgroundColor: theme.accent },
-                        // On the picture's lower right, inside its frame.
-                        profile.user.rankPeak !== undefined && {
-                          right: FRAME_INSET,
-                          bottom: FRAME_INSET,
-                        },
-                      ]}
-                    >
-                      <Feather name="camera" size={13} color={theme.onAccent} />
-                    </View>
-                  </TouchableOpacity>
-                </TutorialTarget>
-              ) : profile.user.avatarUrl ? (
-                // Their photo opens full screen, to see it properly.
-                <ZoomablePhoto
-                  uri={profile.user.avatarUrl}
-                  name={title}
-                  testID="person-profile-photo"
-                >
-                  {renderAvatar(profile, title)}
-                </ZoomablePhoto>
-              ) : (
-                renderAvatar(profile, title)
-              )}
+                  </ZoomablePhoto>
+                ) : (
+                  renderAvatar(profile, title)
+                )}
+              </TutorialTarget>
               <View style={styles.identityText}>
                 <Text
                   testID="person-profile-name"
