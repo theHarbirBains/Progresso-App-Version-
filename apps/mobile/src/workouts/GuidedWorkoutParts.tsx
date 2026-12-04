@@ -11,6 +11,7 @@ import { MUSCLE_GROUP_LABELS } from '../exercises/muscleGroups';
 import { liveWorkoutStyles } from '../screens/liveWorkoutStyles';
 import { withAlpha } from '../theme/accentColor';
 import { DragHold } from './DragHold';
+import { DragGrip } from './DragGrip';
 import type { PlannedExercise } from './splitPlanQueries';
 import type { DragHandle } from './useDragReorder';
 import type { WorkoutExerciseWithSets } from './workoutQueries';
@@ -65,23 +66,13 @@ export function FoldedExerciseRow({
       </DragHold>
       <Feather name="chevron-right" size={18} color={colors.textMuted} />
       {reorder ? (
-        <DragHold hold={reorder.hold} testID={`${testID}-grip`}>
-          <View
-            testID={`${testID}-grip`}
-            style={liveWorkoutStyles.exerciseGrip}
-            accessible
-            accessibilityLabel={`Move ${exercise.exerciseName}`}
-            accessibilityHint="Hold and drag to move it"
-            accessibilityActions={reorder.accessibilityActions}
-            onAccessibilityAction={reorder.onAccessibilityAction}
-          >
-            <Feather
-              name="menu"
-              size={18}
-              color={reorder.dragged ? accentColor : colors.textMuted}
-            />
-          </View>
-        </DragHold>
+        <DragGrip
+          handle={reorder}
+          label={exercise.exerciseName}
+          accentColor={accentColor}
+          style={liveWorkoutStyles.exerciseGrip}
+          testID={`${testID}-grip`}
+        />
       ) : null}
     </View>
   );

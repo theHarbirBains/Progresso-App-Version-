@@ -34,6 +34,7 @@ import { useUndoableRemoval, type RemoveSetNow } from './setRemovals';
 import { formatSetValues } from './setValues';
 import { UnilateralSetRow, type UnilateralSideInput } from './UnilateralSetRow';
 import { DragHold } from './DragHold';
+import { DragGrip } from './DragGrip';
 import { sameHandle, type DragHandle } from './useDragReorder';
 import { WarmupHint } from './WarmupHint';
 import { formatShortDate } from './workoutFormat';
@@ -486,23 +487,13 @@ function ExerciseCardComponent({
           </TouchableOpacity>
         )}
         {reorder ? (
-          <DragHold hold={reorder.hold} testID={id('grip')}>
-            <View
-              testID={id('grip')}
-              style={styles.exerciseGrip}
-              accessible
-              accessibilityLabel={`Move ${exerciseName}`}
-              accessibilityHint="Hold and drag to move it"
-              accessibilityActions={reorder.accessibilityActions}
-              onAccessibilityAction={reorder.onAccessibilityAction}
-            >
-              <Feather
-                name="menu"
-                size={18}
-                color={reorder.dragged ? accentColor : colors.textMuted}
-              />
-            </View>
-          </DragHold>
+          <DragGrip
+            handle={reorder}
+            label={exerciseName}
+            accentColor={accentColor}
+            style={styles.exerciseGrip}
+            testID={id('grip')}
+          />
         ) : null}
       </View>
 

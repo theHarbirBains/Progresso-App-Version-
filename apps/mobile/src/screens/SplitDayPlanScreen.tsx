@@ -15,7 +15,7 @@ import { MUSCLE_GROUP_LABELS } from '../exercises/muscleGroups';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { withAlpha } from '../theme/accentColor';
-import { DragHold } from '../workouts/DragHold';
+import { DragGrip } from '../workouts/DragGrip';
 import { DragRow } from '../workouts/DragRow';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
@@ -242,23 +242,13 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                       <Feather name="trash-2" size={18} color={colors.textMuted} />
                     </TouchableOpacity>
                   )}
-                  <DragHold hold={item.hold} testID={`split-day-plan-grip-${planned.id}`}>
-                    <View
-                      testID={`split-day-plan-grip-${planned.id}`}
-                      style={styles.iconButton}
-                      accessible
-                      accessibilityLabel={`Move ${planned.exerciseName}`}
-                      accessibilityHint="Hold and drag to move it"
-                      accessibilityActions={item.accessibilityActions}
-                      onAccessibilityAction={item.onAccessibilityAction}
-                    >
-                      <Feather
-                        name="menu"
-                        size={18}
-                        color={item.dragged ? theme.accent : colors.textMuted}
-                      />
-                    </View>
-                  </DragHold>
+                  <DragGrip
+                    handle={item}
+                    label={planned.exerciseName}
+                    accentColor={theme.accent}
+                    style={styles.iconButton}
+                    testID={`split-day-plan-grip-${planned.id}`}
+                  />
                 </View>
                 {item.compact ? null : (
                   <View style={styles.stepperRow}>

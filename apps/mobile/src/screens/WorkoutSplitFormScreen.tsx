@@ -34,7 +34,7 @@ import {
   setWorkoutSplitDayMuscleGroups,
   type WorkoutSplitDay,
 } from '../workouts/workoutSplitQueries';
-import { DragHold } from '../workouts/DragHold';
+import { DragGrip } from '../workouts/DragGrip';
 import { DragRow } from '../workouts/DragRow';
 import { useDragReorder } from '../workouts/useDragReorder';
 import { liveWorkoutStyles } from './liveWorkoutStyles';
@@ -420,23 +420,13 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                 >
                   {/* Its grip stays put while it shrinks to its row, so the drag carries on. */}
                   <View style={local.dayTools}>
-                    <DragHold hold={item.hold} testID={`workout-split-day-grip-${day.id}`}>
-                      <View
-                        testID={`workout-split-day-grip-${day.id}`}
-                        style={local.grip}
-                        accessible
-                        accessibilityLabel={`Move ${day.name}`}
-                        accessibilityHint="Hold and drag to move it"
-                        accessibilityActions={item.accessibilityActions}
-                        onAccessibilityAction={item.onAccessibilityAction}
-                      >
-                        <Feather
-                          name="menu"
-                          size={18}
-                          color={item.dragged ? theme.accent : colors.textMuted}
-                        />
-                      </View>
-                    </DragHold>
+                    <DragGrip
+                      handle={item}
+                      label={day.name}
+                      accentColor={theme.accent}
+                      style={local.grip}
+                      testID={`workout-split-day-grip-${day.id}`}
+                    />
                     {item.compact ? (
                       <Text style={local.compactName} numberOfLines={1}>
                         {day.name}

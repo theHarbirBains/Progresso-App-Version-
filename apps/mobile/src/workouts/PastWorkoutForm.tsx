@@ -45,6 +45,7 @@ import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { groupUnilateralSets, isValidDraft } from './setInputDrafts';
 import type { LogSplitDays } from './useLogSplitDays';
 import { DragHold } from './DragHold';
+import { DragGrip } from './DragGrip';
 import type { DragHandle } from './useDragReorder';
 import type { SetRecord } from './workoutQueries';
 import { formatCardDate, formatShortDate } from './workoutFormat';
@@ -351,23 +352,13 @@ export function PastExerciseCard({
           </View>
         )}
         {reorder ? (
-          <DragHold hold={reorder.hold} testID={`${prefix}-grip`}>
-            <View
-              testID={`${prefix}-grip`}
-              style={liveWorkoutStyles.exerciseGrip}
-              accessible
-              accessibilityLabel={`Move ${exercise.exerciseName}`}
-              accessibilityHint="Hold and drag to move it"
-              accessibilityActions={reorder.accessibilityActions}
-              onAccessibilityAction={reorder.onAccessibilityAction}
-            >
-              <Feather
-                name="menu"
-                size={18}
-                color={reorder.dragged ? accentColor : colors.textMuted}
-              />
-            </View>
-          </DragHold>
+          <DragGrip
+            handle={reorder}
+            label={exercise.exerciseName}
+            accentColor={accentColor}
+            style={liveWorkoutStyles.exerciseGrip}
+            testID={`${prefix}-grip`}
+          />
         ) : null}
       </View>
 
