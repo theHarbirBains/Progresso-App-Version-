@@ -112,7 +112,13 @@ function queueFullProfile(
   client.queue('follows', { data: null, error: null, count: 12 });
   client.queue('follows', { data: null, error: null, count: 3 });
   client.queue('users', {
-    data: { last_name: 'Lee', bio: 'Building strength.', show_rank: showRank, beta_tester: true },
+    data: {
+      last_name: 'Lee',
+      bio: 'Building strength.',
+      show_rank: showRank,
+      beta_tester: true,
+      profile_title: 'first-steps',
+    },
     error: null,
   });
   client.queue('follows', {
@@ -343,6 +349,8 @@ describe('PeopleService', () => {
         // Their last name, after their first.
         lastName: 'Lee',
         betaTester: true,
+        // The achievement they picked as their title, by its name.
+        title: 'First Steps',
         bio: 'Building strength.',
         // Jo: followed by you, following Sam -- never Sam, never anyone blocked.
         mutuals: {
@@ -534,7 +542,7 @@ describe('PeopleService', () => {
       client.queue('follows', { data: null, error: null, count: 12 });
       client.queue('follows', { data: null, error: null, count: 3 });
       client.queue('users', {
-        data: { bio: 'Building strength.', beta_tester: true },
+        data: { bio: 'Building strength.', beta_tester: true, profile_title: 'first-steps' },
         error: null,
       });
       const service = serviceWith(client);
@@ -550,8 +558,9 @@ describe('PeopleService', () => {
         bio: null,
         mutuals: { count: 0, people: [] },
         canSeeActivity: false,
-        // Who they are, the badge included -- never their training.
+        // Who they are, the badge included -- never their training, nor the title they picked.
         betaTester: true,
+        title: null,
         stats: null,
         training: null,
         trophies: null,
@@ -910,7 +919,7 @@ describe('PeopleService', () => {
 
       await service.getWorkouts(ME, SAM, 2);
 
-      expect(getPersonWorkouts).toHaveBeenCalledWith(SAM, 2);
+      expect(getPersonWorkouts).toHaveBeenCalledWith(ME, SAM, 2);
     });
 
     it("refuses someone you don't follow", async () => {

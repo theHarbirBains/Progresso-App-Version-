@@ -109,22 +109,23 @@ export class FeedService {
     if (followeeIds.length === 0) {
       return { items: [], hasMore: false };
     }
-    return this.workoutPage(followeeIds, page);
+    return this.workoutPage(userId, followeeIds, page);
   }
 
   /**
    * One person's finished workouts, newest first, as the Friends feed shows them -- for their
    * profile. The caller has checked the viewer may see them.
    */
-  async getPersonWorkouts(ownerId: string, page: number): Promise<FeedPage> {
-    return this.workoutPage([ownerId], page);
+  async getPersonWorkouts(viewerId: string, ownerId: string, page: number): Promise<FeedPage> {
+    return this.workoutPage(viewerId, [ownerId], page);
   }
 
   /**
    * Finished workouts of these people, newest first. A workout a trainer logged for a client is
-   * the client's own and shows like any other (Harbir's call, 2026-12-03).
+   * the client's own and shows like any other (Harbir's call, 2026-12-03). Each author with the
+   * frame the viewer may see round their picture.
    */
-  private async workoutPage(ownerIds: string[], page: number): Promise<FeedPage> {
+  private async workoutPage(viewerId: string, ownerIds: string[], page: number): Promise<FeedPage> {
     const client = this.supabaseService.getClient();
     const items: FeedItem[] = [];
 
@@ -182,7 +183,7 @@ export class FeedService {
       }
     }
 
-    const authors = await this.followsService.getUserSummaries(Array.from(authorIds));
+    const authors = await this.followsService.getUserSummaries(Array.from(authorIds), viewerId);
     for (const item of items) {
       const author = authors.get(item.author.id);
       if (author) item.author = author;

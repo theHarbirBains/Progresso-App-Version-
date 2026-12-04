@@ -493,6 +493,18 @@ describe('UsersService', () => {
       );
     });
 
+    it("says so when a title isn't an achievement they've earned (the database decides)", async () => {
+      const client = createMockClient({
+        updateError: { code: '23514', message: 'A title is an achievement you have earned' },
+      });
+      const service = serviceWith(client);
+
+      await expect(
+        service.updateProfile('user-1', { profileTitle: 'iron-regular' }),
+      ).rejects.toThrow(new BadRequestException("A title is an achievement you've earned"));
+      expect(client.update).toHaveBeenCalledWith({ profile_title: 'iron-regular' });
+    });
+
     it("explains a priority that is also something they'd leave out, or Balanced with others", async () => {
       const agree = serviceWith(
         createMockClient({

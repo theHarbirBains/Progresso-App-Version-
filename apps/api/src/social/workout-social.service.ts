@@ -220,7 +220,7 @@ export class WorkoutSocialService {
       }
     }
     const [authors, rangeFor] = await Promise.all([
-      this.followsService.getUserSummaries([workout.user_id]),
+      this.followsService.getUserSummaries([workout.user_id], viewerId),
       loadRepRanges(client, [workout.user_id]),
     ]);
     // Each exercise's top set, judged in the author's rep range (the app's topLoggedSet).
@@ -331,7 +331,10 @@ export class WorkoutSocialService {
       viewerId,
       trained.map((row) => row.user_id),
     );
-    const summaries = await this.followsService.getUserSummaries(trained.map((row) => row.user_id));
+    const summaries = await this.followsService.getUserSummaries(
+      trained.map((row) => row.user_id),
+      viewerId,
+    );
     const participants = trained
       .filter((row) => relationships.has(row.user_id))
       .map((row): GroupParticipant => {
@@ -381,10 +384,10 @@ export class WorkoutSocialService {
         created_at: string;
       }[]
     ).filter((row) => !isBlockedEitherWay(blocks, row.user_id));
-    const users = await this.followsService.getUserSummaries([
-      ...likeRows.map((row) => row.user_id),
-      ...commentRows.map((row) => row.user_id),
-    ]);
+    const users = await this.followsService.getUserSummaries(
+      [...likeRows.map((row) => row.user_id), ...commentRows.map((row) => row.user_id)],
+      viewerId,
+    );
     return {
       likeCount: likeRows.length,
       likedByMe: likeRows.some((row) => row.user_id === viewerId),
@@ -406,10 +409,7 @@ export class WorkoutSocialService {
     if (ids.length === 0) return {};
     const client = this.supabaseService.getClient();
     const [workouts, followeeIds, blocks] = await Promise.all([
-      client
-        .from('workouts')
-        .select('id, user_id, completed_at, deleted_at')
-        .in('id', ids),
+      client.from('workouts').select('id, user_id, completed_at, deleted_at').in('id', ids),
       this.followsService.listAcceptedFolloweeIds(viewerId),
       loadBlocks(client, viewerId),
     ]);
@@ -488,7 +488,7 @@ export class WorkoutSocialService {
       .select('id, created_at')
       .single();
     if (error || !data) throw new InternalServerErrorException('Failed to post the comment');
-    const users = await this.followsService.getUserSummaries([viewerId]);
+    const users = await this.followsService.getUserSummaries([viewerId], viewerId);
     const user = users.get(viewerId) ?? unknownUser(viewerId);
     const row = data as { id: string; created_at: string };
     if (workout.user_id !== viewerId) {

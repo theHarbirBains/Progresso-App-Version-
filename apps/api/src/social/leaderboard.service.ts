@@ -83,7 +83,7 @@ export class LeaderboardService {
         p_zone: (me.data as { time_zone: string | null } | null)?.time_zone ?? 'UTC',
         p_muscle: metric === 'muscle' ? muscle : null,
       }),
-      this.followsService.getUserSummaries(ids),
+      this.followsService.getUserSummaries(ids, viewerId),
     ]);
     if (figures.error) throw new InternalServerErrorException('Failed to load the leaderboard');
 

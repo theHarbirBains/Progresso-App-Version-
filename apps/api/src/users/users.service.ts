@@ -62,8 +62,10 @@ export interface UserProfile {
   phoneNumber: string | null;
   /** Whether people with their phone number in their contacts can find them. */
   findableByPhone: boolean;
-  /** Whether people who open their profile see their achievement rank. */
+  /** Whether people who open their profile see their achievement rank (and its frame). */
   showRank: boolean;
+  /** The achievement whose name shows under theirs as a title, or null for none. */
+  profileTitle: string | null;
   /** Who sees their profile's training: accepted followers (private, the default) or every
    * signed-in user (public). */
   profileVisibility: 'private' | 'public';
@@ -88,7 +90,8 @@ const PROFILE_COLUMNS =
   'rep_range_max, progression_cues_enabled, fitness_goals, membership_tier, ' +
   'notify_follows, notify_likes, notify_comments, findable_by_email, bio, show_rank, ' +
   'phone_e164, findable_by_phone, training_priorities, equipment_access, training_exclusions, ' +
-  'profile_visibility, notify_group_invites, notify_follow_accepted, home_equipment';
+  'profile_visibility, notify_group_invites, notify_follow_accepted, home_equipment, ' +
+  'profile_title';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function toProfile(data: any): UserProfile {
@@ -136,6 +139,7 @@ function toProfile(data: any): UserProfile {
     phoneNumber: data.phone_e164,
     findableByPhone: data.findable_by_phone,
     showRank: data.show_rank,
+    profileTitle: data.profile_title,
     profileVisibility: data.profile_visibility,
     notifyGroupInvites: data.notify_group_invites,
     notifyFollowAccepted: data.notify_follow_accepted,
@@ -260,6 +264,7 @@ export class UsersService {
     if (dto.phoneNumber !== undefined) updatePayload.phone_e164 = dto.phoneNumber;
     if (dto.findableByPhone !== undefined) updatePayload.findable_by_phone = dto.findableByPhone;
     if (dto.showRank !== undefined) updatePayload.show_rank = dto.showRank;
+    if (dto.profileTitle !== undefined) updatePayload.profile_title = dto.profileTitle;
     if (dto.profileVisibility !== undefined) {
       updatePayload.profile_visibility = dto.profileVisibility;
     }
@@ -279,6 +284,9 @@ export class UsersService {
     if (error) {
       if (error.code === USERNAME_UNIQUE_VIOLATION) {
         throw new ConflictException('That username is already taken');
+      }
+      if (error.code === CHECK_VIOLATION && error.message.includes('A title is an achievement')) {
+        throw new BadRequestException("A title is an achievement you've earned");
       }
       if (error.code === CHECK_VIOLATION && error.message.includes('users_rep_range_check')) {
         throw new BadRequestException('The bottom of your rep range has to be below the top');

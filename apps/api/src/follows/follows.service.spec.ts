@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SocialPushService } from '../notifications/social-push.service';
+import type { RankPeaksService } from '../social/rank-peaks';
 import { FollowsService } from './follows.service';
 
 interface QueuedResult {
@@ -678,6 +679,38 @@ describe('FollowsService', () => {
       await expect(service.listAcceptedFolloweeIds('user-1')).resolves.toEqual([
         'user-2',
         'user-3',
+      ]);
+    });
+  });
+
+  describe('frames', () => {
+    it('gives each person in a list the frame the one asking may see, and nobody else one', async () => {
+      const client = createMockClient();
+      client.queue('follows', {
+        data: [{ followee_id: 'user-2' }, { followee_id: 'user-3' }],
+        error: null,
+      });
+      client.queue('users', {
+        data: [
+          { id: 'user-2', username: 'sam', display_name: 'Sam', avatar_url: null },
+          { id: 'user-3', username: 'jo', display_name: 'Jo', avatar_url: null },
+        ],
+        error: null,
+      });
+      // user-3 hides their rank, so there's no peak for them.
+      const rankPeaks = { forViewer: jest.fn().mockResolvedValue(new Map([['user-2', 4200]])) };
+      const service = new FollowsService(
+        { getClient: () => client } as unknown as SupabaseService,
+        undefined,
+        rankPeaks as unknown as RankPeaksService,
+      );
+
+      const following = await service.listFollowing('user-1');
+
+      expect(rankPeaks.forViewer).toHaveBeenCalledWith('user-1', ['user-2', 'user-3']);
+      expect(following.map((user) => [user.id, user.rankPeak])).toEqual([
+        ['user-2', 4200],
+        ['user-3', undefined],
       ]);
     });
   });

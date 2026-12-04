@@ -8399,6 +8399,89 @@ async function main() {
     );
   }
 
+  // ---- rank rewards: the highest rank reached and a title (20270104100000) ----
+  {
+    const climber = randomUUID();
+    const stranger = randomUUID();
+    await admin.query(
+      `insert into auth.users (id, email) values ($1, 'rr-climber@test.local'), ($2, 'rr-stranger@test.local')`,
+      [climber, stranger],
+    );
+    const peak = async (user) =>
+      (await admin.query('select peak_ap from public.rank_peaks where user_id = $1', [user])).rows[0]
+        ?.peak_ap ?? null;
+    const award = (achievement, level, ap) =>
+      admin.query(
+        'insert into public.achievement_awards (user_id, achievement_id, level, ap) values ($1, $2, $3, $4)',
+        [climber, achievement, level, ap],
+      );
+    record('Nothing earned, no peak yet', (await peak(climber)) === null);
+    await award('first-steps', 1, 25);
+    await award('first-bite', 1, 25);
+    record('An award raises the peak to their lifetime AP', (await peak(climber)) === 50);
+    await admin.query(
+      "delete from public.achievement_awards where user_id = $1 and achievement_id = 'first-bite'",
+      [climber],
+    );
+    record('A level taken back never lowers it', (await peak(climber)) === 50);
+    await award('first-bite', 1, 25);
+    record('Only a new high raises it again', (await peak(climber)) === 50);
+
+    const ownRows = await asUser(climber, (c) =>
+      c.query('select user_id from public.rank_peaks').then((r) => r.rows),
+    );
+    record(
+      'Each person reads only their own peak',
+      ownRows.length === 1 && ownRows[0].user_id === climber,
+      JSON.stringify(ownRows),
+    );
+    await expectThrows(
+      asUser(climber, (c) =>
+        c.query('update public.rank_peaks set peak_ap = 99999 where user_id = $1', [climber]),
+      ),
+      'Nobody raises their own peak',
+      /permission denied/i,
+    );
+
+    const title = async (user) =>
+      (await admin.query('select profile_title from public.users where id = $1', [user])).rows[0]
+        ?.profile_title ?? null;
+    await asUserCommitted(climber, (c) =>
+      c.query("update public.users set profile_title = 'first-steps' where id = $1", [climber]),
+    );
+    record('An achievement earned can be their title', (await title(climber)) === 'first-steps');
+    await expectThrows(
+      asUser(climber, (c) =>
+        c.query("update public.users set profile_title = 'iron-regular' where id = $1", [climber]),
+      ),
+      'Never one they have not earned',
+      /achievement you have earned/i,
+    );
+    await expectThrows(
+      asUser(climber, (c) =>
+        c.query("update public.users set profile_title = 'first-bite' where id = $1", [climber]),
+      ),
+      'Nor a private (nutrition) one',
+      /achievement you have earned/i,
+    );
+    await expectThrows(
+      admin.query("update public.users set profile_title = 'first-steps' where id = $1", [
+        stranger,
+      ]),
+      "Nor someone else's",
+      /achievement you have earned/i,
+    );
+    await admin.query(
+      "delete from public.achievement_awards where user_id = $1 and achievement_id = 'first-steps'",
+      [climber],
+    );
+    record('Taken back, the title goes with it', (await title(climber)) === null);
+    record('And the peak stays', (await peak(climber)) === 50);
+
+    await admin.query('delete from auth.users where id = $1', [climber]);
+    record('Deleting an account deletes its peak', (await peak(climber)) === null);
+  }
+
   // ---- the built-in library (20261128100000, completed by 20261129100000) ----
   {
     const builtins = (

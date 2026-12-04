@@ -207,6 +207,12 @@ export interface PersonProfile {
    * who they are, so shown on every profile, a private one too.
    */
   betaTester: boolean;
+  /**
+   * The title under their name: the name of an achievement they've earned and picked in Edit
+   * Profile (users.profile_title, 20270104100000 -- public ones only). For whoever can see their
+   * achievements; null with none, or when the viewer can't.
+   */
+  title: string | null;
   /** A line about themselves -- for anyone who can see their activity; null with none, or when
    * their profile is private to the viewer. */
   bio: string | null;
@@ -262,7 +268,7 @@ export class PeopleService {
   async getProfile(viewerId: string, personId: string): Promise<PersonProfile> {
     const client = this.supabaseService.getClient();
     const relationship = await relationshipWith(client, viewerId, personId);
-    const users = await this.followsService.getUserSummaries([personId]);
+    const users = await this.followsService.getUserSummaries([personId], viewerId);
     const user = users.get(personId);
     if (!user) throw new NotFoundException('User not found');
 
@@ -279,7 +285,7 @@ export class PeopleService {
         .eq('status', 'accepted'),
       client
         .from('users')
-        .select('last_name, bio, show_rank, time_zone, beta_tester')
+        .select('last_name, bio, show_rank, time_zone, beta_tester, profile_title')
         .eq('id', personId)
         .maybeSingle(),
       relationship.isSelf
@@ -296,6 +302,7 @@ export class PeopleService {
       show_rank: boolean | null;
       time_zone: string | null;
       beta_tester?: boolean | null;
+      profile_title?: string | null;
     } | null;
 
     const visible = canSeeActivity(relationship);
@@ -321,6 +328,8 @@ export class PeopleService {
       followingCount: following.count ?? 0,
       lastName: aboutRow?.last_name ?? null,
       betaTester: aboutRow?.beta_tester === true,
+      // Only an achievement the viewer sees them holding: earned, and public.
+      title: achievements?.find((a) => a.id === aboutRow?.profile_title)?.title ?? null,
       bio: visible ? (aboutRow?.bio ?? null) : null,
       mutuals,
       canSeeActivity: visible,
@@ -410,7 +419,7 @@ export class PeopleService {
     if (!canSeeActivity(relationship)) {
       throw new ForbiddenException('Follow them to see their workouts');
     }
-    return this.feedService.getPersonWorkouts(personId, page);
+    return this.feedService.getPersonWorkouts(viewerId, personId, page);
   }
 
   /**
@@ -570,7 +579,7 @@ export class PeopleService {
     const client = this.supabaseService.getClient();
     const [blocks, users, follows] = await Promise.all([
       loadBlocks(client, viewerId),
-      this.followsService.getUserSummaries(ids),
+      this.followsService.getUserSummaries(ids, viewerId),
       client
         .from('follows')
         .select('followee_id, status')
@@ -627,7 +636,7 @@ export class PeopleService {
     const ids = ((theirs ?? []) as { follower_id: string }[])
       .map((row) => row.follower_id)
       .filter((id) => !isBlockedEitherWay(blocks, id));
-    const users = await this.followsService.getUserSummaries(ids.slice(0, MUTUALS));
+    const users = await this.followsService.getUserSummaries(ids.slice(0, MUTUALS), viewerId);
     return {
       count: ids.length,
       people: ids

@@ -317,6 +317,15 @@ export class UpdateUserDto {
   @IsBoolean()
   showRank?: boolean;
 
+  /**
+   * Edit Profile > Title: the achievement whose name shows under theirs, or null for none. The
+   * database takes only one they've earned, and a public one (20270104100000).
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z0-9-]{1,48}$/)
+  profileTitle?: string | null;
+
   /** What they have at home (onboarding, Settings > Workout Preferences): for home programs.
    * No Equipment ('bodyweight') is an answer of its own -- the database refuses it with others. */
   @IsOptional()

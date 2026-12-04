@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { SocialPushService } from '../notifications/social-push.service';
 import { isBlockedEitherWay, loadBlocks } from '../safety/blocks';
+import { RankPeaksService } from '../social/rank-peaks';
 import { SupabaseService } from '../supabase/supabase.service';
 
 export type FollowStatus = 'none' | 'pending' | 'accepted';
@@ -20,6 +21,9 @@ export interface FollowUserSummary {
   /** Their profile is private (the default): only accepted followers see their training. Absent
    * where it isn't known. */
   isPrivate?: boolean;
+  /** The most lifetime AP they've had (rank_peaks): the frame round their picture follows it.
+   * Only where the one asking may see their rank (social/rank-peaks.ts); absent otherwise. */
+  rankPeak?: number;
 }
 
 export interface FollowRequestSummary {
@@ -86,6 +90,12 @@ function toUserSummary(row: Record<string, unknown>): FollowUserSummary {
   };
 }
 
+/** The summary with the frame its viewer may see round the picture, where they may see one. */
+function withRankPeak(summary: FollowUserSummary, peaks: Map<string, number>): FollowUserSummary {
+  const peak = peaks.get(summary.id);
+  return peak === undefined ? summary : { ...summary, rankPeak: peak };
+}
+
 /**
  * A one-directional, accept-gated follow graph (see the follows migration).
  * Everything here is cross-user-trusted (who may accept a request, whose
@@ -104,7 +114,14 @@ export class FollowsService {
     private readonly supabaseService: SupabaseService,
     // Pushes a follow request or an accept to the person it's for (when they want it).
     @Optional() private readonly socialPush?: SocialPushService,
+    // The frame each person's picture wears for whoever's asking (none without it).
+    @Optional() private readonly rankPeaks?: RankPeaksService,
   ) {}
+
+  /** The rank peaks the viewer may see for these people (rankPeaksFor); none without the provider. */
+  private peaksFor(viewerId: string, ids: string[]): Promise<Map<string, number>> {
+    return this.rankPeaks?.forViewer(viewerId, ids) ?? Promise.resolve(new Map());
+  }
 
   async sendRequest(followerId: string, followeeId: string): Promise<{ status: FollowStatus }> {
     if (followerId === followeeId) {
@@ -247,6 +264,7 @@ export class FollowsService {
     const users = await this.fetchUserSummaries(
       client,
       rows.map((r) => r.follower_id as string),
+      userId,
     );
     return rows.map((r) => ({
       followId: r.id as string,
@@ -364,10 +382,11 @@ export class FollowsService {
         created_at: string;
       }[]
     ).filter((row) => !isBlockedEitherWay(blocks, row.user_id));
-    const users = await this.fetchUserSummaries(client, [
-      ...likeRows.map((row) => row.user_id),
-      ...commentRows.map((row) => row.user_id),
-    ]);
+    const users = await this.fetchUserSummaries(
+      client,
+      [...likeRows.map((row) => row.user_id), ...commentRows.map((row) => row.user_id)],
+      userId,
+    );
     return [
       ...likeRows.map((row) => ({
         kind: 'like' as const,
@@ -431,6 +450,7 @@ export class FollowsService {
     const users = await this.fetchUserSummaries(
       client,
       rows.map((r) => r.follower_id as string),
+      userId,
     );
     return rows.map((r) => ({
       followId: r.id as string,
@@ -479,6 +499,7 @@ export class FollowsService {
     const users = await this.fetchUserSummaries(
       client,
       rows.map((r) => r.followee_id as string),
+      userId,
     );
     return rows.map((r) => ({
       followId: r.id as string,
@@ -501,6 +522,7 @@ export class FollowsService {
     const users = await this.fetchUserSummaries(
       client,
       rows.map((r) => r.followee_id as string),
+      userId,
     );
     return rows
       .map((r) => users.get(r.followee_id as string))
@@ -573,8 +595,12 @@ export class FollowsService {
       statusByUserId.set(row.followee_id as string, row.status as FollowStatus);
     }
 
+    const peaks = await this.peaksFor(
+      userId,
+      results.map((row) => row.id as string),
+    );
     return results.map((row) => ({
-      user: toUserSummary(row),
+      user: withRankPeak(toUserSummary(row), peaks),
       status: statusByUserId.get(row.id as string) ?? 'none',
     }));
   }
@@ -622,17 +648,32 @@ export class FollowsService {
     // By construction every result here has no existing follow row from
     // this user, so the status is always 'none' -- no second query needed
     // (unlike search(), which can't assume that).
-    return results.map((row) => ({ user: toUserSummary(row), status: 'none' as const }));
+    const peaks = await this.peaksFor(
+      userId,
+      results.map((row) => row.id as string),
+    );
+    return results.map((row) => ({
+      user: withRankPeak(toUserSummary(row), peaks),
+      status: 'none' as const,
+    }));
   }
 
-  /** Batch-fetches public profile fields for a list of user ids -- shared with FeedService, which annotates friends'-feed items with their author's name/avatar the same way. */
-  async getUserSummaries(userIds: string[]): Promise<Map<string, FollowUserSummary>> {
-    return this.fetchUserSummaries(this.supabaseService.getClient(), userIds);
+  /**
+   * Batch-fetches public profile fields for a list of user ids -- shared with FeedService, which
+   * annotates friends'-feed items with their author's name/avatar the same way. With the viewer,
+   * each carries the frame they may see round that person's picture (rankPeak).
+   */
+  async getUserSummaries(
+    userIds: string[],
+    viewerId?: string,
+  ): Promise<Map<string, FollowUserSummary>> {
+    return this.fetchUserSummaries(this.supabaseService.getClient(), userIds, viewerId);
   }
 
   private async fetchUserSummaries(
     client: ReturnType<SupabaseService['getClient']>,
     userIds: string[],
+    viewerId?: string,
   ): Promise<Map<string, FollowUserSummary>> {
     const uniqueIds = Array.from(new Set(userIds));
     if (uniqueIds.length === 0) return new Map();
@@ -643,9 +684,10 @@ export class FollowsService {
       .in('id', uniqueIds);
     if (error) throw new InternalServerErrorException('Failed to load user profiles');
 
+    const peaks = viewerId ? await this.peaksFor(viewerId, uniqueIds) : new Map<string, number>();
     const map = new Map<string, FollowUserSummary>();
     for (const row of data ?? []) {
-      map.set(row.id as string, toUserSummary(row));
+      map.set(row.id as string, withRankPeak(toUserSummary(row), peaks));
     }
     return map;
   }
