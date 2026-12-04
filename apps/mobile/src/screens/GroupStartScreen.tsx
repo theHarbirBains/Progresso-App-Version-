@@ -3,7 +3,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
@@ -249,7 +249,7 @@ export function GroupStartScreen({ navigation, route }: Props) {
                       leading={
                         <Avatar
                           uri={friend.avatarUrl}
-                          initial={name.replace('@', '').charAt(0).toUpperCase()}
+                          initial={nameInitial(name)}
                           size={40}
                           iconSize={18}
                           iconColor={colors.textSecondary}

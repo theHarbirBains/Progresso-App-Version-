@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 import { Card } from '../design/Card';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { SecondaryButton } from '../design/Button';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
@@ -35,7 +35,7 @@ export function HiddenWorkoutCard({
       <View style={styles.who}>
         <Avatar
           uri={person.avatarUrl}
-          initial={name.replace('@', '').charAt(0).toUpperCase()}
+          initial={nameInitial(name)}
           size={56}
           iconSize={24}
           iconColor={colors.textSecondary}

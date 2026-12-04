@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { BottomSheet, SheetScrollView } from '../design/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
@@ -255,7 +255,7 @@ export function GroupInvitations({
                   leading={
                     <Avatar
                       uri={friend.avatarUrl}
-                      initial={nameOf(friend).replace('@', '').charAt(0).toUpperCase()}
+                      initial={nameInitial(nameOf(friend))}
                       size={36}
                       iconSize={16}
                       iconColor={colors.textSecondary}

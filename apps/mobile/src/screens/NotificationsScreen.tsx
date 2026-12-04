@@ -3,7 +3,7 @@ import { Alert, Pressable, View, type HostInstance } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
@@ -454,7 +454,7 @@ export function NotificationsScreen({ navigation }: Props) {
           />
           <Avatar
             uri={item.actor?.avatarUrl ?? null}
-            initial={name.replace('@', '').charAt(0).toUpperCase()}
+            initial={nameInitial(name)}
             size={40}
             iconSize={18}
             iconColor={colors.textSecondary}

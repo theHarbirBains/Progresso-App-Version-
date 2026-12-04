@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
@@ -126,7 +126,7 @@ export function PersonActionsSheet({
       <View style={styles.header}>
         <Avatar
           uri={person.avatarUrl}
-          initial={name.replace('@', '').charAt(0).toUpperCase()}
+          initial={nameInitial(name)}
           size={40}
           iconSize={18}
           iconColor={colors.textSecondary}

@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { haptic } from '../design/haptics';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
@@ -58,7 +58,7 @@ export function PeopleTabs({
               <View style={[styles.ring, selected && { borderColor: accentColor }]}>
                 <Avatar
                   uri={person.avatarUrl}
-                  initial={person.label.replace('@', '').charAt(0).toUpperCase()}
+                  initial={nameInitial(person.label)}
                   size={FACE}
                   iconSize={18}
                   iconColor={colors.textSecondary}

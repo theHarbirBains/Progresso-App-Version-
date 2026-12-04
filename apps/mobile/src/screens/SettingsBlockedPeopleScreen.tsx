@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
@@ -92,7 +92,7 @@ export function SettingsBlockedPeopleScreen({ navigation }: Props) {
                 leading={
                   <Avatar
                     uri={person.avatarUrl}
-                    initial={name.replace('@', '').charAt(0).toUpperCase()}
+                    initial={nameInitial(name)}
                     size={40}
                     iconSize={18}
                     iconColor={colors.textSecondary}

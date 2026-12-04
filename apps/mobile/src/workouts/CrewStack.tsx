@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
@@ -147,7 +147,7 @@ function Face({
     >
       <Avatar
         uri={member.avatarUrl}
-        initial={member.name.replace('@', '').charAt(0).toUpperCase()}
+        initial={nameInitial(member.name)}
         size={FACE}
         iconSize={14}
         iconColor={colors.textSecondary}
