@@ -714,7 +714,8 @@ export function PersonProfilePage({
                       {
                         testID: 'person-profile-stat-prs',
                         value: String(profile.stats.prCount),
-                        label: 'PRs',
+                        // Their true 1RMs (person_profile_totals.pr_count) -- a PR is a top set.
+                        label: '1 Rep Maxes',
                       },
                       {
                         testID: 'person-profile-stat-volume',

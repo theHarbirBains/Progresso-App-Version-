@@ -124,7 +124,7 @@ export function PRsSection({
         testID="progress-prs-count"
         style={[typeScale.cardTitle, { color: colors.textPrimary, marginBottom: 8 }]}
       >
-        {rows.length} {rows.length === 1 ? 'PR' : 'PRs'}
+        {rows.length} {rows.length === 1 ? 'Record' : 'Records'}
       </Text>
       {shareError ? (
         <Text testID="progress-share-error" style={styles.errorText}>

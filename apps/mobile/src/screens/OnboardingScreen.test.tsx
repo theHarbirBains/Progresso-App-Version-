@@ -1337,7 +1337,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     await screen.findByTestId('onboarding-step-how-it-works');
 
     expect(screen.getByTestId('onboarding-how-it-works-prs')).toHaveTextContent(
-      /PRs are true 1RMs.*never an estimate/,
+      /PRs and 1 rep maxes.*best top set.*it's a PR.*never an estimate/,
     );
     expect(screen.getByTestId('onboarding-how-it-works-top-sets')).toHaveTextContent(
       /Top sets in your rep range/,

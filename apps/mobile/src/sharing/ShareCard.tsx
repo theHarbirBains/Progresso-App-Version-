@@ -197,7 +197,7 @@ function formatCardDate(iso: string): string {
 const ROOMY_ROWS = 7;
 const MOST_ROWS = 10;
 
-/** Top Sets: the brand and date, the workout, each exercise's top set (NEW PB marked), its figures. */
+/** Top Sets: the brand and date, the workout, each exercise's top set (a PR marked), its figures. */
 function TopSetsLayout({
   data,
   unit,
@@ -239,13 +239,13 @@ function TopSetsLayout({
                 <CardText style={nameStyle} numberOfLines={1}>
                   {row.set.displayName}
                 </CardText>
-                {row.set.newBest ? (
+                {row.set.pr ? (
                   <View
-                    testID={`share-top-set-${row.index}-pb`}
-                    style={[styles.pb, { backgroundColor: accent }]}
+                    testID={`share-top-set-${row.index}-pr`}
+                    style={[styles.pr, { backgroundColor: accent }]}
                   >
-                    <Text allowFontScaling={false} style={[styles.pbText, { color: onAccent }]}>
-                      NEW PB
+                    <Text allowFontScaling={false} style={[styles.prText, { color: onAccent }]}>
+                      PR
                     </Text>
                   </View>
                 ) : null}
@@ -298,7 +298,7 @@ function storyLabel(template: ShareTemplateId, data: ShareCardData, unit: 'kg' |
     const lifts = data.topSets
       .map(
         (set) =>
-          `${set.displayName}, ${topSetFigure(set, unit)}${set.newBest ? ', new personal best' : ''}`,
+          `${set.displayName}, ${topSetFigure(set, unit)}${set.pr ? ', personal record' : ''}`,
       )
       .join('. ');
     return `${data.title}. ${lifts}`;
@@ -314,7 +314,7 @@ interface Props {
   /** The person's own weight unit -- every weight on the card is shown in it. */
   weightUnit: 'kg' | 'lb';
   background: StoryBackground;
-  /** The theme's accent, and the ink that reads on it: NEW PB's mark. */
+  /** The theme's accent, and the ink that reads on it: a PR's mark. */
   accent: string;
   onAccent: string;
   /** The photo under it is drawn (or couldn't be): the story can be captured with it. */
@@ -329,7 +329,7 @@ interface Props {
  * size (360x640pt, captured at 1080x1920) in one of five templates (shareTemplates.ts) over its
  * background -- the theme's own photo, darkened so the words read; the person's own photo; or
  * nothing, a see-through image to lay over their own story. Every figure is real logged data in
- * their unit; every exercise is its everyday name and its top set alone, NEW PB where it beats
+ * their unit; every exercise is its everyday name and its top set alone, PR where it beats
  * every earlier one; nothing is estimated, and no name, email or id is drawn. The whole canvas is
  * what gets captured; the words stay between a story app's own controls (STORY_CLEAR).
  */
@@ -609,12 +609,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 19,
   },
-  pb: {
+  pr: {
     borderRadius: 4,
     paddingHorizontal: 5,
     paddingVertical: 1.5,
   },
-  pbText: {
+  prText: {
     fontFamily: fonts.bold,
     fontSize: 9,
     lineHeight: 11,

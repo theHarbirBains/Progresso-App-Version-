@@ -19,6 +19,8 @@ import { progressStyles as styles } from '../progress/progressStyles';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { fetchExerciseSetHistory, type HistoricalSet } from '../workouts/exerciseHistoryQueries';
 import { summarizeProgress, topSetProgressionDetailed } from '../workouts/exerciseProgress';
+import { workingSets } from '../workouts/exerciseHistoryGrouping';
+import { NO_BEST_TOP_SET, topSetPRFlags, withSets } from '../workouts/topSetPRs';
 import { fetchOneRepMax, type OneRepMax } from '../workouts/prQueries';
 import { deriveMilestones } from '../workouts/progressMilestones';
 import { formatVolume } from '../workouts/workoutSummary';
@@ -49,10 +51,12 @@ const TOP_SETS_SHOWN = 10;
 // one sliding line, as Progress's), fixed while each scrolls on its own. In Meet Day (section 3
 // step 3 -- Harbir's pick: the picture, then the top set), no cards: sections on hairlines.
 // - Summary: the exercise itself (ExerciseOverview: its picture, name and muscles), then its latest
-//   top set as the one big mono figure with how far it has come, Personal Records as rows (the
-//   heaviest marked PR, a true 1RM marked 1RM), and how it's set up (ExerciseSetup).
-// - History: each workout's top set, newest first (a tap fixes one logged wrong), with how many
-//   sets it had, then the progression journey. No line graph.
+//   top set as the one big mono figure with how far it has come, Personal Records as rows (its PR
+//   -- the best top set ever -- marked PR, a true 1RM marked 1RM), and how it's set up
+//   (ExerciseSetup).
+// - History: each workout's top set, newest first, marked PR where it was one when set (a tap
+//   fixes one logged wrong), with how many sets it had, then the progression journey. No line
+//   graph.
 // - How To: a built-in's guide, inline (ExerciseGuideBody) -- also the header's (i) and the
 //   picture. A person's own exercise has no guide, so no tab.
 export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
@@ -133,6 +137,27 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
     }
     return counts;
   }, [history]);
+  // Its PR -- the best top set ever (topSetPRs.ts) -- and which workouts' top sets were PRs when
+  // they were set, each against every working set before it.
+  const pr = useMemo(() => {
+    const best = withSets(NO_BEST_TOP_SET, workingSets(history), 'weight_reps', range);
+    return best.inRange ?? best.any;
+  }, [history, range]);
+  const prSetIds = useMemo(() => {
+    const setsOf = new Map<string, HistoricalSet[]>();
+    for (const set of workingSets(history)) {
+      setsOf.set(set.workoutExerciseId, [...(setsOf.get(set.workoutExerciseId) ?? []), set]);
+    }
+    const flags = topSetPRFlags(
+      allTimePoints.map((point) => ({
+        topSet: point,
+        sets: setsOf.get(point.workoutExerciseId) ?? [],
+      })),
+      'weight_reps',
+      range,
+    );
+    return new Set(allTimePoints.filter((_, index) => flags[index]).map((point) => point.setId));
+  }, [history, allTimePoints, range]);
   // Its records from the sets themselves: the heaviest weight, and the most weight x reps in a set.
   const records = useMemo(() => {
     let heaviest: number | null = null;
@@ -220,10 +245,17 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
               Personal Records
             </Text>
             <RecordRow
+              testID="progress-exercise-detail-record-pr"
+              title="PR"
+              note="Your best top set"
+              value={pr ? `${weight(pr.weightKg)} × ${pr.reps}` : '–'}
+              mark={pr ? 'PR' : undefined}
+              accent={theme.accent}
+            />
+            <RecordRow
               testID="progress-exercise-detail-record-heaviest"
               title="Heaviest Weight"
               value={records.heaviest !== null ? weight(records.heaviest) : '–'}
-              mark={records.heaviest !== null ? 'PR' : undefined}
               accent={theme.accent}
             />
             <RecordRow
@@ -274,6 +306,7 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
             });
             const value = `${weight(point.weightKg)} × ${point.reps}`;
             const sets = setsIn.get(point.workoutExerciseId) ?? 1;
+            const wasPR = prSetIds.has(point.setId);
             return (
               // Tapping a workout's top set opens it to fix, when it was logged wrong.
               <Pressable
@@ -297,7 +330,9 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
                   })
                 }
                 accessibilityRole="button"
-                accessibilityLabel={`${date}, ${value}, ${sets} ${sets === 1 ? 'set' : 'sets'}`}
+                accessibilityLabel={`${date}, ${value}${wasPR ? ', personal record' : ''}, ${sets} ${
+                  sets === 1 ? 'set' : 'sets'
+                }`}
                 accessibilityHint="Opens its top set to edit"
               >
                 <View style={local.rowWords}>
@@ -307,6 +342,13 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
                   </Text>
                 </View>
                 <Text style={local.rowValue}>{value}</Text>
+                {wasPR ? (
+                  <RecordMark
+                    testID={`progress-exercise-detail-top-set-${index}-pr`}
+                    kind="PR"
+                    color={theme.accent}
+                  />
+                ) : null}
                 <Feather name="edit-2" size={14} color={colors.textMuted} />
               </Pressable>
             );

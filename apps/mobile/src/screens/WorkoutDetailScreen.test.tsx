@@ -8,12 +8,8 @@ import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
-import {
-  fetchDurationRecord,
-  fetchOneRepMax,
-  fetchRepPRs,
-  fetchRepRecord,
-} from '../workouts/prQueries';
+import { fetchEarlierSets } from '../workouts/earlierSets';
+import { fetchOneRepMax } from '../workouts/prQueries';
 import { deleteWorkout, fetchWorkoutDetail } from '../workouts/workoutQueries';
 import { WorkoutDetailScreen } from './WorkoutDetailScreen';
 import { fetchMyProfile } from '../profile/profileQueries';
@@ -42,11 +38,11 @@ jest.mock('../workouts/workoutQueries', () => ({
   ...jest.requireActual('../workouts/setCompletion'),
 }));
 
+// Every earlier set of the workout's exercises, for its PRs; the comparison itself is real.
+jest.mock('../workouts/earlierSets', () => ({ fetchEarlierSets: jest.fn() }));
+
 jest.mock('../workouts/prQueries', () => ({
-  fetchRepPRs: jest.fn(),
   fetchOneRepMax: jest.fn(),
-  fetchRepRecord: jest.fn(),
-  fetchDurationRecord: jest.fn(),
 }));
 
 jest.mock('../progress/AllTimeStatsProvider', () => ({
@@ -80,10 +76,8 @@ const mockUseAllTimeStats = useAllTimeStats as jest.Mock;
 const mockRefetchAllTimeStats = jest.fn();
 const mockFetchMyProfile = fetchMyProfile as jest.Mock;
 const mockFetchWorkoutDetail = fetchWorkoutDetail as jest.Mock;
-const mockFetchRepPRs = fetchRepPRs as jest.Mock;
+const mockFetchEarlierSets = fetchEarlierSets as jest.Mock;
 const mockFetchOneRepMax = fetchOneRepMax as jest.Mock;
-const mockFetchRepRecord = fetchRepRecord as jest.Mock;
-const mockFetchDurationRecord = fetchDurationRecord as jest.Mock;
 const mockDeleteWorkout = deleteWorkout as jest.Mock;
 
 const mockGoBack = jest.fn();
@@ -126,10 +120,8 @@ beforeEach(() => {
     weightUnit: 'kg',
   });
   mockFetchWorkoutDetail.mockReset().mockResolvedValue(workout);
-  mockFetchRepPRs.mockReset().mockResolvedValue([]);
+  mockFetchEarlierSets.mockReset().mockResolvedValue(new Map());
   mockFetchOneRepMax.mockReset().mockResolvedValue(null);
-  mockFetchRepRecord.mockReset().mockResolvedValue(null);
-  mockFetchDurationRecord.mockReset().mockResolvedValue(null);
   mockDeleteWorkout.mockClear().mockResolvedValue(undefined);
   mockRefetchAllTimeStats.mockReset().mockResolvedValue(true);
   mockUseAllTimeStats.mockReturnValue({ refetch: mockRefetchAllTimeStats });
@@ -307,8 +299,25 @@ describe('WorkoutDetailScreen', () => {
         },
       ],
     });
-    mockFetchRepRecord.mockResolvedValue({ value: 25, sourceSetId: 'p2', achievedAt: done });
-    mockFetchDurationRecord.mockResolvedValue({ value: 90, sourceSetId: 't1', achievedAt: done });
+    // Earlier workouts: 24 push-ups at most, an 80-second plank.
+    mockFetchEarlierSets.mockResolvedValue(
+      new Map([
+        ['ex-pushup', [{ id: 'old-p', setIndex: 1, weightKg: null, reps: 24, completedAt: done }]],
+        [
+          'ex-plank',
+          [
+            {
+              id: 'old-t',
+              setIndex: 1,
+              weightKg: null,
+              reps: null,
+              durationSeconds: 80,
+              completedAt: done,
+            },
+          ],
+        ],
+      ]),
+    );
     render(<WorkoutDetailScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
@@ -319,11 +328,11 @@ describe('WorkoutDetailScreen', () => {
     expect(screen.getByTestId('exercise-card-we-pushup')).not.toHaveTextContent(/kg/);
     expect(screen.getByTestId('workout-detail-stat-sets')).toHaveTextContent(/^3/);
     expect(screen.getByTestId('workout-detail-stat-volume')).toHaveTextContent(/^0/);
-    // Reps PR and longest-time record, from the database's records, never a weighted PR lookup.
-    expect(await screen.findByTestId('pr-tag-p2')).toBeTruthy();
-    expect(screen.getByTestId('pr-tag-t1')).toBeTruthy();
+    // The most reps and the longest beat every earlier workout's: PRs. Never a 1RM lookup.
+    expect(await screen.findByTestId('pr-tag-p2')).toHaveTextContent('PR');
+    expect(screen.getByTestId('pr-tag-t1')).toHaveTextContent('PR');
     expect(screen.queryByTestId('pr-tag-p1')).toBeNull();
-    expect(mockFetchRepPRs).not.toHaveBeenCalled();
+    expect(mockFetchOneRepMax).not.toHaveBeenCalled();
     // Its title opens its page, as a weighted exercise's does.
     expect(screen.getByTestId('exercise-title-we-plank').props.accessibilityState).toMatchObject({
       disabled: false,
@@ -443,34 +452,51 @@ describe('WorkoutDetailScreen', () => {
   });
 });
 
-describe('WorkoutDetailScreen current PR/1RM indicators', () => {
-  it('never tags the best at another rep count as a PR -- a PR is a true 1RM', async () => {
-    mockFetchRepPRs.mockResolvedValue([
-      { reps: 8, bestWeightKg: 110, sourceSetId: 's2', achievedAt: '2026-01-01T00:00:00Z' },
+describe('WorkoutDetailScreen PR and 1RM indicators', () => {
+  const earlier = (weightKg: number, reps: number) =>
+    new Map([
+      ['ex1', [{ id: 'old', setIndex: 1, weightKg, reps, completedAt: '2025-12-01T12:00:00Z' }]],
     ]);
+
+  it('tags the top set PR when it beats the best top set of every earlier workout', async () => {
+    mockFetchEarlierSets.mockResolvedValue(earlier(105, 8));
 
     render(<WorkoutDetailScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
 
-    await screen.findByText('Push Day');
-    await waitFor(() => expect(mockFetchRepPRs).toHaveBeenCalled());
-    expect(screen.queryByTestId('pr-tag-s2')).toBeNull();
+    // Against the workouts before this one -- so a PR stays one after a later workout beats it.
+    expect(await screen.findByTestId('pr-tag-s2')).toHaveTextContent('PR');
+    expect(mockFetchEarlierSets).toHaveBeenCalledWith('user-1', 'w1', '2026-01-01T12:00:00Z', [
+      { exerciseId: 'ex1', type: 'weight_reps' },
+    ]);
     expect(screen.queryByTestId('pr-tag-s1')).toBeNull();
+    expect(screen.getByTestId('workout-detail-stat-records')).toHaveTextContent(/^1/);
   });
 
-  it('does not tag a set that has since been superseded by a later PR', async () => {
-    // A heavier 8-rep set was logged in a later workout -- source_set_id no
-    // longer points at s2, so this historical set must not claim "PR".
-    mockFetchRepPRs.mockResolvedValue([
-      { reps: 8, bestWeightKg: 120, sourceSetId: 'later-set', achievedAt: '2026-02-01T00:00:00Z' },
-    ]);
+  it('never tags a first time or a tie, nor anything when the earlier sets cannot be read', async () => {
+    const { unmount } = render(<WorkoutDetailScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    await screen.findByText('Push Day');
+    await waitFor(() => expect(mockFetchEarlierSets).toHaveBeenCalled());
+    expect(screen.queryByTestId('pr-tag-s2')).toBeNull();
+    unmount();
 
+    mockFetchEarlierSets.mockResolvedValue(earlier(110, 8));
+    const tie = render(<WorkoutDetailScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    await screen.findByText('Push Day');
+    await waitFor(() => expect(mockFetchEarlierSets).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('pr-tag-s2')).toBeNull();
+    tie.unmount();
+
+    mockFetchEarlierSets.mockRejectedValue(new Error('offline'));
     render(<WorkoutDetailScreen navigation={navigation} route={route} />, {
       wrapper: ProfileProvider,
     });
     await screen.findByText('Push Day');
-
     expect(screen.queryByTestId('pr-tag-s2')).toBeNull();
   });
 

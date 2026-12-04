@@ -1,14 +1,6 @@
-import type { MeasurementType } from '../exercises/movementTypes';
-import type { ExerciseRecord, OneRepMax, RepPR } from './prQueries';
-import type { CompletedSetRecord } from './workoutQueries';
-
-// The single authoritative place for two small pieces of logic shared by the
-// workout pages, history and the share card: how long a workout took, and
-// whether a given set is CURRENTLY a live PR/1RM. No new PR
-// definition -- resolveTopSetPrLabel is the exact same
-// read-back-and-compare-source_set_id pattern used everywhere else a set's
-// PR status is checked (see prQueries.ts's own comment on why that's the
-// only way a PR is ever determined).
+// How long a workout took -- the one definition shared by the workout pages, history and the
+// share card. (A set's records are worked out elsewhere: a PR by workouts/topSetPRs.ts, a true
+// 1RM by its source set, prQueries.ts.)
 
 /** Minutes between performed_at and completed_at, or null while still in progress (or if the timestamps are somehow non-positive/invalid). */
 export function computeDurationMinutes(
@@ -19,41 +11,4 @@ export function computeDurationMinutes(
   const ms = new Date(completedAt).getTime() - new Date(performedAt).getTime();
   if (!Number.isFinite(ms) || ms <= 0) return null;
   return Math.round(ms / 60000);
-}
-
-/**
- * "1RM" when `topSet` is CURRENTLY the true 1RM, else null -- never "estimated". A weighted
- * exercise's PR is its true 1RM alone (Harbir's call, 2026-12-03): the heaviest at any other rep
- * count is kept by the database (rep_prs) but is never called a PR.
- */
-export function resolveTopSetPrLabel(
-  topSet: Pick<CompletedSetRecord, 'id' | 'reps'>,
-  oneRepMax: OneRepMax | null,
-): string | null {
-  return topSet.reps === 1 && oneRepMax?.sourceSetId === topSet.id ? '1RM' : null;
-}
-
-/** An exercise's live records, as read back for a workout (prQueries.ts). */
-export interface ExerciseRecords {
-  /** Its rep-count PRs (a weighted exercise). */
-  repPRs: RepPR[];
-  /** Its true 1RM (a weighted exercise). */
-  oneRepMax: OneRepMax | null;
-  /** Its most reps or longest time (a bodyweight or timed exercise). */
-  record: ExerciseRecord | null;
-}
-
-/**
- * Whether a logged set is CURRENTLY one of the person's records: for a weighted exercise its true
- * 1RM (its PR -- never the heaviest at another rep count), otherwise the most reps or the longest
- * -- the same source-set check as resolveTopSetPrLabel. Workout Detail's record tags and the
- * share card's Records both count these.
- */
-export function isLiveRecord(
-  set: { id: string; reps: number | null },
-  type: MeasurementType,
-  records: ExerciseRecords,
-): boolean {
-  if (type !== 'weight_reps') return records.record?.sourceSetId === set.id;
-  return records.oneRepMax?.sourceSetId === set.id;
 }

@@ -395,9 +395,10 @@ describe('liveRecordMarks', () => {
     bestWeightKg: lb * LB,
     sourceSetId: id,
   });
-  const weightedRecords = { measurementType: 'weight_reps' as const, record: null };
+  const range = { min: 8, max: 12 };
+  const weightedRecords = { measurementType: 'weight_reps' as const, range, record: null };
 
-  it("marks only a true 1RM: today's heaviest single that beats the best single before", () => {
+  it("marks today's top set PR when it beats the best top set before, and a true 1RM 1RM", () => {
     const today = lifts([100, 8], [105, 8], [140, 1], [145, 1]);
     const marks = liveRecordMarks({
       ...weightedRecords,
@@ -405,9 +406,24 @@ describe('liveRecordMarks', () => {
       todaySets: today,
     });
 
-    // 105 x 8 beats the best at 8, but the heaviest at another rep count is never a PR; of the
-    // singles, the heavier (145) beats 135.
-    expect(marks).toEqual({ [today[3].id]: '1RM' });
+    // 105 x 8 is today's top set (in 8-12) and beats the best before it, 102 x 8: a PR. Of the
+    // singles, the heavier (145) beats 135: the true 1RM.
+    expect(marks).toEqual({ [today[1].id]: 'PR', [today[3].id]: '1RM' });
+  });
+
+  it('judges a PR by the top-set rule: never a tie, a lighter top set, or a first time', () => {
+    const today = lifts([100, 8], [130, 3]);
+    // The best before in the range is 100 x 8: a tie isn't a PR, and 130 x 3 is out of the range.
+    expect(
+      liveRecordMarks({ ...weightedRecords, repPRs: [pr(8, 100), pr(3, 125)], todaySets: today }),
+    ).toEqual({});
+    // As heavy for more reps is.
+    const more = lifts([100, 10]);
+    expect(liveRecordMarks({ ...weightedRecords, repPRs: [pr(8, 100)], todaySets: more })).toEqual({
+      [more[0].id]: 'PR',
+    });
+    // Nothing before: nothing to beat.
+    expect(liveRecordMarks({ ...weightedRecords, repPRs: [], todaySets: more })).toEqual({});
   });
 
   it('marks a first single, never a tie, and never a warm-up, a drop or an unfinished set', () => {
@@ -438,11 +454,12 @@ describe('liveRecordMarks', () => {
     expect(marks).toEqual({ [today[0].id]: '1RM' });
   });
 
-  it('marks the most reps or the longest time, when it beats the record kept before today', () => {
+  it('marks the most reps or the longest time PR, when it beats the record kept before today', () => {
     const today = [set({ reps: 12 }), set({ reps: 15 })];
     expect(
       liveRecordMarks({
         measurementType: 'bodyweight',
+        range,
         repPRs: [],
         record: { value: 14, sourceSetId: 'old' },
         todaySets: today,
@@ -451,9 +468,20 @@ describe('liveRecordMarks', () => {
     expect(
       liveRecordMarks({
         measurementType: 'timed',
+        range,
         repPRs: [],
         record: { value: 90, sourceSetId: 'old' },
         todaySets: [set({ durationSeconds: 90 })],
+      }),
+    ).toEqual({});
+    // A first time has nothing to beat.
+    expect(
+      liveRecordMarks({
+        measurementType: 'bodyweight',
+        range,
+        repPRs: [],
+        record: null,
+        todaySets: today,
       }),
     ).toEqual({});
   });

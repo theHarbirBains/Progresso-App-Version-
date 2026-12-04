@@ -125,7 +125,7 @@ interface Props {
   /** Opens this exercise's full history (Progress > Exercise Detail). Only
    * rendered when a previous session exists to link out from. */
   onViewHistory?: () => void;
-  /** The best set ever, within the person's rep range (progression.ts's allTimeBest). */
+  /** Its PR: the best top set ever, within the person's rep range (progression.ts's allTimeBest). */
   allTimeBest?: AllTimeBest | null;
   /** What to aim for today, from the last session (workouts/progression.ts), under Last Time. */
   /** On a set of Last Time's that reached the top of the range: what to do today ("Hit 10! Go up to 77.5 lb today."), by its setNumber. */
@@ -250,7 +250,7 @@ function UndoLine({
 //   Up and Down in a group workout), so nothing opens over the workout; and a grip at its right
 //   that, held (or the name held), shrinks every exercise to its row to drag it
 //   (`reorder`, useDragReorder);
-// - its record, All-Time Best (the best set ever within the rep range, with its date, or
+// - its PR, the best top set ever (the best set within the rep range, with its date, or
 //   "Today" in the accent once today's beats it), as one line;
 // - Last time's date, with View History, and -- when a set of last time's reached the top of the
 //   range -- what to do about it today ("Hit 10! Go up in weight today."), as one line;
@@ -568,11 +568,11 @@ function ExerciseCardComponent({
               testID={id('best')}
               style={styles.bestLine}
               accessible
-              accessibilityLabel={`All-Time Best: ${formatSetValues(allTimeBest, weightUnit)}, ${
+              accessibilityLabel={`PR: ${formatSetValues(allTimeBest, weightUnit)}, ${
                 allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'
               }`}
             >
-              <Text style={styles.lineLabel}>All-time best</Text>
+              <Text style={styles.lineLabel}>PR</Text>
               <Text
                 style={[styles.bestValue, allTimeBest.achievedAt ? null : { color: accentColor }]}
               >

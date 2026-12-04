@@ -40,17 +40,12 @@ import type { RootStackScreenProps } from '../navigation/types';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { measurementTypeOf, type MeasurementType } from '../exercises/movementTypes';
-import {
-  fetchDurationRecord,
-  fetchOneRepMax,
-  fetchRepPRs,
-  fetchRepRecord,
-  type ExerciseRecord,
-  type OneRepMax,
-  type RepPR,
-} from '../workouts/prQueries';
+import { fetchEarlierSets } from '../workouts/earlierSets';
+import { fetchOneRepMax, type OneRepMax } from '../workouts/prQueries';
+import type { RecordMark as RecordKind } from '../workouts/progression';
 import { formatSetValues, loggedSets, setValuesOf, shownSets } from '../workouts/setValues';
-import { computeDurationMinutes, isLiveRecord } from '../workouts/topSetSummary';
+import { isTopSetPR } from '../workouts/topSetPRs';
+import { computeDurationMinutes } from '../workouts/topSetSummary';
 import {
   completedSetsOnly,
   deleteWorkout,
@@ -169,10 +164,10 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
     const frame = requestAnimationFrame(() => setLit(true));
     return () => cancelAnimationFrame(frame);
   }, [workout]);
-  const [repPRs, setRepPRs] = useState<Record<string, RepPR[]>>({});
   const [oneRepMaxes, setOneRepMaxes] = useState<Record<string, OneRepMax | null>>({});
-  // A bodyweight or timed exercise's record (most reps, longest time), by logged exercise.
-  const [otherRecords, setOtherRecords] = useState<Record<string, ExerciseRecord | null>>({});
+  // Every set of its exercises from earlier workouts, by exercise -- what its PRs beat. Null
+  // until read, or when it can't be: no PR is marked then.
+  const [earlierSets, setEarlierSets] = useState<Map<string, SetRecord[]> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Everyone's workout in the group this one was part of; null when it wasn't one.
@@ -263,30 +258,34 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
           });
         }
 
-        // Whether each historical set is *still* the live PR/1RM record, not
-        // whether it was one at the time it was logged -- always re-read
-        // against the database's current, authoritative state.
-        const prEntries = await Promise.all(
-          detail.exercises.map(async (exercise) => {
-            const type = measurementTypeOf(exercise);
-            if (type !== 'weight_reps') {
-              const record =
-                type === 'timed'
-                  ? await fetchDurationRecord(ownerId, exercise.exerciseId)
-                  : await fetchRepRecord(ownerId, exercise.exerciseId);
-              return [exercise.id, [] as RepPR[], null, record] as const;
-            }
-            const [prs, orm] = await Promise.all([
-              fetchRepPRs(ownerId, exercise.exerciseId),
-              fetchOneRepMax(ownerId, exercise.exerciseId),
-            ]);
-            return [exercise.id, prs, orm, null] as const;
-          }),
-        );
+        // Its records: a top set that was a PR when it was set (against every earlier workout's
+        // sets -- topSetPRs.ts), and a set that's *still* the true 1RM, re-read against the
+        // database's current, authoritative state.
+        const [earlier, maxes] = await Promise.all([
+          fetchEarlierSets(
+            ownerId,
+            detail.id,
+            detail.performedAt,
+            detail.exercises.map((exercise) => ({
+              exerciseId: exercise.exerciseId,
+              type: measurementTypeOf(exercise),
+            })),
+          ).catch(() => null),
+          Promise.all(
+            detail.exercises.map(
+              async (exercise) =>
+                [
+                  exercise.id,
+                  measurementTypeOf(exercise) === 'weight_reps'
+                    ? await fetchOneRepMax(ownerId, exercise.exerciseId)
+                    : null,
+                ] as const,
+            ),
+          ),
+        ]);
         if (!cancelled) {
-          setRepPRs(Object.fromEntries(prEntries.map(([id, prs]) => [id, prs])));
-          setOneRepMaxes(Object.fromEntries(prEntries.map(([id, , orm]) => [id, orm])));
-          setOtherRecords(Object.fromEntries(prEntries.map(([id, , , record]) => [id, record])));
+          setEarlierSets(earlier);
+          setOneRepMaxes(Object.fromEntries(maxes));
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load workout');
@@ -413,16 +412,30 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
   const totalVolume = volumeInUnit(weightedLogged, weightUnit);
   const loggedSetCount = loggedByExercise.reduce((sum, entry) => sum + entry.sets.length, 0);
   const durationMinutes = computeDurationMinutes(shown.performedAt, shown.completedAt);
-  const isRecord = (exerciseId: string, type: MeasurementType, set: SetRecord) =>
-    isOwn &&
-    isLiveRecord(set, type, {
-      repPRs: repPRs[exerciseId] ?? [],
-      oneRepMax: oneRepMaxes[exerciseId] ?? null,
-      record: otherRecords[exerciseId] ?? null,
-    });
+  // Your own workout's records (records are only ever their owner's): each exercise's top set
+  // that was a PR when it was set, and a set that's the true 1RM -- 1RM where one set is both.
+  const prSetIds = new Set<string>();
+  if (isOwn && earlierSets) {
+    for (const { exercise, type, sets } of loggedByExercise) {
+      const range = rangeFor(exercise.exerciseId);
+      const top = topLoggedSet(sets, type, range);
+      if (top && isTopSetPR(type, top, earlierSets.get(exercise.exerciseId) ?? [], range)) {
+        prSetIds.add(top.id);
+      }
+    }
+  }
+  const recordOf = (
+    exerciseId: string,
+    type: MeasurementType,
+    set: SetRecord,
+  ): RecordKind | null => {
+    if (!isOwn) return null;
+    if (type === 'weight_reps' && oneRepMaxes[exerciseId]?.sourceSetId === set.id) return '1RM';
+    return prSetIds.has(set.id) ? 'PR' : null;
+  };
   const recordCount = loggedByExercise.reduce(
     (sum, { exercise, type, sets }) =>
-      sum + sets.filter((set) => isRecord(exercise.id, type, set)).length,
+      sum + sets.filter((set) => recordOf(exercise.id, type, set) !== null).length,
     0,
   );
   const muscles = Array.from(
@@ -773,9 +786,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                 ) : null}
                 <View style={styles.sets}>
                   {exerciseSets.map((set) => {
-                    const oneRepMax =
-                      type === 'weight_reps' && oneRepMaxes[exercise.id]?.sourceSetId === set.id;
-                    const record = isRecord(exercise.id, type, set);
+                    const record = recordOf(exercise.id, type, set);
                     const label = labelOf.get(set.setIndex);
                     const name = set.isWarmup
                       ? 'Warm-up'
@@ -796,7 +807,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                         ]}
                         accessible
                         accessibilityLabel={`${name}, ${value}${
-                          record ? (oneRepMax ? ', one rep max' : ', personal record') : ''
+                          record ? (record === '1RM' ? ', one rep max' : ', personal record') : ''
                         }`}
                       >
                         <Text testID={`set-label-${set.id}`} style={styles.setLabel}>
@@ -806,7 +817,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                         {record ? (
                           <RecordMark
                             testID={`pr-tag-${set.id}`}
-                            kind={oneRepMax ? '1RM' : 'PR'}
+                            kind={record}
                             color={theme.accent}
                           />
                         ) : null}

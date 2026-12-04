@@ -110,14 +110,17 @@ function prValue(topSet: ShareTopSet, unit: 'kg' | 'lb'): string {
   return 'a new best';
 }
 
-/** The cheer for a workout just finished with new PRs, or null with none. */
+/**
+ * The cheer for a workout just finished with new PRs -- top sets that beat every earlier one
+ * (workouts/topSetPRs.ts) -- or null with none.
+ */
 export function prCheer(
   firstName: string | null,
   workoutName: string,
   topSets: ShareTopSet[],
   unit: 'kg' | 'lb',
 ): { title: string; body: string } | null {
-  const prs = topSets.filter((topSet) => topSet.prLabel !== null);
+  const prs = topSets.filter((topSet) => topSet.pr);
   if (prs.length === 0) return null;
   const title = firstName ? `KEEP GOING, ${firstName.toUpperCase()}!` : 'KEEP GOING!';
   const first = prs[0];

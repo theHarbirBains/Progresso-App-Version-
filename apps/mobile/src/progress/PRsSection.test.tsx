@@ -56,7 +56,7 @@ describe('PRsSection', () => {
       />,
     );
 
-    expect(screen.getByTestId('progress-prs-count')).toHaveTextContent('2 PRs');
+    expect(screen.getByTestId('progress-prs-count')).toHaveTextContent('2 Records');
     // The squat's (Feb 20) was achieved after the bench's (Feb 15), so it must be first.
     expect(screen.getByTestId('progress-pr-row-orm-ex-squat')).toHaveTextContent(/140/);
   });
@@ -99,7 +99,7 @@ describe('PRsSection', () => {
       />,
     );
 
-    expect(screen.getByTestId('progress-prs-count')).toHaveTextContent('2 PRs');
+    expect(screen.getByTestId('progress-prs-count')).toHaveTextContent('2 Records');
     const row = screen.getByTestId('progress-pr-row-record-ex-plank');
     expect(row).toHaveTextContent(/Longest/);
     expect(row).toHaveTextContent(/1:30/);

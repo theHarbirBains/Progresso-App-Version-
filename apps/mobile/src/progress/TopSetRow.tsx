@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { Press } from '../design/Press';
+import { RecordMark } from '../design/RecordMark';
 import { colors, minTouchTarget } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine, type MachineDetails } from '../exercises/machineDetails';
@@ -17,6 +18,8 @@ interface Props extends MachineDetails {
   onPress?: () => void;
   /** Opens the top set to fix it, when it was logged wrong: a pencil beside the figure. */
   onEdit?: () => void;
+  /** The accent: the row's PR mark. */
+  accentColor: string;
   testID?: string;
 }
 
@@ -24,8 +27,9 @@ interface Props extends MachineDetails {
  * One row on the Top Sets page (Meet Day): an exercise's single best qualifying set (see
  * topSets.ts) as a row on a hairline -- the exercise as the Exercise Library shows it (its photo,
  * which opens full size on a tap, or its first letter; its name; "Muscle · Gym · Handle"), then
- * the set in mono, a pencil to fix it where it can be, and a chevron where it opens the exercise.
- * Deliberately no date, badge or streak. It lights on press instead of fading.
+ * the set in mono marked PR (the best top set ever is the exercise's PR -- Harbir's call,
+ * 2026-12-03), a pencil to fix it where it can be, and a chevron where it opens the exercise.
+ * Deliberately no date or streak. It lights on press instead of fading.
  */
 export function TopSetRow({
   exerciseName,
@@ -39,6 +43,7 @@ export function TopSetRow({
   unit,
   onPress,
   onEdit,
+  accentColor,
   testID,
 }: Props) {
   const line = machineLine({ gym, grip, attachment }, muscleGroupLabel);
@@ -49,7 +54,7 @@ export function TopSetRow({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${exerciseName}, ${line}, top set ${formatWeight(weightDisplay)}${unit} times ${reps}`}
+      accessibilityLabel={`${exerciseName}, ${line}, PR ${formatWeight(weightDisplay)}${unit} times ${reps}`}
     >
       <View style={styles.topSetRowContent}>
         <ExercisePhoto
@@ -71,6 +76,7 @@ export function TopSetRow({
             {formatWeight(weightDisplay)}
             {unit} × {reps}
           </Text>
+          <RecordMark testID={testID ? `${testID}-pr` : undefined} kind="PR" color={accentColor} />
           {onEdit ? (
             <Press
               testID={testID ? `${testID}-edit` : undefined}

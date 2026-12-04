@@ -96,16 +96,13 @@ describe('prCheer', () => {
       weightKg: 63.5,
       reps: 8,
       durationSeconds: null,
-      prLabel: null,
-      newBest: false,
+      pr: false,
       ...overrides,
     };
   }
 
   it("cheers by name, on the workout's PR", () => {
-    expect(
-      prCheer('Harbir', 'Back Day', [topSet({}), topSet({ prLabel: '8 Rep PR' })], 'lb'),
-    ).toEqual({
+    expect(prCheer('Harbir', 'Back Day', [topSet({}), topSet({ pr: true })], 'lb')).toEqual({
       title: 'KEEP GOING, HARBIR!',
       body: 'You hit a new PR on your Back Day workout: Lat Pulldown, 140 lb × 8.',
     });
@@ -118,13 +115,13 @@ describe('prCheer', () => {
         'Pull Day',
         [
           topSet({
-            prLabel: 'PR',
+            pr: true,
             measurementType: 'bodyweight',
             weightKg: null,
             reps: 15,
             exerciseName: 'Pull-Up',
           }),
-          topSet({ prLabel: '1RM' }),
+          topSet({ pr: true }),
         ],
         'kg',
       ),

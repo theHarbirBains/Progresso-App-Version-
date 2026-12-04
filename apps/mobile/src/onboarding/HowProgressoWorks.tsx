@@ -23,8 +23,8 @@ const POINTS: Point[] = [
   {
     key: 'prs',
     icon: 'award',
-    title: 'PRs are true 1RMs',
-    line: "Your PR is the heaviest single you've lifted -- never an estimate.",
+    title: 'PRs and 1 rep maxes',
+    line: "Beat your best top set and it's a PR. A 1 rep max is a set of exactly 1 -- never an estimate.",
   },
   {
     key: 'top-sets',

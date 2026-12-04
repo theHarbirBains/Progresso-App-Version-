@@ -2642,13 +2642,13 @@ describe('Progressive overload', () => {
     renderScreen();
 
     const best = await screen.findByTestId('exercise-card-we1-best');
-    expect(best).toHaveTextContent(/All-time best.*105 kg × 9/);
+    expect(best).toHaveTextContent(/PR.*105 kg × 9/);
     expect(best).not.toHaveTextContent(/8–12/);
     // When it was set, as a date.
     expect(best).toHaveTextContent(/[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
   });
 
-  it('never marks beating the best at another rep count -- a PR is a true 1RM', async () => {
+  it('marks the top set PR when it beats the best top set kept -- a PR is a top set now', async () => {
     const kept = (bestWeightKg: number) => [
       {
         exerciseId: 'ex1',
@@ -2660,15 +2660,15 @@ describe('Progressive overload', () => {
         achievedAt: '2025-12-01T00:00:00Z',
       },
     ];
-    // The first set: 100 kg x 10, done -- past the 95 kept at ten reps, but not a single.
+    // The first set: 100 kg x 10, done -- past the 95 kept at ten reps, in the range: a PR.
     mockFetchAllRepPRs.mockResolvedValue(kept(95));
     renderScreen();
 
     await screen.findByTestId('exercise-card-we1-best');
-    expect(screen.queryByTestId('exercise-card-we1-set-s1-record')).toBeNull();
+    expect(await screen.findByTestId('exercise-card-we1-set-s1-record')).toHaveTextContent('PR');
     expect(screen.getByTestId('exercise-card-we1-set-s1-lights')).toHaveProp(
       'accessibilityLabel',
-      'Set 1, done',
+      'Set 1, done, personal record',
     );
   });
 

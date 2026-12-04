@@ -358,7 +358,7 @@ describe('ProfileScreen -- your profile as your friends see it', () => {
 
     expect(await screen.findByTestId('person-profile-stat-workouts')).toHaveTextContent(/120/);
     expect(screen.getByTestId('person-profile-stat-recent')).toHaveTextContent(/9.*Last 30 Days/);
-    expect(screen.getByTestId('person-profile-stat-prs')).toHaveTextContent(/24.*PRs/);
+    expect(screen.getByTestId('person-profile-stat-prs')).toHaveTextContent(/24.*1 Rep Maxes/);
     expect(screen.getByTestId('person-profile-stat-volume')).toHaveTextContent(/19\.4K kg/);
   });
 
@@ -553,7 +553,7 @@ describe('ProfileScreen PRs tab', () => {
     await openTab('prs');
 
     expect(screen.getByTestId('person-profile-lift-ex1')).toHaveTextContent(/100 kg × 5/);
-    expect(screen.getByTestId('progress-prs-count')).toHaveTextContent('1 PR');
+    expect(screen.getByTestId('progress-prs-count')).toHaveTextContent('1 Record');
     // The page is one ScrollView: PRsSection never nests a FlatList in it.
     expect(screen.UNSAFE_queryAllByType(FlatList)).toHaveLength(0);
   });

@@ -264,7 +264,7 @@ describe('PersonProfileScreen', () => {
     renderScreen();
 
     const strip = await screen.findByTestId('person-profile-tiles');
-    expect(strip).toHaveTextContent(/Workouts.*Last 30 Days.*PRs.*Total Volume/);
+    expect(strip).toHaveTextContent(/Workouts.*Last 30 Days.*1 Rep Maxes.*Total Volume/);
     expect(screen.getByTestId('person-profile-avatar-ring')).toBeTruthy();
   });
 
@@ -339,7 +339,7 @@ describe('PersonProfileScreen', () => {
 
     expect(await screen.findByTestId('person-profile-stat-workouts')).toHaveTextContent(/120/);
     expect(screen.getByTestId('person-profile-stat-recent')).toHaveTextContent(/9.*Last 30 Days/);
-    expect(screen.getByTestId('person-profile-stat-prs')).toHaveTextContent(/24.*PRs/);
+    expect(screen.getByTestId('person-profile-stat-prs')).toHaveTextContent(/24.*1 Rep Maxes/);
     expect(screen.getByTestId('person-profile-stat-volume')).toHaveTextContent(
       /19\.4K kg.*Total Volume/,
     );

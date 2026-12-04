@@ -207,7 +207,7 @@ describe('GroupWorkoutEditor', () => {
       /Your rep range 3–6/,
     );
     expect(screen.getByTestId('group-workout-exercise-squat-best')).toHaveTextContent(
-      /All-time best.*120 kg × 5/,
+      /PR.*120 kg × 5/,
     );
     // 5 reps is short of 6: no message on last time.
     await screen.findByTestId('group-workout-exercise-squat-previous-session');

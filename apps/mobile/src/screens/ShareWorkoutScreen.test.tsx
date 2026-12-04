@@ -111,8 +111,7 @@ function topSet(name: string, overrides: Partial<ShareCardData['topSets'][number
     weightKg: 50,
     reps: 10,
     durationSeconds: null,
-    prLabel: null,
-    newBest: false,
+    pr: false,
     ...overrides,
   };
 }
@@ -131,7 +130,7 @@ const cardData: ShareCardData = {
   totalVolumeKg: 2293,
   recordCount: 1,
   topSets: [
-    topSet('Bench Press', { weightKg: 110, reps: 8, prLabel: '8 Rep PR', newBest: true }),
+    topSet('Bench Press', { weightKg: 110, reps: 8, pr: true }),
     topSet('Lat Pulldown — Wide-Grip Straight Bar', {
       displayName: 'Lat Pulldown',
       weightKg: 60,
@@ -294,18 +293,18 @@ describe('ShareWorkoutScreen -- the templates', () => {
     await settle();
   });
 
-  it('lists every top set in Top Sets by its everyday name, NEW PB only where it beats every earlier one', async () => {
+  it('lists every top set in Top Sets by its everyday name, PR only where it beats every earlier one', async () => {
     renderShare();
     await screen.findByTestId('share-story-top-sets');
     expect(screen.getByTestId('share-story-title')).toHaveTextContent('Push Day');
-    expect(screen.getByTestId('share-top-set-0')).toHaveTextContent('Bench PressNEW PB110 kg × 8');
-    expect(screen.getByTestId('share-top-set-0-pb')).toBeTruthy();
+    expect(screen.getByTestId('share-top-set-0')).toHaveTextContent('Bench PressPR110 kg × 8');
+    expect(screen.getByTestId('share-top-set-0-pr')).toBeTruthy();
     expect(screen.getByTestId('share-top-set-1')).toHaveTextContent('Lat Pulldown60 kg × 10');
-    expect(screen.queryByTestId('share-top-set-1-pb')).toBeNull();
+    expect(screen.queryByTestId('share-top-set-1-pr')).toBeNull();
     expect(screen.getByTestId('share-story-top-sets')).not.toHaveTextContent(/Wide-Grip/);
-    // VoiceOver hears the card whole, NEW PB said in words.
+    // VoiceOver hears the card whole, the PR said in words.
     expect(screen.getByTestId('share-story-top-sets').props.accessibilityLabel).toBe(
-      'Push Day. Bench Press, 110 kg × 8, new personal best. Lat Pulldown, 60 kg × 10',
+      'Push Day. Bench Press, 110 kg × 8, personal record. Lat Pulldown, 60 kg × 10',
     );
     await settle();
   });

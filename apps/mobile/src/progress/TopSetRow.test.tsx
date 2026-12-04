@@ -15,6 +15,7 @@ describe('TopSetRow', () => {
         weightDisplay={120}
         reps={10}
         unit="lb"
+        accentColor="#2F80FF"
         testID="row"
       />,
     );
@@ -33,6 +34,7 @@ describe('TopSetRow', () => {
         weightDisplay={225}
         reps={8}
         unit="lb"
+        accentColor="#2F80FF"
         testID="row"
       />,
     );
@@ -50,6 +52,7 @@ describe('TopSetRow', () => {
         weightDisplay={225}
         reps={8}
         unit="lb"
+        accentColor="#2F80FF"
         testID="row"
       />,
     );
@@ -69,6 +72,7 @@ describe('TopSetRow', () => {
         weightDisplay={225}
         reps={8}
         unit="lb"
+        accentColor="#2F80FF"
         onPress={onPress}
         testID="row"
       />,
@@ -77,6 +81,26 @@ describe('TopSetRow', () => {
     fireEvent.press(screen.getByTestId('row'));
 
     expect(onPress).toHaveBeenCalled();
+  });
+});
+
+describe('TopSetRow -- its PR', () => {
+  it('marks the best top set ever as the PR it is, and says so', () => {
+    render(
+      <TopSetRow
+        exerciseName="Bench Press"
+        muscleGroupLabel="Chest"
+        weightDisplay={225}
+        reps={8}
+        unit="lb"
+        accentColor="#2F80FF"
+        testID="row"
+        onPress={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('row-pr')).toHaveTextContent('PR');
+    expect(screen.getByTestId('row').props.accessibilityLabel).toContain('PR 225lb times 8');
   });
 });
 
@@ -97,7 +121,7 @@ describe('TopSetRow -- a plain, named row', () => {
     expect(screen.UNSAFE_queryAllByType(AppCard)).toHaveLength(0);
     const row = screen.getByTestId('row');
     expect(row.props.accessibilityRole).toBe('button');
-    expect(row.props.accessibilityLabel).toBe('Bench Press, Chest, top set 225lb times 8');
+    expect(row.props.accessibilityLabel).toBe('Bench Press, Chest, PR 225lb times 8');
     expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 

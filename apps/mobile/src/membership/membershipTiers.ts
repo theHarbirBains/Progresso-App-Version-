@@ -40,7 +40,7 @@ export const MEMBERSHIP_AREAS: MembershipAreaDetails[] = [
       'Live workout tracking: sets save as you type, with timers for timed sets',
       'Progression cues that tell you when to go up in weight',
       'An exercise library, plus your own machines with their photo, gym, grip, weight type and pulley',
-      'Personal records: rep PRs, true 1RMs, top sets, most reps and longest holds',
+      'Personal records: PRs on your top sets, true 1 rep maxes, most reps and longest holds',
       'Progress: strength charts, weekly summaries, muscle volume and Apple Health steps',
       'Workout history and a calendar of every session',
       'Achievements, Achievement Points and lifetime ranks from Bronze to Legacy',

@@ -152,7 +152,7 @@ describe('TrainerClientDetailScreen', () => {
     expect(screen.getByTestId('trainer-client-weight-value')).toHaveTextContent(/176.4 lb/);
     fireEvent.press(screen.getByText('Records'));
     expect(screen.getByTestId('trainer-client-record-ex-squat')).toHaveTextContent(
-      /Barbell Back Squat.*True 1RM/,
+      /Barbell Back Squat.*1 Rep Max/,
     );
     expect(mockFetchWorkouts).toHaveBeenCalledWith('client-1', 0);
   });

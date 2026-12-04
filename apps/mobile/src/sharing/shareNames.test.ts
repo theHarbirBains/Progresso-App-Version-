@@ -1,4 +1,3 @@
-import { isLiveRecord } from '../workouts/topSetSummary';
 import { everydayExerciseName, shareDisplayNames, shareTitle } from './shareNames';
 
 describe('everydayExerciseName', () => {
@@ -68,25 +67,5 @@ describe('shareTitle', () => {
     expect(shareTitle('  ', ['Chest'], false)).toBe('Chest');
     expect(shareTitle('', [], true)).toBe('Cardio');
     expect(shareTitle('', [], false)).toBe('Workout');
-  });
-});
-
-describe('isLiveRecord', () => {
-  const records = {
-    repPRs: [{ reps: 8, weightKg: 100, sourceSetId: 's1' }] as never,
-    oneRepMax: { weightKg: 120, sourceSetId: 's3' } as never,
-    record: null,
-  };
-
-  it("is a weighted set only when it's the true 1RM now -- never the best at another rep count", () => {
-    expect(isLiveRecord({ id: 's3', reps: 1 }, 'weight_reps', records)).toBe(true);
-    expect(isLiveRecord({ id: 's1', reps: 8 }, 'weight_reps', records)).toBe(false);
-    expect(isLiveRecord({ id: 's2', reps: 8 }, 'weight_reps', records)).toBe(false);
-  });
-
-  it("is a bodyweight or timed set that's the most reps or the longest now", () => {
-    const most = { repPRs: [], oneRepMax: null, record: { sourceSetId: 's9' } as never };
-    expect(isLiveRecord({ id: 's9', reps: 20 }, 'bodyweight', most)).toBe(true);
-    expect(isLiveRecord({ id: 's8', reps: null }, 'timed', most)).toBe(false);
   });
 });

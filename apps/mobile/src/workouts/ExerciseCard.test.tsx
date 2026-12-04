@@ -759,9 +759,7 @@ describe('ExerciseCard progression', () => {
     );
 
     // The rep range isn't named: the best is within it by default.
-    expect(screen.getByTestId('exercise-card-best')).toHaveTextContent(
-      /^All-time best60 lb × 9Sep 2, 2026$/,
-    );
+    expect(screen.getByTestId('exercise-card-best')).toHaveTextContent(/^PR60 lb × 9Sep 2, 2026$/);
   });
 
   it('says to go up, once, when a set of last time reached the top', () => {

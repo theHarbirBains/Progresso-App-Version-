@@ -1,6 +1,8 @@
 import type { MeasurementType, MovementType } from '../exercises/movementTypes';
 import type { TrainingComfort } from '../lib/api';
 import { bestLoggedSet, loggedSets } from './setValues';
+import { beatsBestTopSet, NO_BEST_TOP_SET, withSets, type PRFigures } from './topSetPRs';
+import { topLoggedSet } from './topSetRule';
 import type { SetRecord } from './workoutQueries';
 
 // Progressive overload, worked out from sets already logged. Nothing here stores anything or
@@ -239,23 +241,26 @@ export function allTimeBest(input: {
     : null;
 }
 
-/** A record mark on one of today's sets: its rep count's PR, or the true 1RM (a PR at one rep). */
+/** A record mark on a set: a PR (a top set beating every one before it), or a true 1 Rep Max. */
 export type RecordMark = 'PR' | '1RM';
 
 /**
  * Which of today's sets are records as they're logged -- what Workout Detail marks once the
  * workout is saved (the database keeps the records; this reads the ones kept before today
  * against today's own completed working sets, the same way):
- * - weight and reps: a true 1RM only (Harbir's call, 2026-12-03 -- a PR is a one-rep max):
- *   today's heaviest single (the first, on a tie) when it beats the heaviest single kept before
- *   today, or there's none -- "1RM". The heaviest at another rep count is never marked;
- * - bodyweight and timed: today's most reps or longest time, when it beats the record kept
- *   before today, or there's none -- "PR".
- * Only by being better, never by tying. Warm-ups and drops are never records. A record kept from
- * one of today's own sets (read back after it saved) doesn't count as before today.
+ * - "PR" (Harbir's call, 2026-12-03 -- topSetPRs.ts): today's top set (topLoggedSet, in the rep
+ *   range for it) when it beats the best top set from before today -- for weight and reps worked
+ *   out from the heaviest kept at each rep count (rep_prs), for bodyweight and timed the most reps
+ *   or longest kept. Never a first time, never a tie.
+ * - "1RM" (weight and reps -- a true 1 Rep Max): today's heaviest single (the first, on a tie)
+ *   when it beats the heaviest single kept before today, or there's none. A set both is "1RM".
+ * Warm-ups and drops are never records. A record kept from one of today's own sets (read back
+ * after it saved) doesn't count as before today.
  */
 export function liveRecordMarks(input: {
   measurementType: MeasurementType;
+  /** The rep range this exercise's top set is judged in. */
+  range: RepRange;
   /** This exercise's rep-count PRs. */
   repPRs: { reps: number; bestWeightKg: number; sourceSetId: string }[];
   /** This exercise's most-reps or longest-time record, when it has one. */
@@ -263,20 +268,29 @@ export function liveRecordMarks(input: {
   /** This workout's own sets of the exercise; only completed working ones count. */
   todaySets: SetRecord[];
 }): Record<string, RecordMark> {
-  const today = loggedSets(input.todaySets, input.measurementType);
+  const type = input.measurementType;
+  const today = loggedSets(input.todaySets, type);
   const todayIds = new Set(input.todaySets.map((set) => set.id));
   const marks: Record<string, RecordMark> = {};
 
-  if (input.measurementType !== 'weight_reps') {
-    const value = (set: SetRecord) =>
-      (input.measurementType === 'bodyweight' ? set.reps : set.durationSeconds) ?? 0;
-    const before =
-      input.record && !todayIds.has(input.record.sourceSetId) ? input.record.value : null;
-    let best: SetRecord | null = null;
-    for (const set of today) if (value(set) > 0 && (!best || value(set) > value(best))) best = set;
-    if (best && (before === null || value(best) > before)) marks[best.id] = 'PR';
-    return marks;
-  }
+  // The best top set kept from before today, and today's.
+  const kept = input.record && !todayIds.has(input.record.sourceSetId) ? input.record : null;
+  const before: PRFigures[] =
+    type === 'weight_reps'
+      ? input.repPRs
+          .filter((pr) => !todayIds.has(pr.sourceSetId))
+          .map((pr) => ({ weightKg: pr.bestWeightKg, reps: pr.reps }))
+      : kept
+        ? [
+            type === 'bodyweight'
+              ? { weightKg: null, reps: kept.value }
+              : { weightKg: null, reps: null, durationSeconds: kept.value },
+          ]
+        : [];
+  const best = withSets(NO_BEST_TOP_SET, before, type, input.range);
+  const top = topLoggedSet(today, type, input.range);
+  if (top && beatsBestTopSet(type, top, best, input.range)) marks[top.id] = 'PR';
+  if (type !== 'weight_reps') return marks;
 
   let heaviestSingle: SetRecord | null = null;
   for (const set of today) {
@@ -286,10 +300,10 @@ export function liveRecordMarks(input: {
     }
   }
   if (heaviestSingle) {
-    const before = input.repPRs
+    const singleBefore = input.repPRs
       .filter((pr) => pr.reps === 1 && !todayIds.has(pr.sourceSetId))
       .reduce((most, pr) => Math.max(most, pr.bestWeightKg), -Infinity);
-    if ((heaviestSingle.weightKg ?? 0) > before) marks[heaviestSingle.id] = '1RM';
+    if ((heaviestSingle.weightKg ?? 0) > singleBefore) marks[heaviestSingle.id] = '1RM';
   }
   return marks;
 }
@@ -395,7 +409,13 @@ export function progressionForExercise(input: {
       todaySets: exercise.sets,
     }),
     // Records are records, shown whether or not suggestions are on.
-    recordMarks: liveRecordMarks({ measurementType, repPRs, record, todaySets: exercise.sets }),
+    recordMarks: liveRecordMarks({
+      measurementType,
+      range,
+      repPRs,
+      record,
+      todaySets: exercise.sets,
+    }),
     lastTimeFlags:
       settings.enabled && lastSessionSets
         ? lastTimeFlags({

@@ -7342,11 +7342,25 @@ async function main() {
       summary.points === 25 + 20 + 10 && summary.awards === 3,
       JSON.stringify(summary),
     );
-    // A single is a true 1RM: the first one earns First PR.
+    // A single is a true 1RM: the first one earns First 1 Rep Max.
     await workout(ath, curl, '2026-09-02T13:00:00Z', [{ weight: 25, reps: 1 }]);
     record(
-      'A true 1RM is a PR: the first single earns First PR',
+      'A true 1RM is a 1 Rep Max: the first single earns First 1 Rep Max',
       ids(await award(ath)).includes('first-pr@1'),
+    );
+    // A PR is a top set now: the achievements that count true 1RMs are named for them
+    // (20270106100000), their ids and rules unchanged.
+    const maxNames = (
+      await admin.query(
+        "select id, title, goal_label from public.achievement_definitions where id in ('first-pr', 'record-breaker') order by id",
+      )
+    ).rows;
+    record(
+      'The achievements counting true 1RMs are named for 1 rep maxes',
+      maxNames.length === 2 &&
+        maxNames[0].title === 'First 1 Rep Max' &&
+        maxNames.every((row) => row.goal_label === '1 rep maxes held'),
+      JSON.stringify(maxNames),
     );
 
     // One big leg day reaches Quad Squad's first two levels: both awarded, each once.

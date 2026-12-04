@@ -1,9 +1,10 @@
 import type { MeasurementType } from '../exercises/movementTypes';
 import { fetchAllRows, fetchAllRowsForIds } from '../lib/fetchAllRows';
 import { supabase } from '../lib/supabase';
-import type { SetRecord } from '../workouts/workoutQueries';
+import type { SetRecord } from './workoutQueries';
 
-// What NEW PB is judged against (sharing/newBests.ts): every earlier set of a workout's exercises.
+// What a PR is judged against (topSetPRs.ts): every earlier set of a workout's exercises -- for
+// the share card and Workout Detail.
 
 /**
  * Every set of these exercises from the person's finished workouts dated before this one (never

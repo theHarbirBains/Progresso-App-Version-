@@ -127,6 +127,7 @@ export function TopSetsSection({
           weightDisplay={roundWeight(fromKg(item.weightKg, weightUnit))}
           reps={item.reps}
           unit={weightUnit}
+          accentColor={accentColor}
           onPress={
             opensExercise
               ? () =>

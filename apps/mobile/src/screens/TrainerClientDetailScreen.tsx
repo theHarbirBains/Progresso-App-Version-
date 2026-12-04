@@ -457,13 +457,13 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                     testID="trainer-client-no-records"
                   />
                 ) : null}
-                {/* A weighted exercise's PR: its true 1RM. */}
+                {/* A weighted exercise's true 1 Rep Max. */}
                 {data?.oneRepMaxes.map((max, index) => (
                   <SettingsRow
                     key={max.exerciseId}
                     testID={`trainer-client-record-${max.exerciseId}`}
                     title={max.exerciseName}
-                    subtitle="True 1RM"
+                    subtitle="1 Rep Max"
                     value={`${formatWeightKg(max.weightKg, CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`}
                     first={index === 0}
                   />
