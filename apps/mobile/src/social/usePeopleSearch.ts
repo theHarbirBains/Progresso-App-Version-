@@ -44,8 +44,11 @@ export function usePeopleSearch(accessToken: string | undefined, typed: string) 
     /** What's searched for: the typing, once it pauses. */
     query,
     results,
+    /** For a page that changes a row in place (a follow sent from it). */
+    setResults,
     loading,
     error,
+    setError,
     retry: run,
   };
 }

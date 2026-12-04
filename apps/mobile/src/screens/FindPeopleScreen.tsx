@@ -23,7 +23,6 @@ import {
   listPersonFollowers,
   listPersonFollowing,
   respondToFollowRequest,
-  searchUsers,
   sendFollowRequest,
   unfollowUser,
   type FollowRequest,
@@ -38,8 +37,8 @@ import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { findPeopleStyles as styles } from './findPeopleStyles';
 import { SkeletonRows } from '../design/Skeleton';
 import { useAppTheme } from '../theme/appThemeContext';
-import { useDebouncedValue } from '../lib/useDebouncedValue';
 import { confirmUnfollow, unfollowName } from '../social/confirmUnfollow';
+import { usePeopleSearch } from '../social/usePeopleSearch';
 
 type Props = RootStackScreenProps<'FindPeople'>;
 type FindPeopleTab = 'friends' | 'following' | 'requests';
@@ -105,10 +104,16 @@ export function FindPeopleScreen({ navigation, route }: Props) {
   const [followingError, setFollowingError] = useState<string | null>(null);
 
   const [searchInput, setSearchInput] = useState('');
-  const search = useDebouncedValue(searchInput.trim());
-  const [results, setResults] = useState<FollowSearchResult[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  // People by name or username, searched as the typing pauses (usePeopleSearch, as the welcome's).
+  const people = usePeopleSearch(accessToken, searchInput);
+  const {
+    query: search,
+    results,
+    setResults,
+    loading: searchLoading,
+    error: searchError,
+    setError: setSearchError,
+  } = people;
 
   // Keyed by followId (requests) or user id (search/suggested results) --
   // disables just the one row's button(s) while its action is in flight,
@@ -164,28 +169,6 @@ export function FindPeopleScreen({ navigation, route }: Props) {
     });
     return unsubscribe;
   }, [navigation, loadRequests, loadFollowing]);
-
-  const runSearch = useCallback(async () => {
-    if (!search) {
-      setResults([]);
-      setSearchError(null);
-      return;
-    }
-    if (!accessToken) return;
-    setSearchLoading(true);
-    setSearchError(null);
-    try {
-      setResults(await searchUsers(accessToken, search));
-    } catch (err) {
-      setSearchError(err instanceof Error ? err.message : 'Failed to search people');
-    } finally {
-      setSearchLoading(false);
-    }
-  }, [search, accessToken]);
-
-  useEffect(() => {
-    void runSearch();
-  }, [runSearch]);
 
   async function handleAccept(followId: string) {
     if (!accessToken) return;
@@ -478,7 +461,7 @@ export function FindPeopleScreen({ navigation, route }: Props) {
                   testID="find-people-search-error"
                   message={searchError}
                   onRetry={() => {
-                    void runSearch();
+                    void people.retry();
                   }}
                 />
               </View>
