@@ -10,6 +10,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { AppBackgroundLayer, ScreenBackdrop } from './src/design/AppBackgroundLayer';
+import {
+  LAUNCH_HOLD_MS,
+  LaunchHoldProvider,
+  useLaunchRelease,
+  useReleaseLaunch,
+} from './src/lib/launchHold';
 import { colors } from './src/design/theme';
 import { BottomNavBar } from './src/design/BottomNavBar';
 import { SideMenu, SideMenuContext, type MenuAnchor } from './src/design/SideMenu';
@@ -216,6 +222,8 @@ function Root() {
   // Links to screens (progresso://workouts/<id> and the rest, see navigation/linking.ts) open
   // only once signed in; one that arrives before then is held until the navigator exists.
   const linking = useAppLinking(status === 'signedIn');
+  // The launch mark waits for the first page (lib/launchHold.ts): Feed lets it go once it's in.
+  const releaseLaunch = useLaunchRelease();
   const { theme: menuTheme, nutritionTheme: nutritionMenuTheme } = useProgressTheme();
   const insets = useSafeAreaInsets();
   // AppSideMenu itself is one universal list now (APP_MENU_SECTIONS) --
@@ -401,25 +409,43 @@ function Root() {
     // The judges' three lights sit dark while the answers save, then come on as the welcome opens
     // (onboarding/GoodLift.tsx -- the good lift).
     if (welcomeStage === 'saving') {
-      return <GoodLift testID="welcome-saving" lit={false} />;
+      return (
+        <>
+          <ReleaseLaunch />
+          <GoodLift testID="welcome-saving" lit={false} />
+        </>
+      );
     }
     if (welcomeStage === 'welcome') {
-      return <WelcomeScreen goodLift onDone={() => setWelcomeStage('none')} />;
+      return (
+        <>
+          <ReleaseLaunch />
+          <WelcomeScreen goodLift onDone={() => setWelcomeStage('none')} />
+        </>
+      );
     }
     // Asked once of everyone who signed up before a phone number was: their number, before the
     // app (screens/AddPhoneNumberScreen.tsx). A new account's comes with its onboarding.
     if (!profileLoading && profile?.onboardingCompletedAt && !profile.phoneNumber) {
-      return <AddPhoneNumberScreen />;
+      return (
+        <>
+          <ReleaseLaunch />
+          <AddPhoneNumberScreen />
+        </>
+      );
     }
     // Then, once, onboarding's questions their account never had (onboarding/catchUpQuestions.ts)
     // -- unless they chose Later this time, after their answers couldn't be saved.
     const catchUp = profileLoading ? [] : questionsToCatchUp(profile);
     if (catchUp.length > 0 && catchUpLaterFor !== user?.id) {
       return (
-        <CatchUpQuestionsScreen
-          questions={catchUp}
-          onLater={() => setCatchUpLaterFor(user?.id ?? null)}
-        />
+        <>
+          <ReleaseLaunch />
+          <CatchUpQuestionsScreen
+            questions={catchUp}
+            onLater={() => setCatchUpLaterFor(user?.id ?? null)}
+          />
+        </>
       );
     }
     // Never during a live workout (navigation/bottomNavRouting.ts).
@@ -437,7 +463,10 @@ function Root() {
                   ref={navigationRef}
                   linking={linking}
                   onReady={() => {
-                    setCurrentRouteName(navigationRef.current?.getCurrentRoute()?.name);
+                    const first = navigationRef.current?.getCurrentRoute()?.name;
+                    setCurrentRouteName(first);
+                    // Opened onto another page (a link): nothing to wait for.
+                    if (first !== 'Feed') releaseLaunch();
                     // A new account that chose Build My Own Split in onboarding builds it now.
                     if (takeCustomSplitBuilder()) {
                       navigationRef.current?.navigate('WorkoutSplitForm', {
@@ -666,17 +695,39 @@ function Root() {
   }
 }
 
+/** A first page with nothing to wait for: the launch mark can go (lib/launchHold.ts). */
+function ReleaseLaunch() {
+  useReleaseLaunch();
+  return null;
+}
+
 // Fonts loading and the auth session check happen in parallel; the branded
 // LaunchScreen covers both under one screen instead of two separate
-// unbranded spinners. Root mounts underneath as soon as `ready` is true --
-// in parallel with LaunchScreen's own exit fade, not after it -- so a fast
-// resolve isn't padded by animation time, and a slow one just keeps the
-// logo up for as long as it actually takes.
+// unbranded spinners. Root mounts underneath as soon as `ready` is true; signed
+// in, the logo stays over it while its first page reads (at most LAUNCH_HOLD_MS)
+// and fades straight into that page -- a fast resolve isn't padded, and a slow
+// one just keeps the logo up for as long as it actually takes.
 function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { status } = useAuth();
   // The chosen theme is read before anything shows, so the default accent never flashes first.
   const { loaded: themeLoaded } = useAppTheme();
   const ready = fontsLoaded && status !== 'loading' && themeLoaded;
+  // Opening signed in, the mark also waits for the first page (lib/launchHold.ts) -- Feed's,
+  // once it's in -- so it fades straight into the page, never its placeholders; at most
+  // LAUNCH_HOLD_MS. Once gone it stays gone (signing in later never brings it back).
+  const holds = status === 'signedIn';
+  const [firstPageIn, setFirstPageIn] = useState(false);
+  const releaseLaunch = useCallback(() => setFirstPageIn(true), []);
+  useEffect(() => {
+    if (!ready || !holds) return undefined;
+    const timer = setTimeout(releaseLaunch, LAUNCH_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [ready, holds, releaseLaunch]);
+  const [launchGone, setLaunchGone] = useState(false);
+  const launchGoes = launchGone || (ready && (firstPageIn || !holds));
+  useEffect(() => {
+    if (launchGoes) setLaunchGone(true);
+  }, [launchGoes]);
 
   return (
     <View style={styles.shell}>
@@ -687,8 +738,8 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
           this now (see Root's screenLayout), so it is only ever actually
           *seen* pre-sign-in -- a plain flat theme fill, no glow, no mode. */}
       <AppBackgroundLayer />
-      {ready ? <Root /> : null}
-      <LaunchScreen ready={ready} />
+      <LaunchHoldProvider value={releaseLaunch}>{ready ? <Root /> : null}</LaunchHoldProvider>
+      <LaunchScreen ready={launchGoes} />
     </View>
   );
 }

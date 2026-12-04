@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Animated, RefreshControl, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
+import { useReleaseLaunch } from '../lib/launchHold';
+import { RiseIn, RiseInGroup } from '../design/RiseIn';
 import { AppHeader } from '../design/AppHeader';
 import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { HEALTH_TAB_OPEN } from '../health/healthAvailability';
@@ -626,6 +628,18 @@ export function FeedScreen({ navigation }: Props) {
   const nextDone = !themeLoading && (activeWorkoutSplitId === null || nextSettled);
   const settled = startsKnown || (!initialLoading && liveKnown && nextDone && social.loaded);
   const showPage = useShowAllAtOnce(settled);
+  // Opening the app, the launch mark waits for this first page and fades straight into it
+  // (lib/launchHold.ts) -- today's steps in too (or known not to come), so nothing beside the
+  // greeting comes in after.
+  const stepsIn =
+    steps.access === 'unavailable' ||
+    steps.access === 'notAsked' ||
+    steps.steps !== null ||
+    steps.failure !== null;
+  useReleaseLaunch(showPage && stepsIn);
+  // The first time the page fills in this session -- from the launch mark or its placeholders --
+  // its cards rise in one after another (RiseIn); reopened, they're simply there.
+  const [risesIn] = useState(!startsKnown);
   // Feed's first-time tutorial, once the page is in.
   useOfferTutorial('feed', showPage);
   // Graceful degradation, same philosophy as feedQueries.ts's own
@@ -780,138 +794,150 @@ export function FeedScreen({ navigation }: Props) {
 
       {!showPage ? <SkeletonCards testID="feed-loading" heights={[200, 220, 220]} /> : null}
 
-      {showPage && liveHero ? (
-        <FeedHeroCard
-          testID={liveHero.testID}
-          status="live"
-          title={liveHero.title}
-          detail={
-            liveHero.startedAt
-              ? `${liveHero.kind} · started ${startedTime(liveHero.startedAt)}`
-              : liveHero.kind
-          }
-          actionLabel="Resume Workout"
-          onPress={liveHero.onPress}
-          accessibilityLabel={`${liveHero.title}, ${liveHero.kind}. Workout in progress. Resume`}
-        />
-      ) : null}
+      <RiseInGroup>
+        {showPage && liveHero ? (
+          <Arrive rises={risesIn}>
+            <FeedHeroCard
+              testID={liveHero.testID}
+              status="live"
+              title={liveHero.title}
+              detail={
+                liveHero.startedAt
+                  ? `${liveHero.kind} · started ${startedTime(liveHero.startedAt)}`
+                  : liveHero.kind
+              }
+              actionLabel="Resume Workout"
+              onPress={liveHero.onPress}
+              accessibilityLabel={`${liveHero.title}, ${liveHero.kind}. Workout in progress. Resume`}
+            />
+          </Arrive>
+        ) : null}
 
-      {(showPage ? moreLive : []).map((entry) => (
-        <LiveNowCard
-          key={entry.testID}
-          testID={entry.testID}
-          title={entry.title}
-          subtitle={entry.kind}
-          onPress={entry.onPress}
-        />
-      ))}
+        {(showPage ? moreLive : []).map((entry) => (
+          <Arrive key={entry.testID} rises={risesIn}>
+            <LiveNowCard
+              testID={entry.testID}
+              title={entry.title}
+              subtitle={entry.kind}
+              onPress={entry.onPress}
+            />
+          </Arrive>
+        ))}
 
-      {showPage && showNextWorkout && nextPlan ? (
-        <TutorialTarget id="feed.next">
-          <FeedHeroCard
-            testID="feed-next-workout"
-            status="next"
-            title={nextPlan.day.name}
-            detail={
-              [
-                nextPlan.day.muscleGroups.length > 0 ? musclesLabel(nextPlan.day) : null,
-                nextPlan.previousDayName ? `after ${nextPlan.previousDayName}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ') || "Let's get started"
-            }
-            preview={nextPreview}
-            unit={weightUnit}
-            actionLabel="Start Workout"
-            onPress={() => navigation.navigate('NewWorkout')}
-            accessibilityLabel={`Next workout: ${nextPlan.day.name}${
-              nextPlan.day.muscleGroups.length > 0 ? `, ${musclesLabel(nextPlan.day)}` : ''
-            }`}
-          />
-        </TutorialTarget>
-      ) : null}
-
-      {showPage && showStartWorkout ? (
-        <TutorialTarget id="feed.next">
-          <FeedHeroCard
-            testID="feed-start-workout"
-            title="Start a Workout"
-            detail={noNextDayLine}
-            actionLabel="Start Workout"
-            onPress={() => navigation.navigate('NewWorkout')}
-            accessibilityLabel={`Start a workout. ${noNextDayLine}`}
-          />
-        </TutorialTarget>
-      ) : null}
-
-      {!showPage ? null : blockingError ? (
-        <ErrorState testID="feed-error" message={blockingError} onRetry={retryAll} />
-      ) : initialLoading ? (
-        <SkeletonCards testID="feed-loading" heights={[220, 220]} />
-      ) : displayItems.length === 0 ? (
-        <TutorialTarget id="feed.activity">
-          <View testID="feed-empty">
-            <Card testID="feed-empty-actions">
-              <ListRow
-                testID="feed-empty-action-find-people"
-                icon="search"
-                title="Find People to Follow"
-                subtitle="See their workouts here too"
-                onPress={() => navigation.navigate('FindPeople')}
+        {showPage && showNextWorkout && nextPlan ? (
+          <Arrive rises={risesIn}>
+            <TutorialTarget id="feed.next">
+              <FeedHeroCard
+                testID="feed-next-workout"
+                status="next"
+                title={nextPlan.day.name}
+                detail={
+                  [
+                    nextPlan.day.muscleGroups.length > 0 ? musclesLabel(nextPlan.day) : null,
+                    nextPlan.previousDayName ? `after ${nextPlan.previousDayName}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || "Let's get started"
+                }
+                preview={nextPreview}
+                unit={weightUnit}
+                actionLabel="Start Workout"
+                onPress={() => navigation.navigate('NewWorkout')}
+                accessibilityLabel={`Next workout: ${nextPlan.day.name}${
+                  nextPlan.day.muscleGroups.length > 0 ? `, ${musclesLabel(nextPlan.day)}` : ''
+                }`}
               />
-              {hasNutrition ? (
-                <ListRow
-                  testID="feed-empty-action-log-food"
-                  icon="coffee"
-                  title="Log Food"
-                  subtitle="Search or scan something you ate"
-                  onPress={() => navigation.navigate('FoodLibrary')}
-                  divider
+            </TutorialTarget>
+          </Arrive>
+        ) : null}
+
+        {showPage && showStartWorkout ? (
+          <Arrive rises={risesIn}>
+            <TutorialTarget id="feed.next">
+              <FeedHeroCard
+                testID="feed-start-workout"
+                title="Start a Workout"
+                detail={noNextDayLine}
+                actionLabel="Start Workout"
+                onPress={() => navigation.navigate('NewWorkout')}
+                accessibilityLabel={`Start a workout. ${noNextDayLine}`}
+              />
+            </TutorialTarget>
+          </Arrive>
+        ) : null}
+
+        {!showPage ? null : blockingError ? (
+          <ErrorState testID="feed-error" message={blockingError} onRetry={retryAll} />
+        ) : initialLoading ? (
+          <SkeletonCards testID="feed-loading" heights={[220, 220]} />
+        ) : displayItems.length === 0 ? (
+          <Arrive rises={risesIn}>
+            <TutorialTarget id="feed.activity">
+              <View testID="feed-empty">
+                <Card testID="feed-empty-actions">
+                  <ListRow
+                    testID="feed-empty-action-find-people"
+                    icon="search"
+                    title="Find People to Follow"
+                    subtitle="See their workouts here too"
+                    onPress={() => navigation.navigate('FindPeople')}
+                  />
+                  {hasNutrition ? (
+                    <ListRow
+                      testID="feed-empty-action-log-food"
+                      icon="coffee"
+                      title="Log Food"
+                      subtitle="Search or scan something you ate"
+                      onPress={() => navigation.navigate('FoodLibrary')}
+                      divider
+                    />
+                  ) : null}
+                </Card>
+              </View>
+            </TutorialTarget>
+          </Arrive>
+        ) : (
+          <TutorialTarget id="feed.activity">
+            <View testID="feed-activity">
+              {displayItems.map((item) => (
+                <Arrive key={item.key} rises={risesIn}>
+                  <WorkoutFeedCard
+                    divider
+                    idPrefix="feed-item-workout"
+                    workout={item.workout}
+                    authorName={item.authorName}
+                    avatarUrl={item.avatarUrl}
+                    timestamp={item.timestamp}
+                    weightUnit={weightUnit}
+                    onPress={item.onPress}
+                    onMore={item.onMore}
+                    onAuthorPress={item.onAuthorPress}
+                    social={
+                      social.summaries[item.workout.id]
+                        ? {
+                            summary: social.summaries[item.workout.id]!,
+                            onToggleLike: () => void social.toggleLike(item.workout.id),
+                            onComments: item.onComments,
+                            accentColor: accent.accent,
+                          }
+                        : undefined
+                    }
+                  />
+                </Arrive>
+              ))}
+
+              {hasMoreOfEither ? (
+                <TextButton
+                  testID="feed-load-more"
+                  label="Load More"
+                  loading={loadingMoreEither}
+                  onPress={handleLoadMoreAll}
                 />
               ) : null}
-            </Card>
-          </View>
-        </TutorialTarget>
-      ) : (
-        <TutorialTarget id="feed.activity">
-          <View testID="feed-activity">
-            {displayItems.map((item) => (
-              <WorkoutFeedCard
-                key={item.key}
-                divider
-                idPrefix="feed-item-workout"
-                workout={item.workout}
-                authorName={item.authorName}
-                avatarUrl={item.avatarUrl}
-                timestamp={item.timestamp}
-                weightUnit={weightUnit}
-                onPress={item.onPress}
-                onMore={item.onMore}
-                onAuthorPress={item.onAuthorPress}
-                social={
-                  social.summaries[item.workout.id]
-                    ? {
-                        summary: social.summaries[item.workout.id]!,
-                        onToggleLike: () => void social.toggleLike(item.workout.id),
-                        onComments: item.onComments,
-                        accentColor: accent.accent,
-                      }
-                    : undefined
-                }
-              />
-            ))}
-
-            {hasMoreOfEither ? (
-              <TextButton
-                testID="feed-load-more"
-                label="Load More"
-                loading={loadingMoreEither}
-                onPress={handleLoadMoreAll}
-              />
-            ) : null}
-          </View>
-        </TutorialTarget>
-      )}
+            </View>
+          </TutorialTarget>
+        )}
+      </RiseInGroup>
       <PersonActionsSheet
         person={actionsFor?.person ?? null}
         workoutId={actionsFor?.workoutId}
@@ -920,4 +946,9 @@ export function FeedScreen({ navigation }: Props) {
       />
     </Screen>
   );
+}
+
+/** A part of the page that rises in with the rest on the page's first fill (RiseIn); else itself. */
+function Arrive({ rises, children }: { rises: boolean; children: ReactNode }) {
+  return rises ? <RiseIn>{children}</RiseIn> : <>{children}</>;
 }

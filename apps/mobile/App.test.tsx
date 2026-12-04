@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { StyleSheet } from 'react-native';
 import App from './App';
 import { fetchMyProfile } from './src/profile/profileQueries';
+import { fetchWorkoutHistory } from './src/workouts/workoutQueries';
 import { STEP_ORDER } from './src/onboarding/onboardingDraft';
 import { setWelcomeStage } from './src/onboarding/welcomeStage';
 
@@ -14,6 +15,8 @@ interface MockAuthHandles {
   updateUser: jest.Mock;
   signInWithOAuth: jest.Mock;
   triggerUrl: (url: string) => void;
+  /** The app opens with a session already kept (a returning user). */
+  startSignedIn: () => void;
   reset: () => void;
 }
 
@@ -209,6 +212,12 @@ jest.mock('./src/lib/supabase', () => {
     triggerUrl: (url: string) => {
       authChangeCallback?.('PASSWORD_RECOVERY', currentSession);
       void url;
+    },
+    startSignedIn: () => {
+      currentSession = {
+        user: { id: 'user-1', email: 'athlete@example.com' },
+        access_token: 'access-token-1',
+      };
     },
     reset: () => {
       currentSession = null;
@@ -504,6 +513,55 @@ describe('Authentication flow', () => {
     expect(await screen.findByTestId('sign-in-email')).toBeTruthy();
     expect(mockAuth.signOut).toHaveBeenCalled();
     expect(mockSentry.clearSentryUser).toHaveBeenCalled();
+  });
+});
+
+describe('Opening the app signed in', () => {
+  const launchHeld = () => screen.getByTestId('launch-screen').props.pointerEvents === 'auto';
+
+  it('keeps the launch mark over Feed until its first page is in, then lets it go', async () => {
+    mockAuth.startSignedIn();
+    let finishReading: (page: { rows: never[]; hasMore: boolean }) => void = () => {};
+    (fetchWorkoutHistory as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => (finishReading = resolve)),
+    );
+    render(<App />);
+
+    // Feed is there underneath, reading -- the mark stays over its placeholders.
+    expect(await screen.findByTestId('feed-screen')).toBeTruthy();
+    expect(launchHeld()).toBe(true);
+
+    // Feed lets it go itself -- well before LAUNCH_HOLD_MS would.
+    await act(async () => finishReading({ rows: [], hasMore: false }));
+    await waitFor(() => expect(launchHeld()).toBe(false), { timeout: 1200 });
+  });
+
+  it('never waits on a page that does not come for more than a moment', async () => {
+    mockAuth.startSignedIn();
+    (fetchWorkoutHistory as jest.Mock).mockImplementationOnce(() => new Promise(() => {}));
+    render(<App />);
+
+    expect(await screen.findByTestId('feed-screen')).toBeTruthy();
+    expect(launchHeld()).toBe(true);
+    // LAUNCH_HOLD_MS at most: then Feed shows with its placeholders, as before.
+    await waitFor(() => expect(launchHeld()).toBe(false), { timeout: 3000 });
+    expect(screen.getByTestId('feed-loading')).toBeTruthy();
+  });
+
+  it('lets it go at once for a page with nothing to wait for (the phone number ask)', async () => {
+    mockAuth.startSignedIn();
+    mockFetchMyProfile.mockResolvedValueOnce({
+      id: 'user-1',
+      displayName: null,
+      username: null,
+      weightUnit: 'kg',
+      onboardingCompletedAt: '2020-01-01T00:00:00.000Z',
+      phoneNumber: null,
+    });
+    render(<App />);
+
+    expect(await screen.findByTestId('add-phone-number-input')).toBeTruthy();
+    await waitFor(() => expect(launchHeld()).toBe(false), { timeout: 1000 });
   });
 });
 

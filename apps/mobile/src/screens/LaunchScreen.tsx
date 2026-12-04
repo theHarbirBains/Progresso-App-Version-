@@ -12,7 +12,7 @@ const LAUNCH_MARK_HEIGHT = markHeight(LAUNCH_MARK_WIDTH);
 
 interface Props {
   /** True once it can go: fonts are loaded, the auth session check has resolved and the theme is
-   * read (App.tsx's AppShell). */
+   * read -- and, signed in, the first page is in (App.tsx's AppShell, lib/launchHold.ts). */
   ready: boolean;
 }
 
@@ -21,7 +21,7 @@ interface Props {
 // splash carried on -- the same picture at the same size in the same place on the same ground
 // (`colors.background`, app.json's splash `backgroundColor`), already whole, so nothing moves or
 // blinks as the app takes over; it fades away (a fade, Reduce Motion or not: nothing moves) the
-// moment the app is ready, with no minimum time on screen. Full-bleed on purpose: the splash
+// moment the app -- signed in, its first page -- is ready, with no minimum time on screen. Full-bleed on purpose: the splash
 // centres the mark in the entire screen, not the safe area, so this does too.
 //
 // Until `ready` it takes every touch, so nothing reaches the app opening behind it. Stays mounted
