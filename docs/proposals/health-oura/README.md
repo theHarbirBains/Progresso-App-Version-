@@ -1,7 +1,7 @@
 # Oura Ring — Phase 4 proposal
 
-Status: **built 2026-12-04, development builds only, awaiting approval -- untested against a real
-ring.** Phase 6 (your usual, recovery, insights) was approved the same day ("Approve 6, then plan
+Status: **built and approved 2026-12-04 ("Approve phase 4"), development builds only -- untested
+against a real ring.** Phase 6 (your usual, recovery, insights) was approved the same day ("Approve 6, then plan
 Oura"); Harbir made every §10 choice as recommended and said to start building. Built as planned
 (§11 lists where the build adds to it). Migration `20270108100000_oura_connections.sql` waits for
 his approval to go to production. Like Phases 3, 5 and 6, Oura would run in **development builds
