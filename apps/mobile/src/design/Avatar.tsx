@@ -24,18 +24,17 @@ interface Props {
   testID?: string;
 }
 
-// Shared by every place a profile picture (or its fallback) is shown (Profile,
-// Feed's workout cards, Find People, Notifications, Settings' Personal Information
-// and a trainer's client detail), and by ExercisePhoto for a machine photo --
-// decides only what
-// renders INSIDE an existing avatar container (image vs. initial-letter
-// text vs. person icon); background color, border, and outer layout stay
-// exactly as each call site already had them. Falls back to the
-// initial/icon if the image fails to load (a deleted/missing remote file),
-// rather than showing a broken image.
 /** How long a photo takes to fade in once it arrives. */
 export const IMAGE_FADE_MS = 180;
 
+/**
+ * A profile picture or its fallback -- shared by every place one shows (Profile, Feed's workout
+ * cards, Find People, Notifications, Settings' Personal Information, a trainer's client detail),
+ * and by ExercisePhoto for a machine photo. A photo is drawn round at `size`; with none, or one
+ * that fails to load (a deleted file), the initial or the person icon instead of a broken image
+ * -- inside the call site's own container (its background, border and layout stay its own), or,
+ * with `circle`, in a circle of `size` of its own.
+ */
 export function Avatar({
   uri,
   initial,
@@ -76,15 +75,17 @@ export function Avatar({
     );
   }
 
+  // With a circle of its own, the circle carries the testID.
+  const fallbackTestID = circle ? undefined : testID;
   const fallback = initial ? (
     <Text
-      testID={circle ? undefined : testID}
+      testID={fallbackTestID}
       style={initialStyle ?? (circle ? [styles.initial, { fontSize: size * 0.4 }] : undefined)}
     >
       {initial}
     </Text>
   ) : (
-    <Feather testID={circle ? undefined : testID} name="user" size={iconSize} color={iconColor} />
+    <Feather testID={fallbackTestID} name="user" size={iconSize} color={iconColor} />
   );
   if (!circle) return fallback;
   return (

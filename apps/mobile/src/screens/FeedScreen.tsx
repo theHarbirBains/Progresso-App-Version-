@@ -40,7 +40,8 @@ import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { musclesLabel, type NextWorkoutPlan } from '../workouts/nextWorkout';
 import { fetchActiveWorkout, type WorkoutSummary } from '../workouts/workoutQueries';
-import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
+import { WorkoutFeedCard, type WorkoutCardData } from '../feed/WorkoutFeedCard';
+import { feedCardWorkout } from '../feed/feedCardWorkout';
 import { useAppTheme } from '../theme/appThemeContext';
 import { useSocialSummaries } from '../social/useSocialSummaries';
 import { PersonActionsSheet } from '../social/PersonActionsSheet';
@@ -54,8 +55,6 @@ import { LiveNowCard } from '../feed/LiveNowCard';
 import { showNextWorkoutWidget } from '../widgets/widgetUpdates';
 import { endClosedWorkoutActivities } from '../widgets/workoutActivity';
 import { recallLiveWorkout, rememberLiveWorkout } from '../feed/liveWorkoutMemory';
-import type { WorkoutTopSet } from '../workouts/recentWorkoutTopSets';
-import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 import { fetchNextWorkout } from '../workouts/nextWorkoutQueries';
 import { feedStyles as styles } from './feedStyles';
 
@@ -84,18 +83,7 @@ interface DisplayItem {
   onAuthorPress?: () => void;
   /** Opens the workout at its likes and comments. */
   onComments: () => void;
-  workout: {
-    id: string;
-    name: string;
-    splitDayName: string | null;
-    muscleGroups: SplitMuscleGroup[];
-    durationMinutes: number | null;
-    exerciseCount: number;
-    completedSetCount: number;
-    totalVolumeKg: number;
-    completedExerciseCount: number;
-    topSets: WorkoutTopSet[];
-  };
+  workout: WorkoutCardData;
 }
 
 // The app's landing screen -- a personal activity feed, replacing the old
@@ -553,20 +541,7 @@ export function FeedScreen({ navigation }: Props) {
     onPress: () => navigation.navigate('WorkoutDetail', { workoutId: item.workout.id }),
     onComments: () =>
       navigation.navigate('WorkoutDetail', { workoutId: item.workout.id, focusComments: true }),
-    workout: {
-      id: item.workout.id,
-      name: item.workout.splitDayName ?? item.workout.name,
-      splitDayName: item.workout.splitDayName,
-      muscleGroups: item.workout.muscleGroups,
-      durationMinutes: item.workout.durationMinutes,
-      exerciseCount: item.workout.exerciseCount,
-      completedSetCount: item.workout.completedSetCount,
-      totalVolumeKg: item.workout.totalVolumeKg,
-      completedExerciseCount: item.workout.completedExerciseCount,
-      topSets: item.workout.topSets,
-      cardio: item.workout.cardio,
-      totalMinutes: item.workout.totalMinutes,
-    },
+    workout: feedCardWorkout(item.workout),
   }));
 
   const friendsDisplayItems: DisplayItem[] = friendsItems.map((item) => ({
@@ -589,20 +564,7 @@ export function FeedScreen({ navigation }: Props) {
         authorId: item.author.id,
         focusComments: true,
       }),
-    workout: {
-      id: item.workout.id,
-      name: item.workout.splitDayName ?? item.workout.name,
-      splitDayName: item.workout.splitDayName,
-      muscleGroups: item.workout.muscleGroups as SplitMuscleGroup[],
-      durationMinutes: item.workout.durationMinutes,
-      exerciseCount: item.workout.exerciseCount,
-      completedSetCount: item.workout.completedSetCount,
-      totalVolumeKg: item.workout.totalVolumeKg,
-      completedExerciseCount: item.workout.completedExerciseCount,
-      topSets: item.workout.topSets,
-      cardio: item.workout.cardio,
-      totalMinutes: item.workout.totalMinutes ?? item.workout.activeMinutes ?? null,
-    },
+    workout: feedCardWorkout(item.workout),
   }));
 
   const displayItems = [...mineDisplayItems, ...friendsDisplayItems].sort(
