@@ -24,6 +24,15 @@ interface Props {
   testID?: string;
 }
 
+/**
+ * The letter a person's picture falls back to: the first of their name, or of their username
+ * without its "@" ("@sam" is "S"), upper-cased; null with neither, for the person icon.
+ */
+export function nameInitial(name: string | null | undefined): string | null {
+  const first = Array.from((name ?? '').replace(/^[\s@]+/, ''))[0];
+  return first ? first.toUpperCase() : null;
+}
+
 /** How long a photo takes to fade in once it arrives. */
 export const IMAGE_FADE_MS = 180;
 

@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { TouchableOpacity, View } from 'react-native';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import type { PersonProfile } from '../lib/api';
@@ -87,7 +87,7 @@ export function ProfileFollowCounts({
               >
                 <Avatar
                   uri={person.avatarUrl}
-                  initial={personLabel(person).title.charAt(0).toUpperCase()}
+                  initial={nameInitial(personLabel(person).title)}
                   size={26}
                   iconSize={12}
                   iconColor={colors.textSecondary}

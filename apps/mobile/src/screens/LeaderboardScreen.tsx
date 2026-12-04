@@ -5,7 +5,7 @@ import { RankEmblem } from '../achievements/RankEmblem';
 import { rankForPoints } from '../achievements/ranks';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from '../social/RankFrame';
 import { BottomSheet } from '../design/BottomSheet';
 import { SecondaryButton } from '../design/Button';
@@ -249,7 +249,7 @@ function LeaderboardRow({
       <RankFramed peak={entry.user.rankPeak} size={36}>
         <Avatar
           uri={entry.user.avatarUrl}
-          initial={name.charAt(0).toUpperCase()}
+          initial={nameInitial(name)}
           size={36}
           iconSize={16}
           iconColor={colors.textSecondary}

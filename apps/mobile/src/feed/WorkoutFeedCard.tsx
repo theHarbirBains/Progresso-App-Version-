@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from '../social/RankFrame';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
@@ -114,7 +114,7 @@ export function WorkoutFeedCard({
         <RankFramed peak={rankPeak} size={44} testID={`${testID}-frame`}>
           <Avatar
             uri={avatarUrl ?? null}
-            initial={authorName.charAt(0).toUpperCase()}
+            initial={nameInitial(authorName)}
             size={44}
             iconSize={22}
             iconColor={colors.textSecondary}

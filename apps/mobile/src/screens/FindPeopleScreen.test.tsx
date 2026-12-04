@@ -135,6 +135,9 @@ describe('FindPeopleScreen -- following tab', () => {
     expect(mockListPersonFollowing).toHaveBeenCalledWith('token-123', 'user-1');
     expect(screen.getByTestId('find-people-following-user-3')).toHaveTextContent(/Bob Smith/);
     expect(screen.getByTestId('find-people-following-user-4')).toHaveTextContent(/@sam/);
+    // No picture: their initial in a circle -- a username's own letter, never its "@".
+    expect(screen.getByTestId('find-people-following-user-3')).toHaveTextContent(/^B\s*Bob Smith/);
+    expect(screen.getByTestId('find-people-following-user-4')).toHaveTextContent(/^S\s*@sam/);
     // No search field: it's who you follow, not a search.
     expect(screen.queryByTestId('find-people-search-input')).toBeNull();
 

@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Animated, RefreshControl, ScrollView, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { AppHeader } from '../design/AppHeader';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
 import { TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
@@ -295,7 +295,7 @@ export function PersonProfilePage({
     const picture = (
       <Avatar
         uri={target.user.avatarUrl}
-        initial={title.charAt(0).toUpperCase()}
+        initial={nameInitial(title)}
         size={72}
         iconSize={30}
         iconColor={colors.textSecondary}

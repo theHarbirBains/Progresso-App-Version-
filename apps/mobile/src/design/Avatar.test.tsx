@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Avatar, IMAGE_FADE_MS } from './Avatar';
+import { Avatar, IMAGE_FADE_MS, nameInitial } from './Avatar';
 import { colors } from './theme';
 
 const baseProps = {
@@ -9,6 +9,17 @@ const baseProps = {
   iconColor: '#29E3C7',
   testID: 'avatar',
 };
+
+describe('nameInitial', () => {
+  it("is a name's first letter, upper-cased -- a username's own, never its @", () => {
+    expect(nameInitial('Sam Lee')).toBe('S');
+    expect(nameInitial('@sam')).toBe('S');
+    expect(nameInitial('  émile')).toBe('É');
+    expect(nameInitial('')).toBeNull();
+    expect(nameInitial('@')).toBeNull();
+    expect(nameInitial(null)).toBeNull();
+  });
+});
 
 describe('Avatar', () => {
   it('renders the picture when a uri is given', () => {

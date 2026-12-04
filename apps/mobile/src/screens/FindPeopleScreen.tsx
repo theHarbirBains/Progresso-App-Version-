@@ -3,7 +3,7 @@ import { Share, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from '../social/RankFrame';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
@@ -274,10 +274,11 @@ export function FindPeopleScreen({ navigation, route }: Props) {
           <RankFramed peak={result.user.rankPeak} size={40}>
             <Avatar
               uri={result.user.avatarUrl}
-              initial={title.charAt(0).toUpperCase()}
+              initial={nameInitial(title)}
               size={40}
               iconSize={18}
               iconColor={colors.textSecondary}
+              circle
             />
           </RankFramed>
         }
@@ -436,10 +437,11 @@ export function FindPeopleScreen({ navigation, route }: Props) {
                       <RankFramed peak={request.user.rankPeak} size={40}>
                         <Avatar
                           uri={request.user.avatarUrl}
-                          initial={title.charAt(0).toUpperCase()}
+                          initial={nameInitial(title)}
                           size={40}
                           iconSize={18}
                           iconColor={colors.textSecondary}
+                          circle
                         />
                       </RankFramed>
                     }

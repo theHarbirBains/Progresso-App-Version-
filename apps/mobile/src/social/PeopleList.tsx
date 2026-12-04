@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { Avatar } from '../design/Avatar';
+import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from './RankFrame';
 import { ListRow } from '../design/ListRow';
 import { Text } from '../design/Text';
@@ -100,10 +100,11 @@ export function PeopleList({
               <RankFramed peak={person.user.rankPeak} size={40}>
                 <Avatar
                   uri={person.user.avatarUrl}
-                  initial={title.charAt(0).toUpperCase()}
+                  initial={nameInitial(title)}
                   size={40}
                   iconSize={18}
                   iconColor={colors.textSecondary}
+                  circle
                 />
               </RankFramed>
             }
