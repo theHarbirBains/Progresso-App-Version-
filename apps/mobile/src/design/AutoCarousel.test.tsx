@@ -69,13 +69,16 @@ describe('AutoCarousel', () => {
     expect(selected()).toBe(0);
   });
 
-  it('slides a pill in full ink over the dot of the slide in view, the dots all small', () => {
+  it('fills the dot of the slide in view in full ink -- a dot like the rest, never a longer pill', () => {
     renderCarousel(['a', 'b', 'c']);
     fireEvent(screen.UNSAFE_getByType(ScrollView), 'layout', {
       nativeEvent: { layout: { width: 300, height: 80 } },
     });
 
-    expect(StyleSheet.flatten(screen.getByTestId('c-pill').props.style).width).toBe(16);
+    expect(StyleSheet.flatten(screen.getByTestId('c-current').props.style)).toMatchObject({
+      width: 6,
+      height: 6,
+    });
     expect(StyleSheet.flatten(screen.getByTestId('c-dot-0').props.style).width).toBe(6);
     expect(StyleSheet.flatten(screen.getByTestId('c-dot-1').props.style).width).toBe(6);
   });

@@ -15,11 +15,9 @@ import { useInView } from './useInView';
 
 export const AUTO_ADVANCE_MS = 3500;
 const DOT = 6;
-const DOT_GAP = 6;
+const DOT_GAP = 8;
 /** From one dot's start to the next's. */
 const DOT_PITCH = DOT + DOT_GAP;
-// The slide in view: a short pill in full ink over its dot.
-const PILL = 16;
 /** Long enough for an animated page turn to have landed, if the strip never says it has. */
 const SETTLE_MS = 600;
 
@@ -44,8 +42,9 @@ interface Props<T> {
  *
  * Going round is seamless: after the last slide it moves on to a copy of the first, then jumps
  * back to the real one where nobody can tell, rather than rewinding across every slide. The dots
- * are a quiet row with a short pill in full ink sliding along over the one in view (Harbir's
- * pick), driven on the native thread with the strip, and the slides aren't drawn again as it
+ * are a quiet row, the one in view filled in full ink -- a dot like the rest, never a longer pill
+ * (Harbir's call, 2026-12-03: the pill crowded them) -- sliding along from dot to dot on the
+ * native thread with the strip, and the slides aren't drawn again as it
  * moves -- so nothing on the JavaScript side can make a page turn hitch. One slide shows on its
  * own, with no dots and no advancing. Feed's Top Sets use it.
  */
@@ -152,8 +151,8 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
     [items, keyOf, renderSlide, testID, width, count],
   );
 
-  // The pill: over each slide's dot in turn, and back over the first as the copy comes in.
-  const pillX =
+  // The filled dot: over each slide's dot in turn, and back over the first as the copy comes in.
+  const currentX =
     width > 0 && count > 1
       ? scrollX.interpolate({
           inputRange: Array.from({ length: count + 1 }, (_, i) => i * width),
@@ -201,9 +200,9 @@ export function AutoCarousel<T>({ items, keyOf, renderSlide, initialIndex = 0, t
               />
             ))}
             <Animated.View
-              testID={testID ? `${testID}-pill` : undefined}
+              testID={testID ? `${testID}-current` : undefined}
               pointerEvents="none"
-              style={[styles.pill, { transform: [{ translateX: pillX }] }]}
+              style={[styles.current, { transform: [{ translateX: currentX }] }]}
             />
           </View>
         </View>
@@ -217,11 +216,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: spacing.xs,
   },
-  // Room either side for the pill, which is wider than a dot.
   dots: {
     flexDirection: 'row',
     gap: DOT_GAP,
-    paddingHorizontal: (PILL - DOT) / 2,
   },
   dot: {
     width: DOT,
@@ -229,11 +226,12 @@ const styles = StyleSheet.create({
     borderRadius: DOT / 2,
     backgroundColor: colors.textMuted,
   },
-  pill: {
+  // The slide in view: its dot filled in full ink.
+  current: {
     position: 'absolute',
     left: 0,
     top: 0,
-    width: PILL,
+    width: DOT,
     height: DOT,
     borderRadius: DOT / 2,
     backgroundColor: colors.textPrimary,

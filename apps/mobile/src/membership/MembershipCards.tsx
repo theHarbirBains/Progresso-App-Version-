@@ -251,7 +251,8 @@ export function MembershipCards({ testID, value, onChoose, saving = null }: Prop
             <View
               style={[
                 styles.dot,
-                page === index ? { backgroundColor: accent.accent, width: 18 } : null,
+                // The card showing: its dot filled in the accent, never a longer pill.
+                page === index ? { backgroundColor: accent.accent } : null,
               ]}
             />
           </TouchableOpacity>

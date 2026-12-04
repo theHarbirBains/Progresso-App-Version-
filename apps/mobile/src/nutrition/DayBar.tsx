@@ -35,8 +35,8 @@ const WEEK = [0, 1, 2, 3, 4, 5, 6];
  * today -- tapping it opens the calendar. There are no arrows and no button back to today: the
  * screen is swiped from day to day (useDaySwipe), and opens on today again once it's left and
  * come back to. (`compact`, the screen's one-page line, has an arrow either side as well.) The date glides with the swipe at a slower pace, fading as it goes. Under it, the
- * week's days as dots (Sunday to Saturday, the week the budget counts), the day shown a short pill
- * in the accent -- a page indicator, so the page reads as one to swipe through, with no words. For
+ * week's days as dots (Sunday to Saturday, the week the budget counts), the day shown its dot
+ * filled in the accent (never a longer pill -- Harbir's call, 2026-12-03) -- a page indicator, so the page reads as one to swipe through, with no words. For
  * VoiceOver it's an adjustable control: swipe up for the next day, down for the day before.
  */
 export function DayBar({
@@ -174,7 +174,8 @@ export function DayBar({
               testID={`nutrition-day-dot-${index}`}
               style={[
                 styles.dot,
-                index === weekday ? [styles.dotShown, { backgroundColor: accentColor }] : null,
+                // The day shown: a dot like the rest, filled in the accent.
+                index === weekday ? { backgroundColor: accentColor } : null,
               ]}
             />
           ))}
@@ -241,7 +242,7 @@ const styles = StyleSheet.create({
   dots: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginTop: spacing.sm,
   },
   // The membership cards' page dots, drawn smaller: a quiet mark under the date.
@@ -250,8 +251,5 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: radii.pill,
     backgroundColor: colors.glassBorderStrong,
-  },
-  dotShown: {
-    width: 14,
   },
 });

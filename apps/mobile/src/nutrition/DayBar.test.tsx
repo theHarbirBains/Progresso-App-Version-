@@ -16,7 +16,7 @@ function renderBar(day: string) {
 }
 
 describe('DayBar', () => {
-  it("shows the week's days as dots under the date, the day shown a pill in the accent", () => {
+  it("shows the week's days as dots under the date, the day shown its dot in the accent", () => {
     // Wednesday, November 18, 2026: the fourth of its week, Sunday first.
     renderBar('2026-11-18');
 
@@ -26,7 +26,8 @@ describe('DayBar', () => {
           .style,
       );
       if (index === 3) {
-        expect(style).toMatchObject({ width: 14, backgroundColor: '#EBC27C' });
+        // A dot like the rest -- never a longer pill.
+        expect(style).toMatchObject({ width: 6, backgroundColor: '#EBC27C' });
       } else {
         expect(style.width).toBe(6);
         expect(style.backgroundColor).not.toBe('#EBC27C');
@@ -43,7 +44,7 @@ describe('DayBar', () => {
     expect(
       StyleSheet.flatten(
         screen.getByTestId('nutrition-day-dot-0', { includeHiddenElements: true }).props.style,
-      ).width,
-    ).toBe(14);
+      ).backgroundColor,
+    ).toBe('#EBC27C');
   });
 });

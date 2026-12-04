@@ -471,7 +471,8 @@ function StepCard({
               testID={`tutorial-dot-${index}`}
               style={[
                 styles.dot,
-                index === number - 1 && [styles.dotOn, { backgroundColor: accent }],
+                // The step showing: a dot like the rest, filled in the accent.
+                index === number - 1 && { backgroundColor: accent },
               ]}
             />
           ))}
@@ -604,15 +605,12 @@ const styles = StyleSheet.create({
   dots: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: withAlpha(colors.textMuted, 0.55),
-  },
-  dotOn: {
-    width: 16,
   },
 });
