@@ -8,6 +8,8 @@ import { useAllTimeStats } from '../../progress/AllTimeStatsProvider';
 import { computeWeeklyVolumeKg, computeWeeklyWorkoutCounts } from '../../progress/trainingOverTime';
 import { withAlpha } from '../../theme/accentColor';
 import { hasData, nightOn, readingFor, seriesOf, type HealthSummary } from '../data/healthSummary';
+import { insightsFor, trainingDaysOf } from '../data/insights';
+import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
 import { useHealthData } from '../data/useHealthData';
 import { useHealthSetup } from '../data/useHealthSetup';
 import { IPhoneHealth } from '../iphone/IPhoneHealth';
@@ -25,7 +27,7 @@ import {
   type DeviceSetup,
   type MetricKey,
 } from './healthCatalog';
-import { BlockTitle, MetricTile, readingLabel, Tile } from './healthParts';
+import { BlockTitle, InsightRow, MetricTile, readingLabel, Tile } from './healthParts';
 import type { HealthPage } from './healthPreview';
 
 type Open = (page: HealthPage, metric?: MetricKey, onboarding?: boolean) => void;
@@ -309,6 +311,12 @@ function WearableOverview({
   const connected = sync.connection !== null && sync.connection.status !== 'disconnected';
   const data = useHealthData(connected);
   const [dayOffset, setDayOffset] = useState(0);
+  const { allWorkouts } = useAllTimeStats();
+  const insights = useMemo(
+    () =>
+      data.summary ? insightsFor(data.summary, trainingDaysOf(allWorkouts), metricsFor(setup)) : [],
+    [data.summary, allWorkouts, setup],
+  );
 
   if (!sync.loaded) {
     return (
@@ -356,9 +364,13 @@ function WearableOverview({
   const nothing = !Object.keys(summary.values).length && summary.nights.length === 0;
   const last = summary.days.length - 1;
   const i = last - dayOffset;
-  const signals = (['hrv', 'restingHr', 'sleep'] as MetricKey[])
-    .filter((key) => metricsFor(setup).includes(key) && hasData(summary, METRICS[key].stored))
-    .map((key) => readingFor(key, summary, i));
+  const signalReadings = SIGNAL_KEYS.filter(
+    (key) => metricsFor(setup).includes(key) && hasData(summary, METRICS[key].stored),
+  ).map((key) => readingFor(key, summary, i));
+  const signals = signalReadings.filter((reading) =>
+    (['hrv', 'restingHr', 'sleep'] as MetricKey[]).includes(reading.key),
+  );
+  const recovery = recoveryLine(signalReadings);
   const night = nightOn(summary, i);
   const steps = readingFor('steps', summary, i);
   const stepsWeek = seriesOf(summary, 'steps').slice(Math.max(0, i - 6), i + 1);
@@ -416,13 +428,20 @@ function WearableOverview({
             </Pressable>
           </View>
 
-          {/* Recovery: the signals behind it, each against the 7 days before. No score of Progresso's own. */}
+          {/* Recovery: the signals behind it, each against its usual, named and never scored. */}
           {signals.length > 0 ? (
             <Tile
               testID="health-recovery-signals"
               onPress={() => open('recovery')}
               style={styles.signals}
-              accessibilityLabel={`Recovery signals. ${signals.map(readingLabel).join('. ')}`}
+              accessibilityLabel={[
+                'Recovery signals',
+                recovery?.line,
+                ...signals.map(readingLabel),
+                recovery?.note,
+              ]
+                .filter(Boolean)
+                .join('. ')}
             >
               <View style={styles.signalsHead}>
                 <Text style={styles.kicker}>RECOVERY SIGNALS</Text>
@@ -448,6 +467,18 @@ function WearableOverview({
                   </View>
                 ))}
               </View>
+              {recovery ? (
+                <View style={styles.recovery}>
+                  <Text testID="health-recovery-line" style={styles.recoveryLine}>
+                    {recovery.line}
+                  </Text>
+                  {recovery.note ? (
+                    <Text testID="health-recovery-note" style={styles.caption}>
+                      {recovery.note}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
             </Tile>
           ) : null}
 
@@ -530,6 +561,35 @@ function WearableOverview({
               </View>
             </View>
           ) : null}
+
+          {/* What their own data shows: at most three here, all on Insights. */}
+          {insights.length > 0 ? (
+            <Tile
+              testID="health-insights"
+              onPress={() => open('insights')}
+              style={styles.signals}
+              accessibilityLabel={`Insights. ${insights
+                .slice(0, 3)
+                .map((insight) => insight.title)
+                .join(' ')}`}
+            >
+              <View style={styles.signalsHead}>
+                <Text style={styles.kicker}>INSIGHTS</Text>
+                <Feather name="chevron-right" size={16} color={colors.textMuted} />
+              </View>
+              <View>
+                {insights.slice(0, 3).map((insight, n) => (
+                  <InsightRow
+                    key={insight.id}
+                    testID={`health-insight-${insight.id}`}
+                    insight={insight}
+                    accent={accent}
+                    divider={n > 0}
+                  />
+                ))}
+              </View>
+            </Tile>
+          ) : null}
         </>
       )}
 
@@ -550,7 +610,8 @@ function WearableOverview({
       </Pressable>
 
       <Text style={styles.caption}>
-        Changes are against the 7 days before. For general fitness, not medical advice.
+        Against your usual, from the 30 days before (the 7 days before while it’s learned). For
+        general fitness, not medical advice.
       </Text>
     </Page>
   );
@@ -637,6 +698,13 @@ const styles = StyleSheet.create({
   signalChange: {
     ...typeScale.caption,
     fontFamily: fonts.semibold,
+  },
+  recovery: {
+    gap: 2,
+  },
+  recoveryLine: {
+    ...typeScale.secondary,
+    color: colors.textSecondaryBright,
   },
   secondary: {
     ...typeScale.secondary,

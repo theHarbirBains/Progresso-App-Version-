@@ -31,6 +31,9 @@ import {
   shortDay,
   type HealthSummary,
 } from '../data/healthSummary';
+import { USUAL_MIN_DAYS } from '../data/baselines';
+import { insightsFor, trainingDaysOf } from '../data/insights';
+import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
 import { askForIPhoneHealth } from '../iphone/iphoneHealthRead';
 import { AppleHealthSyncCard } from '../sync/AppleHealthSyncCard';
 import { APPLE_HEALTH_SYNC_ENABLED } from '../sync/appleHealthSyncAvailability';
@@ -53,13 +56,22 @@ import {
 } from './healthCatalog';
 import { DeviceChoices, DeviceIcon } from './DeviceChoices';
 import { stageColors, stageParts } from './HealthOverview';
-import { BlockTitle, MetricRow, MetricTile, SourceTag, StatusPill, TrendChip } from './healthParts';
+import {
+  BlockTitle,
+  InsightRow,
+  MetricRow,
+  MetricTile,
+  SourceTag,
+  StatusPill,
+  TrendChip,
+} from './healthParts';
 import type { HealthPage } from './healthPreview';
 
-// Health's deeper pages (Phase 5: real data), each made for the devices someone said they use -- a
-// page never lists what their devices can't give -- and each laid out to be read at a glance: one
-// hero, a chart, the few figures behind it. Comparisons are with the days before, never "your
-// usual" (that's Phase 6, its method approved first).
+// Health's deeper pages (real data since Phase 5), each made for the devices someone said they use
+// -- a page never lists what their devices can't give -- and each laid out to be read at a glance:
+// one hero, a chart, the few figures behind it. A figure is read against its usual (Phase 6: the
+// 30 days before it), the 7 days before while that's learned; recovery's signals are named, never
+// scored; insights say what happened, never why or what to do.
 
 export interface PageProps {
   /** What they said they use; null if they've never set Health up. */
@@ -179,8 +191,6 @@ export function weekChange(summary: HealthSummary, key: MetricKey): string | nul
 
 // --- Recovery ------------------------------------------------------------------------------
 
-const SIGNAL_KEYS: MetricKey[] = ['hrv', 'restingHr', 'sleep', 'respiratory', 'temperature'];
-
 export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
   const { allWorkouts } = useAllTimeStats();
   if (!setup || !hasWearable(setup) || !summary) {
@@ -203,6 +213,8 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
     keys.includes(key),
   );
   const workouts = computeWeeklyWorkoutCounts(allWorkouts, 1)[0]?.value ?? 0;
+  const readings = keys.map((key) => readingFor(key, summary, last));
+  const recovery = recoveryLine(readings);
   return (
     <>
       {heroKeys.length > 0 ? (
@@ -228,12 +240,20 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
       ) : null}
 
       <Block title="Signals" accent={accent}>
+        {recovery ? (
+          <View style={styles.recovery}>
+            <Text testID="health-recovery-line" style={styles.secondaryBright}>
+              {recovery.line}
+            </Text>
+            {recovery.note ? <Note>{recovery.note}</Note> : null}
+          </View>
+        ) : null}
         <View>
           {keys.map((key, i) => (
             <MetricRow
               key={key}
               testID={`health-recovery-${key}`}
-              reading={readingFor(key, summary, last)}
+              reading={readings[i]!}
               accent={accent}
               divider={i > 0}
               onPress={() => open('metric', key)}
@@ -899,6 +919,54 @@ export function SetupPage({
   );
 }
 
+// --- Insights ------------------------------------------------------------------------------
+
+export function InsightsPage({ setup, summary, accent, open }: PageProps) {
+  const { allWorkouts } = useAllTimeStats();
+  const insights = useMemo(
+    () =>
+      setup && summary ? insightsFor(summary, trainingDaysOf(allWorkouts), metricsFor(setup)) : [],
+    [setup, summary, allWorkouts],
+  );
+  if (!setup || !hasWearable(setup) || !summary) {
+    return (
+      <Needs
+        testID="health-insights-none"
+        title="Insights come from a watch"
+        label="Set Up a Device"
+        onPress={() => open('setup')}
+        accent={accent}
+      />
+    );
+  }
+  return (
+    <>
+      <Block accent={accent} testID="health-insights">
+        {insights.length > 0 ? (
+          <View>
+            {insights.map((insight, i) => (
+              <InsightRow
+                key={insight.id}
+                testID={`health-insight-${insight.id}`}
+                insight={insight}
+                accent={accent}
+                divider={i > 0}
+              />
+            ))}
+          </View>
+        ) : (
+          <Text testID="health-insights-empty" style={styles.secondary}>
+            Nothing stands out yet. Insights come once there are a few weeks of your own data.
+          </Text>
+        )}
+      </Block>
+      <Note>
+        What your own data shows, never why or what to do. For general fitness, not medical advice.
+      </Note>
+    </>
+  );
+}
+
 // --- A metric ------------------------------------------------------------------------------
 
 const PERIODS = [
@@ -932,18 +1000,35 @@ export function MetricPage({ summary, accent, metric: key }: PageProps & { metri
   const reading = readingFor(key, summary, last);
   const series = seriesOf(summary, info.stored);
   const at = latestIndex(series, last);
-  const before = at >= 0 ? averageBefore(series, at) : null;
-  const latest = at >= 0 ? series[at]! : null;
-  const percent =
-    latest !== null && before ? Math.round(((latest - before) / Math.abs(before)) * 100) : null;
-  const trend =
-    percent === null
-      ? null
-      : Math.abs(percent) < 2
-        ? 'In line with the 7 days before'
-        : `${Math.abs(percent)}% ${percent > 0 ? 'above' : 'below'} the 7 days before`;
+  const unit = info.unit ? ` ${info.unit}` : '';
+  const usual = reading.usual;
+  let lines: string[] = [];
+  if (usual) {
+    lines = [
+      `Your usual: ${info.format(usual.low)}–${info.format(usual.high)}${unit} · from the 30 days before`,
+    ];
+  } else if (reading.compared === 'previous') {
+    lines = ['Against the reading before'];
+  } else if (reading.learning !== null) {
+    const before = at >= 0 ? averageBefore(series, at) : null;
+    const percent =
+      at >= 0 && before ? Math.round(((series[at]! - before) / Math.abs(before)) * 100) : null;
+    lines = [
+      ...(percent === null
+        ? []
+        : [
+            Math.abs(percent) < 2
+              ? 'In line with the 7 days before'
+              : `${Math.abs(percent)}% ${percent > 0 ? 'above' : 'below'} the 7 days before`,
+          ]),
+      `Learning your usual · ${reading.learning} of ${USUAL_MIN_DAYS} days`,
+    ];
+  }
   const days = Number(period);
   const values = periodColumns(series, days);
+  // The usual is a range of days, so it's drawn on days, never on 90D's weekly averages.
+  const band: [number, number] | undefined =
+    usual && days <= 30 ? [usual.low, usual.high] : undefined;
   const today = summary.days[last]!;
   return (
     <>
@@ -956,7 +1041,11 @@ export function MetricPage({ summary, accent, metric: key }: PageProps & { metri
             </Text>
             <TrendChip reading={reading} accent={accent} />
           </View>
-          {trend ? <Text style={styles.secondary}>{trend}</Text> : null}
+          {lines.map((line) => (
+            <Text key={line} testID="health-metric-usual" style={styles.secondary}>
+              {line}
+            </Text>
+          ))}
         </View>
       </AppCard>
 
@@ -975,14 +1064,18 @@ export function MetricPage({ summary, accent, metric: key }: PageProps & { metri
             highlight={values.length - 1}
             height={120}
             color={accent}
+            band={band}
             gap={days === 30 ? 2 : 6}
+            testID="health-metric-columns"
           />
         ) : (
           <Note>Nothing in these days.</Note>
         )}
         <View style={styles.spread}>
           <Text style={styles.caption}>{days === 90 ? '12 weeks ago' : `${days} days ago`}</Text>
-          <Text style={styles.caption}>{days === 90 ? 'Weekly averages' : 'Each day'}</Text>
+          <Text style={styles.caption}>
+            {days === 90 ? 'Weekly averages' : band ? 'Each day · shaded: your usual' : 'Each day'}
+          </Text>
           <Text style={styles.caption}>Today</Text>
         </View>
       </Block>
@@ -1014,6 +1107,9 @@ const styles = StyleSheet.create({
   },
   block: {
     gap: spacing.md,
+  },
+  recovery: {
+    gap: 2,
   },
   title: {
     ...typeScale.cardTitle,

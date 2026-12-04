@@ -43,9 +43,10 @@ describe('iPhone-only Health', () => {
 
     expect(screen.getByTestId('iphone-health-steps-value')).toHaveTextContent('8,640');
     expect(screen.getByTestId('iphone-health-steps-ring')).toHaveTextContent('108%');
-    expect(screen.getByText('108% of your 7-day average')).toBeTruthy();
+    // Two months of steps: today against your typical day (Phase 6's usual).
+    expect(screen.getByText('108% of your typical day')).toBeTruthy();
     expect(screen.getByTestId('iphone-health-steps-change')).toHaveTextContent(
-      /640 more than your 7-day average/,
+      /640 more than your typical day/,
     );
     expect(screen.getByTestId('iphone-health-distance-value')).toHaveTextContent('6.1 km');
     expect(screen.getByTestId('iphone-health-flights-value')).toHaveTextContent('9 flights');

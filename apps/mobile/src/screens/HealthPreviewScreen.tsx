@@ -10,6 +10,7 @@ import {
   ActivityPage,
   DevicesPage,
   HeartPage,
+  InsightsPage,
   MetricPage,
   RecoveryPage,
   SetupPage,
@@ -25,12 +26,20 @@ import { useAppTheme } from '../theme/appThemeContext';
 type Props = RootStackScreenProps<'HealthPreview'>;
 
 // The pages that read what Health keeps; the rest (Set Up Health, Devices, Training) don't wait.
-const READS: HealthPage[] = ['recovery', 'sleep', 'activity', 'heart', 'training', 'metric'];
+const READS: HealthPage[] = [
+  'recovery',
+  'sleep',
+  'activity',
+  'heart',
+  'training',
+  'metric',
+  'insights',
+];
 
 /**
  * One of Health's deeper pages -- Recovery, Sleep, Activity, Heart, Training & Recovery, Devices,
- * a metric's own page, or Set Up Health -- opened from Health on Progress, each made for the
- * devices someone said they use, from what Health keeps for them (Phase 5). Development builds
+ * a metric's own page, Insights, or Set Up Health -- opened from Health on Progress, each made for
+ * the devices someone said they use, from what Health keeps for them (Phases 5 and 6). Development builds
  * only for now (health/preview/healthPreview.ts).
  */
 export function HealthPreviewScreen({ navigation, route }: Props) {
@@ -88,6 +97,7 @@ export function HealthPreviewScreen({ navigation, route }: Props) {
           {page === 'training' ? <TrainingPage {...pageProps} /> : null}
           {page === 'devices' ? <DevicesPage {...pageProps} /> : null}
           {page === 'metric' && metric ? <MetricPage {...pageProps} metric={metric} /> : null}
+          {page === 'insights' ? <InsightsPage {...pageProps} /> : null}
           {page === 'setup' ? (
             <SetupPage {...pageProps} onSave={health.save} onDone={() => navigation.goBack()} />
           ) : null}

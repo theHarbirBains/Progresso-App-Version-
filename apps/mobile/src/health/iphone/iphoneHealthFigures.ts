@@ -1,4 +1,13 @@
 import { addDays, startOfDay } from '../../lib/dayKey';
+import {
+  STANDING_WORDS,
+  standingOf,
+  usualBefore,
+  usualSpec,
+  type Usual,
+  type UsualSpec,
+} from '../data/baselines';
+import { capitalised } from '../data/recovery';
 import type { IPhoneHealthRead } from './iphoneHealthRead';
 
 // iPhone-only Health's figures (Phase 5 of the Health & Wearables brief), worked out from what
@@ -6,7 +15,9 @@ import type { IPhoneHealthRead } from './iphoneHealthRead';
 // activity (steps, walking and running distance, flights climbed) and how someone walks (walking
 // speed, steadiness, asymmetry, double support time). No sleep and no heart: an iPhone alone can't
 // measure them reliably. A figure that isn't there says why, never 0. Comparisons are only with
-// the days before (Harbir's call, 2026-12-04) and never judged good or bad.
+// the days before (Harbir's call, 2026-12-04) and never judged good or bad: today against your
+// usual (Phase 6, the 30 days before -- a count against your typical day, as it isn't over yet),
+// or the 7 days before while that's learned; a week or month against the one before.
 
 export type HealthPeriod = 'day' | 'week' | 'month';
 
@@ -75,7 +86,11 @@ export interface PeriodFigures {
   axis: [string, string, string];
   /** The figure against what it's compared with (1 = the same), for the steps ring. */
   ratio: number | null;
+  /** What the ratio is of: "of your typical day". */
+  ratioLabel: string;
   change: Change | null;
+  /** Their usual range, for a chart of days. */
+  band?: [number, number];
   /** Why there's no figure, when there isn't one. */
   missing?: string;
 }
@@ -86,7 +101,7 @@ export const PERIOD_CAPTION: Record<HealthPeriod, string> = {
   month: 'Last 30 days · daily average',
 };
 
-/** What the steps ring's percentage is of, per period. */
+/** What the steps ring's percentage is of, per period -- today's, once there's a usual, is of the typical day. */
 export const RATIO_LABEL: Record<HealthPeriod, string> = {
   day: 'of your 7-day average',
   week: 'of the 7 days before',
@@ -143,9 +158,9 @@ function changeFor(
   period: HealthPeriod,
   value: number,
   compared: number,
+  than: string = period === 'day' ? 'your 7-day average' : `the ${PERIOD_DAYS[period]} days before`,
 ): Change {
   const info = METRIC_INFO[metric];
-  const than = period === 'day' ? 'your 7-day average' : `the ${PERIOD_DAYS[period]} days before`;
   const counted = COUNTED.includes(metric);
   // A count by the day: the difference itself; over a week or month, as a share.
   const share = counted && period !== 'day';
@@ -173,6 +188,19 @@ function changeFor(
   };
 }
 
+/** "Within your usual · 4.6–5.1 km/h". */
+function againstUsual(metric: MetricKey, value: number, usual: Usual, spec: UsualSpec): Change {
+  const info = METRIC_INFO[metric];
+  const standing = standingOf(value, usual, spec);
+  const unit = info.unit === '%' ? '%' : ` ${info.unit}`;
+  return {
+    direction: standing === 'above' ? 'up' : standing === 'below' ? 'down' : 'same',
+    text:
+      `${capitalised(STANDING_WORDS[standing])} · ` +
+      `${usual.low.toFixed(info.digits)}–${usual.high.toFixed(info.digits)}${unit}`,
+  };
+}
+
 /** A metric's figures for a period, from what was read. */
 export function figuresFor(
   metric: Exclude<MetricKey, 'steadiness'>,
@@ -183,6 +211,8 @@ export function figuresFor(
   const counted = COUNTED.includes(metric);
   const series = read.days[SERIES[metric]];
   const last = series.length - 1;
+  const spec = usualSpec(SERIES[metric])!;
+  const { usual } = usualBefore(series, last, spec);
   if (period === 'day') {
     const value = series[last] ?? null;
     const hours =
@@ -193,14 +223,31 @@ export function figuresFor(
           : metric === 'flights'
             ? read.hours.flights
             : [];
-    const compared = average(series.slice(last - 7, last));
+    // A count isn't over until the day is: against the typical day, never yet "below your usual".
+    const compared =
+      (counted ? usual?.typical : undefined) ?? average(series.slice(last - 7, last));
     const hourCount = Math.max(1, hours.length);
+    const change =
+      value === null
+        ? null
+        : usual && !counted
+          ? againstUsual(metric, value, usual, spec)
+          : compared
+            ? changeFor(
+                metric,
+                period,
+                value,
+                compared,
+                usual ? 'your typical day' : 'your 7-day average',
+              )
+            : null;
     return {
       value,
       chart: counted ? hours : [],
       axis: [hourLabel(0), hourLabel(Math.floor((hourCount - 1) / 2)), 'Now'],
       ratio: value !== null && compared ? value / compared : null,
-      change: value !== null && compared ? changeFor(metric, period, value, compared) : null,
+      ratioLabel: counted && usual ? 'of your typical day' : RATIO_LABEL.day,
+      change,
       missing:
         value === null
           ? counted
@@ -221,7 +268,9 @@ export function figuresFor(
     chart: these,
     axis: dayAxis(now, days),
     ratio: value !== null && compared ? value / compared : null,
+    ratioLabel: RATIO_LABEL[period],
     change: value !== null && compared ? changeFor(metric, period, value, compared) : null,
+    band: usual ? [usual.low, usual.high] : undefined,
     missing:
       value === null
         ? counted

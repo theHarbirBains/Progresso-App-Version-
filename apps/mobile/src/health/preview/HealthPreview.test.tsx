@@ -16,6 +16,7 @@ import { heartHighlights, HealthOverview } from './HealthOverview';
 import { periodColumns, sectionsFor } from './HealthPages';
 import { NO_DEVICES, setupNames, type DeviceSetup, type MetricKey } from './healthCatalog';
 import type { HealthPage } from './healthPreview';
+import { RECOVERY_NOTE } from '../data/recovery';
 
 jest.mock('../../lib/supabase', () => ({ supabase: {} }));
 jest.mock('../data/useHealthSetup', () => ({ useHealthSetup: jest.fn() }));
@@ -82,6 +83,21 @@ function watchSummary(): HealthSummary {
   }
   rows.push(row('vo2max', daysAgo(2), 47.2));
   rows.push(row('active_energy_kcal', today, 486));
+  return buildHealthSummary(rows, [NIGHT], NOW);
+}
+
+/**
+ * Six weeks of an Apple Watch's data -- enough for a usual -- the last three days HRV below it
+ * and resting heart rate above.
+ */
+function monthSummary(): HealthSummary {
+  const rows: HealthDailyRow[] = [];
+  for (let n = 0; n <= 40; n += 1) {
+    rows.push(row('hrv_sdnn_ms', daysAgo(n), n <= 2 ? 45 : 58));
+    rows.push(row('resting_hr_bpm', daysAgo(n), n <= 2 ? 62 : 54));
+    rows.push(row('steps', daysAgo(n), n === 0 ? 8412 : 8000));
+    rows.push(row('sleep_asleep_s', daysAgo(n), 7 * 3600 + 30 * 60));
+  }
   return buildHealthSummary(rows, [NIGHT], NOW);
 }
 
@@ -223,6 +239,35 @@ describe('Health’s overview, made for each person’s devices', () => {
     expect(screen.queryByText(/readiness/i)).toBeNull();
   });
 
+  it('reads each signal against its usual, names them in a line, and says what stands out', () => {
+    given({ setup: setups.watch, summary: monthSummary() });
+    const { onOpen } = renderOverview();
+
+    expect(screen.getByTestId('health-signal-hrv')).toHaveTextContent(/45.*ms.*Below usual/);
+    expect(screen.getByTestId('health-signal-restingHr')).toHaveTextContent(/62.*Above usual/);
+    expect(screen.getByTestId('health-signal-sleep')).toHaveTextContent(/Within usual/);
+    expect(screen.getByTestId('health-recovery-line')).toHaveTextContent(
+      'HRV below and resting heart rate above your usual',
+    );
+    expect(screen.getByTestId('health-recovery-note')).toHaveTextContent(RECOVERY_NOTE);
+    expect(screen.getByTestId('health-insight-outside-hrv')).toHaveTextContent(
+      /HRV has been below your usual for 3 days/,
+    );
+    expect(screen.getByTestId('health-insight-outside-restingHr')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('health-insights'));
+    expect(onOpen.mock.calls[0]?.[0]).toBe('insights');
+    // Still no score of Progresso's own.
+    expect(screen.queryByText(/readiness|score/i)).toBeNull();
+  });
+
+  it('shows no insights before there’s enough to say', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderOverview();
+
+    expect(screen.queryByTestId('health-insights')).toBeNull();
+    expect(screen.queryByTestId('health-recovery-line')).toBeNull();
+  });
+
   it('moves back a day, its figures that day’s', () => {
     given({ setup: setups.watch, summary: watchSummary() });
     renderOverview();
@@ -263,6 +308,17 @@ describe('Health’s pages', () => {
     expect(screen.getByText(/doesn’t make one of its own/)).toBeTruthy();
   });
 
+  it('Recovery: each signal against its usual, named in one line', () => {
+    given({ setup: setups.watch, summary: monthSummary() });
+    renderPage('recovery');
+
+    expect(screen.getByTestId('health-recovery-line')).toHaveTextContent(
+      'HRV below and resting heart rate above your usual',
+    );
+    expect(screen.getByText(RECOVERY_NOTE)).toBeTruthy();
+    expect(screen.getByTestId('health-recovery-hrv')).toHaveTextContent(/Below usual/);
+  });
+
   it('Sleep: last night, its stages -- Apple’s Core for light -- and the week', () => {
     given({ setup: setups.watch, summary: watchSummary() });
     renderPage('sleep');
@@ -288,8 +344,59 @@ describe('Health’s pages', () => {
 
     expect(screen.getByTestId('health-metric-value')).toHaveTextContent('62 ms');
     expect(screen.getByText('7% above the 7 days before')).toBeTruthy();
+    // 13 of the 30 days before have a reading: the usual is still being learned.
+    expect(screen.getByText('Learning your usual · 13 of 14 days')).toBeTruthy();
     fireEvent.press(screen.getByTestId('health-metric-period-90'));
     expect(screen.getByText('Weekly averages')).toBeTruthy();
+  });
+
+  it('a metric: its usual range, shaded on its days but never on weekly averages', () => {
+    given({ setup: setups.watch, summary: monthSummary() });
+    renderPage('metric', 'hrv');
+
+    expect(screen.getByTestId('health-metric-usual')).toHaveTextContent(
+      'Your usual: 55–61 ms · from the 30 days before',
+    );
+    expect(screen.getByText('Each day · shaded: your usual')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('health-metric-period-90'));
+    expect(screen.getByText('Weekly averages')).toBeTruthy();
+    expect(screen.queryByText(/shaded/)).toBeNull();
+  });
+
+  it('a metric measured now and then: against the reading before', () => {
+    const summary = buildHealthSummary(
+      [row('vo2max', daysAgo(20), 46), row('vo2max', daysAgo(2), 47.2)],
+      [],
+      NOW,
+    );
+    given({ setup: setups.watch, summary });
+    renderPage('metric', 'vo2max');
+
+    expect(screen.getByText('Against the reading before')).toBeTruthy();
+    expect(screen.getByText('+1.2')).toBeTruthy();
+  });
+
+  it('Insights: every one, each with what it’s drawn from', () => {
+    given({ setup: setups.watch, summary: monthSummary() });
+    renderPage('insights');
+
+    expect(screen.getByTestId('health-insight-outside-hrv')).toHaveTextContent(
+      /HRV · 3 days against your usual/,
+    );
+    expect(screen.getByTestId('health-insight-outside-restingHr')).toHaveTextContent(
+      /Resting heart rate has been above your usual for 3 days/,
+    );
+    expect(screen.getByText(/never why or what to do/)).toBeTruthy();
+  });
+
+  it('Insights: says when nothing stands out yet, and needs a watch', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderPage('insights');
+    expect(screen.getByTestId('health-insights-empty')).toBeTruthy();
+
+    given({ setup: setups.phone });
+    renderPage('insights');
+    expect(screen.getByTestId('health-insights-none')).toBeTruthy();
   });
 
   it('Activity: steps, and the watch’s day', () => {

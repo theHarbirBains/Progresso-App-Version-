@@ -25,7 +25,7 @@ function read(overrides: Partial<IPhoneHealthRead['days']> = {}): IPhoneHealthRe
 }
 
 describe('iPhone-only Health’s figures', () => {
-  it('compares today’s steps with the 7-day average, its hours charted', () => {
+  it('compares today’s steps with your typical day once there’s a usual, its hours charted', () => {
     const figures = figuresFor(
       'steps',
       'day',
@@ -34,9 +34,35 @@ describe('iPhone-only Health’s figures', () => {
     );
     expect(figures.value).toBe(8640);
     expect(figures.ratio).toBeCloseTo(1.08);
-    expect(figures.change).toEqual({ direction: 'up', text: '640 more than your 7-day average' });
+    expect(figures.ratioLabel).toBe('of your typical day');
+    expect(figures.change).toEqual({ direction: 'up', text: '640 more than your typical day' });
     expect(figures.chart).toEqual([0, 100, 300]);
     expect(figures.axis[2]).toBe('Now');
+  });
+
+  it('a count part way through the day is against the typical day, never "below your usual"', () => {
+    const figures = figuresFor(
+      'steps',
+      'day',
+      read({ steps: series((d) => (d === 0 ? 2000 : 8000)) }),
+      NOW,
+    );
+    expect(figures.change).toEqual({
+      direction: 'down',
+      text: '6,000 fewer than your typical day',
+    });
+    expect(figures.change?.text).not.toMatch(/usual/);
+  });
+
+  it('compares with the 7-day average while the usual is learned (under 14 days)', () => {
+    const figures = figuresFor(
+      'steps',
+      'day',
+      read({ steps: series((d) => (d === 0 ? 8640 : d <= 10 ? 8000 : null)) }),
+      NOW,
+    );
+    expect(figures.ratioLabel).toBe('of your 7-day average');
+    expect(figures.change).toEqual({ direction: 'up', text: '640 more than your 7-day average' });
   });
 
   it('gives a week’s daily average and total, against the 7 days before as a share', () => {
@@ -51,6 +77,9 @@ describe('iPhone-only Health’s figures', () => {
     expect(figures.chart).toHaveLength(7);
     expect(figures.change).toEqual({ direction: 'down', text: '10% fewer than the 7 days before' });
     expect(figures.axis[2]).toBe('Today');
+    // Its days drawn over your usual range.
+    // Typical 10,000: at least 1,000 wide around it, so the top is 10,500.
+    expect(figures.band).toEqual([9000, 10500]);
   });
 
   it('averages only the days with a figure -- a day with nothing is never 0', () => {
@@ -73,24 +102,33 @@ describe('iPhone-only Health’s figures', () => {
     expect(figuresFor('doubleSupport', 'week', read(), NOW).missing).toMatch(/walking/);
   });
 
-  it('words a mobility change in points or its unit, never good or bad', () => {
+  it('reads today’s walking against your usual range, never good or bad', () => {
     const figures = figuresFor(
       'walkingSpeed',
       'day',
       read({ walkingSpeedKmh: series((d) => (d === 0 ? 5.1 : 4.8)) }),
       NOW,
     );
-    expect(figures.change).toEqual({
-      direction: 'up',
-      text: '0.3 km/h above your 7-day average',
-    });
+    // Every day 4.8: the range is widened to its minimum width (0.2 km/h) around it.
+    expect(figures.change).toEqual({ direction: 'up', text: 'Above your usual · 4.7–4.9 km/h' });
     const level = figuresFor(
       'doubleSupport',
       'day',
       read({ doubleSupportPct: series(() => 27.4) }),
       NOW,
     );
-    expect(level.change).toEqual({ direction: 'same', text: 'Level with your 7-day average' });
+    expect(level.change).toEqual({ direction: 'same', text: 'Within your usual · 26.4–28.4%' });
+  });
+
+  it('words a mobility change in its unit against the 7 days before while the usual is learned', () => {
+    const figures = figuresFor(
+      'walkingSpeed',
+      'day',
+      read({ walkingSpeedKmh: series((d) => (d === 0 ? 5.1 : d <= 8 ? 4.8 : null)) }),
+      NOW,
+    );
+    expect(figures.change).toEqual({ direction: 'up', text: '0.3 km/h above your 7-day average' });
+    expect(figures.band).toBeUndefined();
   });
 
   it('knows when nothing came back at all', () => {

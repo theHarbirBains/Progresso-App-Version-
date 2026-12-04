@@ -1,12 +1,21 @@
 import { addDays, dayFromKey, dayKey, startOfDay } from '../../lib/dayKey';
 import { METRICS, sourceLabel, type Better, type MetricKey } from '../preview/healthCatalog';
+import {
+  STANDING_SHORT,
+  standingOf,
+  usualBefore,
+  usualSpec,
+  type Standing,
+  type Usual,
+} from './baselines';
 import type { HealthDailyRow, HealthNightRow } from './healthQueries';
 
 // What Health shows, worked out from what's kept (Phase 5 of the Health & Wearables brief) --
 // pure, so every page reads the same figures the same way. A day with nothing is missing, never 0.
-// Comparisons are only ever with the days before (Harbir's call, 2026-12-04): a day against the
-// average of the 7 days before it, a week against the week before. "Your usual" waits for Phase 6,
-// whose method he approves first.
+// Comparisons are only ever with the days before (Harbir's call, 2026-12-04): a day against its
+// usual (Phase 6, baselines.ts -- the 30 days before it), or the average of the 7 days before it
+// while that's learned; a metric measured now and then against the reading before; a week against
+// the week before.
 
 /** How far back Health reads: the 90 days a metric's page charts. */
 export const HEALTH_WINDOW_DAYS = 90;
@@ -135,7 +144,18 @@ export function latestIndex(series: (number | null)[], i: number): number {
   return -1;
 }
 
+/** Each day's source for a stored metric (null where it has none). */
+export function sourcesOf(summary: HealthSummary, stored: string): (string | null)[] {
+  return summary.values[stored]?.map((v) => v?.source ?? null) ?? summary.days.map(() => null);
+}
+
 export type Direction = 'up' | 'down' | 'flat';
+
+/** What a reading's change is against. */
+export type Compared = 'usual' | 'days' | 'previous';
+
+/** Metrics counted up through the day: today's isn't finished, so it's never yet below its usual. */
+const COUNTED_THROUGH_THE_DAY = new Set(['steps']);
 
 /** A metric as a page shows it for one day. */
 export interface MetricReading {
@@ -149,9 +169,20 @@ export interface MetricReading {
   value: string | null;
   /** The day it's from, when that's before the day asked about ("Mon", "Nov 28"); else null. */
   asOf: string | null;
-  /** Against the average of the 7 days before its own day: "+4 ms", "Same"; null with no days before. */
+  /**
+   * Against its usual ("Within usual"), the average of the 7 days before while that's learned
+   * ("+4 ms", "Same"), or the reading before for a metric measured now and then; null with none.
+   */
   change: string | null;
   direction: Direction;
+  /** What `change` is against. */
+  compared: Compared | null;
+  /** Within, above or below its usual, once it has one. */
+  standing: Standing | null;
+  /** Its usual on the day it's from: the 30 days before. */
+  usual: Usual | null;
+  /** While its usual is learned: how many of the 14 days it needs are in. */
+  learning: number | null;
   /** Where it came from: "Apple Watch". */
   source: string | null;
 }
@@ -166,9 +197,20 @@ export function shortDay(key: string, today: string): string {
     : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+/** A difference as a change: "+4 ms", or "Same" where it doesn't show. */
+function changeOf(key: MetricKey, difference: number): { change: string; direction: Direction } {
+  const info = METRICS[key];
+  const none = info.format(Math.abs(difference)) === info.format(0);
+  return {
+    change: none ? 'Same' : info.formatChange(difference),
+    direction: none ? 'flat' : difference > 0 ? 'up' : 'down',
+  };
+}
+
 /**
  * A metric on day `i`: that day's figure, or the latest before it (a watch measures VO₂ Max now
- * and then), against the average of the 7 days before the day it's from.
+ * and then), against its usual on the day it's from -- the 7 days before while that's learned, the
+ * reading before for a metric measured now and then.
  */
 export function readingFor(key: MetricKey, summary: HealthSummary, i: number): MetricReading {
   const info = METRICS[key];
@@ -182,26 +224,66 @@ export function readingFor(key: MetricKey, summary: HealthSummary, i: number): M
     icon: info.icon,
     better: info.better,
   };
-  if (at < 0) {
-    return { ...base, value: null, asOf: null, change: null, direction: 'flat', source: null };
-  }
+  const nothing = {
+    change: null,
+    direction: 'flat' as Direction,
+    compared: null,
+    standing: null,
+    usual: null,
+    learning: null,
+  };
+  if (at < 0) return { ...base, ...nothing, value: null, asOf: null, source: null };
   const raw = series[at]!;
   const stored = summary.values[info.stored]![at]!;
-  const before = averageBefore(series, at);
-  let change: string | null = null;
-  let direction: Direction = 'flat';
-  if (before !== null) {
-    const difference = raw - before;
-    const none = info.format(Math.abs(difference)) === info.format(0);
-    direction = none ? 'flat' : difference > 0 ? 'up' : 'down';
-    change = none ? 'Same' : info.formatChange(difference);
+  let against: Pick<
+    MetricReading,
+    'change' | 'direction' | 'compared' | 'standing' | 'usual' | 'learning'
+  > = nothing;
+  const spec = usualSpec(info.stored);
+  if (spec) {
+    const sources = sourcesOf(summary, info.stored);
+    const { usual, days } = usualBefore(series, at, spec, sources);
+    if (usual) {
+      const standing = standingOf(raw, usual, spec);
+      const unfinished = COUNTED_THROUGH_THE_DAY.has(info.stored) && at === summary.days.length - 1;
+      against =
+        unfinished && standing !== 'above'
+          ? { ...nothing, usual }
+          : {
+              change: STANDING_SHORT[standing],
+              direction: standing === 'above' ? 'up' : standing === 'below' ? 'down' : 'flat',
+              compared: 'usual',
+              standing,
+              usual,
+              learning: null,
+            };
+    } else {
+      // The same source's days only, as the usual itself: a new device isn't read against the old.
+      const before = averageBefore(
+        series.map((value, j) => (sources[j] === sources[at] ? value : null)),
+        at,
+      );
+      against = {
+        ...nothing,
+        ...(before !== null ? { ...changeOf(key, raw - before), compared: 'days' as const } : {}),
+        learning: days,
+      };
+    }
+  } else {
+    const previous = latestIndex(series, at - 1);
+    if (previous >= 0) {
+      against = {
+        ...nothing,
+        ...changeOf(key, raw - series[previous]!),
+        compared: 'previous',
+      };
+    }
   }
   return {
     ...base,
+    ...against,
     value: info.format(raw),
     asOf: at === i ? null : shortDay(summary.days[at]!, summary.days[summary.days.length - 1]!),
-    change,
-    direction,
     source: sourceLabel(stored.source, stored.device),
   };
 }

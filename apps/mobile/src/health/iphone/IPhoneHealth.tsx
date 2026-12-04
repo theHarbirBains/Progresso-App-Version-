@@ -12,7 +12,6 @@ import {
   figuresFor,
   METRIC_INFO,
   PERIOD_CAPTION,
-  RATIO_LABEL,
   steadinessWhen,
   type Change,
   type HealthPeriod,
@@ -198,7 +197,7 @@ function StepsHero({
           <>
             {percent !== null ? (
               <Text style={styles.ringCaption}>
-                {percent}% {RATIO_LABEL[period]}
+                {percent}% {figures.ratioLabel}
               </Text>
             ) : null}
             {drawable(figures.chart) ? (
@@ -207,6 +206,7 @@ function StepsHero({
                   testID="iphone-health-steps-chart"
                   values={figures.chart}
                   highlight={figures.chart.length - 1}
+                  band={figures.band}
                   height={64}
                   color={accent}
                   gap={period === 'month' ? 2 : period === 'day' ? 3 : 8}
@@ -254,6 +254,7 @@ function ActivityTile({
                 <Columns
                   values={figures.chart}
                   highlight={figures.chart.length - 1}
+                  band={figures.band}
                   height={30}
                   color={accent}
                   gap={period === 'week' ? 4 : 1}
@@ -304,6 +305,7 @@ function MobilityTile({
                 <Columns
                   values={figures.chart}
                   highlight={figures.chart.length - 1}
+                  band={figures.band}
                   height={30}
                   color={accent}
                   gap={figures.chart.length > 7 ? 1 : 4}

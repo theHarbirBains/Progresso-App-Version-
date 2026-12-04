@@ -4,16 +4,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../design/Text';
 import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../../design/theme';
 import { withAlpha } from '../../theme/accentColor';
+import { STANDING_WORDS } from '../data/baselines';
 import type { MetricReading } from '../data/healthSummary';
+import type { HealthInsight } from '../data/insights';
 import type { ConnectionState } from './healthCatalog';
 
 // Health's small shared pieces: a trend, a source, a connection state, a metric's tile and row,
-// and a block's heading.
+// an insight, and a block's heading.
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
 /**
- * A metric's change against the days before, its arrow coloured only where better has a
+ * A metric against its usual or the days before, its arrow coloured only where better has a
  * direction.
  */
 export function TrendChip({ reading, accent }: { reading: MetricReading; accent: string }) {
@@ -131,13 +133,50 @@ export function Tile({
   );
 }
 
-/** What a screen reader hears for a metric: its name, figure, day and change. */
+/** What a screen reader hears for a metric: its name, figure, day and how it compares. */
 export function readingLabel(reading: MetricReading): string {
   if (reading.value === null) return `${reading.name}, not measured yet`;
   const unit = reading.unit ? ` ${reading.unit}` : '';
   const day = reading.asOf ? `, ${reading.asOf}` : '';
-  const change = reading.change ? `, ${reading.change} against the 7 days before` : '';
+  const change =
+    reading.standing !== null
+      ? `, ${STANDING_WORDS[reading.standing]}`
+      : !reading.change
+        ? ''
+        : reading.compared === 'previous'
+          ? `, ${reading.change} since the reading before`
+          : `, ${reading.change} against the 7 days before`;
   return `${reading.name}, ${reading.value}${unit}${day}${change}`;
+}
+
+/** One insight: what the person's own data shows, and what it's drawn from -- never good or bad. */
+export function InsightRow({
+  insight,
+  accent,
+  divider,
+  testID,
+}: {
+  insight: HealthInsight;
+  accent: string;
+  divider?: boolean;
+  testID?: string;
+}) {
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityLabel={`${insight.title} ${insight.basis}.`}
+      style={[styles.insight, divider && styles.rowDivider]}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: withAlpha(accent, 0.12) }]}>
+        <Feather name={insight.icon} size={16} color={accent} />
+      </View>
+      <View style={styles.rowWords}>
+        <Text style={styles.insightTitle}>{insight.title}</Text>
+        <Text style={styles.insightBasis}>{insight.basis}</Text>
+      </View>
+    </View>
+  );
 }
 
 /** A metric in a small tile: its name, value and unit, the day it's from if earlier, its change. */
@@ -367,6 +406,20 @@ const styles = StyleSheet.create({
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
+  },
+  insight: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  insightTitle: {
+    ...typeScale.callout,
+    color: colors.textPrimary,
+  },
+  insightBasis: {
+    ...typeScale.caption,
+    color: colors.textMuted,
   },
   rowIcon: {
     width: 34,

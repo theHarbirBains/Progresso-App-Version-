@@ -88,6 +88,88 @@ describe('a day’s reading', () => {
   });
 });
 
+describe('a day against its usual (Phase 6)', () => {
+  const last = days.length - 1;
+  /** A reading on each of the 30 days before today. */
+  const month = (metric: string, value: number) =>
+    Array.from({ length: 30 }, (_, k) => row(metric, daysAgo(k + 1), value));
+
+  it('is within, above or below its usual once 14 of the 30 days before have a reading', () => {
+    const rows = [...month('hrv_sdnn_ms', 55), row('hrv_sdnn_ms', today, 70)];
+    const reading = readingFor('hrv', buildHealthSummary(rows, [], NOW), last);
+    expect(reading).toMatchObject({
+      compared: 'usual',
+      standing: 'above',
+      change: 'Above usual',
+      direction: 'up',
+      learning: null,
+    });
+    // Every day 55 ms: at least 6 ms wide around it.
+    expect(reading.usual).toMatchObject({ typical: 55, low: 52, high: 58, days: 30 });
+    const within = readingFor(
+      'hrv',
+      buildHealthSummary([...month('hrv_sdnn_ms', 55), row('hrv_sdnn_ms', today, 57)], [], NOW),
+      last,
+    );
+    expect(within).toMatchObject({ standing: 'within', change: 'Within usual', direction: 'flat' });
+  });
+
+  it('is against the 7 days before while it’s learned, saying how many days are in', () => {
+    const rows = [
+      ...Array.from({ length: 10 }, (_, k) => row('hrv_sdnn_ms', daysAgo(k + 1), 50)),
+      row('hrv_sdnn_ms', today, 54),
+    ];
+    const reading = readingFor('hrv', buildHealthSummary(rows, [], NOW), last);
+    expect(reading).toMatchObject({
+      compared: 'days',
+      change: '+4 ms',
+      standing: null,
+      usual: null,
+      learning: 10,
+    });
+  });
+
+  it('is learned again for a new source, never read against the old one', () => {
+    const rows = [
+      ...month('resting_hr_bpm', 55),
+      { ...row('resting_hr_bpm', today, 61), source: 'oura', device: null },
+    ];
+    const reading = readingFor('restingHr', buildHealthSummary(rows, [], NOW), last);
+    expect(reading).toMatchObject({ usual: null, learning: 0, change: null, compared: null });
+  });
+
+  it('is the reading before for a metric measured now and then', () => {
+    const rows = [row('vo2max', daysAgo(20), 46), row('vo2max', daysAgo(3), 47.2)];
+    const reading = readingFor('vo2max', buildHealthSummary(rows, [], NOW), last);
+    expect(reading).toMatchObject({
+      compared: 'previous',
+      change: '+1.2',
+      usual: null,
+      learning: null,
+      standing: null,
+    });
+  });
+
+  it('never calls today’s steps below their usual while the day isn’t over', () => {
+    const summary = (steps: number) =>
+      buildHealthSummary([...month('steps', 8000), row('steps', today, steps)], [], NOW);
+    const soFar = readingFor('steps', summary(3000), last);
+    expect(soFar).toMatchObject({ standing: null, change: null, compared: null });
+    expect(soFar.usual?.typical).toBe(8000);
+    expect(readingFor('steps', summary(12000), last).standing).toBe('above');
+    // Yesterday's is a whole day.
+    const yesterday = buildHealthSummary(
+      [
+        ...Array.from({ length: 30 }, (_, k) => row('steps', daysAgo(k + 2), 8000)),
+        row('steps', daysAgo(1), 3000),
+      ],
+      [],
+      NOW,
+    );
+    expect(readingFor('steps', yesterday, last - 1).standing).toBe('below');
+  });
+});
+
 describe('a night', () => {
   const night = (source: string, asleep: number) => ({
     day: today,
