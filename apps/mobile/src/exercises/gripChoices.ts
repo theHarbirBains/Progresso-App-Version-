@@ -1,3 +1,4 @@
+import { GRIP_KIND_LABELS, gripKindOf, type GripKind } from './gripAndHandle';
 import type { MuscleGroup } from './muscleGroups';
 
 /**
@@ -25,15 +26,62 @@ const LEG_MUSCLES: ReadonlySet<MuscleGroup> = new Set([
   'calves',
 ]);
 
+/**
+ * How the hands hold it, beyond which way the palms face (asked on its own -- PALMS_QUESTION):
+ * how far apart, or anything else.
+ */
 const HANDS: ChoiceField = {
-  label: 'Grip',
+  label: 'Grip Width',
   placeholder: 'e.g. Wide grip',
   helper:
-    'How your hands hold it. A wide grip on a row works your upper back more; a close or neutral one, your lats.',
-  glossary:
-    'Neutral: palms face each other. Overhand: palms down. Underhand: palms up. Mixed: one of each.',
-  choices: ['Wide grip', 'Close grip', 'Neutral grip', 'Overhand', 'Underhand', 'Mixed grip'],
+    'How far apart your hands are, or anything else about how you hold it. A wide grip on a row works your upper back more; a close one, your lats.',
+  glossary: 'Mixed: one palm facing you, one away.',
+  choices: ['Wide grip', 'Close grip', 'Mixed grip'],
 };
+
+/**
+ * Create Exercise's grip question (Harbir's call, 2026-12-04): which way the palms face --
+ * neutral, pronated or supinated -- asked for every exercise held in the hands.
+ */
+export const PALMS_QUESTION = {
+  label: 'Grip',
+  helper: 'Which way your palms face as you hold it.',
+  glossary:
+    'Neutral: palms face each other. Pronated: palms down, or facing away from you. Supinated: palms up, or facing you.',
+} as const;
+
+/** The most a grip's width can be, leaving room for the palms in front of it ("Supinated, "). */
+export const GRIP_WIDTH_MAX_LENGTH = 60 - 'Supinated, '.length;
+
+// The words a recorded grip says the palms with -- the built-ins' and the old choices'.
+const PALM_WORDS = /\b(neutral|pronated|supinated|overhand|underhand)\b/gi;
+
+/**
+ * A recorded grip as which way the palms face and the rest of it: "Wide overhand" is pronated and
+ * "Wide", "Neutral grip" neutral and nothing more, "Close grip" no palms and "Close grip".
+ */
+export function splitGrip(grip: string | null | undefined): {
+  palms: GripKind | null;
+  rest: string;
+} {
+  const text = grip?.trim() ?? '';
+  const palms = gripKindOf(text);
+  if (palms === null) return { palms: null, rest: text };
+  const rest = text
+    .replace(PALM_WORDS, ' ')
+    .replace(/[\s,]+/g, ' ')
+    .trim();
+  // "Neutral grip" leaves only "grip": nothing more was said.
+  return { palms, rest: rest.toLowerCase() === 'grip' ? '' : rest };
+}
+
+/** The palms and the rest as one grip to record: "Pronated, wide grip", "Neutral", "Close grip". */
+export function joinGrip(palms: GripKind | null, rest: string): string {
+  const more = rest.trim();
+  if (palms === null) return more;
+  const said = GRIP_KIND_LABELS[palms];
+  return more ? `${said}, ${more.charAt(0).toLowerCase()}${more.slice(1)}` : said;
+}
 
 const FEET: ChoiceField = {
   label: 'Foot Position',
@@ -56,6 +104,11 @@ export const ATTACHMENT_FIELD: ChoiceField = {
 /** The grip field for an exercise of this muscle group: foot position for legs, hands otherwise. */
 export function gripFieldFor(muscleGroup: MuscleGroup | null): ChoiceField {
   return muscleGroup !== null && LEG_MUSCLES.has(muscleGroup) ? FEET : HANDS;
+}
+
+/** Whether an exercise of this muscle group is held in the hands, so its palms are asked. */
+export function asksPalms(muscleGroup: MuscleGroup | null): boolean {
+  return gripFieldFor(muscleGroup) === HANDS;
 }
 
 /** The choice the typed text is, if it's one of them (case and spaces aside); '' otherwise. */

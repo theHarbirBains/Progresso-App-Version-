@@ -171,7 +171,7 @@ describe('ExerciseFormScreen (create mode)', () => {
     expect(shownSetupFields()).toEqual([]);
     expect(screen.getByTestId('exercise-form-photo-add')).toBeTruthy();
     expect(screen.getByTestId('exercise-form-more-hint')).toHaveTextContent(
-      'Add a gym, grip or setup notes, if it matters.',
+      'Add a gym, grip width or setup notes, if it matters.',
     );
 
     fireEvent.press(screen.getByTestId('exercise-form-save'));
@@ -226,7 +226,7 @@ describe('ExerciseFormScreen (create mode)', () => {
     expect(screen.queryByTestId('exercise-form-more')).toBeNull();
 
     fireEvent.changeText(screen.getByTestId('exercise-form-gym'), ' Downtown ');
-    fireEvent.press(screen.getByTestId('exercise-form-grip-choices-Neutral grip'));
+    fireEvent.press(screen.getByTestId('exercise-form-palms-neutral'));
     fireEvent.press(screen.getByTestId('exercise-form-attachment-choices-Rope'));
     fireEvent.press(screen.getByTestId('exercise-form-load-type-single_stack'));
     fireEvent.press(screen.getByTestId('exercise-form-pulley-position-high'));
@@ -242,7 +242,7 @@ describe('ExerciseFormScreen (create mode)', () => {
         measurementType: 'weight_reps',
         equipment: 'cable',
         gym: 'Downtown',
-        grip: 'Neutral grip',
+        grip: 'Neutral',
         attachment: 'Rope',
         loadType: 'single_stack',
         pulleyPosition: 'high',
@@ -359,9 +359,10 @@ describe('ExerciseFormScreen (create mode)', () => {
     startExercise('Lat Pulldown', 'back', 'cable');
 
     expect(screen.getByText('Grip')).toBeTruthy();
-    expect(screen.getByText(/How your hands hold it/)).toBeTruthy();
+    expect(screen.getByText('Grip Width')).toBeTruthy();
+    expect(screen.getByText(/How far apart your hands are/)).toBeTruthy();
     expect(screen.getByTestId('exercise-form-grip-glossary')).toHaveTextContent(
-      /Neutral: palms face each other\. Overhand: palms down\. Underhand: palms up\. Mixed: one of each\./,
+      'Mixed: one palm facing you, one away.',
     );
     expect(screen.getByText('Attachment / Handle')).toBeTruthy();
     expect(
@@ -369,14 +370,7 @@ describe('ExerciseFormScreen (create mode)', () => {
         /What you hold -- the bar or handle clipped on\. Your grip is how you hold it\./,
       ),
     ).toBeTruthy();
-    for (const grip of [
-      'Wide grip',
-      'Close grip',
-      'Neutral grip',
-      'Overhand',
-      'Underhand',
-      'Mixed grip',
-    ]) {
+    for (const grip of ['Wide grip', 'Close grip', 'Mixed grip']) {
       expect(screen.getByTestId(`exercise-form-grip-choices-${grip}`)).toBeTruthy();
     }
     for (const handle of [
@@ -391,9 +385,9 @@ describe('ExerciseFormScreen (create mode)', () => {
     }
 
     // A tapped choice is chosen; tapped again, it's cleared; typed, it shows as chosen too.
-    fireEvent.press(screen.getByTestId('exercise-form-grip-choices-Neutral grip'));
-    expect(screen.getByTestId('exercise-form-grip').props.value).toBe('Neutral grip');
-    fireEvent.press(screen.getByTestId('exercise-form-grip-choices-Neutral grip'));
+    fireEvent.press(screen.getByTestId('exercise-form-grip-choices-Wide grip'));
+    expect(screen.getByTestId('exercise-form-grip').props.value).toBe('Wide grip');
+    fireEvent.press(screen.getByTestId('exercise-form-grip-choices-Wide grip'));
     expect(screen.getByTestId('exercise-form-grip').props.value).toBe('');
     fireEvent.changeText(screen.getByTestId('exercise-form-attachment'), 'v-handle');
     expect(
@@ -637,6 +631,76 @@ describe('ExerciseFormScreen (create mode)', () => {
         expect.objectContaining({ photoUrl: 'https://example.com/uploaded.jpg' }),
       ),
     );
+  });
+});
+
+// Which way the palms face (Harbir's call, 2026-12-04): asked of everything held in the hands.
+describe('ExerciseFormScreen -- the grip: neutral, pronated or supinated', () => {
+  it('asks it of an exercise held in the hands, out in the open, saying what each means', () => {
+    render(<ExerciseFormScreen mode="create" onDone={jest.fn()} onCancel={jest.fn()} />);
+    expect(screen.queryByTestId('exercise-form-palms')).toBeNull();
+    // A dumbbell's other details wait behind More Details; this doesn't.
+    startExercise('Dumbbell Curl', 'biceps', 'dumbbell');
+
+    for (const kind of ['neutral', 'pronated', 'supinated']) {
+      expect(screen.getByTestId(`exercise-form-palms-${kind}`)).toBeTruthy();
+    }
+    expect(screen.getByText('Which way your palms face as you hold it.')).toBeTruthy();
+    expect(screen.getByTestId('exercise-form-palms-glossary')).toHaveTextContent(
+      'Neutral: palms face each other. Pronated: palms down, or facing away from you. Supinated: palms up, or facing you.',
+    );
+  });
+
+  it('saves the palms on their own, or with the width as one grip', async () => {
+    render(<ExerciseFormScreen mode="create" onDone={jest.fn()} onCancel={jest.fn()} />);
+    startExercise('Lat Pulldown', 'back', 'cable');
+    fireEvent.press(screen.getByTestId('exercise-form-palms-supinated'));
+    fireEvent.press(screen.getByTestId('exercise-form-grip-choices-Close grip'));
+    fireEvent.press(screen.getByTestId('exercise-form-save'));
+
+    await waitFor(() =>
+      expect(mockCreateExercise).toHaveBeenCalledWith(
+        'token-123',
+        expect.objectContaining({ grip: 'Supinated, close grip' }),
+      ),
+    );
+  });
+
+  it('clears the palms when the one chosen is tapped again', async () => {
+    render(<ExerciseFormScreen mode="create" onDone={jest.fn()} onCancel={jest.fn()} />);
+    startExercise('Barbell Row', 'back', 'barbell');
+    fireEvent.press(screen.getByTestId('exercise-form-palms-pronated'));
+    fireEvent.press(screen.getByTestId('exercise-form-palms-pronated'));
+    fireEvent.press(screen.getByTestId('exercise-form-save'));
+
+    await waitFor(() => expect(mockCreateExercise).toHaveBeenCalled());
+    expect(mockCreateExercise.mock.calls[0][1]).not.toHaveProperty('grip');
+  });
+
+  it('never asks it of a leg exercise, which asks where the feet go', () => {
+    render(<ExerciseFormScreen mode="create" onDone={jest.fn()} onCancel={jest.fn()} />);
+    startExercise('Leg Press', 'quadriceps', 'machine');
+    expect(screen.queryByTestId('exercise-form-palms')).toBeNull();
+    expect(screen.getByText('Foot Position')).toBeTruthy();
+  });
+
+  it("reads a saved grip's palms back, and keeps it exactly as saved until it's changed", async () => {
+    render(
+      <ExerciseFormScreen
+        mode="edit"
+        exercise={{ ...ownedExercise, equipment: 'cable', grip: 'Wide overhand' } as never}
+        onDone={jest.fn()}
+        onCancel={jest.fn()}
+      />,
+    );
+    expect(
+      screen.getByTestId('exercise-form-palms-pronated').props.accessibilityState,
+    ).toMatchObject({ selected: true });
+    expect(screen.getByTestId('exercise-form-grip').props.value).toBe('Wide');
+
+    fireEvent.press(screen.getByTestId('exercise-form-save'));
+    await waitFor(() => expect(mockUpdateExercise).toHaveBeenCalled());
+    expect(mockUpdateExercise.mock.calls[0][2]).toMatchObject({ grip: 'Wide overhand' });
   });
 });
 

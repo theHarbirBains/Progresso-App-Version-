@@ -7,11 +7,17 @@ import { DestructiveButton, PrimaryButton, SecondaryButton, TextButton } from '.
 import { PhotoLightbox } from '../design/PhotoLightbox';
 import { FilterChips } from '../design/FilterChips';
 import {
+  asksPalms,
   ATTACHMENT_FIELD,
   chosenChoice,
+  GRIP_WIDTH_MAX_LENGTH,
   gripFieldFor,
+  joinGrip,
+  PALMS_QUESTION,
+  splitGrip,
   type ChoiceField,
 } from '../exercises/gripChoices';
+import { GRIP_KIND_LABELS, GRIP_KINDS, type GripKind } from '../exercises/gripAndHandle';
 import {
   EQUIPMENT,
   EQUIPMENT_LABELS,
@@ -141,7 +147,12 @@ export function ExerciseFormScreen(props: Props) {
   // was, and so is an old heavier/lighter pulley: still part of what tells it apart.
   const [equipment, setEquipment] = useState<Equipment | null>(existing?.equipment ?? null);
   const [gym, setGym] = useState(existing?.gym ?? '');
-  const [grip, setGrip] = useState(existing?.grip ?? '');
+  // The grip as two answers -- which way the palms face (Harbir's call, 2026-12-04), and its width
+  // or anything else -- recorded as one ("Pronated, wide grip"); a leg exercise's is where the feet
+  // go, alone.
+  const [savedGrip] = useState(() => splitGrip(existing?.grip));
+  const [palms, setPalms] = useState<GripKind | null>(savedGrip.palms);
+  const [gripRest, setGripRest] = useState(savedGrip.rest);
   const [attachment, setAttachment] = useState(existing?.attachment ?? '');
   const [loadType, setLoadType] = useState<LoadType | null>(existing?.loadType ?? null);
   const [pulleyPosition, setPulleyPosition] = useState<PulleyPosition | null>(
@@ -165,12 +176,21 @@ export function ExerciseFormScreen(props: Props) {
   const canSave = name.trim().length > 0 && muscleGroup !== null && !saving;
   // Hands for most exercises; feet for a leg exercise.
   const gripField = gripFieldFor(muscleGroup);
+  // Which way the palms face: asked of everything held in the hands, once its muscle is chosen.
+  const palmsAsked = muscleGroup !== null && asksPalms(muscleGroup);
+  // What's recorded: the grip it had, while neither answer has changed.
+  const gripUnchanged = palms === savedGrip.palms && gripRest === savedGrip.rest;
+  const grip = gripUnchanged
+    ? (existing?.grip ?? '')
+    : palmsAsked
+      ? joinGrip(palms, gripRest)
+      : gripRest;
 
   // Which setup details show, for this equipment -- and any with a value, always.
   const rules = setupFieldsFor(equipment, measurementType);
   const values: Record<SetupField, boolean> = {
     gym: gym.trim().length > 0,
-    grip: grip.trim().length > 0,
+    grip: gripRest.trim().length > 0,
     attachment: attachment.trim().length > 0,
     loadType: loadType !== null,
     pulleyPosition: pulleyPosition !== null,
@@ -180,6 +200,9 @@ export function ExerciseFormScreen(props: Props) {
   const behindMore = (Object.keys(rules) as SetupField[]).filter(
     (field) => rules[field] === 'more' && !shown(field),
   );
+  // What More Details names each: the grip's field as it's labelled -- its width, or where the feet go.
+  const fieldName = (field: SetupField) =>
+    field === 'grip' ? gripField.label.toLowerCase() : FIELD_NAMES[field];
 
   function identity(): SetupIdentity {
     return {
@@ -586,12 +609,33 @@ export function ExerciseFormScreen(props: Props) {
             />
           ) : null}
 
+          {palmsAsked ? (
+            <View style={styles.choiceField}>
+              <Text style={styles.fieldLabel}>{PALMS_QUESTION.label}</Text>
+              <Text style={styles.helperText}>{PALMS_QUESTION.helper}</Text>
+              <FilterChips
+                testID="exercise-form-palms"
+                options={GRIP_KINDS.map((kind) => ({ value: kind, label: GRIP_KIND_LABELS[kind] }))}
+                value={palms ?? ''}
+                onChange={(kind) =>
+                  setPalms((current) => (current === kind ? null : (kind as GripKind)))
+                }
+                accentColor={accentColor}
+                onAccentColor={onAccentColor}
+              />
+              <Text testID="exercise-form-palms-glossary" style={styles.helperText}>
+                {PALMS_QUESTION.glossary}
+              </Text>
+            </View>
+          ) : null}
+
           {shown('grip') ? (
             <ChoiceInput
               testID="exercise-form-grip"
               field={gripField}
-              value={grip}
-              onChange={setGrip}
+              value={gripRest}
+              onChange={setGripRest}
+              maxLength={palmsAsked ? GRIP_WIDTH_MAX_LENGTH : 60}
               accentColor={accentColor}
               onAccentColor={onAccentColor}
             />
@@ -683,11 +727,11 @@ export function ExerciseFormScreen(props: Props) {
               <TextButton
                 testID="exercise-form-more"
                 label="More Details"
-                accessibilityLabel={`More details: ${listOf(behindMore.map((field) => FIELD_NAMES[field]))}`}
+                accessibilityLabel={`More details: ${listOf(behindMore.map(fieldName))}`}
                 onPress={() => setMoreOpen(true)}
               />
               <Text testID="exercise-form-more-hint" style={styles.helperText}>
-                {`Add a ${listOf(behindMore.map((field) => FIELD_NAMES[field]))}, if it matters.`}
+                {`Add a ${listOf(behindMore.map(fieldName))}, if it matters.`}
               </Text>
             </View>
           ) : null}
@@ -753,6 +797,7 @@ function ChoiceInput({
   field,
   value,
   onChange,
+  maxLength = 60,
   accentColor,
   onAccentColor,
 }: {
@@ -760,6 +805,7 @@ function ChoiceInput({
   field: ChoiceField;
   value: string;
   onChange: (next: string) => void;
+  maxLength?: number;
   accentColor: string;
   onAccentColor: string;
 }) {
@@ -772,7 +818,7 @@ function ChoiceInput({
         helperText={field.helper}
         value={value}
         onChangeText={onChange}
-        maxLength={60}
+        maxLength={maxLength}
       />
       <FilterChips
         testID={`${testID}-choices`}
