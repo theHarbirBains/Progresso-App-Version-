@@ -34,7 +34,11 @@ describe('trophyLifts', () => {
       ['squat', 2],
       ['bench', 3],
     ]);
-    expect(podiumOrder(placed).map(({ lift }) => lift.lift)).toEqual(['squat', 'deadlift', 'bench']);
+    expect(podiumOrder(placed).map(({ lift }) => lift.lift)).toEqual([
+      'squat',
+      'deadlift',
+      'bench',
+    ]);
     // Two: second on the left; one stands alone.
     expect(
       podiumOrder(
