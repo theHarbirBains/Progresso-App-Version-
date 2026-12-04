@@ -17,16 +17,18 @@ const CHECK_MS = 400;
  * the page the person can see -- not under its header or below its bottom edge) and inside the
  * window's width. Checked as it mounts and every CHECK_MS while `enabled`, so something below the
  * fold isn't counted as seen until it's scrolled to. Until a measure says otherwise -- or where
- * nothing can be measured -- it counts as on screen.
+ * nothing can be measured -- it's `assume`: on screen by default (a carousel that moves on),
+ * off it where being seen must be proven (a notification counted as read).
  */
 export function useInView(
   ref: RefObject<HostInstance | null>,
   enabled: boolean,
   minShare = 0.75,
+  assume = true,
 ): boolean {
   const measureViewport = useContext(ViewportContext);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const [inView, setInView] = useState(true);
+  const [inView, setInView] = useState(assume);
 
   useEffect(() => {
     if (!enabled) return undefined;

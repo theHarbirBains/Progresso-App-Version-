@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import * as inView from '../design/useInView';
 import { Alert } from 'react-native';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
@@ -312,6 +313,45 @@ describe('NotificationsScreen -- activity', () => {
 
     expect(mockRespondToFollowRequest).toHaveBeenCalledWith('token-123', 'follow-1', 'reject');
     expect(screen.queryByTestId('notifications-activity-n-request')).toBeNull();
+  });
+
+  it('reads every unread one once it has been on screen -- together, in one request, no tap needed', async () => {
+    // On screen: each row's look at the page finds it there.
+    const seen = jest.spyOn(inView, 'useInView').mockReturnValue(true);
+    const another = note({ id: 'n-like', type: 'workout_like', workoutId: 'w1' });
+    mockListNotifications.mockResolvedValue(listed([janeRequest, another, bobAccepted]));
+    renderScreen();
+    await screen.findByTestId('notifications-activity-n-request');
+
+    await waitFor(() =>
+      expect(mockMarkRead).toHaveBeenCalledWith('token-123', ['n-request', 'n-like']),
+    );
+    expect(mockMarkRead).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.queryByTestId('notifications-activity-n-request-unread')).toBeNull(),
+    );
+    // Still under New until the page is read again, so nothing jumps.
+    expect(
+      within(screen.getByTestId('notifications-new')).getByTestId('notifications-activity-n-like'),
+    ).toBeTruthy();
+    seen.mockRestore();
+  });
+
+  it('leaves a row unread until it has been on screen', async () => {
+    // Below the fold: never measured on screen.
+    const seen = jest.spyOn(inView, 'useInView').mockReturnValue(false);
+    mockListNotifications.mockResolvedValue(listed([janeRequest]));
+    renderScreen();
+    await screen.findByTestId('notifications-activity-n-request');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+
+    expect(mockMarkRead).not.toHaveBeenCalled();
+    expect(screen.getByTestId('notifications-activity-n-request-unread')).toBeTruthy();
+    // Read only once it's been seen -- never assumed seen before it's measured.
+    expect(seen).toHaveBeenCalledWith(expect.anything(), true, 0.6, false);
+    seen.mockRestore();
   });
 
   it('marks every one read with Mark All as Read, shown only while some are unread', async () => {

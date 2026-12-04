@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Alert, Pressable, View, type HostInstance } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
@@ -8,6 +8,7 @@ import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
+import { useInView } from '../design/useInView';
 import { ListRow } from '../design/ListRow';
 import { Screen } from '../design/Screen';
 import { foldSmoothly } from '../design/smoothLayout';
@@ -84,9 +85,11 @@ function unavailableMessage(item: AppNotification): string | null {
  * (GET /notifications -- the same records, in the same words, their pushes
  * come from): follow requests (Accept and Reject, then Follow Back), requests
  * accepted, new followers, workout invitations and their answers, likes
- * (grouped by workout) and comments -- unread ones with a light, a tap marking
- * one read and opening it (or saying why it can't be: a workout deleted, an
- * invitation expired), and Mark All as Read. Find People's Requests tab is
+ * (grouped by workout) and comments -- unread ones with a light, read as soon
+ * as they've been on screen (Harbir's call, 2026-12-03: no need to tap Mark
+ * All as Read -- scrolled past, it's read), a tap marking one read and opening
+ * it (or saying why it can't be: a workout deleted, an invitation expired),
+ * and Mark All as Read for the ones further down. Find People's Requests tab is
  * still the full list of requests.
  *
  * Meet Day (section 6, Harbir's pick): rows reaching the screen's edges on
@@ -97,6 +100,9 @@ function unavailableMessage(item: AppNotification): string | null {
  * read: a light fades as its row is read, and Mark All as Read puts them out
  * top to bottom with one soft tick. Accepting is a success tap.
  */
+/** How long after a row is seen it's read -- with any others seen meanwhile, in one request. */
+const SEEN_BATCH_MS = 300;
+
 export function NotificationsScreen({ navigation }: Props) {
   const { user, session } = useAuth();
   const userId = user?.id ?? '';
@@ -170,9 +176,43 @@ export function NotificationsScreen({ navigation }: Props) {
     return unsubscribe;
   }, [navigation, loadInsights, loadActivity]);
 
+  // Unread rows seen on screen, read together a moment later (one request for a screenful).
+  const seenRef = useRef<Set<string>>(new Set());
+  const seenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noteSeen = useCallback((id: string) => {
+    seenRef.current.add(id);
+    if (seenTimer.current) return;
+    seenTimer.current = setTimeout(() => {
+      seenTimer.current = null;
+      const ids = [...seenRef.current];
+      seenRef.current.clear();
+      markReadRef.current(ids);
+    }, SEEN_BATCH_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (seenTimer.current) clearTimeout(seenTimer.current);
+    },
+    [],
+  );
+  // Rows are read only while the page is the one showing.
+  const [focused, setFocused] = useState(true);
+  useEffect(() => {
+    const offFocus = navigation.addListener('focus', () => setFocused(true));
+    const offBlur = navigation.addListener('blur', () => setFocused(false));
+    return () => {
+      offFocus();
+      offBlur();
+    };
+  }, [navigation]);
+
   /** Marks these read on screen at once, then on the server; the badge follows. */
   function markRead(ids: string[]) {
     if (!accessToken || ids.length === 0) return;
+    // Only what's still unread: a row seen and tapped at once is read once.
+    const unreadIds = new Set(activity.filter((item) => !item.read).map((item) => item.id));
+    ids = ids.filter((id) => unreadIds.has(id));
+    if (ids.length === 0) return;
     setActivity((prev) =>
       prev.map((item) => (ids.includes(item.id) ? { ...item, read: true } : item)),
     );
@@ -184,6 +224,9 @@ export function NotificationsScreen({ navigation }: Props) {
       })
       .catch(() => {});
   }
+
+  const markReadRef = useRef(markRead);
+  markReadRef.current = markRead;
 
   function markAllRead() {
     if (!accessToken) return;
@@ -389,88 +432,89 @@ export function NotificationsScreen({ navigation }: Props) {
       (item.followingBack !== 'accepted' || followedBack.has(item.id)) &&
       item.actor !== null;
     return (
-      <Pressable
-        key={item.id}
-        testID={`notifications-activity-${item.id}`}
-        onPress={() => openNotification(item)}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.read ? '' : 'Unread. '}${item.title}. ${item.body}`}
-        style={({ pressed }) => [
-          styles.row,
-          styles.activityRow,
-          index > 0 && styles.divider,
-          pressed && styles.pressed,
-        ]}
-      >
-        <UnreadLight
-          lit={!item.read}
-          delay={lightDelays[item.id] ?? 0}
-          color={accent}
-          style={styles.light}
-          testID={`notifications-activity-${item.id}-unread`}
-        />
-        <Avatar
-          uri={item.actor?.avatarUrl ?? null}
-          initial={name.replace('@', '').charAt(0).toUpperCase()}
-          size={40}
-          iconSize={18}
-          iconColor={colors.textSecondary}
-        />
-        <View style={styles.itemBody}>
-          <Text style={styles.itemKicker} numberOfLines={1}>
-            {item.title}
-          </Text>
-          <Text
-            testID={`notifications-activity-${item.id}-body`}
-            style={[styles.itemTitle, item.read && styles.itemTitleRead]}
-          >
-            {item.body}
-          </Text>
-          <Text style={styles.itemMeta}>
-            {formatCardDate(item.at)}
-            {item.type === 'workout_invite' && item.inviteStatus
-              ? ` · ${
-                  item.inviteStatus === 'invited'
-                    ? 'Waiting for you'
-                    : item.inviteStatus === 'joined'
-                      ? 'Joined'
-                      : item.inviteStatus === 'expired'
-                        ? 'Expired'
-                        : 'Declined'
-                }`
-              : ''}
-            {item.available ? '' : ' · No longer available'}
-          </Text>
-          {item.type === 'follow_request' && item.followStatus === 'pending' ? (
-            <View style={styles.itemActions}>
-              <SecondaryButton
-                testID={`notifications-activity-${item.id}-reject`}
-                label="Reject"
-                size="sm"
-                loading={isPending}
-                onPress={() => handleReject(item)}
-              />
-              <PrimaryButton
-                testID={`notifications-activity-${item.id}-accept`}
-                label="Accept"
-                size="sm"
-                loading={isPending}
-                onPress={() => handleAccept(item)}
-              />
-            </View>
-          ) : showFollowBack ? (
-            <View style={styles.itemActions}>
-              <FollowButton
-                testID={`notifications-activity-${item.id}`}
-                followLabel="Follow Back"
-                status={item.followingBack ?? 'none'}
-                loading={isPending}
-                onFollow={() => handleFollowBack(item)}
-              />
-            </View>
-          ) : null}
-        </View>
-      </Pressable>
+      <ReadWhenSeen key={item.id} unread={!item.read && focused} onSeen={() => noteSeen(item.id)}>
+        <Pressable
+          testID={`notifications-activity-${item.id}`}
+          onPress={() => openNotification(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.read ? '' : 'Unread. '}${item.title}. ${item.body}`}
+          style={({ pressed }) => [
+            styles.row,
+            styles.activityRow,
+            index > 0 && styles.divider,
+            pressed && styles.pressed,
+          ]}
+        >
+          <UnreadLight
+            lit={!item.read}
+            delay={lightDelays[item.id] ?? 0}
+            color={accent}
+            style={styles.light}
+            testID={`notifications-activity-${item.id}-unread`}
+          />
+          <Avatar
+            uri={item.actor?.avatarUrl ?? null}
+            initial={name.replace('@', '').charAt(0).toUpperCase()}
+            size={40}
+            iconSize={18}
+            iconColor={colors.textSecondary}
+          />
+          <View style={styles.itemBody}>
+            <Text style={styles.itemKicker} numberOfLines={1}>
+              {item.title}
+            </Text>
+            <Text
+              testID={`notifications-activity-${item.id}-body`}
+              style={[styles.itemTitle, item.read && styles.itemTitleRead]}
+            >
+              {item.body}
+            </Text>
+            <Text style={styles.itemMeta}>
+              {formatCardDate(item.at)}
+              {item.type === 'workout_invite' && item.inviteStatus
+                ? ` · ${
+                    item.inviteStatus === 'invited'
+                      ? 'Waiting for you'
+                      : item.inviteStatus === 'joined'
+                        ? 'Joined'
+                        : item.inviteStatus === 'expired'
+                          ? 'Expired'
+                          : 'Declined'
+                  }`
+                : ''}
+              {item.available ? '' : ' · No longer available'}
+            </Text>
+            {item.type === 'follow_request' && item.followStatus === 'pending' ? (
+              <View style={styles.itemActions}>
+                <SecondaryButton
+                  testID={`notifications-activity-${item.id}-reject`}
+                  label="Reject"
+                  size="sm"
+                  loading={isPending}
+                  onPress={() => handleReject(item)}
+                />
+                <PrimaryButton
+                  testID={`notifications-activity-${item.id}-accept`}
+                  label="Accept"
+                  size="sm"
+                  loading={isPending}
+                  onPress={() => handleAccept(item)}
+                />
+              </View>
+            ) : showFollowBack ? (
+              <View style={styles.itemActions}>
+                <FollowButton
+                  testID={`notifications-activity-${item.id}`}
+                  followLabel="Follow Back"
+                  status={item.followingBack ?? 'none'}
+                  loading={isPending}
+                  onFollow={() => handleFollowBack(item)}
+                />
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
+      </ReadWhenSeen>
     );
   }
 
@@ -549,6 +593,32 @@ export function NotificationsScreen({ navigation }: Props) {
         </>
       )}
     </Screen>
+  );
+}
+
+/**
+ * An unread notification row, read once it's been on screen: at least 60% of it inside the page's
+ * viewport at one look (useInView, every 400ms) -- never before it's been measured there, so a row
+ * below the fold stays unread until it's scrolled to.
+ */
+function ReadWhenSeen({
+  unread,
+  onSeen,
+  children,
+}: {
+  unread: boolean;
+  onSeen: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HostInstance>(null);
+  const seen = useInView(ref, unread, 0.6, false);
+  useEffect(() => {
+    if (unread && seen) onSeen();
+  }, [unread, seen, onSeen]);
+  return (
+    <View ref={ref} collapsable={false}>
+      {children}
+    </View>
   );
 }
 
