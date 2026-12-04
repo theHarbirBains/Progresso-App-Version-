@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import { micronutrientsPer100g } from '../../nutrition-resolution/usda-fdc.import';
 import type { NormalizedFood } from '../food-provider.interface';
+import { barcodeKey } from '../barcodes';
 
 // USDA FoodData Central's Branded Foods, looked up by a scanned barcode (explicitly requested):
 // manufacturers' own label data, supplied to USDA -- checked before Open Food Facts' crowd-sourced
@@ -45,10 +46,7 @@ interface FdcBrandedFood {
   foodNutrients?: FdcNutrient[];
 }
 
-/** A barcode's digits without its leading zeros: UPC-A, EAN-13 and GTIN-14 forms of one code match. */
-export function barcodeKey(code: string): string {
-  return code.replace(/\D/g, '').replace(/^0+/, '');
-}
+export { barcodeKey };
 
 /** "CHOCOLATE SANDWICH COOKIES" -> "Chocolate Sandwich Cookies": Branded names come in capitals. */
 export function labelCase(text: string): string {

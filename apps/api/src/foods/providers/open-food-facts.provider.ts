@@ -34,11 +34,11 @@ const DEFAULT_RETRY_AFTER_MS = 60_000;
 // A label's energy in kilojoules, as kilocalories (the thermochemical calorie labels use).
 const KJ_PER_KCAL = 4.184;
 
-interface OffNutriments {
+export interface OffNutriments {
   [key: string]: unknown;
 }
 
-interface OffProduct {
+export interface OffProduct {
   code?: string;
   product_name?: string;
   brands?: string;
@@ -125,7 +125,7 @@ export function pickMicronutrients(
  * rather than shown as a mostly-empty product (see FoodsService, which
  * filters nulls out of the batch this returns from).
  */
-function normalizeProduct(product: OffProduct): NormalizedFood | null {
+export function normalizeProduct(product: OffProduct): NormalizedFood | null {
   const barcode = product.code?.trim();
   const name = product.product_name?.trim();
   if (!barcode || !name) return null;

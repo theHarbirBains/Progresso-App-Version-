@@ -9684,6 +9684,60 @@ async function main() {
     );
   }
 
+  // ---- Progresso's copy of Open Food Facts (20270109100000) ----
+  {
+    const reader = randomUUID();
+    await admin.query('insert into auth.users (id, email) values ($1, $2)', [
+      reader,
+      'off-copy-reader@test.local',
+    ]);
+    await admin.query(
+      `insert into public.off_products
+         (barcode, barcode_key, name, brand, serving_size, serving_unit, serving_label, calories,
+          protein_g, carbs_g, fat_g, export_date)
+       values ('0811620024129', '811620024129', 'Core power', 'fairlife', 414, 'g',
+               '1 serving (414 g)', 231.84, 41.98, null, 3.52, '2026-12-04')`,
+    );
+    const copied = (
+      await admin.query(
+        "select name, carbs_g from public.off_products where barcode_key = '811620024129'",
+      )
+    ).rows[0];
+    record(
+      'The copy keeps a product, a missing figure missing',
+      copied?.name === 'Core power' && copied.carbs_g === null,
+      JSON.stringify(copied),
+    );
+    await expectThrows(
+      asUser(reader, (c) => c.query('select * from public.off_products')),
+      'Nobody reads the Open Food Facts copy but the server',
+      /permission denied/,
+    );
+    await expectThrows(
+      asUser(reader, (c) =>
+        c.query(
+          "insert into public.off_products (barcode, barcode_key, name, serving_size, serving_unit, calories, export_date) values ('0000000000017', '17', 'x', 1, 'g', 1, '2026-12-04')",
+        ),
+      ),
+      'Nobody writes to the Open Food Facts copy but the server',
+      /permission denied/,
+    );
+    await expectThrows(
+      admin.query(
+        "insert into public.off_products (barcode, barcode_key, name, serving_size, serving_unit, calories, export_date) values ('ABC123', 'ABC123', 'x', 1, 'g', 1, '2026-12-04')",
+      ),
+      'The copy keeps only barcodes a scan reads',
+      /off_products_barcode_check/,
+    );
+    await expectThrows(
+      admin.query(
+        "insert into public.off_products (barcode, barcode_key, name, serving_size, serving_unit, calories, export_date) values ('12345678', '12345678', 'x', 1, 'oz', 1, '2026-12-04')",
+      ),
+      'A copied serving is in grams or millilitres',
+      /off_products_serving_unit_check/,
+    );
+  }
+
   await admin.end();
 }
 

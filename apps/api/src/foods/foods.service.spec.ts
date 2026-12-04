@@ -31,6 +31,7 @@ function createQueryBuilder(result: Result) {
     'select',
     'is',
     'eq',
+    'in',
     'ilike',
     'or',
     'order',
@@ -53,17 +54,24 @@ function createQueryBuilder(result: Result) {
 }
 
 /** Queues a fresh builder per call to `.from()`, in order -- FoodsService issues several separate queries per search() (name/brand local searches, one upsert per cached external food). */
-function mockSupabaseSequence(results: Result[]) {
+function mockSupabaseSequence(
+  results: Result[],
+  // Progresso's copy of Open Food Facts (off_products), read apart from the sequence: empty unless
+  // a test gives it a product.
+  offCopy: Result = { data: null, error: null },
+) {
   const instances = results.map((r) => createQueryBuilder(r));
+  const copy = createQueryBuilder(offCopy);
   const from = jest.fn();
   let i = 0;
-  from.mockImplementation(() => {
+  from.mockImplementation((table: string) => {
+    if (table === 'off_products') return copy.builder;
     const next = instances[Math.min(i, instances.length - 1)];
     i += 1;
     return next!.builder;
   });
   const supabaseService = { getClient: () => ({ from }) } as unknown as SupabaseService;
-  return { supabaseService, from, instances };
+  return { supabaseService, from, instances, copy };
 }
 
 function mockProvider(overrides: Partial<FoodProvider> = {}): FoodProvider {
@@ -633,6 +641,94 @@ describe('FoodsService.getByBarcode', () => {
       serving_label: '3 cookies (34 g)',
     });
     expect(result).toMatchObject({ servingLabel: '3 cookies (34 g)' });
+  });
+
+  describe("Progresso's copy of Open Food Facts", () => {
+    const copiedOreo = {
+      barcode: '0066721016123',
+      name: 'Oreo Original',
+      brand: 'Oreo',
+      image_url: 'https://images.openfoodfacts.org/oreo-front.jpg',
+      serving_size: '34.00',
+      serving_unit: 'g',
+      serving_label: '3 cookies (34 g)',
+      calories: '160.00',
+      protein_g: '1.60',
+      carbs_g: '25.00',
+      fat_g: '7.00',
+      micronutrients: null,
+    };
+
+    it('finds a scanned product in the copy without asking Open Food Facts, and caches it as its product', async () => {
+      const { supabaseService, instances, copy } = mockSupabaseSequence(
+        [
+          { data: null, error: null }, // local barcode lookup -- miss
+          { data: cachedExternalFoodRow, error: null }, // the copied product, cached
+        ],
+        { data: copiedOreo, error: null },
+      );
+      const provider = mockProvider();
+      const service = new FoodsService(supabaseService, provider, mockNutritionProvider());
+
+      // As printed on the pack: 12 digits, where the copy keeps 13.
+      const result = await service.getByBarcode('066721016123', USER_ID);
+
+      expect(provider.getFoodByBarcode).not.toHaveBeenCalled();
+      expect(copy.calls.eq).toContainEqual(['barcode_key', '66721016123']);
+      expect(result).toMatchObject({ id: 'food-2', name: 'Oreo Original' });
+      expect(instances[1]!.calls.upsert?.[0]?.[0]).toMatchObject({
+        provider: 'open_food_facts',
+        provider_food_id: '0066721016123',
+        barcode: '0066721016123',
+        serving_label: '3 cookies (34 g)',
+        nutrition_licence: 'odbl',
+      });
+    });
+
+    it('asks Open Food Facts itself for a product the copy has not got', async () => {
+      const { supabaseService } = mockSupabaseSequence([
+        { data: null, error: null },
+        { data: cachedExternalFoodRow, error: null },
+      ]);
+      const provider = mockProvider({
+        getFoodByBarcode: jest.fn().mockResolvedValue(normalizedOreo),
+      });
+      const service = new FoodsService(supabaseService, provider, mockNutritionProvider());
+
+      expect(await service.getByBarcode('0066721016123', USER_ID)).toMatchObject({ id: 'food-2' });
+      expect(provider.getFoodByBarcode).toHaveBeenCalledWith('0066721016123');
+    });
+
+    it('passes over a copy that cannot be read, to Open Food Facts itself', async () => {
+      const { supabaseService } = mockSupabaseSequence(
+        [
+          { data: null, error: null },
+          { data: cachedExternalFoodRow, error: null },
+        ],
+        { data: null, error: { message: 'relation "off_products" does not exist' } },
+      );
+      const provider = mockProvider({
+        getFoodByBarcode: jest.fn().mockResolvedValue(normalizedOreo),
+      });
+      const service = new FoodsService(supabaseService, provider, mockNutritionProvider());
+
+      expect(await service.getByBarcode('0066721016123', USER_ID)).toMatchObject({ id: 'food-2' });
+      expect(provider.getFoodByBarcode).toHaveBeenCalled();
+    });
+
+    it("finds a person's own food saved with the pack's 12 digits when a phone reads 13", async () => {
+      const { supabaseService, instances } = mockSupabaseSequence([
+        { data: { ...localFoodRow, barcode: '811620024129' }, error: null },
+      ]);
+      const service = new FoodsService(supabaseService, mockProvider(), mockNutritionProvider());
+
+      await service.getByBarcode('0811620024129', USER_ID);
+
+      expect(instances[0]!.calls.in?.[0]).toEqual([
+        'barcode',
+        expect.arrayContaining(['0811620024129', '811620024129']),
+      ]);
+    });
   });
 
   it("stores an empty serving label, not null, when the provider has no wording -- null means it hasn't been read", async () => {

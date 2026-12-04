@@ -20,7 +20,9 @@ import { CatalogNutritionSource } from './sources/catalog.source';
 import { OpenFoodFactsNutritionSource } from './sources/open-food-facts.source';
 import { timeLimited } from './sources/time-limited.source';
 import { USDA_CITATION, UsdaNutritionSource } from './sources/usda.source';
-import { barcodeKey, UsdaBrandedProvider } from './providers/usda-branded.provider';
+import { barcodeForms, barcodeKey } from './barcodes';
+import { OpenFoodFactsCopy } from './off-copy/off-copy';
+import { UsdaBrandedProvider } from './providers/usda-branded.provider';
 import { rankFoods, type RankableFood } from './search-ranking';
 import { correctWord, searchTermsFor, type SearchTerms } from './search-terms';
 import { SearchVocabulary } from './search-vocabulary';
@@ -363,7 +365,11 @@ export class FoodsService implements OnModuleInit {
     private readonly usdaBranded?: UsdaBrandedProvider,
   ) {
     this.vocabulary = new SearchVocabulary(supabaseService);
+    this.offCopy = new OpenFoodFactsCopy(supabaseService);
   }
+
+  /** Progresso's copy of Open Food Facts' products, read before asking it (see getByBarcode). */
+  private readonly offCopy: OpenFoodFactsCopy;
 
   /** Barcodes checked against USDA's Branded Foods this server run (see getByBarcode). */
   private readonly usdaChecked = new Set<string>();
@@ -873,23 +879,29 @@ export class FoodsService implements OnModuleInit {
 
   /**
    * This barcode's product, cached; null when no source has it. USDA's Branded Foods (the
-   * manufacturer's label data) and the provider (Open Food Facts) are asked at once: USDA's
-   * figures where it has the product -- with the provider's photo, as USDA has none -- else the
-   * provider's. When nothing has it and the provider couldn't be asked (refused, down, or over
-   * its limit), that isn't "not found": it rejects with a 503 saying so, for Try Again.
+   * manufacturer's label data) and Open Food Facts are read at once -- Open Food Facts from
+   * Progresso's copy of it (off_products), and asked itself only for a product the copy hasn't
+   * got (one newer than the copy, or not sold in Canada or the US): USDA's figures where it has
+   * the product -- with Open Food Facts' photo, as USDA has none -- else Open Food Facts'. When
+   * nothing has it and Open Food Facts couldn't be asked (refused, down, or over its limit), that
+   * isn't "not found": it rejects with a 503 saying so, for Try Again.
    */
   private async lookUpAndCacheBarcode(barcode: string): Promise<FoodRecord | null> {
     const usdaEnabled = this.usdaBranded?.enabled === true;
     let providerFailed = false;
     const [usda, provided] = await Promise.all([
       usdaEnabled ? this.usdaBranded!.getFoodByBarcode(barcode) : Promise.resolve(null),
-      this.provider.getFoodByBarcode(barcode).catch((err: unknown) => {
-        providerFailed = true;
-        this.logger.warn(
-          `Food provider barcode lookup failed: ${err instanceof Error ? err.message : String(err)}`,
-        );
-        return null;
-      }),
+      this.offCopy.find(barcode).then(
+        (copied) =>
+          copied ??
+          this.provider.getFoodByBarcode(barcode).catch((err: unknown) => {
+            providerFailed = true;
+            this.logger.warn(
+              `Food provider barcode lookup failed: ${err instanceof Error ? err.message : String(err)}`,
+            );
+            return null;
+          }),
+      ),
     ]);
     if (usdaEnabled) this.rememberUsdaChecked(barcode);
     const food = usda ? { ...usda, imageUrl: provided?.imageUrl ?? null } : provided;
@@ -921,7 +933,9 @@ export class FoodsService implements OnModuleInit {
       .getClient()
       .from('foods')
       .select(`${FOOD_COLUMNS}, micronutrients, updated_at`)
-      .eq('barcode', barcode)
+      // Any way the code is written (UPC-A, EAN-13, GTIN-14), so a food saved with the 12 digits
+      // printed on the pack is found by a phone reading 13.
+      .in('barcode', barcodeForms(barcode))
       .eq('is_active', true)
       .or(`created_by.is.null${ownFilter}`)
       // Own custom food first (a non-null created_by), then the shared catalog -- USDA's label
