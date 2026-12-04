@@ -41,6 +41,12 @@ jest.mock('../workouts/ExercisePickerModal', () => {
   };
 });
 jest.mock('./ExerciseFormScreen', () => ({ ExerciseFormScreen: () => null }));
+// A trainer's exercise, copied to their client before it goes in the client's plan.
+const mockResolveClientExercise = jest.fn();
+jest.mock('../lib/api', () => ({
+  ...jest.requireActual('../lib/api'),
+  resolveClientExercise: (...args: unknown[]) => mockResolveClientExercise(...args),
+}));
 // The picker's Last Time suggestions and the exercises' pictures read from Supabase; tested where
 // they live.
 jest.mock('../workouts/usePreviousExercises', () => ({
@@ -99,6 +105,36 @@ describe('SplitDayPlanScreen', () => {
 
     expect(addPlannedExercise).toHaveBeenCalledWith('day-1', 'squat', 0);
     expect(screen.getByTestId('split-day-plan-item-p9')).toHaveTextContent(/Squat/);
+  });
+
+  it("plans a client's day with the client's own copy of the exercise, when a trainer adds it", async () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { id: 'coach-1' },
+      session: { access_token: 'token-1' },
+    });
+    mockResolveClientExercise.mockReset().mockResolvedValue({ exerciseId: 'client-squat' });
+    (addPlannedExercise as jest.Mock).mockResolvedValue(
+      planned({ id: 'p9', exerciseId: 'client-squat', exerciseName: 'Squat' }),
+    );
+    render(
+      <SplitDayPlanScreen
+        navigation={navigation}
+        route={
+          {
+            params: { dayId: 'day-1', dayName: 'Legs', forClient: { id: 'client-1', name: 'Sam' } },
+          } as never
+        }
+      />,
+      { wrapper: ProfileProvider },
+    );
+
+    fireEvent.press(await screen.findByTestId('split-day-plan-add'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('picker-pick-squat'));
+    });
+
+    expect(mockResolveClientExercise).toHaveBeenCalledWith('token-1', 'client-1', 'squat');
+    expect(addPlannedExercise).toHaveBeenCalledWith('day-1', 'client-squat', 0);
   });
 
   it('changes the sets, the order and what is in the plan, saving each at once', async () => {

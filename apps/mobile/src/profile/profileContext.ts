@@ -17,6 +17,11 @@ export interface ProfileContextValue {
   updateProfile: (updates: UpdateProfileInput) => Promise<ProfileResponse>;
   /** Notes onboarding questions as asked (answered or skipped), on the account and in the shared profile. */
   markQuestionsAsked: (questions: readonly string[]) => Promise<void>;
+  /**
+   * Reads the active split fresh and brings the shared profile up to date if it moved -- a trainer
+   * can set a client's (trainer/clientSplit.ts). A failed read keeps what's cached.
+   */
+  syncActiveSplit: () => Promise<void>;
 }
 
 export const ProfileContext = createContext<ProfileContextValue | undefined>(undefined);

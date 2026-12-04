@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { getTrainerStatus, listTrainerClients } from '../lib/api';
+import { fetchClientsNextDays } from '../trainer/clientSplit';
 import { TrainerClientsScreen } from './TrainerClientsScreen';
 
 jest.mock('../auth/AuthProvider', () => ({
@@ -15,6 +16,8 @@ jest.mock('../lib/api', () => ({
   getTrainerStatus: jest.fn(),
   listTrainerClients: jest.fn(),
 }));
+
+jest.mock('../trainer/clientSplit', () => ({ fetchClientsNextDays: jest.fn() }));
 
 const mockUseAuth = useAuth as jest.Mock;
 const mockGetTrainerStatus = getTrainerStatus as jest.Mock;
@@ -47,6 +50,7 @@ beforeEach(() => {
   mockListTrainerClients.mockReset();
   mockNavigate.mockClear();
   mockGoBack.mockClear();
+  jest.mocked(fetchClientsNextDays).mockReset().mockResolvedValue(new Map());
 });
 
 describe('TrainerClientsScreen', () => {
@@ -127,6 +131,33 @@ describe('TrainerClientsScreen', () => {
 });
 
 describe('TrainerClientsScreen grouping', () => {
+  it("says each client you train's next split day -- or that they have no split yet", async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([
+      managed,
+      { ...managed, clientId: 'client-2', displayName: 'Ana', source: 'linked' },
+      { ...managed, clientId: 'client-3', displayName: 'Lee', status: 'pending', source: 'linked' },
+    ]);
+    jest.mocked(fetchClientsNextDays).mockResolvedValue(
+      new Map([
+        [
+          'client-1',
+          { splitId: 's', splitName: 'PPL', day: { name: 'Push' }, previousDayName: null },
+        ],
+        ['client-2', null],
+      ]) as never,
+    );
+    renderScreen();
+
+    expect(await screen.findByText('Managed account · Next: Push')).toBeTruthy();
+    expect(screen.getByText('Linked account · No split yet')).toBeTruthy();
+    // Only those you train: a request waiting to be accepted isn't read.
+    expect(fetchClientsNextDays).toHaveBeenCalledWith(['client-1', 'client-2']);
+    expect(screen.getByTestId('trainer-client-client-3')).toHaveTextContent(
+      /Waiting for them to accept/,
+    );
+  });
+
   it('files each client under what needs doing for them', async () => {
     mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
     mockListTrainerClients.mockResolvedValue([

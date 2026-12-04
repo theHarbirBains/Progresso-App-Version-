@@ -146,3 +146,17 @@ export async function markQuestionsAsked(questions: readonly string[]): Promise<
   const { error } = await supabase.rpc('mark_questions_asked', { p_questions: questions });
   if (error) throw new Error(error.message);
 }
+
+/**
+ * The split a person has active, or null, read fresh from their own row -- a trainer may read a
+ * client's. It can change elsewhere: a trainer sets their client's (trainer/clientSplit.ts).
+ */
+export async function fetchActiveSplitId(userId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('users')
+    .select('active_workout_split_id')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data?.active_workout_split_id as string | null | undefined) ?? null;
+}

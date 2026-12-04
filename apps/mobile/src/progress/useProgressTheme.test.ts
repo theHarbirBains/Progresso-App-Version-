@@ -18,6 +18,7 @@ function profileContext(overrides: Partial<ProfileContextValue> = {}): ProfileCo
     refetch: jest.fn(),
     updateProfile: jest.fn(),
     markQuestionsAsked: jest.fn(),
+    syncActiveSplit: jest.fn(),
     ...overrides,
   };
 }

@@ -9406,6 +9406,241 @@ async function main() {
     record("Deleting an account deletes the person's health data with it", left.rows[0].n === 0);
   }
 
+  // ---- A trainer sets their client's workout split (20270107100000) ----
+  {
+    const coach = randomUUID();
+    const member = randomUUID();
+    const stranger = randomUUID();
+    const stand = randomUUID();
+    const claimer = randomUUID();
+    await admin.query(
+      'insert into auth.users (id, email) values ($1,$2),($3,$4),($5,$6),($7,$8),($9,$10)',
+      [
+        coach,
+        'split-coach@test.local',
+        member,
+        'split-member@test.local',
+        stranger,
+        'split-stranger@test.local',
+        stand,
+        'split-stand@placeholders.invalid',
+        claimer,
+        'split-claimer@test.local',
+      ],
+    );
+    await admin.query(
+      `insert into public.subscriptions (user_id, revenuecat_customer_id, status, entitlement_id, current_period_ends_at)
+       values ($1, 'rc-split-coach', 'active', 'trainer', now() + interval '30 days')`,
+      [coach],
+    );
+    await admin.query(
+      `insert into public.trainer_clients (trainer_id, client_id, status, source)
+       values ($1, $2, 'active', 'linked'), ($1, $3, 'active', 'managed')`,
+      [coach, member, stand],
+    );
+    await admin.query(
+      "insert into public.trainer_placeholder_clients (trainer_id, placeholder_user_id, code_hash, code_expires_at) values ($1, $2, 'split-code-hash', now() + interval '30 days')",
+      [coach, stand],
+    );
+    const builtIn = (
+      await admin.query(
+        'select id from public.exercises where created_by is null and is_active order by name limit 1',
+      )
+    ).rows[0].id;
+    const coachOwn = randomUUID();
+    await admin.query(
+      "insert into public.exercises (id, created_by, name, muscle_group, movement_type) values ($1, $2, 'Coach Machine', 'chest', 'bilateral')",
+      [coachOwn, coach],
+    );
+
+    // The trainer makes the client a split, as the app does: the split, a day, its muscles, a plan.
+    const made = await asUserCommitted(coach, async (client) => {
+      const split = (
+        await client.query(
+          "insert into public.workout_splits (user_id, name) values ($1, 'Coach PPL') returning id, user_id",
+          [member],
+        )
+      ).rows[0];
+      const day = (
+        await client.query(
+          "insert into public.workout_split_days (workout_split_id, name, order_index) values ($1, 'Push', 1) returning id, user_id",
+          [split.id],
+        )
+      ).rows[0];
+      await client.query(
+        "insert into public.workout_split_day_muscle_groups (workout_split_day_id, muscle_group) values ($1, 'chest')",
+        [day.id],
+      );
+      await client.query(
+        'insert into public.workout_split_day_exercises (workout_split_day_id, exercise_id, position, target_sets) values ($1, $2, 0, 3)',
+        [day.id, builtIn],
+      );
+      return { split, day };
+    });
+    record(
+      "A trainer makes their client a split: it's the client's own",
+      made.split.user_id === member && made.day.user_id === member,
+    );
+
+    await asUser(member, async (client) => {
+      const res = await client.query(
+        `select (select count(*) from public.workout_splits where id = $1)::int as splits,
+                (select count(*) from public.workout_split_day_exercises where workout_split_day_id = $2)::int as planned`,
+        [made.split.id, made.day.id],
+      );
+      record(
+        'The client sees the split their trainer made, with its plan',
+        res.rows[0].splits === 1 && res.rows[0].planned === 1,
+      );
+    });
+
+    await expectThrows(
+      asUser(coach, (client) =>
+        client.query(
+          'insert into public.workout_split_day_exercises (workout_split_day_id, exercise_id, position, target_sets) values ($1, $2, 1, 3)',
+          [made.day.id, coachOwn],
+        ),
+      ),
+      "A trainer's own exercise can't go in a client's plan until it's the client's",
+      /exercise not available/,
+    );
+
+    await expectThrows(
+      asUser(stranger, (client) =>
+        client.query("insert into public.workout_splits (user_id, name) values ($1, 'Nope')", [
+          member,
+        ]),
+      ),
+      "Someone who isn't their trainer can't make a person a split",
+      RLS_ERROR,
+    );
+    await asUser(stranger, async (client) => {
+      const res = await client.query('select id from public.workout_splits where id = $1', [
+        made.split.id,
+      ]);
+      record("Someone who isn't their trainer can't see a person's split", res.rows.length === 0);
+    });
+
+    await asUser(coach, async (client) => {
+      const res = await client.query('delete from public.workout_splits where id = $1', [
+        made.split.id,
+      ]);
+      record("A trainer never deletes a client's whole split", res.rowCount === 0);
+    });
+
+    // Made active by the trainer.
+    await asUserCommitted(coach, (client) =>
+      client.query('select public.set_client_active_split($1, $2)', [member, made.split.id]),
+    );
+    const active = await admin.query(
+      'select active_workout_split_id from public.users where id = $1',
+      [member],
+    );
+    record(
+      "A trainer makes the split their client's active one",
+      active.rows[0].active_workout_split_id === made.split.id,
+    );
+    await expectThrows(
+      asUser(stranger, (client) =>
+        client.query('select public.set_client_active_split($1, $2)', [member, null]),
+      ),
+      "Someone who isn't their trainer can't change a person's active split",
+      /not your client/,
+    );
+    const coachSplit = (
+      await admin.query(
+        "insert into public.workout_splits (user_id, name) values ($1, 'Coach Own') returning id",
+        [coach],
+      )
+    ).rows[0].id;
+    await expectThrows(
+      asUser(coach, (client) =>
+        client.query('select public.set_client_active_split($1, $2)', [member, coachSplit]),
+      ),
+      "A client's active split is only ever one of their own",
+      /no such split/,
+    );
+
+    // The client changes it too: never recorded as the trainer's.
+    await asUserCommitted(member, (client) =>
+      client.query("update public.workout_splits set name = 'My PPL' where id = $1", [
+        made.split.id,
+      ]),
+    );
+    const actions = await admin.query(
+      "select action from public.trainer_actions where trainer_id = $1 and client_id = $2 and action like 'split%' order by created_at, action",
+      [coach, member],
+    );
+    const recorded = actions.rows.map((row) => row.action);
+    record(
+      "Every change a trainer makes to a client's split is recorded -- the client's own aren't",
+      ['split.created', 'split_day.added', 'split_day_muscle.added', 'split_plan.added', 'split.activated'].every(
+        (action) => recorded.includes(action),
+      ) && !recorded.includes('split.edited'),
+      JSON.stringify(recorded),
+    );
+
+    // An ended link: nothing of theirs any more.
+    await admin.query(
+      "update public.trainer_clients set status = 'ended', ended_at = now() where trainer_id = $1 and client_id = $2",
+      [coach, member],
+    );
+    await asUser(coach, async (client) => {
+      const res = await client.query('select id from public.workout_splits where id = $1', [
+        made.split.id,
+      ]);
+      record("A trainer whose link ended no longer sees the client's split", res.rows.length === 0);
+    });
+
+    // A tracked client's split goes with them when they claim their history.
+    const tracked = await asUserCommitted(coach, async (client) => {
+      const split = (
+        await client.query(
+          "insert into public.workout_splits (user_id, name) values ($1, 'Tracked Split') returning id",
+          [stand],
+        )
+      ).rows[0].id;
+      const day = (
+        await client.query(
+          "insert into public.workout_split_days (workout_split_id, name, order_index) values ($1, 'Legs', 1) returning id",
+          [split],
+        )
+      ).rows[0].id;
+      await client.query(
+        'insert into public.workout_split_day_exercises (workout_split_day_id, exercise_id, position, target_sets) values ($1, $2, 0, 4)',
+        [day, builtIn],
+      );
+      await client.query('select public.set_client_active_split($1, $2)', [stand, split]);
+      return { split, day };
+    });
+    const standWorkout = (
+      await admin.query(
+        "insert into public.workouts (user_id, name, performed_at, completed_at, workout_split_day_id) values ($1, 'Legs', now(), now(), $2) returning id",
+        [stand, tracked.day],
+      )
+    ).rows[0].id;
+    await admin.query('select public.claim_placeholder_history($1, $2)', [stand, claimer]);
+    const after = await admin.query(
+      `select
+         (select user_id from public.workout_splits where id = $1) as split_owner,
+         (select user_id from public.workout_split_days where id = $2) as day_owner,
+         (select count(*) from public.workout_split_day_exercises where workout_split_day_id = $2 and user_id = $3)::int as planned,
+         (select active_workout_split_id from public.users where id = $3) as active,
+         (select workout_split_day_id from public.workouts where id = $4) as tagged`,
+      [tracked.split, tracked.day, claimer, standWorkout],
+    );
+    const row = after.rows[0];
+    record(
+      'Claiming a tracked history takes its split along -- active, with its plan, its workouts keeping their day',
+      row.split_owner === claimer &&
+        row.day_owner === claimer &&
+        row.planned === 1 &&
+        row.active === tracked.split &&
+        row.tagged === tracked.day,
+      JSON.stringify(row),
+    );
+  }
+
   await admin.end();
 }
 

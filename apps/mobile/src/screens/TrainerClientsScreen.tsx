@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
@@ -19,7 +19,9 @@ import {
   settingsListStyles,
 } from '../settings/SettingsList';
 import { clientName } from '../trainer/clientPicker';
+import { fetchClientsNextDays } from '../trainer/clientSplit';
 import { trainerClientStatusLabel } from '../trainer/trainerLabels';
+import type { NextWorkoutPlan } from '../workouts/nextWorkout';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { WorkspaceSwitcher } from '../workspace/WorkspaceSwitcher';
 
@@ -60,10 +62,22 @@ function groupClients(clients: TrainerClient[]): ClientGroups {
   return groups;
 }
 
+type NextDays = ReadonlyMap<string, NextWorkoutPlan | null>;
+
+/** A client's line: their link, and for one you train, their next split day (or that they've none). */
+export function clientLine(client: TrainerClient, nextDays: NextDays): string {
+  const status = trainerClientStatusLabel(client);
+  if (!client.clientId || !nextDays.has(client.clientId)) return status;
+  const next = nextDays.get(client.clientId);
+  return `${status} · ${next ? `Next: ${next.day.name}` : 'No split yet'}`;
+}
+
 /**
  * A trainer's clients, grouped by what each one needs: the hero counts them and offers
- * Add Client, then one widget per group. Trainer mode is workouts only; logging for a
- * client is in TrainerClientDetail.
+ * Add Client, then one widget per group -- each client you train with their next split day
+ * (Harbir's call, 2026-12-03), read each time the page comes into view (they train, and their
+ * split changes, elsewhere). Trainer mode is workouts only; logging for a client is in
+ * TrainerClientDetail.
  */
 export function TrainerClientsScreen({ navigation }: Props) {
   const { session } = useAuth();
@@ -94,6 +108,39 @@ export function TrainerClientsScreen({ navigation }: Props) {
 
   const isTrainer = state.status === 'ready' && state.isTrainer;
   const clients = useMemo(() => (state.status === 'ready' ? state.clients : []), [state]);
+
+  // Each client you train's next split day -- a failure leaves the lines as they were.
+  const [nextDays, setNextDays] = useState<NextDays>(new Map());
+  const trainedIds = useMemo(
+    () =>
+      clients
+        .filter((client) => client.status === 'active' && client.clientId !== null)
+        .map((client) => client.clientId!),
+    [clients],
+  );
+  const loadNextDays = useCallback(async () => {
+    if (trainedIds.length === 0) return;
+    try {
+      setNextDays(await fetchClientsNextDays(trainedIds));
+    } catch {
+      // Only an extra on each line.
+    }
+  }, [trainedIds]);
+  useEffect(() => {
+    void loadNextDays();
+  }, [loadNextDays]);
+  // Back from a client's page (their split set or changed): read again.
+  const focusedBefore = useRef(false);
+  const loadNextDaysRef = useRef(loadNextDays);
+  loadNextDaysRef.current = loadNextDays;
+  useEffect(
+    () =>
+      navigation.addListener?.('focus', () => {
+        if (focusedBefore.current) void loadNextDaysRef.current();
+        focusedBefore.current = true;
+      }),
+    [navigation],
+  );
   const groups = useMemo(() => groupClients(clients), [clients]);
   const activeCount = groups.active.length;
   const trackedCount = groups.tracked.length;
@@ -197,6 +244,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
               title="Active"
               testID="trainer-clients-active"
               clients={groups.active}
+              nextDays={nextDays}
               onOpen={openDetail}
             />
           ) : null}
@@ -206,6 +254,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
               hint="Their history waits here. They can link it later with a claim code."
               testID="trainer-clients-tracked"
               clients={groups.tracked}
+              nextDays={nextDays}
               onOpen={openDetail}
             />
           ) : null}
@@ -214,6 +263,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
               title="Waiting to accept"
               testID="trainer-clients-pending"
               clients={groups.pending}
+              nextDays={nextDays}
               onOpen={openDetail}
             />
           ) : null}
@@ -222,6 +272,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
               title="Invites sent"
               testID="trainer-clients-invited"
               clients={groups.invited}
+              nextDays={nextDays}
               onOpen={openDetail}
             />
           ) : null}
@@ -244,6 +295,7 @@ interface GroupCardProps {
   hint?: string;
   testID: string;
   clients: TrainerClient[];
+  nextDays: NextDays;
   onOpen: (client: TrainerClient) => void;
 }
 
@@ -252,7 +304,7 @@ interface GroupCardProps {
  * section 8). An invite has no account yet, so its row has nothing to open and is shown without a
  * chevron.
  */
-function ClientGroupCard({ title, hint, testID, clients, onOpen }: GroupCardProps) {
+function ClientGroupCard({ title, hint, testID, clients, nextDays, onOpen }: GroupCardProps) {
   return (
     <SettingsGroup testID={testID} title={title}>
       {hint ? (
@@ -269,7 +321,7 @@ function ClientGroupCard({ title, hint, testID, clients, onOpen }: GroupCardProp
               openable ? `trainer-client-${client.clientId}` : `trainer-invite-${client.inviteId}`
             }
             title={client.displayName ?? client.email ?? 'Unnamed client'}
-            subtitle={trainerClientStatusLabel(client)}
+            subtitle={clientLine(client, nextDays)}
             chevron={openable}
             first={index === 0}
             onPress={openable ? () => onOpen(client) : undefined}

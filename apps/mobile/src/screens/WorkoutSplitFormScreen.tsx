@@ -39,6 +39,7 @@ import { DragRow } from '../workouts/DragRow';
 import { useDragReorder } from '../workouts/useDragReorder';
 import { liveWorkoutStyles } from './liveWorkoutStyles';
 import { workoutSplitStyles as styles } from './workoutSplitStyles';
+import { setClientActiveSplit } from '../trainer/clientSplit';
 
 type Props = RootStackScreenProps<'WorkoutSplitForm'>;
 
@@ -126,7 +127,9 @@ function SplitSteps({
 // groups) or as a blank day of their own. Every change saves at once.
 export function WorkoutSplitFormScreen({ navigation, route }: Props) {
   const { user } = useAuth();
-  const userId = user?.id ?? '';
+  // A trainer making or editing a client's split: it's the client's (trainer/clientSplit.ts).
+  const forClient = route.params?.forClient;
+  const userId = forClient?.id ?? user?.id ?? '';
   const { theme, themeLoading } = useProgressTheme();
   const { updateProfile } = useProfile();
   const splitId = route.params?.splitId;
@@ -197,7 +200,9 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
     try {
       const created = await createWorkoutSplit(userId, splitName.trim());
       if (activateOnCreate) {
-        await updateProfile({ activeWorkoutSplitId: created.id });
+        // A client's is made their active split; your own, yours.
+        if (forClient) await setClientActiveSplit(forClient.id, created.id);
+        else await updateProfile({ activeWorkoutSplitId: created.id });
       }
       navigation.setParams({ splitId: created.id });
     } catch (err) {
@@ -312,6 +317,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
       dayId: day.id,
       dayName: day.name.trim() || confirmedDayNames.current[day.id] || 'Workout Day',
       muscleGroups: day.muscleGroups,
+      forClient,
     });
   }
 
@@ -342,7 +348,13 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
       contentContainerStyle={local.content}
       header={
         <AppHeader
-          title={splitId ? 'Edit Split' : 'Create Workout Split'}
+          title={
+            forClient
+              ? `${forClient.name}'s Split`
+              : splitId
+                ? 'Edit Split'
+                : 'Create Workout Split'
+          }
           leftAction={{
             icon: 'arrow-left',
             onPress: () => navigation.goBack(),

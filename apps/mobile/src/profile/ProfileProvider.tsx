@@ -2,7 +2,7 @@ import { useContext, useMemo, type PropsWithChildren } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useSignedInResource } from '../lib/useSignedInResource';
 import { updateMyProfile, type ProfileResponse, type UpdateProfileInput } from '../lib/api';
-import { fetchMyProfile, markQuestionsAsked } from './profileQueries';
+import { fetchActiveSplitId, fetchMyProfile, markQuestionsAsked } from './profileQueries';
 import { ProfileContext, type ProfileContextValue } from './profileContext';
 
 export { useProfileIfAny, type ProfileContextValue } from './profileContext';
@@ -66,6 +66,17 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         setProfile(kept);
         return kept;
       },
+      syncActiveSplit: async () => {
+        if (!user?.id || !profile) return;
+        try {
+          const fresh = await fetchActiveSplitId(user.id);
+          if (fresh !== profile.activeWorkoutSplitId) {
+            setProfile({ ...profile, activeWorkoutSplitId: fresh });
+          }
+        } catch {
+          // The cached one stays until the next read.
+        }
+      },
       markQuestionsAsked: async (questions: readonly string[]) => {
         await markQuestionsAsked(questions);
         if (!profile) return;
@@ -73,7 +84,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         setProfile({ ...profile, questionsAsked: [...asked].sort() });
       },
     }),
-    [profile, loading, error, refetch, setProfile, accessToken],
+    [profile, loading, error, refetch, setProfile, accessToken, user?.id],
   );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;

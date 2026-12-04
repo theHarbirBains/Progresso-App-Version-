@@ -36,6 +36,7 @@ beforeEach(() => {
     refetch: jest.fn(),
     updateProfile,
     markQuestionsAsked,
+    syncActiveSplit: jest.fn(),
   });
 });
 

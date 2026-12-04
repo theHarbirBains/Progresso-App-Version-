@@ -39,6 +39,12 @@ jest.mock('../profile/profileQueries', () => ({
   }),
 }));
 
+// A trainer making a client's split: made the client's active one through the database.
+const mockSetClientActiveSplit = jest.fn();
+jest.mock('../trainer/clientSplit', () => ({
+  setClientActiveSplit: (...args: unknown[]) => mockSetClientActiveSplit(...args),
+}));
+
 // Each day's planned exercises (none unless a test says so).
 jest.mock('../workouts/splitPlanQueries', () => ({
   fetchPlansForDays: jest.fn(),
@@ -173,6 +179,27 @@ describe('WorkoutSplitFormScreen -- create mode with activateOnCreate', () => {
       }),
     );
     expect(mockSetParams).toHaveBeenCalledWith({ splitId: 'split-1' });
+  });
+
+  it("makes a trainer's new split the client's own, and the client's active split -- never the trainer's", async () => {
+    mockCreateWorkoutSplit.mockResolvedValue({ id: 'split-9', name: 'Strength' });
+    mockSetClientActiveSplit.mockReset().mockResolvedValue(undefined);
+    const clientRoute = {
+      params: { activateOnCreate: true, forClient: { id: 'client-1', name: 'Sam' } },
+    } as never;
+
+    render(<WorkoutSplitFormScreen navigation={navigation} route={clientRoute} />, {
+      wrapper: ProfileProvider,
+    });
+    expect(await screen.findByText("Sam's Split")).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('workout-split-form-name'), 'Strength');
+    fireEvent.press(screen.getByTestId('workout-split-form-create'));
+
+    await waitFor(() =>
+      expect(mockSetClientActiveSplit).toHaveBeenCalledWith('client-1', 'split-9'),
+    );
+    expect(mockCreateWorkoutSplit).toHaveBeenCalledWith('client-1', 'Strength');
+    expect(mockUpdateMyProfile).not.toHaveBeenCalled();
   });
 });
 

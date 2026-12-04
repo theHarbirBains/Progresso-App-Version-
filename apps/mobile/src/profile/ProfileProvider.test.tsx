@@ -2,7 +2,7 @@ import { act, render, renderHook, waitFor } from '@testing-library/react-native'
 import { useAuth } from '../auth/AuthProvider';
 import { updateMyProfile } from '../lib/api';
 import { ProfileProvider, useProfile } from './ProfileProvider';
-import { fetchMyProfile, markQuestionsAsked } from './profileQueries';
+import { fetchActiveSplitId, fetchMyProfile, markQuestionsAsked } from './profileQueries';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -13,6 +13,7 @@ jest.mock('../lib/api', () => ({
 }));
 
 jest.mock('./profileQueries', () => ({
+  fetchActiveSplitId: jest.fn(),
   fetchMyProfile: jest.fn(),
   markQuestionsAsked: jest.fn(),
 }));
@@ -176,6 +177,27 @@ describe('ProfileProvider', () => {
 
     expect(markQuestionsAsked).toHaveBeenCalledWith(['trainingComfort', 'workoutFrequency']);
     expect(result.current.profile?.questionsAsked).toEqual(['trainingComfort', 'workoutFrequency']);
+  });
+
+  it('brings the active split up to date when it moved elsewhere (a trainer set it), and only then', async () => {
+    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, activeWorkoutSplitId: 'old' });
+    const { result } = renderHook(() => useProfile(), { wrapper: ProfileProvider });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    jest.mocked(fetchActiveSplitId).mockResolvedValue('from-trainer');
+    await act(async () => {
+      await result.current.syncActiveSplit();
+    });
+    expect(fetchActiveSplitId).toHaveBeenCalledWith('user-1');
+    expect(result.current.profile?.activeWorkoutSplitId).toBe('from-trainer');
+
+    // A failed read keeps what's cached.
+    jest.mocked(fetchActiveSplitId).mockRejectedValue(new Error('Offline'));
+    await act(async () => {
+      await result.current.syncActiveSplit();
+    });
+    expect(result.current.profile?.activeWorkoutSplitId).toBe('from-trainer');
+    expect(mockFetchMyProfile).toHaveBeenCalledTimes(1);
   });
 
   it('refetch re-fetches from the server', async () => {

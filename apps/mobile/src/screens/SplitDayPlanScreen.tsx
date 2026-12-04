@@ -30,6 +30,7 @@ import {
 import { useDragReorder } from '../workouts/useDragReorder';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
+import { resolveClientExercise } from '../lib/api';
 
 type Props = RootStackScreenProps<'SplitDayPlan'>;
 
@@ -51,11 +52,13 @@ const BOXES_SHOWN = 8;
  * then Add Exercise and Done.
  */
 export function SplitDayPlanScreen({ navigation, route }: Props) {
-  const { dayId, dayName, muscleGroups = [] } = route.params;
-  const { user } = useAuth();
+  const { dayId, dayName, muscleGroups = [], forClient } = route.params;
+  const { user, session } = useAuth();
   const userId = user?.id ?? '';
   const { theme, weightUnit } = useProgressTheme();
-  const previous = usePreviousExercises(userId || undefined, dayId);
+  // A trainer planning a client's day: what the client did last, and each exercise the client's
+  // own (a trainer's own copied to them first, as a live session does).
+  const previous = usePreviousExercises((forClient?.id ?? userId) || undefined, dayId);
   const [plan, setPlan] = useState<PlannedExercise[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -88,7 +91,11 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
     setPickerOpen(false);
     const position = (plan ?? []).reduce((max, p) => Math.max(max, p.position), -1) + 1;
     void run(async () => {
-      const added = await addPlannedExercise(dayId, exerciseId, position);
+      const theirs =
+        forClient && session?.access_token
+          ? (await resolveClientExercise(session.access_token, forClient.id, exerciseId)).exerciseId
+          : exerciseId;
+      const added = await addPlannedExercise(dayId, theirs, position);
       setPlan((prev) => [...(prev ?? []), added]);
     }, 'Failed to add the exercise');
   }

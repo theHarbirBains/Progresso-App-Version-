@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Animated, RefreshControl, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { recallShown, rememberShown } from '../lib/lastShown';
@@ -57,6 +57,7 @@ import { endClosedWorkoutActivities } from '../widgets/workoutActivity';
 import { recallLiveWorkout, rememberLiveWorkout } from '../feed/liveWorkoutMemory';
 import { fetchNextWorkout } from '../workouts/nextWorkoutQueries';
 import { feedStyles as styles } from './feedStyles';
+import { ProfileContext } from '../profile/profileContext';
 
 type Props = RootStackScreenProps<'Feed'>;
 
@@ -130,6 +131,11 @@ export function FeedScreen({ navigation }: Props) {
   const workspace = useWorkspace();
   const { weightUnit, displayName, username, avatarUrl, activeWorkoutSplitId, themeLoading } =
     useProgressTheme();
+  // Absent outside the app's providers (some tests). Read through a ref, as the focus handler's
+  // other loads are.
+  const syncActiveSplit = useContext(ProfileContext)?.syncActiveSplit;
+  const syncActiveSplitRef = useRef(syncActiveSplit);
+  syncActiveSplitRef.current = syncActiveSplit;
   // Today's steps from Apple Health, in the Daily Steps widget beside the greeting (iPhone only).
   // A local read, so it's read again on every visit, never gated.
   const steps = useStepsToday(userId);
@@ -481,7 +487,12 @@ export function FeedScreen({ navigation }: Props) {
       void load();
       if (isStale(lastFriendsLoadAtRef.current)) void loadFriends();
       if (isStale(lastBadgeLoadAtRef.current)) void loadNotificationBadgeCount();
-      if (isStale(lastNextWorkoutLoadAtRef.current)) void loadNextWorkoutRef.current();
+      if (isStale(lastNextWorkoutLoadAtRef.current)) {
+        void loadNextWorkoutRef.current();
+        // A trainer may have set their split since (trainer/clientSplit.ts): if it moved, the
+        // shared profile changes and the next workout is read again for it.
+        void syncActiveSplitRef.current?.();
+      }
       void loadLiveWorkoutRef.current();
       void refreshStepsRef.current();
       handNextWorkoutToWidgetRef.current();

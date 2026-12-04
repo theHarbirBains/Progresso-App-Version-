@@ -38,6 +38,7 @@ import { progressStyles } from '../progress/progressStyles';
 import { TopSetsSection } from '../progress/TopSetsSection';
 import { EditTopSetSheet, type TopSetToEdit } from '../progress/EditTopSetSheet';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { ClientSplitSection } from '../trainer/ClientSplitSection';
 import { fetchClientWorkoutFeed, fetchOpenLiveSession } from '../trainer/clientQueries';
 import { trainerClientStatusLabel } from '../trainer/trainerLabels';
 import {
@@ -65,7 +66,7 @@ const CLIENT_WEIGHT_UNIT = 'lb';
 // Progress's tabs, without Steps (on the client's phone only). All Time is its workouts alone
 // here: a trainer doesn't see a client's food.
 
-type Tab = 'workouts' | 'records' | 'progress';
+type Tab = 'workouts' | 'split' | 'records' | 'progress';
 
 interface ClientData {
   client: TrainerClient | null;
@@ -166,9 +167,14 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
   }, [accessToken, clientId, user?.id]);
 
   // Loads each time the page comes into view -- including the first, so no separate mount load --
-  // and coming back from editing or logging a workout shows the change straight away.
+  // and coming back from editing or logging a workout shows the change straight away. The split
+  // is read again then too (back from its editor).
+  const [focusKey, setFocusKey] = useState(0);
   useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => void load());
+    const unsubscribe = navigation.addListener('focus', () => {
+      void load();
+      setFocusKey((key) => key + 1);
+    });
     return unsubscribe;
   }, [navigation, load]);
 
@@ -386,6 +392,10 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
           <UnderlineTabs<Tab>
             categories={[
               { key: 'workouts', label: 'Workouts', icon: 'activity' },
+              // Their split, set and edited by you too -- only while you're their trainer.
+              ...(canLog
+                ? [{ key: 'split' as const, label: 'Split', icon: 'calendar' as const }]
+                : []),
               { key: 'records', label: 'Records', icon: 'award' },
               { key: 'progress', label: 'Progress', icon: 'bar-chart-2' },
             ]}
@@ -487,6 +497,26 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                   />
                 ))}
               </SettingsGroup>
+            ) : null}
+
+            {tab === 'split' && canLog ? (
+              <ClientSplitSection
+                client={{ id: clientId, name: title }}
+                focusKey={focusKey}
+                onEdit={(splitId) =>
+                  navigation.navigate('WorkoutSplitForm', {
+                    splitId,
+                    forClient: { id: clientId, name: title },
+                  })
+                }
+                onCreate={() =>
+                  navigation.navigate('WorkoutSplitForm', {
+                    activateOnCreate: true,
+                    forClient: { id: clientId, name: title },
+                  })
+                }
+                accentColor={theme.accent}
+              />
             ) : null}
 
             {tab === 'progress' ? (

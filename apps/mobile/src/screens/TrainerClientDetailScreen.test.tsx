@@ -54,6 +54,32 @@ jest.mock('../workouts/prSummaryQueries', () => ({
   fetchAllOneRepMaxes: jest.fn().mockResolvedValue([]),
 }));
 
+// The Split tab has its own tests (trainer/ClientSplitSection.test.tsx).
+jest.mock('../trainer/ClientSplitSection', () => {
+  const { Text, View } = jest.requireActual('react-native');
+  return {
+    ClientSplitSection: ({
+      client,
+      onEdit,
+      onCreate,
+    }: {
+      client: { id: string; name: string };
+      onEdit: (splitId: string) => void;
+      onCreate: () => void;
+    }) => (
+      <View testID="client-split-section">
+        <Text>{client.name}</Text>
+        <Text testID="client-split-edit" onPress={() => onEdit('split-1')}>
+          Edit
+        </Text>
+        <Text testID="client-split-create" onPress={onCreate}>
+          Create
+        </Text>
+      </View>
+    ),
+  };
+});
+
 const mockUseAuth = useAuth as jest.Mock;
 const mockListTrainerClients = listTrainerClients as jest.Mock;
 const mockRegenerate = regenerateTrainerClaimCode as jest.Mock;
@@ -155,6 +181,31 @@ describe('TrainerClientDetailScreen', () => {
       /Barbell Back Squat.*1 Rep Max/,
     );
     expect(mockFetchWorkouts).toHaveBeenCalledWith('client-1', 0);
+  });
+
+  it('has a Split tab for a client you train: editing and making their split, as theirs', async () => {
+    renderDetail();
+    await screen.findByTestId('trainer-client-profile');
+    fireEvent.press(screen.getByText('Split'));
+
+    expect(screen.getByTestId('client-split-section')).toHaveTextContent(/Sam/);
+    fireEvent.press(screen.getByTestId('client-split-edit'));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplitForm', {
+      splitId: 'split-1',
+      forClient: { id: 'client-1', name: 'Sam' },
+    });
+    fireEvent.press(screen.getByTestId('client-split-create'));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplitForm', {
+      activateOnCreate: true,
+      forClient: { id: 'client-1', name: 'Sam' },
+    });
+  });
+
+  it('has no Split tab for a client who has not accepted yet', async () => {
+    mockListTrainerClients.mockResolvedValue([{ ...client, status: 'pending', source: 'linked' }]);
+    renderDetail();
+    await screen.findByTestId('trainer-client-profile');
+    expect(screen.queryByText('Split')).toBeNull();
   });
 
   it('shows each workout as a feed card, with its stats and top sets', async () => {

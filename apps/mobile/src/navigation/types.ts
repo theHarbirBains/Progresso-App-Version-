@@ -4,6 +4,12 @@ import type { MontageItem } from '../lib/api';
 import type { ProgressSection } from '../progress/progressSections';
 import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 
+/** The client a trainer is working on a split for: their id, and their name for the page. */
+export interface SplitForClient {
+  id: string;
+  name: string;
+}
+
 // The signed-in app's navigation structure. Sign-in/forgot-password/reset
 // (and now onboarding, which ends in account creation -- see
 // onboarding/onboardingDraft.ts) stay on the pre-existing local-mode
@@ -143,8 +149,11 @@ export type RootStackParamList = {
     dayId: string;
     dayName: string;
     muscleGroups?: SplitMuscleGroup[];
+    /** A trainer planning a client's day (trainer/clientSplit.ts). */
+    forClient?: SplitForClient;
   };
-  WorkoutSplitForm: { splitId?: string; activateOnCreate?: boolean };
+  /** `forClient`: a trainer making or editing a client's split -- theirs, made active as theirs. */
+  WorkoutSplitForm: { splitId?: string; activateOnCreate?: boolean; forClient?: SplitForClient };
   ChooseWorkoutSplit: undefined;
   /** Workout Programs on a page of their own: onboarding's programs sheet (in the app they're
    * Workout Splits' Programs tab). */
