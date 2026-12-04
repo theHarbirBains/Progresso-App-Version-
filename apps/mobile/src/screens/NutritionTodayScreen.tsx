@@ -87,7 +87,8 @@ const NO_LOGS: FoodLogRow[] = [];
 //   soft tick when that happens on the page (Harbir's pick: never red, never judged).
 // - **Log Food**, with the Food Library as its link: four outlined tiles -- Scan Barcode, Search
 //   Food, Describe Food (AI) and Quick Entry -- every way into the same logging flow.
-// - **Today's Foods**, with View All (Nutrition History), taking the room that's left: the foods
+// - **Today's Foods**, with View All (every food of the day as a list, DayFoodsScreen), taking the
+//   room that's left: the foods
 //   as a row of cards scrolled sideways, either way (FoodCarousel) -- each its picture, its name,
 //   its calories, amount and macros as snapshotted when it was logged; a tap opens it in a sheet
 //   (LoggedFoodSheet) to change the amount or delete it -- then two quiet tiles: Copy Yesterday
@@ -720,7 +721,7 @@ export function NutritionTodayScreen({ navigation, route }: Props) {
                 <View testID="nutrition-today-foods" style={[styles.part, styles.foodsPart]}>
                   {partHead(isToday ? "Today's Foods" : 'Foods', {
                     label: 'View All',
-                    onPress: () => navigation.navigate('NutritionHistory'),
+                    onPress: () => navigation.navigate('DayFoods', { day }),
                     testID: 'nutrition-today-view-all',
                   })}
                   {logs.length === 0 ? (

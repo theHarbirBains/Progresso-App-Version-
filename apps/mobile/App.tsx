@@ -87,6 +87,7 @@ import { NewWorkoutScreen } from './src/screens/NewWorkoutScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { NutritionGoalsScreen } from './src/screens/NutritionGoalsScreen';
 import { NutritionHistoryScreen } from './src/screens/NutritionHistoryScreen';
+import { DayFoodsScreen } from './src/screens/DayFoodsScreen';
 import { MicronutrientsScreen } from './src/screens/MicronutrientsScreen';
 import { NutrientDetailScreen } from './src/screens/NutrientDetailScreen';
 import { NutritionTodayScreen } from './src/screens/NutritionTodayScreen';
@@ -180,6 +181,7 @@ const NUTRITION_SCREENS = {
   BarcodeScanner: withNutrition(BarcodeScannerScreen),
   NutritionGoals: withNutrition(NutritionGoalsScreen),
   NutritionHistory: withNutrition(NutritionHistoryScreen),
+  DayFoods: withNutrition(DayFoodsScreen),
   CalorieEstimation: withNutrition(CalorieEstimationScreen),
   Micronutrients: withNutrition(MicronutrientsScreen),
   NutrientDetail: withNutrition(NutrientDetailScreen),
@@ -569,6 +571,7 @@ function Root() {
                       name="NutritionHistory"
                       component={NUTRITION_SCREENS.NutritionHistory}
                     />
+                    <Stack.Screen name="DayFoods" component={NUTRITION_SCREENS.DayFoods} />
                     <Stack.Screen
                       name="CalorieEstimation"
                       component={NUTRITION_SCREENS.CalorieEstimation}

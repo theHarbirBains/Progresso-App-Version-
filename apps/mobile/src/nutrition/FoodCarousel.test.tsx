@@ -71,3 +71,37 @@ describe('FoodCarousel -- a food landing', () => {
     expect(landingOpacity('b')).toBe(1);
   });
 });
+
+// Copy Yesterday and Log Food stand as tall as the food cards beside them (Harbir's call,
+// 2026-12-04): the row never grows into the room left under it, so nothing in it can outgrow a card.
+describe('FoodCarousel -- its tiles are as tall as its cards', () => {
+  it('keeps the row its cards’ height, with the tiles stretched to it and never shorter than one', () => {
+    render(
+      <FoodCarousel
+        logs={[log('a', 'Oats')]}
+        accentColor="#D99A50"
+        onOpen={jest.fn()}
+        onDelete={jest.fn()}
+        shortcuts={[
+          {
+            key: 'log-food',
+            testID: 'tile-log-food',
+            label: 'Log\nFood',
+            spoken: 'Log Food',
+            icon: 'plus',
+            onPress: jest.fn(),
+          },
+        ]}
+        bleed={16}
+        swipeZone={swipeZone}
+        reduceMotion
+      />,
+    );
+    const row = StyleSheet.flatten(screen.getByTestId('nutrition-today-foods-scroll').props.style);
+    expect(row.flexGrow).toBe(0);
+    const card = StyleSheet.flatten(screen.getByTestId('food-log-row-a').props.style);
+    const tile = StyleSheet.flatten(screen.getByTestId('tile-log-food').props.style);
+    expect(tile.height).toBeUndefined();
+    expect(tile.minHeight).toBe(card.minHeight);
+  });
+});

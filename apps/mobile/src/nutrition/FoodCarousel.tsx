@@ -247,12 +247,14 @@ export function FoodCarousel({
 }
 
 const styles = StyleSheet.create({
-  // Whatever height the foods card has left; the cards stand the full height of it.
+  // Whatever height the foods card has left -- the row sits at its top, as tall as its cards:
+  // the row never grows past them, so Copy Yesterday and Log Food stand exactly a card's height
+  // (Harbir's call, 2026-12-04 -- stretched to the room left, they stood taller than the foods).
   zone: {
     flexGrow: 1,
   },
   scroll: {
-    flexGrow: 1,
+    flexGrow: 0,
   },
   row: {
     gap: CARD_GAP,
@@ -314,9 +316,11 @@ const styles = StyleSheet.create({
     ...typeScale.figureS,
     color: colors.textSecondary,
   },
-  // Copy Yesterday and Log Food: narrow outlined tiles, like the ways to log above.
+  // Copy Yesterday and Log Food: narrow outlined tiles, like the ways to log above, as tall as the
+  // food cards beside them (the row's height -- never less than a card's).
   shortcut: {
     width: 84,
+    minHeight: PICTURE + 12,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,

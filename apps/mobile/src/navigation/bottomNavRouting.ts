@@ -34,6 +34,7 @@ const ROUTE_TABS: Partial<Record<keyof RootStackParamList, BottomNavDestination 
   ProgramVariations: 'train',
   ProgramAdded: 'train',
   Nutrition: 'nutrition',
+  DayFoods: 'nutrition',
   FoodLibrary: 'nutrition',
   FoodSearch: 'nutrition',
   BarcodeScanner: 'nutrition',

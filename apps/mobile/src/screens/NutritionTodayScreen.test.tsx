@@ -9,6 +9,7 @@ import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { fakeTouch } from '../testUtils/fakeTouch';
 import { useAuth } from '../auth/AuthProvider';
 import { dayKey } from '../lib/dayKey';
+import { todayKey } from '../nutrition/logDay';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import {
   copyFoodLogs,
@@ -582,12 +583,12 @@ describe('NutritionTodayScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('AiFoodSearch', undefined);
   });
 
-  it('opens Nutrition History from View All, and Nutrition Goals from Edit Targets', async () => {
+  it("opens the day's foods as a list from View All, and Nutrition Goals from Edit Targets", async () => {
     renderScreen();
     await screen.findByTestId('food-log-empty');
 
     fireEvent.press(screen.getByTestId('nutrition-today-view-all'));
-    expect(mockNavigate).toHaveBeenCalledWith('NutritionHistory');
+    expect(mockNavigate).toHaveBeenCalledWith('DayFoods', { day: todayKey() });
     fireEvent.press(screen.getByTestId('nutrition-today-edit-targets'));
     expect(mockNavigate).toHaveBeenCalledWith('NutritionGoals');
   });
@@ -1401,7 +1402,7 @@ describe('NutritionTodayScreen -- any day', () => {
     turn('previous');
     await screen.findByTestId('food-log-row-log-tuesday');
 
-    // Off to Nutrition History, say, and back.
+    // Off to the day's foods, say, and back.
     fireEvent.press(screen.getByTestId('nutrition-today-view-all'));
     nav.emit('blur');
     nav.emit('focus');

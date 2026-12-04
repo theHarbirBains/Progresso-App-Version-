@@ -129,6 +129,8 @@ export type RootStackParamList = {
   NutritionGoals: undefined;
   /** `date` ("YYYY-MM-DD"): opens on that day, from a day in Progress. */
   NutritionHistory: { date?: string } | undefined;
+  /** Every food eaten on a day (YYYY-MM-DD), as a list: the Nutrition screen's View All. */
+  DayFoods: { day: string };
   CalorieEstimation: undefined;
   /** The day's vitamins and minerals (`day` "YYYY-MM-DD", today when absent), from Nutrition. */
   Micronutrients: { day?: string } | undefined;
