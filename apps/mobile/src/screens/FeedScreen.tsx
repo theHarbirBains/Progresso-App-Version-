@@ -44,6 +44,7 @@ import { WorkoutFeedCard, type WorkoutCardData } from '../feed/WorkoutFeedCard';
 import { feedCardWorkout } from '../feed/feedCardWorkout';
 import { useAppTheme } from '../theme/appThemeContext';
 import { useSocialSummaries } from '../social/useSocialSummaries';
+import { useOwnRankPeak } from '../achievements/achievementsContext';
 import { PersonActionsSheet } from '../social/PersonActionsSheet';
 import { FeedGreeting } from '../feed/FeedGreeting';
 import { DailyStepsWidget } from '../feed/DailyStepsWidget';
@@ -76,6 +77,8 @@ interface DisplayItem {
   timestamp: string;
   authorName: string;
   avatarUrl: string | null;
+  /** The frame round their picture (social/RankFrame.tsx), where it's theirs to show. */
+  rankPeak?: number;
   onPress?: () => void;
   /** A friend's workout: report it, or block them. */
   onMore?: () => void;
@@ -531,6 +534,7 @@ export function FeedScreen({ navigation }: Props) {
   }
 
   const byline = displayName ?? username ?? 'You';
+  const ownPeak = useOwnRankPeak();
 
   const mineDisplayItems: DisplayItem[] = items.map((item) => ({
     key: item.id,
@@ -538,6 +542,7 @@ export function FeedScreen({ navigation }: Props) {
     timestamp: item.timestamp,
     authorName: byline,
     avatarUrl,
+    rankPeak: ownPeak,
     onPress: () => navigation.navigate('WorkoutDetail', { workoutId: item.workout.id }),
     onComments: () =>
       navigation.navigate('WorkoutDetail', { workoutId: item.workout.id, focusComments: true }),
@@ -551,6 +556,7 @@ export function FeedScreen({ navigation }: Props) {
     authorName:
       item.author.displayName ?? (item.author.username ? `@${item.author.username}` : 'Someone'),
     avatarUrl: item.author.avatarUrl,
+    rankPeak: item.author.rankPeak,
     onMore: () => setActionsFor({ person: item.author, workoutId: item.workout.id }),
     onPress: () =>
       navigation.navigate('WorkoutDetail', {
@@ -869,6 +875,7 @@ export function FeedScreen({ navigation }: Props) {
                     workout={item.workout}
                     authorName={item.authorName}
                     avatarUrl={item.avatarUrl}
+                    rankPeak={item.rankPeak}
                     timestamp={item.timestamp}
                     weightUnit={weightUnit}
                     onPress={item.onPress}

@@ -67,6 +67,14 @@ export const personProfileStyles = StyleSheet.create({
     ...typeScale.subhead,
     color: colors.textSecondaryBright,
   },
+  // The title they picked: an achievement's name, in the display face, their frame's colour.
+  profileTitle: {
+    fontFamily: fonts.displaySemibold,
+    fontSize: 17,
+    lineHeight: 20,
+    letterSpacing: 0.2,
+    color: colors.textSecondaryBright,
+  },
   bio: {
     ...typeScale.subhead,
     color: colors.textPrimary,

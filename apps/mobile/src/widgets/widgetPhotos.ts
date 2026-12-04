@@ -12,7 +12,9 @@ import type { WidgetLook } from './widgetProps';
 
 const APP_GROUP = 'group.com.harbirbains.progresso';
 
-const PHOTOS: Record<AppThemeId, { small: number; medium: number }> = {
+type PhotoThemeId = Exclude<AppThemeId, `rank-${string}`>;
+
+const OWN_PHOTOS: Record<PhotoThemeId, { small: number; medium: number }> = {
   'golden-hour-gym': {
     small: require('../../assets/widgets/golden-hour-gym-small.jpg'),
     medium: require('../../assets/widgets/golden-hour-gym-medium.jpg'),
@@ -45,6 +47,17 @@ const PHOTOS: Record<AppThemeId, { small: number; medium: number }> = {
     small: require('../../assets/widgets/winter-small.jpg'),
     medium: require('../../assets/widgets/winter-medium.jpg'),
   },
+};
+
+// A rank theme shares its photo with the theme it's nearest (theme/appThemes.ts).
+const PHOTOS: Record<AppThemeId, { small: number; medium: number }> = {
+  ...OWN_PHOTOS,
+  'rank-platinum': OWN_PHOTOS.coast,
+  'rank-diamond': OWN_PHOTOS.alpine,
+  'rank-vanguard': OWN_PHOTOS.forest,
+  'rank-titan': OWN_PHOTOS.autumn,
+  'rank-sovereign': OWN_PHOTOS.winter,
+  'rank-legacy': OWN_PHOTOS.spring,
 };
 
 /** The theme's photos, kept in the App Group: where each one is, or nothing without the App Group. */

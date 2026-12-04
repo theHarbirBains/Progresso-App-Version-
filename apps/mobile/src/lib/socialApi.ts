@@ -113,6 +113,11 @@ export interface PersonProfile {
    * private one too. Absent from an API from before it.
    */
   betaTester?: boolean;
+  /**
+   * The title under their name: an achievement they've earned and picked (Edit Profile > Title).
+   * Null with none, or while you can't see their achievements; absent from an API from before it.
+   */
+  title?: string | null;
   /** A line about themselves -- null with none, or while their profile is private to you. */
   bio: string | null;
   /** The people you follow who follow them too: how many, and up to 50 of them. */

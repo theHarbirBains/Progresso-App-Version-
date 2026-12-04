@@ -6,6 +6,7 @@ import { rankForPoints } from '../achievements/ranks';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
+import { RankFramed } from '../social/RankFrame';
 import { BottomSheet } from '../design/BottomSheet';
 import { SecondaryButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
@@ -245,14 +246,16 @@ function LeaderboardRow({
       }`}
     >
       <Text style={[styles.place, entry.place <= 3 && { color: accent }]}>{entry.place}</Text>
-      <Avatar
-        uri={entry.user.avatarUrl}
-        initial={name.charAt(0).toUpperCase()}
-        size={36}
-        iconSize={16}
-        iconColor={colors.textSecondary}
-        circle
-      />
+      <RankFramed peak={entry.user.rankPeak} size={36}>
+        <Avatar
+          uri={entry.user.avatarUrl}
+          initial={name.charAt(0).toUpperCase()}
+          size={36}
+          iconSize={16}
+          iconColor={colors.textSecondary}
+          circle
+        />
+      </RankFramed>
       <View style={styles.who}>
         <Text style={styles.name} numberOfLines={1}>
           {name}

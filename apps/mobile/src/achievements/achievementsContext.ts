@@ -24,6 +24,11 @@ export interface AchievementsValue {
   progress: AchievementProgressRow[];
   /** Lifetime AP: the sum of every award. */
   points: number;
+  /**
+   * The most lifetime AP you've ever had -- never below `points`. Rewards follow it (the frame
+   * round your picture, the rank themes), so a level taken back never takes one away.
+   */
+  peakPoints: number;
   loading: boolean;
   error: string | null;
   /** Asks the server to award whatever's been reached since. */
@@ -39,6 +44,7 @@ export const AchievementsContext = createContext<AchievementsValue>({
   awards: [],
   progress: [],
   points: 0,
+  peakPoints: 0,
   loading: false,
   error: null,
   evaluate: async () => undefined,
@@ -48,4 +54,13 @@ export const AchievementsContext = createContext<AchievementsValue>({
 
 export function useAchievements(): AchievementsValue {
   return useContext(AchievementsContext);
+}
+
+/**
+ * Your own peak, for the frame round your own picture -- undefined until your achievements are in,
+ * so a Bronze frame never shows before your own.
+ */
+export function useOwnRankPeak(): number | undefined {
+  const { definitions, peakPoints } = useAchievements();
+  return definitions.length > 0 ? peakPoints : undefined;
 }

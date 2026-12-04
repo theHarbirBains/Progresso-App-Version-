@@ -203,6 +203,15 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
               onPress={() => navigation.navigate('ProfileTrophyCase')}
             />
 
+            <SettingsRow
+              bleed
+              testID="settings-personal-info-title"
+              glyph="tag"
+              title="Title"
+              subtitle="An achievement you've earned, under your name"
+              onPress={() => navigation.navigate('ProfileTitle')}
+            />
+
             <TextInput
               testID="account-display-name"
               label="First Name"

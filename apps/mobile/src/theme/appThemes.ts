@@ -2,10 +2,28 @@
 // 2026-12-02): a theme is its accent, and nothing else about the app changes with it -- every
 // screen keeps the one background (colors.background), the one set of faces and the one surface
 // system. Each theme still has its photo -- Progresso's own, a gym open onto its scene -- for
-// where a picture is the point: the launch screen and the home-screen widgets.
+// where a picture is the point: the launch screen and the home-screen widgets. The rank themes
+// (Harbir's rewards, 2026-12-03) are each a rank's own colour, unlocked as that rank is first
+// reached and kept for good -- sharing today's photos for now.
+
+import { rankForPoints, TIERS, type TierId } from '../achievements/ranks';
+import { rankPalettes } from '../design/theme';
 
 export type AppThemeId =
-  'golden-hour-gym' | 'forest' | 'alpine' | 'coast' | 'spring' | 'summer' | 'autumn' | 'winter';
+  | 'golden-hour-gym'
+  | 'forest'
+  | 'alpine'
+  | 'coast'
+  | 'spring'
+  | 'summer'
+  | 'autumn'
+  | 'winter'
+  | 'rank-platinum'
+  | 'rank-diamond'
+  | 'rank-vanguard'
+  | 'rank-titan'
+  | 'rank-sovereign'
+  | 'rank-legacy';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -20,6 +38,9 @@ export interface AppTheme {
   accent: string;
   /** The bundled photo (a `require`): the launch screen's and the widgets'. */
   photo: number;
+  /** A rank theme: the rank whose first reaching unlocks it (the highest rank reached --
+   * rank_peaks -- so it's never taken away). */
+  unlocksAt?: TierId;
 }
 
 // What someone who hasn't chosen a look sees -- a new download among them: the amber.
@@ -74,7 +95,61 @@ export const APP_THEMES: readonly AppTheme[] = [
     accent: '#A9C4E0',
     photo: require('../../assets/themes/winter.jpg'),
   },
+  // The rank themes, from Platinum up: each rank's own colour, with the photo nearest it.
+  {
+    id: 'rank-platinum',
+    name: 'Platinum',
+    accent: rankPalettes.platinum.primary,
+    photo: require('../../assets/themes/coast.jpg'),
+    unlocksAt: 'platinum',
+  },
+  {
+    id: 'rank-diamond',
+    name: 'Diamond',
+    accent: rankPalettes.diamond.primary,
+    photo: require('../../assets/themes/alpine.jpg'),
+    unlocksAt: 'diamond',
+  },
+  {
+    id: 'rank-vanguard',
+    name: 'Vanguard',
+    accent: rankPalettes.vanguard.primary,
+    photo: require('../../assets/themes/forest.jpg'),
+    unlocksAt: 'vanguard',
+  },
+  {
+    id: 'rank-titan',
+    name: 'Titan',
+    accent: rankPalettes.titan.primary,
+    photo: require('../../assets/themes/autumn.jpg'),
+    unlocksAt: 'titan',
+  },
+  {
+    id: 'rank-sovereign',
+    name: 'Sovereign',
+    accent: rankPalettes.sovereign.primary,
+    photo: require('../../assets/themes/winter.jpg'),
+    unlocksAt: 'sovereign',
+  },
+  {
+    id: 'rank-legacy',
+    name: 'Legacy',
+    accent: rankPalettes.legacy.primary,
+    photo: require('../../assets/themes/spring.jpg'),
+    unlocksAt: 'legacy',
+  },
 ];
+
+/**
+ * Whether this theme can be chosen: every theme but a rank's, and a rank's once the highest rank
+ * reached (`peak`, the most AP had) is at least it. Not known yet (undefined), none is open.
+ */
+export function themeUnlocked(theme: AppTheme, peak: number | undefined): boolean {
+  if (!theme.unlocksAt) return true;
+  if (peak === undefined) return false;
+  const needed = TIERS.findIndex((tier) => tier.id === theme.unlocksAt);
+  return rankForPoints(peak).tierIndex >= needed;
+}
 
 export function themeById(id: string | null | undefined): AppTheme {
   return APP_THEMES.find((theme) => theme.id === id) ?? APP_THEMES[0];

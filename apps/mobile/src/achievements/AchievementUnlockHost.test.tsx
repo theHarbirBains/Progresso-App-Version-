@@ -67,6 +67,7 @@ function renderHost(
     awards: unlocks.flatMap((b) => b.awards.map((a) => a.award)),
     progress,
     points: 0,
+    peakPoints: 0,
     loading: false,
     error: null,
     evaluate: async () => undefined,

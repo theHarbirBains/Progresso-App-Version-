@@ -10,6 +10,7 @@ import {
   fetchAchievementsSeenAt,
   fetchMyAwards,
   fetchMyProgress,
+  fetchMyRankPeak,
   markAchievementsSeen,
   type AchievementAward,
   type AchievementDefinition,
@@ -46,6 +47,8 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
   const [definitions, setDefinitions] = useState<AchievementDefinition[]>([]);
   const [awards, setAwards] = useState<AchievementAward[]>([]);
   const [progress, setProgress] = useState<AchievementProgressRow[]>([]);
+  // The most AP you've had, as the server last said (rank_peaks).
+  const [serverPeak, setServerPeak] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unlocks, setUnlocks] = useState<UnlockBatch[]>([]);
@@ -101,13 +104,15 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
         const forUser: string | undefined = latest.current.userId;
         if (!forUser) return;
         await awardMyAchievements();
-        const [mine, standing] = await Promise.all([
+        const [mine, standing, peak] = await Promise.all([
           fetchMyAwards(forUser),
           fetchMyProgress(forUser),
+          fetchMyRankPeak(forUser),
         ]);
         if (latest.current.userId !== forUser) return;
         setAwards(mine);
         setProgress(standing);
+        setServerPeak(peak);
         queueUnseen(mine);
       } while (again.current);
     } catch {
@@ -126,6 +131,7 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
     setDefinitions([]);
     setAwards([]);
     setProgress([]);
+    setServerPeak(0);
     setUnlocks([]);
     setError(null);
     if (!userId) return;
@@ -133,11 +139,12 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     void (async () => {
       try {
-        const [catalogue, mine, standing, seen] = await Promise.all([
+        const [catalogue, mine, standing, seen, peak] = await Promise.all([
           fetchAchievementDefinitions(),
           fetchMyAwards(userId),
           fetchMyProgress(userId),
           fetchAchievementsSeenAt(userId),
+          fetchMyRankPeak(userId),
         ]);
         if (cancelled) return;
         latest.current = { definitions: catalogue, userId };
@@ -145,6 +152,7 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
         setDefinitions(catalogue);
         setAwards(mine);
         setProgress(standing);
+        setServerPeak(peak);
         queueUnseen(mine);
         ready.current = true;
       } catch (err) {
@@ -198,20 +206,22 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
     setUnlocks((prev) => prev.slice(1));
   }, []);
 
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    const points = lifetimePoints(awards);
+    return {
       definitions,
       awards,
       progress,
-      points: lifetimePoints(awards),
+      points,
+      // Never below what you have now, whatever the last read said.
+      peakPoints: Math.max(serverPeak, points),
       loading,
       error,
       evaluate,
       unlocks,
       dismissUnlock,
-    }),
-    [definitions, awards, progress, loading, error, evaluate, unlocks, dismissUnlock],
-  );
+    };
+  }, [definitions, awards, progress, serverPeak, loading, error, evaluate, unlocks, dismissUnlock]);
 
   return <AchievementsContext.Provider value={value}>{children}</AchievementsContext.Provider>;
 }

@@ -14,6 +14,9 @@ export interface FollowUser {
   /** Their profile is private: only accepted followers see their training. Absent from an API
    * from before profiles could be public, when every one was. */
   isPrivate?: boolean;
+  /** The most lifetime AP they've had: the frame round their picture (social/RankFrame.tsx).
+   * Only where you may see their rank; absent otherwise, and from an API from before frames. */
+  rankPeak?: number;
 }
 
 export interface FollowRequest {

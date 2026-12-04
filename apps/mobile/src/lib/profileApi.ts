@@ -160,6 +160,8 @@ export interface UpdateProfileInput {
   phoneNumber?: string;
   findableByPhone?: boolean;
   showRank?: boolean;
+  /** Edit Profile > Title: an achievement they've earned (its id), or null for none. */
+  profileTitle?: string | null;
   profileVisibility?: 'private' | 'public';
   notifyGroupInvites?: boolean;
   notifyFollowAccepted?: boolean;

@@ -1,18 +1,22 @@
 import { StyleSheet, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { ChoiceTile } from '../design/ChoiceTile';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import { buildAccentTheme } from './accentColor';
-import { APP_THEMES, type AppTheme, type AppThemeId } from './appThemes';
+import { APP_THEMES, themeUnlocked, type AppTheme, type AppThemeId } from './appThemes';
 
 function ThemeTile({
   theme,
   selected,
+  locked,
   onPress,
   testID,
 }: {
   theme: AppTheme;
   selected: boolean;
+  /** A rank theme not reached yet: shown faded with a lock, and not chosen. */
+  locked: boolean;
   onPress: () => void;
   testID: string;
 }) {
@@ -24,19 +28,33 @@ function ThemeTile({
     <ChoiceTile
       testID={testID}
       selected={selected}
+      disabled={locked}
       onPress={onPress}
       accentColor={accent.accent}
       onAccentColor={accent.onAccent}
-      accessibilityLabel={`${theme.name} theme`}
+      accessibilityLabel={
+        locked
+          ? `${theme.name} theme, locked: reach ${theme.name} to unlock it`
+          : `${theme.name} theme`
+      }
       style={styles.tile}
     >
-      <View style={styles.preview}>
+      <View style={[styles.preview, locked && styles.locked]}>
         <Text testID={`theme-sample-${theme.id}`} style={[styles.sample, { color: accent.accent }]}>
           Aa
         </Text>
         <View style={[styles.bar, { backgroundColor: accent.accent }]} />
         <View style={styles.caption}>
-          <View style={[styles.dot, { backgroundColor: accent.accent }]} />
+          {locked ? (
+            <Feather
+              testID={`${testID}-locked`}
+              name="lock"
+              size={12}
+              color={colors.textSecondary}
+            />
+          ) : (
+            <View style={[styles.dot, { backgroundColor: accent.accent }]} />
+          )}
           <Text style={styles.name} numberOfLines={1}>
             {theme.name}
           </Text>
@@ -48,20 +66,26 @@ function ThemeTile({
 
 /**
  * The themes as a two-column grid of tiles -- each "Aa", a bar and a dot in its accent and its
- * name, on the app's ground -- for Settings > Appearance. A tile is
+ * name, on the app's ground -- for Settings > Appearance: everyone's, or the rank themes, each
+ * locked until its rank is reached (`rankPeak`, the most AP had). A tile is
  * `${testIDPrefix}-${theme id}`.
  */
 export function ThemeChoices({
   selectedId,
   onChoose,
   testIDPrefix,
+  kind = 'standard',
+  rankPeak,
 }: {
   selectedId: AppThemeId;
   onChoose: (id: AppThemeId) => void;
   testIDPrefix: string;
+  kind?: 'standard' | 'rank';
+  rankPeak?: number;
 }) {
+  const shown = APP_THEMES.filter((theme) => (kind === 'rank') === Boolean(theme.unlocksAt));
   const rows: AppTheme[][] = [];
-  for (let i = 0; i < APP_THEMES.length; i += 2) rows.push(APP_THEMES.slice(i, i + 2));
+  for (let i = 0; i < shown.length; i += 2) rows.push(shown.slice(i, i + 2));
   return (
     <View style={styles.grid}>
       {rows.map((row) => (
@@ -71,6 +95,8 @@ export function ThemeChoices({
               key={item.id}
               theme={item}
               selected={item.id === selectedId}
+              // The one being worn is never shown locked.
+              locked={item.id !== selectedId && !themeUnlocked(item, rankPeak)}
               onPress={() => onChoose(item.id)}
               testID={`${testIDPrefix}-${item.id}`}
             />
@@ -103,6 +129,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'flex-end',
     padding: spacing.sm,
+  },
+  locked: {
+    opacity: 0.45,
   },
   sample: {
     ...typeScale.title1,

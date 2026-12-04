@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar } from '../design/Avatar';
+import { RankFramed } from './RankFrame';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton } from '../design/Button';
 import { ErrorState } from '../design/ErrorState';
@@ -243,13 +244,15 @@ export function WorkoutComments({
                     accessibilityRole="button"
                     accessibilityLabel={`${title}, open profile`}
                   >
-                    <Avatar
-                      uri={comment.user.avatarUrl}
-                      initial={title.charAt(0).toUpperCase()}
-                      size={32}
-                      iconSize={16}
-                      iconColor={colors.textSecondary}
-                    />
+                    <RankFramed peak={comment.user.rankPeak} size={32}>
+                      <Avatar
+                        uri={comment.user.avatarUrl}
+                        initial={title.charAt(0).toUpperCase()}
+                        size={32}
+                        iconSize={16}
+                        iconColor={colors.textSecondary}
+                      />
+                    </RankFramed>
                   </TouchableOpacity>
                   <View style={styles.commentBody}>
                     <Text style={styles.commentMeta} numberOfLines={1}>
@@ -320,13 +323,15 @@ export function WorkoutComments({
                   testID={`${testID}-liker-${liker.id}`}
                   style={index > 0 ? styles.commentDivider : undefined}
                   leading={
-                    <Avatar
-                      uri={liker.avatarUrl}
-                      initial={title.charAt(0).toUpperCase()}
-                      size={36}
-                      iconSize={16}
-                      iconColor={colors.textSecondary}
-                    />
+                    <RankFramed peak={liker.rankPeak} size={36}>
+                      <Avatar
+                        uri={liker.avatarUrl}
+                        initial={title.charAt(0).toUpperCase()}
+                        size={36}
+                        iconSize={16}
+                        iconColor={colors.textSecondary}
+                      />
+                    </RankFramed>
                   }
                   title={title}
                   subtitle={subtitle}

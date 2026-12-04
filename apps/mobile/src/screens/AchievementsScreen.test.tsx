@@ -106,6 +106,7 @@ function renderScreen(
       { achievementId: 'first-bite', value: 0, level: 0 },
     ],
     points: 2_150,
+    peakPoints: 2_150,
     loading: false,
     error: null,
     evaluate,

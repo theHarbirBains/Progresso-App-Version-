@@ -134,6 +134,25 @@ export async function fetchMyProgress(userId: string): Promise<AchievementProgre
   );
 }
 
+/**
+ * The most lifetime AP you've had (rank_peaks, 20270104100000): rewards -- your frame, the rank
+ * themes -- follow the highest rank you've reached, so a level taken back never takes them. 0 with
+ * nothing earned yet, or when it can't be read (never a reason for achievements not to load).
+ */
+export async function fetchMyRankPeak(userId: string): Promise<number> {
+  try {
+    const { data, error } = await supabase
+      .from('rank_peaks')
+      .select('peak_ap')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) return 0;
+    return (data as { peak_ap: number } | null)?.peak_ap ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Asks the server to award every level you've reached; returns what's newly awarded. */
 export async function awardMyAchievements(): Promise<AchievementAward[]> {
   const { data, error } = await supabase.rpc('award_my_achievements', {

@@ -1,6 +1,13 @@
 import { colors } from '../design/theme';
 import { buildAccentTheme, hexToRgb } from './accentColor';
-import { APP_THEMES, DEFAULT_THEME_ID, isAppThemeId, seasonFor, themeById } from './appThemes';
+import {
+  APP_THEMES,
+  DEFAULT_THEME_ID,
+  isAppThemeId,
+  seasonFor,
+  themeById,
+  themeUnlocked,
+} from './appThemes';
 
 function luminance(hex: string): number {
   const { r, g, b } = hexToRgb(hex);
@@ -24,7 +31,8 @@ describe('app themes', () => {
   });
 
   it('has the eight themes, each with its own photo (for the widgets) -- no holiday theme', () => {
-    expect(APP_THEMES.map((t) => t.name)).toEqual([
+    const everyone = APP_THEMES.filter((t) => !t.unlocksAt);
+    expect(everyone.map((t) => t.name)).toEqual([
       'Golden Hour Gym',
       'Forest',
       'Alpine',
@@ -34,12 +42,39 @@ describe('app themes', () => {
       'Autumn',
       'Winter',
     ]);
-    expect(new Set(APP_THEMES.map((t) => t.photo)).size).toBe(8);
+    expect(new Set(everyone.map((t) => t.photo)).size).toBe(8);
+  });
+
+  it('has a theme for each rank from Platinum up, in its colour, sharing a photo for now', () => {
+    const ranks = APP_THEMES.filter((t) => t.unlocksAt);
+    expect(ranks.map((t) => [t.name, t.unlocksAt])).toEqual([
+      ['Platinum', 'platinum'],
+      ['Diamond', 'diamond'],
+      ['Vanguard', 'vanguard'],
+      ['Titan', 'titan'],
+      ['Sovereign', 'sovereign'],
+      ['Legacy', 'legacy'],
+    ]);
+    const photos = new Set(APP_THEMES.filter((t) => !t.unlocksAt).map((t) => t.photo));
+    for (const theme of ranks) expect(photos.has(theme.photo)).toBe(true);
+  });
+
+  it('opens a rank theme once its rank is first reached -- and never before it is known', () => {
+    const diamond = themeById('rank-diamond');
+    expect(themeUnlocked(themeById('forest'), undefined)).toBe(true);
+    expect(themeUnlocked(diamond, undefined)).toBe(false);
+    expect(themeUnlocked(diamond, 6_999)).toBe(false);
+    expect(themeUnlocked(diamond, 7_000)).toBe(true);
+    expect(themeUnlocked(diamond, 40_000)).toBe(true);
   });
 
   it('makes a theme only an accent: no background, design or face of its own (one signature look)', () => {
     for (const theme of APP_THEMES) {
-      expect(Object.keys(theme).sort()).toEqual(['accent', 'id', 'name', 'photo']);
+      expect(Object.keys(theme).sort()).toEqual(
+        theme.unlocksAt
+          ? ['accent', 'id', 'name', 'photo', 'unlocksAt']
+          : ['accent', 'id', 'name', 'photo'],
+      );
     }
   });
 

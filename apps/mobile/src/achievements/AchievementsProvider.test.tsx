@@ -23,6 +23,7 @@ jest.mock('./achievementQueries', () => ({
   fetchAchievementDefinitions: jest.fn(),
   fetchMyAwards: jest.fn(),
   fetchMyProgress: jest.fn(),
+  fetchMyRankPeak: jest.fn().mockResolvedValue(0),
   fetchAchievementsSeenAt: jest.fn(),
   markAchievementsSeen: jest.fn(),
   awardMyAchievements: jest.fn(),

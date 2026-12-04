@@ -1,4 +1,4 @@
-import { Alert, Share } from 'react-native';
+import { Alert, Share, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import {
@@ -513,6 +513,32 @@ describe('PersonProfileScreen', () => {
     );
     // Beside the private badge, both under who they are.
     expect(screen.getByTestId('person-profile-private-badge')).toBeTruthy();
+  });
+
+  it('wears the frame of the highest rank they reached, their title under their name in its colour', async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(
+      profile({ user: { ...sam, rankPeak: 4_200 }, title: 'Record Breaker' }),
+    );
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+
+    // Platinum (from 4,000 AP), round the picture in place of the accent ring.
+    expect(screen.getByTestId('person-profile-frame-platinum')).toBeTruthy();
+    expect(screen.queryByTestId('person-profile-avatar-ring')).toBeNull();
+    const title = screen.getByTestId('person-profile-title');
+    expect(title).toHaveTextContent('Record Breaker');
+    expect(title.props.accessibilityLabel).toBe('Title: Record Breaker');
+    expect(StyleSheet.flatten(title.props.style).color).toBe('#7FDCCF');
+  });
+
+  it("keeps the accent ring, and no title, where you can't see their rank or they picked none", async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile({ title: null }));
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+
+    expect(screen.getByTestId('person-profile-avatar-ring')).toBeTruthy();
+    expect(screen.queryByTestId('person-profile-frame')).toBeNull();
+    expect(screen.queryByTestId('person-profile-title')).toBeNull();
   });
 
   it('has no badge for someone who joined after the beta, or from an API before it', async () => {

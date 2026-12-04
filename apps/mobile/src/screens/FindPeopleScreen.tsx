@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
+import { RankFramed } from '../social/RankFrame';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { CrossFade } from '../design/CrossFade';
@@ -270,13 +271,15 @@ export function FindPeopleScreen({ navigation, route }: Props) {
         onPress={() => openProfile(id)}
         accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
         leading={
-          <Avatar
-            uri={result.user.avatarUrl}
-            initial={title.charAt(0).toUpperCase()}
-            size={40}
-            iconSize={18}
-            iconColor={colors.textSecondary}
-          />
+          <RankFramed peak={result.user.rankPeak} size={40}>
+            <Avatar
+              uri={result.user.avatarUrl}
+              initial={title.charAt(0).toUpperCase()}
+              size={40}
+              iconSize={18}
+              iconColor={colors.textSecondary}
+            />
+          </RankFramed>
         }
         title={title}
         subtitle={subtitle}
@@ -430,13 +433,15 @@ export function FindPeopleScreen({ navigation, route }: Props) {
                     onPress={() => openProfile(request.user.id)}
                     accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
                     leading={
-                      <Avatar
-                        uri={request.user.avatarUrl}
-                        initial={title.charAt(0).toUpperCase()}
-                        size={40}
-                        iconSize={18}
-                        iconColor={colors.textSecondary}
-                      />
+                      <RankFramed peak={request.user.rankPeak} size={40}>
+                        <Avatar
+                          uri={request.user.avatarUrl}
+                          initial={title.charAt(0).toUpperCase()}
+                          size={40}
+                          iconSize={18}
+                          iconColor={colors.textSecondary}
+                        />
+                      </RankFramed>
                     }
                     title={title}
                     subtitle={subtitle}

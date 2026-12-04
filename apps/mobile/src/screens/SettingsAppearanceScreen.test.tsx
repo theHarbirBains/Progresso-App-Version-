@@ -7,6 +7,7 @@ import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAppTheme } from '../theme/appThemeContext';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SettingsAppearanceScreen } from './SettingsAppearanceScreen';
+import { AchievementsContext, type AchievementsValue } from '../achievements/achievementsContext';
 
 jest.mock('../profile/ProfileProvider', () => ({ useProfile: jest.fn() }));
 
@@ -21,12 +22,35 @@ function ShownTheme() {
   return <Text testID="shown-theme">{theme.id}</Text>;
 }
 
-async function renderScreen() {
-  render(
+/** Your achievements as the rank themes read them: none in (undefined) or at this peak. */
+async function renderScreen(peakPoints?: number) {
+  const screenTree = (
     <AppThemeProvider>
       <SettingsAppearanceScreen navigation={navigation} route={{} as never} />
       <ShownTheme />
-    </AppThemeProvider>,
+    </AppThemeProvider>
+  );
+  render(
+    peakPoints === undefined ? (
+      screenTree
+    ) : (
+      <AchievementsContext.Provider
+        value={{
+          definitions: [{ id: 'first-steps' }] as unknown as AchievementsValue['definitions'],
+          awards: [],
+          progress: [],
+          points: peakPoints,
+          peakPoints,
+          loading: false,
+          error: null,
+          evaluate: async () => undefined,
+          unlocks: [],
+          dismissUnlock: () => undefined,
+        }}
+      >
+        {screenTree}
+      </AchievementsContext.Provider>
+    ),
   );
   await screen.findByTestId('appearance-theme-golden-hour-gym');
   await act(async () => {});
@@ -41,7 +65,8 @@ describe('SettingsAppearanceScreen', () => {
   it('offers the eight themes, Golden Hour Gym first and chosen to start -- no Holiday Gym', async () => {
     await renderScreen();
 
-    const tiles = screen.getAllByTestId(/^appearance-theme-/);
+    // Everyone's; the rank themes are a group of their own.
+    const tiles = screen.getAllByTestId(/^appearance-theme-(?!rank-)[a-z-]+$/);
     expect(tiles).toHaveLength(8);
     expect(tiles[0]).toHaveTextContent(/Golden Hour Gym/);
     expect(tiles[7]).toHaveTextContent(/Winter/);
@@ -53,6 +78,33 @@ describe('SettingsAppearanceScreen', () => {
       expect.objectContaining({ selected: true }),
     );
     expect(screen.getByTestId('shown-theme')).toHaveTextContent('golden-hour-gym');
+  });
+
+  it('locks each rank theme until its rank is first reached, then lets it be worn', async () => {
+    await renderScreen(7_200);
+
+    // Diamond reached: Platinum and Diamond open, the rest locked.
+    expect(screen.getByTestId('appearance-rank-themes-note')).toHaveTextContent(
+      'Each rank from Platinum up unlocks its colour as you first reach it. Yours to keep.',
+    );
+    expect(screen.queryByTestId('appearance-theme-rank-platinum-locked')).toBeNull();
+    expect(screen.queryByTestId('appearance-theme-rank-diamond-locked')).toBeNull();
+    expect(screen.getByTestId('appearance-theme-rank-vanguard-locked')).toBeTruthy();
+    expect(screen.getByTestId('appearance-theme-rank-legacy').props.accessibilityLabel).toBe(
+      'Legacy theme, locked: reach Legacy to unlock it',
+    );
+
+    fireEvent.press(screen.getByTestId('appearance-theme-rank-titan'));
+    expect(screen.getByTestId('shown-theme')).toHaveTextContent('golden-hour-gym');
+    fireEvent.press(screen.getByTestId('appearance-theme-rank-diamond'));
+    await waitFor(() =>
+      expect(screen.getByTestId('shown-theme')).toHaveTextContent('rank-diamond'),
+    );
+  });
+
+  it('keeps every rank theme locked until your achievements are in', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('appearance-theme-rank-platinum-locked')).toBeTruthy();
   });
 
   it("previews each theme as its accent on the app's own ground, in the app's own face -- never a photo", async () => {

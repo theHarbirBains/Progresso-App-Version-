@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Avatar } from '../design/Avatar';
+import { RankFramed } from '../social/RankFrame';
 import { Text } from '../design/Text';
 import { colors, minTouchTarget, spacing, typeScale } from '../design/theme';
 import { GlyphWell } from '../design/GlyphWell';
@@ -34,6 +35,8 @@ interface Props {
   workout: WorkoutCardData;
   authorName: string;
   avatarUrl?: string | null;
+  /** The frame round their picture: the most AP they've had (social/RankFrame.tsx). */
+  rankPeak?: number;
   /** The date shown in the byline. Feed shows the workout's own date. */
   timestamp: string;
   weightUnit: 'kg' | 'lb';
@@ -66,6 +69,7 @@ export function WorkoutFeedCard({
   workout,
   authorName,
   avatarUrl,
+  rankPeak,
   timestamp,
   weightUnit,
   onPress,
@@ -111,14 +115,16 @@ export function WorkoutFeedCard({
         importantForAccessibility={onAuthorPress ? 'auto' : 'no-hide-descendants'}
         style={styles.avatarTap}
       >
-        <Avatar
-          uri={avatarUrl ?? null}
-          initial={authorName.charAt(0).toUpperCase()}
-          size={44}
-          iconSize={22}
-          iconColor={colors.textSecondary}
-          circle
-        />
+        <RankFramed peak={rankPeak} size={44} testID={`${testID}-frame`}>
+          <Avatar
+            uri={avatarUrl ?? null}
+            initial={authorName.charAt(0).toUpperCase()}
+            size={44}
+            iconSize={22}
+            iconColor={colors.textSecondary}
+            circle
+          />
+        </RankFramed>
       </TouchableOpacity>
 
       <View style={styles.body}>

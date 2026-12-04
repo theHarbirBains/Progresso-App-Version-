@@ -47,6 +47,7 @@ import { rankForPoints } from '../achievements/ranks';
 import { CrossFade } from '../design/CrossFade';
 import { haptic } from '../design/haptics';
 import { RingDraw } from '../design/RingDraw';
+import { PICTURE_SHARE, RankFramed } from '../social/RankFrame';
 import { StatStrip } from '../design/StatStrip';
 import { EmblemGlint } from '../achievements/EmblemGlint';
 import { PeopleList, personLabel } from '../social/PeopleList';
@@ -71,6 +72,9 @@ type Props = RootStackScreenProps<'PersonProfile'>;
 type Tab = 'stats' | 'workouts' | 'prs' | 'achievements';
 /** The rank emblem at the profile's top right. */
 const RANK_EMBLEM_SIZE = 48;
+/** The header's frame: the 72pt picture at its middle, as big as it is without one. */
+const PROFILE_FRAME = 72 / PICTURE_SHARE;
+const FRAME_INSET = (PROFILE_FRAME - 72) / 2;
 
 /** All the page asks of its screen's navigation -- PersonProfile's, or the You tab's. */
 type Navigation = Pick<Props['navigation'], 'navigate' | 'push' | 'goBack' | 'addListener'>;
@@ -290,25 +294,43 @@ export function PersonProfilePage({
     );
   }
 
-  /** Their photo in a ring of the accent -- on yours, a spinner in its place while one saves. */
+  /**
+   * Their photo in the frame of the highest rank they've reached (social/RankFrame.tsx), settling
+   * in as the page opens -- or, where you can't see their rank, in a ring of the accent. On yours, a
+   * spinner in its place while one saves.
+   */
   function renderAvatar(target: PersonProfile, title: string) {
+    const picture = own?.avatar.saving ? (
+      <View style={styles.avatarSaving}>
+        <ActivityIndicator testID="profile-avatar-saving" color={theme.accent} />
+      </View>
+    ) : (
+      <Avatar
+        uri={target.user.avatarUrl}
+        initial={title.charAt(0).toUpperCase()}
+        size={72}
+        iconSize={30}
+        iconColor={colors.textSecondary}
+        initialStyle={styles.avatarInitial}
+      />
+    );
+    if (target.user.rankPeak !== undefined) {
+      return (
+        <RankFramed
+          peak={target.user.rankPeak}
+          size={PROFILE_FRAME}
+          pictureSize={72}
+          entrance
+          testID="person-profile-frame"
+        >
+          {picture}
+        </RankFramed>
+      );
+    }
     return (
       // The avatar ring draws in (Harbir's pick): round the photo from the top as the page opens.
       <RingDraw size={72} color={theme.accent} testID="person-profile-avatar-ring">
-        {own?.avatar.saving ? (
-          <View style={styles.avatarSaving}>
-            <ActivityIndicator testID="profile-avatar-saving" color={theme.accent} />
-          </View>
-        ) : (
-          <Avatar
-            uri={target.user.avatarUrl}
-            initial={title.charAt(0).toUpperCase()}
-            size={72}
-            iconSize={30}
-            iconColor={colors.textSecondary}
-            initialStyle={styles.avatarInitial}
-          />
-        )}
+        {picture}
       </RingDraw>
     );
   }
@@ -530,7 +552,17 @@ export function PersonProfilePage({
                     accessibilityLabel="Change profile picture"
                   >
                     {renderAvatar(profile, title)}
-                    <View style={[styles.avatarEditBadge, { backgroundColor: theme.accent }]}>
+                    <View
+                      style={[
+                        styles.avatarEditBadge,
+                        { backgroundColor: theme.accent },
+                        // On the picture's lower right, inside its frame.
+                        profile.user.rankPeak !== undefined && {
+                          right: FRAME_INSET,
+                          bottom: FRAME_INSET,
+                        },
+                      ]}
+                    >
                       <Feather name="camera" size={13} color={theme.onAccent} />
                     </View>
                   </TouchableOpacity>
@@ -561,6 +593,22 @@ export function PersonProfilePage({
                 {subline ? (
                   <Text testID="person-profile-subline" style={styles.subline} numberOfLines={1}>
                     {subline}
+                  </Text>
+                ) : null}
+                {/* The achievement they picked as their title, in their frame's colour. */}
+                {profile.title ? (
+                  <Text
+                    testID="person-profile-title"
+                    style={[
+                      styles.profileTitle,
+                      profile.user.rankPeak !== undefined && {
+                        color: rankForPoints(profile.user.rankPeak).tier.palette.primary,
+                      },
+                    ]}
+                    numberOfLines={1}
+                    accessibilityLabel={`Title: ${profile.title}`}
+                  >
+                    {profile.title}
                   </Text>
                 ) : null}
                 {/* Their badges: Beta Tester (they had Progresso before its release) and, on someone

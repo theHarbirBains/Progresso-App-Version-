@@ -13,6 +13,7 @@ import {
 import { settingsStyles } from '../settings/settingsStyles';
 import { useAppTheme } from '../theme/appThemeContext';
 import { ThemeChoices } from '../theme/ThemeChoices';
+import { useOwnRankPeak } from '../achievements/achievementsContext';
 
 type Props = RootStackScreenProps<'SettingsAppearance'>;
 
@@ -22,10 +23,13 @@ type Props = RootStackScreenProps<'SettingsAppearance'>;
  * (theme/ThemeChoices), with one line on what a theme changes; and Change with the seasons, off
  * unless the person turns it on, which shows Spring, Summer, Autumn or Winter by the date where
  * they live. Picking a theme turns the seasons off, so a pick always shows. Applied at once, and
- * kept on the phone. (No holiday theme or decorations -- Harbir's call, 2026-12-02.)
+ * kept on the phone. (No holiday theme or decorations -- Harbir's call, 2026-12-02.) Under them,
+ * the rank themes (Harbir's rewards, 2026-12-03): each rank's own colour from Platinum up, locked
+ * until that rank is first reached, then kept.
  */
 export function SettingsAppearanceScreen({ navigation }: Props) {
   const { theme, accent, followSeasons, choose, setFollowSeasons } = useAppTheme();
+  const rankPeak = useOwnRankPeak();
 
   return (
     <Screen
@@ -49,6 +53,24 @@ export function SettingsAppearanceScreen({ navigation }: Props) {
             selectedId={theme.id}
             onChoose={(id) => {
               // The tile springs as it's chosen (ChoiceTile); a tick lands with it.
+              if (id !== theme.id || followSeasons) haptic('selection');
+              choose(id);
+            }}
+            testIDPrefix="appearance-theme"
+          />
+        </SettingsNote>
+      </SettingsGroup>
+
+      <SettingsGroup title="Rank Themes">
+        <SettingsNote>
+          <Text testID="appearance-rank-themes-note" style={settingsStyles.intro}>
+            Each rank from Platinum up unlocks its colour as you first reach it. Yours to keep.
+          </Text>
+          <ThemeChoices
+            kind="rank"
+            rankPeak={rankPeak}
+            selectedId={theme.id}
+            onChoose={(id) => {
               if (id !== theme.id || followSeasons) haptic('selection');
               choose(id);
             }}
