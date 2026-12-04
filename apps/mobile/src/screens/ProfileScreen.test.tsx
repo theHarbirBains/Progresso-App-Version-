@@ -353,12 +353,12 @@ describe('ProfileScreen -- your profile as your friends see it', () => {
     });
   });
 
-  it('shows the four figures your friends see', async () => {
+  it('shows the three figures your friends see', async () => {
     renderProfile();
 
     expect(await screen.findByTestId('person-profile-stat-workouts')).toHaveTextContent(/120/);
     expect(screen.getByTestId('person-profile-stat-recent')).toHaveTextContent(/9.*Last 30 Days/);
-    expect(screen.getByTestId('person-profile-stat-prs')).toHaveTextContent(/24.*1 Rep Maxes/);
+    expect(screen.queryByTestId('person-profile-stat-prs')).toBeNull();
     expect(screen.getByTestId('person-profile-stat-volume')).toHaveTextContent(/19\.4K kg/);
   });
 

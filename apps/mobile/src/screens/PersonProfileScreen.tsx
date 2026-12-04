@@ -116,8 +116,8 @@ function firstName(profile: PersonProfile): string {
  * Following at full size with a small Share beside it -- on your own, nothing: Edit Profile and
  * Share Profile are behind the header's "..." -- with Accept and Decline above them when they
  * asked to follow you. For
- * you, or someone who accepted your follow: four figures -- workouts, the last 30 days, records
- * held and everything lifted -- then Stats (where it opens), Workouts (all of them, with likes
+ * you, or someone who accepted your follow: three figures -- workouts, the last 30 days and
+ * everything lifted (no count of 1 rep maxes: Harbir's call, 2026-12-03) -- then Stats (where it opens), Workouts (all of them, with likes
  * and comments), PRs (every exercise's best set, each opening its top sets and records) and
  * Achievements (the ones they've earned). Until then, a line saying
  * what following them shows. Report and Block are behind the header's "...". Read every time it
@@ -696,7 +696,7 @@ export function PersonProfilePage({
             />
           ) : (
             <>
-              {/* The four figures: one mono strip on hairlines (Meet Day, Harbir's pick). */}
+              {/* The three figures: one mono strip on hairlines (Meet Day, Harbir's pick). */}
               {profile.stats ? (
                 <View testID="person-profile-tiles" style={styles.strip}>
                   <StatStrip
@@ -710,12 +710,6 @@ export function PersonProfilePage({
                         testID: 'person-profile-stat-recent',
                         value: String(profile.stats.lastThirtyDays),
                         label: 'Last 30 Days',
-                      },
-                      {
-                        testID: 'person-profile-stat-prs',
-                        value: String(profile.stats.prCount),
-                        // Their true 1RMs (person_profile_totals.pr_count) -- a PR is a top set.
-                        label: '1 Rep Maxes',
                       },
                       {
                         testID: 'person-profile-stat-volume',

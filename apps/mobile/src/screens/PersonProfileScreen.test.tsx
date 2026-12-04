@@ -259,12 +259,14 @@ describe('PersonProfileScreen', () => {
     expect(screen.queryByTestId('person-profile-subline')).toBeNull();
   });
 
-  it('shows the four figures as one strip, the photo in a ring that draws in', async () => {
+  it('shows the three figures as one strip, the photo in a ring that draws in', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(profile({ followStatus: 'accepted' }));
     renderScreen();
 
     const strip = await screen.findByTestId('person-profile-tiles');
-    expect(strip).toHaveTextContent(/Workouts.*Last 30 Days.*1 Rep Maxes.*Total Volume/);
+    expect(strip).toHaveTextContent(/Workouts.*Last 30 Days.*Total Volume/);
+    // No count of 1 rep maxes (Harbir's call, 2026-12-03).
+    expect(strip).not.toHaveTextContent(/1 Rep Max/);
     expect(screen.getByTestId('person-profile-avatar-ring')).toBeTruthy();
   });
 
@@ -334,12 +336,12 @@ describe('PersonProfileScreen', () => {
     expect(screen.queryByTestId('person-profile-count-requests')).toBeNull();
   });
 
-  it('shows the four figures, in your unit: workouts, the last 30 days, PRs and total volume', async () => {
+  it('shows the three figures, in your unit: workouts, the last 30 days and total volume', async () => {
     renderScreen();
 
     expect(await screen.findByTestId('person-profile-stat-workouts')).toHaveTextContent(/120/);
     expect(screen.getByTestId('person-profile-stat-recent')).toHaveTextContent(/9.*Last 30 Days/);
-    expect(screen.getByTestId('person-profile-stat-prs')).toHaveTextContent(/24.*1 Rep Maxes/);
+    expect(screen.queryByTestId('person-profile-stat-prs')).toBeNull();
     expect(screen.getByTestId('person-profile-stat-volume')).toHaveTextContent(
       /19\.4K kg.*Total Volume/,
     );
