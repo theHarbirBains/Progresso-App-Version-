@@ -1,8 +1,9 @@
 # Recovery and personal baselines — Phase 6 proposal
 
-Status: **proposed, not built** (2026-12-04). Phase 5 (Health on real data) was approved on
-2026-12-04 ("Phase 5 approved"). Nothing here is built until Harbir approves the method (§9).
-Phase 4 (Oura) stays deferred (no ring to test with); Phase 7 (polish) needs its own approval.
+Status: **method decided (2026-12-04), not built.** Phase 5 (Health on real data) was approved
+on 2026-12-04 ("Phase 5 approved"). Harbir chose every recommendation in §9 the same day;
+building waits for his go-ahead. Phase 4 (Oura) stays deferred (no ring to test with); Phase 7
+(polish) needs its own approval.
 
 ## 1. What Phase 6 adds
 
@@ -154,6 +155,10 @@ working from the 90 days Health already reads.
 There's nothing to apply to production.
 
 ## 9. Decisions for Harbir
+
+**Decided 2026-12-04:** a 30-day usual, the middle 80% (1); worked out on the phone, nothing
+stored (2); the signals named plus the one fixed line (3); all four insights (4). The metrics
+measured now and then (5) as recommended unless he says otherwise.
 
 1. **Your usual**: the 30 days before, at least 14 days, the middle 80% (recommended).
    - _Alternative:_ 60 days. Steadier, but slower to follow a real change.
