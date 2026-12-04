@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import type { ComponentProps, Ref } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import { StyleSheet, View, type TextStyle, type ViewInstance } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { PROGRESSO_MARK } from '../design/brandMark';
@@ -330,6 +330,37 @@ function TopSetsLayout({
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+/**
+ * A story drawn at its own size, scaled to fit a smaller box (`width` wide, its height in
+ * proportion) -- a preview: the story itself never changes size, so the image captured from it is
+ * the same on every phone.
+ */
+export function ScaledStory({
+  width,
+  height,
+  children,
+  testID,
+}: {
+  width: number;
+  height: number;
+  children: ReactNode;
+  testID?: string;
+}) {
+  return (
+    <View
+      testID={testID}
+      style={{
+        position: 'absolute',
+        left: (width - STORY_CANVAS.width) / 2,
+        top: (height - STORY_CANVAS.height) / 2,
+        transform: [{ scale: width / STORY_CANVAS.width }],
+      }}
+    >
+      {children}
     </View>
   );
 }

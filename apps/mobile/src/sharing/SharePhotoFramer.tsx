@@ -9,6 +9,7 @@ import type { MontageFrame } from '../lib/api';
 import { framedRect, type Size } from '../profile/montage/montageFrame';
 import { useFramingGesture } from '../profile/montage/useFramingGesture';
 import type { SharePhoto } from './sharePhoto';
+import { ScaledStory } from './ShareCard';
 import { STORY_CANVAS } from './storyLayout';
 
 /** How much of the stage's height the card takes: room to see the rest of the photo round it. */
@@ -62,7 +63,6 @@ export function SharePhotoFramer({
   };
   const boxLeft = stage ? (stage.width - box.width) / 2 : 0;
   const boxTop = stage ? (stage.height - box.height) / 2 : 0;
-  const scale = box.width / STORY_CANVAS.width;
   const size = photo.size;
   const rect = size && box.width > 0 ? framedRect(box, size, frame) : null;
 
@@ -132,17 +132,9 @@ export function SharePhotoFramer({
                     { left: boxLeft, top: boxTop, width: box.width, height: box.height },
                   ]}
                 >
-                  <View
-                    testID={`${testID}-story`}
-                    style={{
-                      position: 'absolute',
-                      left: (box.width - STORY_CANVAS.width) / 2,
-                      top: (box.height - STORY_CANVAS.height) / 2,
-                      transform: [{ scale }],
-                    }}
-                  >
+                  <ScaledStory testID={`${testID}-story`} width={box.width} height={box.height}>
                     {renderStory({ ...photo, frame })}
-                  </View>
+                  </ScaledStory>
                 </View>
                 <View
                   pointerEvents="none"

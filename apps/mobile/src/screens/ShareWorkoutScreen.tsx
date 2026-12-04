@@ -27,6 +27,7 @@ import { useReminders } from '../notifications/remindersContext';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import {
+  ScaledStory,
   STORY_CANVAS,
   STORY_CAPTURE,
   ShareStory,
@@ -378,14 +379,7 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
                   {background.kind === 'clear' ? (
                     <SeeThrough width={previewWidth} height={previewHeight} />
                   ) : null}
-                  <View
-                    style={{
-                      position: 'absolute',
-                      left: (previewWidth - STORY_CANVAS.width) / 2,
-                      top: (previewHeight - STORY_CANVAS.height) / 2,
-                      transform: [{ scale }],
-                    }}
-                  >
+                  <ScaledStory width={previewWidth} height={previewHeight}>
                     <ShareStory
                       storyRef={(view) => {
                         storyRefs.current[i] = view;
@@ -403,7 +397,7 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
                         setUnloadable((previous) => new Set(previous).add(key))
                       }
                     />
-                  </View>
+                  </ScaledStory>
                 </View>
               ))}
             </ScrollView>
