@@ -648,6 +648,51 @@ describe('PeopleService', () => {
       });
     });
 
+    it("brings someone's achievements up to date at most every 10 minutes", async () => {
+      const now = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 4, 12, 0));
+      try {
+        const client = createMockClient();
+        const service = serviceWith(client);
+        const awardRuns = () =>
+          client.rpc.mock.calls.filter(([name]) => name === 'award_achievements').length;
+
+        queueFullProfile(client, true);
+        await service.getProfile(ME, SAM);
+        expect(awardRuns()).toBe(1);
+
+        // Nine minutes on: read as it is.
+        now.mockReturnValue(Date.UTC(2026, 11, 4, 12, 9));
+        queueFullProfile(client, false);
+        await expect(service.getProfile(ME, SAM)).resolves.toMatchObject({
+          rank: { points: 1250, awards: 14 },
+        });
+        expect(awardRuns()).toBe(1);
+
+        // Ten minutes on: brought up to date again.
+        now.mockReturnValue(Date.UTC(2026, 11, 4, 12, 10));
+        queueFullProfile(client, true);
+        await service.getProfile(ME, SAM);
+        expect(awardRuns()).toBe(2);
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('tries again on the next view when bringing them up to date failed', async () => {
+      const client = createMockClient();
+      const service = serviceWith(client);
+      const awardRuns = () =>
+        client.rpc.mock.calls.filter(([name]) => name === 'award_achievements').length;
+
+      client.queue('rpc:award_achievements', { data: null, error: { message: 'timeout' } });
+      queueFullProfile(client, false);
+      await service.getProfile(ME, SAM);
+      queueFullProfile(client, true);
+      await service.getProfile(ME, SAM);
+
+      expect(awardRuns()).toBe(2);
+    });
+
     it('hides the rank of someone who chose to hide it, even from a follower', async () => {
       const client = createMockClient();
       queueFullProfile(client, true, false);
@@ -670,7 +715,6 @@ describe('PeopleService', () => {
         data: { bio: null, show_rank: false, time_zone: 'America/Toronto' },
         error: null,
       });
-      client.queue('rpc:award_achievements', { data: [], error: null });
       client.queue('workouts', { data: null, error: null, count: 3 });
       client.queue('workouts', { data: null, error: null, count: 1 });
       client.queue('rpc:person_profile_totals', { data: [], error: null });
@@ -710,10 +754,8 @@ describe('PeopleService', () => {
         achievements: [],
         montage: [],
       });
-      expect(client.rpc).toHaveBeenCalledWith('award_achievements', {
-        p_user: ME,
-        p_zone: 'America/Toronto',
-      });
+      // Your own app brings your achievements up to date; your own profile never waits on it.
+      expect(client.rpc).not.toHaveBeenCalledWith('award_achievements', expect.anything());
       expect(client.rpc).toHaveBeenCalledWith('person_profile_totals', {
         p_owner: ME,
         p_include_trainer_logged: true,

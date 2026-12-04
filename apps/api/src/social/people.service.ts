@@ -255,9 +255,18 @@ export interface PersonProfile {
  * friends from contacts lives here too. Everyone blocked either way is left out, and a person
  * who blocked the viewer can't be opened at all.
  */
+/** How long after bringing someone's achievements up to date a profile view doesn't again. */
+export const AWARD_EVERY_MS = 10 * 60_000;
+
+/** How many people's last award run are kept before the older ones are forgotten. */
+const AWARDED_REMEMBERED = 500;
+
 @Injectable()
 export class PeopleService {
   private readonly logger = new Logger(PeopleService.name);
+
+  /** When each person's achievements were last brought up to date for a profile view. */
+  private readonly awardedAt = new Map<string, number>();
 
   constructor(
     private readonly supabaseService: SupabaseService,
@@ -309,8 +318,13 @@ export class PeopleService {
     // A private profile shows a stranger who it is -- name, username, photo, counts -- and nothing
     // of their own words or training: their bio and rank too wait for an accepted follow.
     const showsRank = relationship.isSelf || (visible && aboutRow?.show_rank !== false);
-    // Their rank and achievements as of now, whether or not their own app has asked lately.
-    if (showsRank || visible) await this.awardAchievements(personId, aboutRow?.time_zone ?? null);
+    // Their rank and achievements as of now, whether or not their own app has asked lately -- the
+    // heaviest thing a profile does, so never on your own (your app brings yours up to date as you
+    // sign in, come back, open Achievements and finish a workout) and at most every 10 minutes for
+    // anyone else's (Harbir's call, 2026-12-04).
+    if (!relationship.isSelf && (showsRank || visible)) {
+      await this.awardAchievements(personId, aboutRow?.time_zone ?? null);
+    }
     const [stats, training, trophies, exercises, achievements, rank, montage] = await Promise.all([
       visible ? this.workoutStats(personId) : null,
       visible ? this.trainingFigures(personId, aboutRow?.time_zone ?? null) : null,
@@ -762,17 +776,31 @@ export class PeopleService {
   }
 
   /**
-   * Awards whatever their training now reaches (award_achievements -- it only ever adds), so a
-   * profile is never behind someone who hasn't opened the app lately. Best-effort: a failure
-   * leaves the profile showing what was awarded before, and the nightly run catches up.
+   * Awards whatever their training now reaches (award_achievements), so a profile is never behind
+   * someone who hasn't opened the app lately -- at most once every 10 minutes a person, since it
+   * works every figure out again. Best-effort: a failure leaves the profile showing what was
+   * awarded before (and is tried again on the next view), and the nightly run catches up.
    */
-  private async awardAchievements(personId: string, timeZone: string | null): Promise<void> {
+  private async awardAchievements(
+    personId: string,
+    timeZone: string | null,
+    now: number = Date.now(),
+  ): Promise<void> {
+    const last = this.awardedAt.get(personId);
+    if (last !== undefined && now - last < AWARD_EVERY_MS) return;
     try {
-      await this.supabaseService
+      const { error } = await this.supabaseService
         .getClient()
         .rpc('award_achievements', { p_user: personId, p_zone: timeZone ?? 'UTC' });
+      if (!error) this.awardedAt.set(personId, now);
     } catch {
       // Caught up tonight.
+    }
+    // Only the people viewed lately are remembered.
+    if (this.awardedAt.size > AWARDED_REMEMBERED) {
+      for (const [id, at] of this.awardedAt) {
+        if (now - at >= AWARD_EVERY_MS) this.awardedAt.delete(id);
+      }
     }
   }
 
