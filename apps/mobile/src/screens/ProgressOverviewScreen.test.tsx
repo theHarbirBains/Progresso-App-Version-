@@ -28,6 +28,12 @@ import { fetchMyProfile } from '../profile/profileQueries';
 
 // Health's tab, open for the tests of it; closed (as in the app for now) where a test says so.
 const mockHealth = { open: true };
+jest.mock('../lib/supabase', () => ({ supabase: {} }));
+// Health (a development build's tab): what they said they use -- nothing yet, unless a test says.
+let mockHealthSetup: Record<string, boolean> | null = null;
+jest.mock('../health/data/useHealthSetup', () => ({
+  useHealthSetup: () => ({ loaded: true, setup: mockHealthSetup, error: null, retry: jest.fn() }),
+}));
 jest.mock('../health/healthAvailability', () => ({
   get HEALTH_TAB_OPEN() {
     return mockHealth.open;
@@ -702,6 +708,7 @@ describe('ProgressOverviewScreen -- steps', () => {
     jest.mocked(isHealthDataAvailable).mockReturnValue(false);
     jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(1);
     route = OVERVIEW;
+    mockHealthSetup = null;
   });
 
   it("shows no steps on Overview: today's are Feed's Daily Steps widget", async () => {
@@ -724,18 +731,12 @@ describe('ProgressOverviewScreen -- steps', () => {
     route = { params: { section: 'Health' } } as never;
     renderScreen();
 
-    // A development build: the Health prototype, its steps from Apple Health. The page holds its
+    // A development build: Health itself -- not set up yet, so Set Up Health. The page holds its
     // sections until everything's in (up to 3 s, useShowAllAtOnce).
     await waitFor(() => expect(screen.getByTestId('health-overview')).toBeTruthy(), {
       timeout: 5000,
     });
-    await waitFor(
-      () =>
-        expect(screen.getByTestId('health-activity-source')).toHaveTextContent(
-          'Connect Apple Health',
-        ),
-      { timeout: 5000 },
-    );
+    expect(screen.getByTestId('health-set-up')).toBeTruthy();
     expect(screen.getByTestId('progress-tabs-Health').props.accessibilityState).toMatchObject({
       selected: true,
     });
@@ -753,6 +754,7 @@ describe('ProgressOverviewScreen -- steps', () => {
   });
 
   it('says Apple Health isn’t available when asked for steps off iPhone', async () => {
+    mockHealthSetup = { iphone: true, appleWatch: false, oura: false, otherWatch: false };
     const os = Platform.OS;
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     route = { params: { section: 'Steps' } } as never;
@@ -761,8 +763,8 @@ describe('ProgressOverviewScreen -- steps', () => {
       // The page holds its sections until everything's in (up to 3 s, useShowAllAtOnce).
       await waitFor(
         () =>
-          expect(screen.getByTestId('health-activity-source')).toHaveTextContent(
-            'Apple Health isn’t available here',
+          expect(screen.getByTestId('iphone-health-nothing')).toHaveTextContent(
+            /Apple Health isn’t available here/,
           ),
         { timeout: 5000 },
       );

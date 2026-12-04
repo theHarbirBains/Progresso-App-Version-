@@ -10,7 +10,7 @@ const HEALTHKIT = '@kingstinct/react-native-healthkit';
 
 const APPLE_HEALTH_SYNC = {
   NSHealthShareUsageDescription:
-    'Progresso reads your step count to show your steps. If you connect Apple Health in Health, it also reads the sleep, heart, breathing and activity data you allow and keeps it in your Progresso account, where only you see it and can delete it. It never writes to Apple Health.',
+    'Progresso reads your step count to show your steps. In Health, with just an iPhone it also reads your distance, flights climbed and walking measures on this phone and never stores them; with a watch, if you connect Apple Health, it reads the sleep, heart, breathing and activity data you allow and keeps it in your Progresso account, where only you see it and can delete it. It never writes to Apple Health.',
   NSHealthUpdateUsageDescription: "Progresso doesn't save anything to Apple Health.",
   background: true,
 };

@@ -26,6 +26,9 @@ jest.mock('../lib/api', () => ({
   claimTrainerHistory: jest.fn(),
 }));
 
+jest.mock('../health/data/healthQueries', () => ({
+  saveHealthSetup: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('../lib/pushNotifications', () => ({
   requestPushToken: jest.fn(),
 }));
@@ -61,6 +64,7 @@ beforeEach(() => {
 
 const FULL_DRAFT: OnboardingDraft = {
   ...EMPTY_DRAFT,
+  healthDevices: ['iphone'],
   referralSource: 'tiktok',
   country: 'CA',
   gender: 'male',

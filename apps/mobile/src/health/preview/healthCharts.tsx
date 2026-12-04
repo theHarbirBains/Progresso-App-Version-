@@ -65,7 +65,8 @@ export function Ring({
 
 /**
  * Columns, one per value, the highlighted one in the accent and the rest softer; a faint band
- * for the person's usual range where given. Labels under, if any.
+ * for the person's usual range where given. A day with nothing (null) is an empty slot -- never a
+ * column of 0. Labels under, if any.
  */
 export function Columns({
   values,
@@ -77,7 +78,7 @@ export function Columns({
   gap = 4,
   testID,
 }: {
-  values: number[];
+  values: (number | null)[];
   labels?: string[];
   height: number;
   color: string;
@@ -88,8 +89,9 @@ export function Columns({
   gap?: number;
   testID?: string;
 }) {
-  const top = Math.max(...values, band ? band[1] : 0) * 1.08;
-  const bottom = band ? Math.min(...values, band[0]) * 0.85 : 0;
+  const present = values.filter((value): value is number => value !== null);
+  const top = Math.max(...present, band ? band[1] : 0) * 1.08;
+  const bottom = band ? Math.min(...present, band[0]) * 0.85 : 0;
   const span = Math.max(top - bottom, 1e-6);
   const at = (value: number) => ((value - bottom) / span) * height;
   return (
@@ -111,16 +113,18 @@ export function Columns({
         ) : null}
         {values.map((value, i) => (
           <View key={i} style={styles.columnSlot}>
-            <View
-              style={[
-                styles.column,
-                {
-                  height: Math.max(3, at(value)),
-                  backgroundColor:
-                    highlight === undefined || i === highlight ? color : withAlpha(color, 0.38),
-                },
-              ]}
-            />
+            {value === null ? null : (
+              <View
+                style={[
+                  styles.column,
+                  {
+                    height: Math.max(3, at(value)),
+                    backgroundColor:
+                      highlight === undefined || i === highlight ? color : withAlpha(color, 0.38),
+                  },
+                ]}
+              />
+            )}
           </View>
         ))}
       </View>

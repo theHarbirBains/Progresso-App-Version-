@@ -1,0 +1,231 @@
+import { addDays, dayFromKey, dayKey, startOfDay } from '../../lib/dayKey';
+import { METRICS, sourceLabel, type Better, type MetricKey } from '../preview/healthCatalog';
+import type { HealthDailyRow, HealthNightRow } from './healthQueries';
+
+// What Health shows, worked out from what's kept (Phase 5 of the Health & Wearables brief) --
+// pure, so every page reads the same figures the same way. A day with nothing is missing, never 0.
+// Comparisons are only ever with the days before (Harbir's call, 2026-12-04): a day against the
+// average of the 7 days before it, a week against the week before. "Your usual" waits for Phase 6,
+// whose method he approves first.
+
+/** How far back Health reads: the 90 days a metric's page charts. */
+export const HEALTH_WINDOW_DAYS = 90;
+
+/** How many days before a day its figure is compared with. */
+export const COMPARE_DAYS = 7;
+
+export interface DayValue {
+  value: number;
+  source: string;
+  device: string | null;
+}
+
+/** One night's sleep, by the morning it ended. */
+export interface HealthNight {
+  day: string;
+  /** Where it came from: "Apple Watch". */
+  source: string;
+  start: Date;
+  end: Date;
+  inBedS: number | null;
+  asleepS: number | null;
+  awakeS: number | null;
+  remS: number | null;
+  lightS: number | null;
+  deepS: number | null;
+}
+
+export interface HealthSummary {
+  /** The window's days, oldest first; the last is today. */
+  days: string[];
+  /** Each stored metric's value on each of `days` -- null where it has none. */
+  values: Record<string, (DayValue | null)[]>;
+  /** One night a day, oldest first -- only the nights there are. */
+  nights: HealthNight[];
+}
+
+/** The window read for `now`: from 89 days ago to today, each day's key. */
+export function healthWindow(now: Date): { from: string; to: string; days: string[] } {
+  const today = startOfDay(now);
+  const days = Array.from({ length: HEALTH_WINDOW_DAYS }, (_, i) =>
+    dayKey(addDays(today, i - (HEALTH_WINDOW_DAYS - 1))),
+  );
+  return { from: days[0]!, to: days[days.length - 1]!, days };
+}
+
+/**
+ * Everything read, by day. A night is one source's: the one health_daily chose for that day's
+ * sleep, else the one with the most asleep -- never two added together.
+ */
+export function buildHealthSummary(
+  rows: HealthDailyRow[],
+  nightRows: HealthNightRow[],
+  now: Date,
+): HealthSummary {
+  const { days } = healthWindow(now);
+  const index = new Map(days.map((day, i) => [day, i]));
+  const values: Record<string, (DayValue | null)[]> = {};
+  for (const row of rows) {
+    const i = index.get(row.day);
+    if (i === undefined) continue;
+    const series = (values[row.metric] ??= days.map(() => null));
+    series[i] = { value: row.value, source: row.source, device: row.device };
+  }
+
+  const chosen = values.sleep_asleep_s;
+  const byDay = new Map<string, HealthNightRow[]>();
+  for (const night of nightRows) {
+    if (!index.has(night.day)) continue;
+    byDay.set(night.day, [...(byDay.get(night.day) ?? []), night]);
+  }
+  const nights: HealthNight[] = [];
+  for (const day of days) {
+    const candidates = byDay.get(day);
+    if (!candidates || candidates.length === 0) continue;
+    const pick = chosen?.[index.get(day)!]?.source;
+    const night =
+      candidates.find((n) => n.source === pick) ??
+      candidates.reduce((best, n) => ((n.asleepS ?? 0) > (best.asleepS ?? 0) ? n : best));
+    nights.push({
+      day,
+      source: sourceLabel(night.source, night.device),
+      start: new Date(night.startedAt),
+      end: new Date(night.endedAt),
+      inBedS: night.inBedS,
+      asleepS: night.asleepS,
+      awakeS: night.awakeS,
+      remS: night.remS,
+      lightS: night.lightS,
+      deepS: night.deepS,
+    });
+  }
+  return { days, values, nights };
+}
+
+/** A stored metric's values, day by day (null where none). */
+export function seriesOf(summary: HealthSummary, stored: string): (number | null)[] {
+  return summary.values[stored]?.map((v) => v?.value ?? null) ?? summary.days.map(() => null);
+}
+
+/** Whether a stored metric has anything in the window. */
+export function hasData(summary: HealthSummary, stored: string): boolean {
+  return summary.values[stored]?.some((v) => v !== null) ?? false;
+}
+
+/** The average of what's there; null with nothing. */
+export function averageOf(values: (number | null)[]): number | null {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length > 0 ? present.reduce((sum, v) => sum + v, 0) / present.length : null;
+}
+
+/** The average of the `n` days before day `i` that have a value; null with none. */
+export function averageBefore(
+  series: (number | null)[],
+  i: number,
+  n: number = COMPARE_DAYS,
+): number | null {
+  return averageOf(series.slice(Math.max(0, i - n), i));
+}
+
+/** The latest day at or before `i` with a value; -1 with none. */
+export function latestIndex(series: (number | null)[], i: number): number {
+  for (let j = Math.min(i, series.length - 1); j >= 0; j -= 1) {
+    if (series[j] !== null) return j;
+  }
+  return -1;
+}
+
+export type Direction = 'up' | 'down' | 'flat';
+
+/** A metric as a page shows it for one day. */
+export interface MetricReading {
+  key: MetricKey;
+  name: string;
+  short: string;
+  unit: string;
+  icon: (typeof METRICS)[MetricKey]['icon'];
+  better: Better;
+  /** The figure as shown; null where there's none on or before the day. */
+  value: string | null;
+  /** The day it's from, when that's before the day asked about ("Mon", "Nov 28"); else null. */
+  asOf: string | null;
+  /** Against the average of the 7 days before its own day: "+4 ms", "Same"; null with no days before. */
+  change: string | null;
+  direction: Direction;
+  /** Where it came from: "Apple Watch". */
+  source: string | null;
+}
+
+/** "Mon" within the last week, else "Nov 28". */
+export function shortDay(key: string, today: string): string {
+  const date = dayFromKey(key);
+  const daysAgo = Math.round((dayFromKey(today).getTime() - date.getTime()) / 86_400_000);
+  if (daysAgo === 1) return 'Yesterday';
+  return daysAgo < 7
+    ? date.toLocaleDateString('en-US', { weekday: 'short' })
+    : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/**
+ * A metric on day `i`: that day's figure, or the latest before it (a watch measures VO₂ Max now
+ * and then), against the average of the 7 days before the day it's from.
+ */
+export function readingFor(key: MetricKey, summary: HealthSummary, i: number): MetricReading {
+  const info = METRICS[key];
+  const series = seriesOf(summary, info.stored);
+  const at = latestIndex(series, i);
+  const base = {
+    key,
+    name: info.name,
+    short: info.short,
+    unit: info.unit,
+    icon: info.icon,
+    better: info.better,
+  };
+  if (at < 0) {
+    return { ...base, value: null, asOf: null, change: null, direction: 'flat', source: null };
+  }
+  const raw = series[at]!;
+  const stored = summary.values[info.stored]![at]!;
+  const before = averageBefore(series, at);
+  let change: string | null = null;
+  let direction: Direction = 'flat';
+  if (before !== null) {
+    const difference = raw - before;
+    const none = info.format(Math.abs(difference)) === info.format(0);
+    direction = none ? 'flat' : difference > 0 ? 'up' : 'down';
+    change = none ? 'Same' : info.formatChange(difference);
+  }
+  return {
+    ...base,
+    value: info.format(raw),
+    asOf: at === i ? null : shortDay(summary.days[at]!, summary.days[summary.days.length - 1]!),
+    change,
+    direction,
+    source: sourceLabel(stored.source, stored.device),
+  };
+}
+
+/** The night that ended on day `i`, if there is one. */
+export function nightOn(summary: HealthSummary, i: number): HealthNight | null {
+  const day = summary.days[i];
+  return summary.nights.find((night) => night.day === day) ?? null;
+}
+
+/** Hours after 6 PM the evening before a night's morning: where bed and wake sit on its chart. */
+export function hoursAfterSixPm(date: Date, nightDay: string): number {
+  const evening = addDays(dayFromKey(nightDay), -1);
+  evening.setHours(18, 0, 0, 0);
+  return (date.getTime() - evening.getTime()) / 3_600_000;
+}
+
+/** The average of a stored metric over days `from` to `to` (keys, inclusive); null with none. */
+export function averageBetween(
+  summary: HealthSummary,
+  stored: string,
+  from: string,
+  to: string,
+): number | null {
+  const series = seriesOf(summary, stored);
+  return averageOf(series.filter((_, i) => summary.days[i]! >= from && summary.days[i]! <= to));
+}

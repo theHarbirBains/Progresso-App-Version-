@@ -1,29 +1,34 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { PrimaryButton } from '../../design/Button';
+import { PrimaryButton, SecondaryButton } from '../../design/Button';
 import { Text } from '../../design/Text';
 import { colors, fonts, radii, spacing, typeScale, widgetGap } from '../../design/theme';
+import { useAllTimeStats } from '../../progress/AllTimeStatsProvider';
+import { computeWeeklyVolumeKg, computeWeeklyWorkoutCounts } from '../../progress/trainingOverTime';
 import { withAlpha } from '../../theme/accentColor';
-import { Columns, Ring, StackedBar } from './healthCharts';
-import { BlockTitle, InsightRow, MetricTile, SampleNote, Tile } from './healthParts';
-import { setPreviewSetup, usePreviewSetup, type HealthPage } from './healthPreview';
-import { useRealSteps } from './realSteps';
+import { hasData, nightOn, readingFor, seriesOf, type HealthSummary } from '../data/healthSummary';
+import { useHealthData } from '../data/useHealthData';
+import { useHealthSetup } from '../data/useHealthSetup';
 import { IPhoneHealth } from '../iphone/IPhoneHealth';
+import { syncedAgo } from '../sync/AppleHealthSyncCard';
+import { syncAppleHealth, useAppleHealthSync } from '../sync/appleHealthSyncStore';
+import { Columns, StackedBar } from './healthCharts';
 import {
   anyDevice,
-  DEVICE_ORDER,
-  DEVICES,
   hasWearable,
-  insightsFor,
+  hoursMinutes,
   METRICS,
   metricsFor,
-  READINESS,
-  SLEEP,
-  TRAINING,
+  phoneOnly,
+  setupNames,
   type DeviceSetup,
   type MetricKey,
-} from './sampleHealthData';
+} from './healthCatalog';
+import { BlockTitle, MetricTile, readingLabel, Tile } from './healthParts';
+import type { HealthPage } from './healthPreview';
+
+type Open = (page: HealthPage, metric?: MetricKey, onboarding?: boolean) => void;
 
 /** "Today", "Yesterday", or "Tue, Nov 25". */
 function dayLabel(offset: number, now = new Date()): string {
@@ -43,9 +48,34 @@ export function stageColors(accent: string): Record<string, string> {
   };
 }
 
-/** The heart's three figures on the overview: the two everyone with a wearable has, then their device's own. */
-export function heartHighlights(setup: DeviceSetup): MetricKey[] {
-  const available = new Set(metricsFor(setup));
+/** The night's stages as the bar draws them -- only the ones its source gave. */
+export function stageParts(
+  night: {
+    awakeS: number | null;
+    remS: number | null;
+    lightS: number | null;
+    deepS: number | null;
+  },
+  accent: string,
+): { key: string; value: number; color: string }[] {
+  const colorsFor = stageColors(accent);
+  return (
+    [
+      ['deep', night.deepS],
+      ['light', night.lightS],
+      ['rem', night.remS],
+      ['awake', night.awakeS],
+    ] as const
+  )
+    .filter(([, seconds]) => seconds !== null && seconds > 0)
+    .map(([key, seconds]) => ({ key, value: seconds!, color: colorsFor[key] }));
+}
+
+/** The heart's three figures on the overview: resting HR and HRV, then their device's own -- each only with data. */
+export function heartHighlights(setup: DeviceSetup, summary: HealthSummary): MetricKey[] {
+  const available = new Set(
+    metricsFor(setup).filter((key) => hasData(summary, METRICS[key].stored)),
+  );
   const third: MetricKey[] = ['vo2max', 'temperature', 'respiratory', 'heartRate'];
   return [
     'restingHr' as MetricKey,
@@ -54,93 +84,112 @@ export function heartHighlights(setup: DeviceSetup): MetricKey[] {
   ].filter((key) => available.has(key));
 }
 
-/** "Apple Watch and Oura Ring" -- the devices in a setup, named. */
-export function setupNames(setup: DeviceSetup): string {
-  const names = DEVICE_ORDER.filter((key) => setup[key]).map((key) => DEVICES[key].name);
-  if (names.length <= 1) return names[0] ?? 'No devices';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
 /**
- * Health's overview (Phase 1 prototype, sample data), made for each person's devices: only what
- * those devices give is shown -- nothing that would only ever say "not available". A watch or ring
- * brings recovery, sleep and the heart; a phone alone brings steps; with nothing connected, Health
- * starts from the person's own training, with Set Up Health a tap away. A setup can always be
- * started or changed (Devices). A preview bar on top switches the devices it pretends to have.
+ * Training, Progresso's own and always here: this week's workouts over the last 4 weeks' volume.
+ * Read from the all-time history already loaded for the app.
  */
-export function HealthOverview({
+function TrainingTile({
   accent,
+  wearable,
   onOpen,
 }: {
   accent: string;
-  onOpen: (page: HealthPage, metric?: MetricKey, onboarding?: boolean) => void;
+  wearable: boolean;
+  onOpen: () => void;
 }) {
-  const setup = usePreviewSetup();
-  const [dayOffset, setDayOffset] = useState(0);
-  const wearable = hasWearable(setup);
-  const anything = anyDevice(setup);
-  const open = (page: HealthPage, metric?: MetricKey) => onOpen(page, metric);
-  const stages = stageColors(accent);
-  const insights = insightsFor(setup).slice(0, 2);
-  const readiness = Math.max(40, READINESS.score - dayOffset * 4);
-  const steps = useRealSteps();
-  // Just an iPhone, no watch or ring: the iPhone-only design (all sample, steps too).
-  const phoneOnly = setup.iphone && !wearable;
+  const { allWorkouts, allSetHistory } = useAllTimeStats();
+  const weeks = useMemo(() => computeWeeklyVolumeKg(allSetHistory, 4), [allSetHistory]);
+  const workouts = useMemo(
+    () => computeWeeklyWorkoutCounts(allWorkouts, 1)[0]?.value ?? 0,
+    [allWorkouts],
+  );
+  const anyVolume = weeks.some((week) => week.value > 0);
+  return (
+    <Tile testID="health-training" onPress={onOpen} style={styles.training}>
+      <View style={styles.trainingHead}>
+        <View style={styles.trainingWords}>
+          <Text style={styles.kicker}>{wearable ? 'TRAINING & RECOVERY' : 'TRAINING'}</Text>
+          <Text testID="health-training-title" style={styles.trainingTitle}>
+            {workouts === 1 ? '1 workout this week' : `${workouts} workouts this week`}
+          </Text>
+        </View>
+        <Feather name="chevron-right" size={16} color={colors.textMuted} />
+      </View>
+      {anyVolume ? (
+        <Columns
+          values={weeks.map((week) => week.value)}
+          labels={weeks.map((week) =>
+            new Date(week.weekStart).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+            }),
+          )}
+          highlight={weeks.length - 1}
+          height={46}
+          color={accent}
+          gap={10}
+        />
+      ) : (
+        <Text style={styles.caption}>Your weekly volume shows here once you’ve trained.</Text>
+      )}
+    </Tile>
+  );
+}
 
-  // The prototype's own controls: which devices it pretends this person has.
-  const previewBar = (
-    <View style={styles.previewBar}>
-      <View style={styles.previewHead}>
-        <SampleNote testID="health-sample-note" exceptSteps={!phoneOnly} />
-        <Pressable
-          testID="health-preview-onboarding"
-          onPress={() => onOpen('setup', undefined, true)}
-          hitSlop={8}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.previewLink, { color: accent }]}>Onboarding step</Text>
-        </Pressable>
+/** A plain card: an icon, what it is, and what to do. */
+function Prompt({
+  testID,
+  icon,
+  title,
+  body,
+  accent,
+  children,
+}: {
+  testID: string;
+  icon: 'heart-pulse' | 'watch' | 'cloud-sync-outline';
+  title: string;
+  body: string;
+  accent: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Tile testID={testID} style={styles.setUp}>
+      <View style={[styles.setUpIcon, { backgroundColor: withAlpha(accent, 0.12) }]}>
+        <MaterialCommunityIcons name={icon} size={24} color={accent} />
       </View>
-      <View style={styles.previewChips}>
-        {DEVICE_ORDER.map((key) => {
-          const on = setup[key];
-          return (
-            <Pressable
-              key={key}
-              testID={`health-preview-device-${key}`}
-              onPress={() => setPreviewSetup({ ...setup, [key]: !on })}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: on }}
-              style={[
-                styles.previewChip,
-                on && { backgroundColor: withAlpha(accent, 0.16), borderColor: accent },
-              ]}
-            >
-              <Text style={[styles.previewChipText, on && { color: accent }]}>
-                {key === 'otherWatch' ? 'Other Watch' : DEVICES[key].name.replace(' Ring', '')}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Text style={styles.heroTitle}>{title}</Text>
+      <Text style={styles.secondary}>{body}</Text>
+      {children}
+    </Tile>
+  );
+}
+
+function Loading({ testID }: { testID: string }) {
+  return (
+    <View testID={testID} style={styles.loading}>
+      <Text style={styles.caption}>Reading your health data…</Text>
     </View>
   );
+}
 
-  if (phoneOnly) {
-    return (
-      <ScrollView
-        testID="health-overview"
-        keyboardDismissMode="on-drag"
-        style={styles.fill}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {previewBar}
-        <IPhoneHealth accent={accent} onAddDevice={() => open('setup')} />
-      </ScrollView>
-    );
-  }
+function Failed({
+  message,
+  onRetry,
+  testID,
+}: {
+  message: string;
+  onRetry: () => void;
+  testID: string;
+}) {
+  return (
+    <View testID={testID} style={styles.failed}>
+      <Text style={styles.secondary}>{message}</Text>
+      <SecondaryButton label="Try Again" size="md" onPress={onRetry} />
+    </View>
+  );
+}
 
+function Page({ children }: { children: ReactNode }) {
   return (
     <ScrollView
       testID="health-overview"
@@ -149,229 +198,87 @@ export function HealthOverview({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {previewBar}
+      {children}
+    </ScrollView>
+  );
+}
 
-      {anything ? (
-        <View style={styles.dateRow}>
-          <Pressable
-            testID="health-day-back"
-            onPress={() => setDayOffset((d) => d + 1)}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Previous day"
-            style={styles.dateArrow}
-          >
-            <Feather name="chevron-left" size={18} color={colors.textSecondary} />
-          </Pressable>
-          <Text testID="health-day" style={styles.dateText}>
-            {dayLabel(dayOffset)}
-          </Text>
-          <Pressable
-            testID="health-day-forward"
-            onPress={() => setDayOffset((d) => Math.max(0, d - 1))}
-            disabled={dayOffset === 0}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Next day"
-            style={[styles.dateArrow, dayOffset === 0 && styles.faded]}
-          >
-            <Feather name="chevron-right" size={18} color={colors.textSecondary} />
-          </Pressable>
-        </View>
-      ) : null}
+/**
+ * Health's overview (Phase 5: real data), made for each person's devices -- what they said they
+ * use (Set Up Health): only what those devices give is shown, never a list of "not available". A
+ * watch brings recovery signals, sleep and the heart, from what Apple Health sync keeps; a phone
+ * alone is iPhone-only Health, read on the phone; with nothing set up, Health starts from their
+ * own training with Set Up Health a tap away. A setup can always be changed (Devices).
+ */
+export function HealthOverview({
+  accent,
+  onOpen,
+  connectAppleHealth,
+}: {
+  accent: string;
+  onOpen: Open;
+  /** Opens Connect Apple Health (sync). */
+  connectAppleHealth: () => void;
+}) {
+  const health = useHealthSetup();
+  const open = (page: HealthPage, metric?: MetricKey) => onOpen(page, metric);
 
-      {/* Nothing connected: Health starts from their training, with setup a tap away. */}
-      {!anything ? (
-        <Tile testID="health-set-up" style={styles.setUp}>
-          <View style={[styles.setUpIcon, { backgroundColor: withAlpha(accent, 0.12) }]}>
-            <MaterialCommunityIcons name="heart-pulse" size={24} color={accent} />
-          </View>
-          <Text style={styles.heroTitle}>Bring in your health data</Text>
-          <Text style={styles.secondary}>
-            Connect Apple Health, an Oura Ring or your watch’s app -- or don’t. Your training and
-            nutrition are already here.
-          </Text>
+  if (!health.loaded) {
+    return (
+      <Page>
+        <Loading testID="health-setup-loading" />
+      </Page>
+    );
+  }
+  if (health.error) {
+    return (
+      <Page>
+        <Failed testID="health-setup-error" message={health.error} onRetry={health.retry} />
+      </Page>
+    );
+  }
+  const setup = health.setup;
+
+  if (setup && phoneOnly(setup)) {
+    return (
+      <Page>
+        <IPhoneHealth accent={accent} onAddDevice={() => open('setup')} />
+      </Page>
+    );
+  }
+
+  if (setup && hasWearable(setup)) {
+    return (
+      <WearableOverview
+        setup={setup}
+        accent={accent}
+        open={open}
+        connectAppleHealth={connectAppleHealth}
+      />
+    );
+  }
+
+  // Never set up, or nothing to connect: Health starts from their training.
+  return (
+    <Page>
+      {setup === null ? (
+        <Prompt
+          testID="health-set-up"
+          icon="heart-pulse"
+          title="Bring in your health data"
+          body="Tell Health what you use -- your iPhone, a watch, or nothing at all. Your training is already here."
+          accent={accent}
+        >
           <PrimaryButton
             testID="health-set-up-button"
             label="Set Up Health"
             onPress={() => open('setup')}
             accentColor={accent}
           />
-        </Tile>
+        </Prompt>
       ) : null}
-
-      {/* Recovery: Oura's own readiness where there's an Oura Ring; otherwise the signals behind it. */}
-      {wearable && setup.oura ? (
-        <Tile
-          testID="health-readiness"
-          onPress={() => open('recovery')}
-          style={styles.hero}
-          accessibilityLabel={`Oura readiness ${readiness}, ${READINESS.word}.`}
-        >
-          <Ring size={124} stroke={11} progress={readiness / 100} color={accent}>
-            <Text style={styles.heroScore}>{readiness}</Text>
-            <Text style={styles.heroScoreLabel}>OURA</Text>
-          </Ring>
-          <View style={styles.heroWords}>
-            <Text style={styles.kicker}>READINESS</Text>
-            <Text style={styles.heroTitle}>{READINESS.word}</Text>
-            {(['hrv', 'restingHr', 'sleep'] as MetricKey[]).map((key) => (
-              <View key={key} style={styles.contributor}>
-                <Text style={styles.contributorName}>{METRICS[key].short}</Text>
-                <Text style={styles.contributorValue}>
-                  {METRICS[key].value}
-                  {key === 'sleep' ? '' : ` ${METRICS[key].unit}`}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </Tile>
-      ) : wearable ? (
-        <Tile
-          testID="health-recovery-signals"
-          onPress={() => open('recovery')}
-          style={styles.signals}
-          accessibilityLabel="Recovery signals"
-        >
-          <View style={styles.signalsHead}>
-            <Text style={styles.kicker}>RECOVERY SIGNALS</Text>
-            <Feather name="chevron-right" size={16} color={colors.textMuted} />
-          </View>
-          <View style={styles.pair}>
-            {(['hrv', 'restingHr', 'sleep'] as MetricKey[]).map((key) => (
-              <View key={key} style={styles.signal}>
-                <Text style={styles.signalValue}>
-                  {METRICS[key].value}
-                  {key === 'sleep' ? '' : <Text style={styles.tileUnit}> {METRICS[key].unit}</Text>}
-                </Text>
-                <Text style={styles.caption}>{METRICS[key].short}</Text>
-                <Text style={[styles.signalChange, { color: accent }]}>{METRICS[key].change}</Text>
-              </View>
-            ))}
-          </View>
-        </Tile>
-      ) : null}
-
-      {/* Sleep and movement -- sleep only with a watch or ring. */}
-      {anything ? (
-        <View style={styles.pair}>
-          {wearable ? (
-            <Tile
-              testID="health-sleep"
-              onPress={() => open('sleep')}
-              style={styles.half}
-              accessibilityLabel={`Sleep ${SLEEP.asleep}`}
-            >
-              <View style={styles.tileHead}>
-                <Feather name="moon" size={14} color={accent} />
-                <Text style={styles.tileName}>Sleep</Text>
-              </View>
-              <Text style={styles.tileValue}>{SLEEP.asleep}</Text>
-              <StackedBar
-                height={8}
-                parts={SLEEP.stages
-                  .slice()
-                  .reverse()
-                  .map((stage) => ({
-                    key: stage.key,
-                    value: stage.minutes,
-                    color: stages[stage.key],
-                  }))}
-              />
-              <Text style={styles.caption}>In bed {SLEEP.inBed}</Text>
-            </Tile>
-          ) : null}
-          {/* Steps are real: Apple Health's, on this phone. */}
-          <Tile
-            testID="health-activity"
-            onPress={() => open('activity')}
-            style={styles.half}
-            accessibilityLabel={
-              steps.today === null
-                ? `Activity, steps: ${steps.note}`
-                : `Activity, ${steps.today.toLocaleString('en-US')} steps today, from Apple Health`
-            }
-          >
-            <View style={styles.tileHead}>
-              <Feather name="trending-up" size={14} color={accent} />
-              <Text style={styles.tileName}>Activity</Text>
-            </View>
-            <Text testID="health-activity-steps" style={styles.tileValue}>
-              {steps.today === null ? '—' : steps.today.toLocaleString('en-US')}
-              <Text style={styles.tileUnit}> steps</Text>
-            </Text>
-            {steps.week ? (
-              <Columns
-                values={steps.week}
-                highlight={steps.week.length - 1}
-                height={22}
-                color={accent}
-                gap={2}
-              />
-            ) : null}
-            <Text testID="health-activity-source" style={styles.caption}>
-              {steps.note}
-            </Text>
-          </Tile>
-        </View>
-      ) : null}
-
-      {/* The heart: what their watch or ring measures. */}
-      {wearable ? (
-        <View style={styles.block}>
-          <BlockTitle title="Heart" action="All" onAction={() => open('heart')} accent={accent} />
-          <View style={styles.pair}>
-            {heartHighlights(setup).map((key) => (
-              <MetricTile
-                key={key}
-                testID={`health-heart-${key}`}
-                metric={METRICS[key]}
-                available
-                accent={accent}
-                onPress={() => open('metric', key)}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {/* Training against recovery -- Progresso's own data, always here. */}
-      <Tile testID="health-training" onPress={() => open('training')} style={styles.training}>
-        <View style={styles.trainingHead}>
-          <View style={styles.trainingWords}>
-            <Text style={styles.kicker}>{wearable ? 'TRAINING & RECOVERY' : 'TRAINING'}</Text>
-            <Text style={styles.trainingTitle}>
-              Volume up 14% this week{wearable ? ', sleep steady' : ''}
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={16} color={colors.textMuted} />
-        </View>
-        <Columns
-          values={TRAINING.weeks.map((week) => week.volume)}
-          labels={TRAINING.weeks.map((week) => week.label)}
-          highlight={TRAINING.weeks.length - 1}
-          height={46}
-          color={accent}
-          gap={10}
-        />
-      </Tile>
-
-      <View style={styles.block}>
-        <BlockTitle
-          title="Insights"
-          action={insightsFor(setup).length > 2 ? 'See All' : undefined}
-          onAction={() => open('insights')}
-          accent={accent}
-        />
-        <View>
-          {insights.map((insight, i) => (
-            <InsightRow key={insight.id} insight={insight} accent={accent} divider={i > 0} />
-          ))}
-        </View>
-      </View>
-
-      {/* A phone alone: a watch or ring is always a tap away, never pushed. */}
-      {anything && !wearable ? (
+      <TrainingTile accent={accent} wearable={false} onOpen={() => open('training')} />
+      {setup !== null && !anyDevice(setup) ? (
         <Pressable
           testID="health-add-wearable"
           onPress={() => open('setup')}
@@ -379,26 +286,273 @@ export function HealthOverview({
           style={({ pressed }) => [styles.addRow, pressed && styles.faded]}
         >
           <Feather name="plus-circle" size={16} color={accent} />
-          <Text style={styles.addText}>Add a watch or ring for sleep and recovery</Text>
+          <Text style={styles.addText}>Add your iPhone or a watch</Text>
         </Pressable>
+      ) : null}
+    </Page>
+  );
+}
+
+/** A watch's Health: what Apple Health sync keeps, one day at a time. */
+function WearableOverview({
+  setup,
+  accent,
+  open,
+  connectAppleHealth,
+}: {
+  setup: DeviceSetup;
+  accent: string;
+  open: (page: HealthPage, metric?: MetricKey) => void;
+  connectAppleHealth: () => void;
+}) {
+  const sync = useAppleHealthSync();
+  const connected = sync.connection !== null && sync.connection.status !== 'disconnected';
+  const data = useHealthData(connected);
+  const [dayOffset, setDayOffset] = useState(0);
+
+  if (!sync.loaded) {
+    return (
+      <Page>
+        <Loading testID="health-loading" />
+      </Page>
+    );
+  }
+
+  if (!connected) {
+    return (
+      <Page>
+        <Prompt
+          testID="health-connect"
+          icon="watch"
+          title="Bring in your watch’s data"
+          body="Connect Apple Health for your sleep, heart and activity. It’s read only, never written."
+          accent={accent}
+        >
+          <PrimaryButton
+            testID="health-connect-button"
+            label="Connect Apple Health"
+            onPress={connectAppleHealth}
+            accentColor={accent}
+          />
+        </Prompt>
+        <TrainingTile accent={accent} wearable onOpen={() => open('training')} />
+      </Page>
+    );
+  }
+
+  const summary = data.summary;
+  if (!summary) {
+    return (
+      <Page>
+        {data.error ? (
+          <Failed testID="health-error" message={data.error} onRetry={data.retry} />
+        ) : (
+          <Loading testID="health-loading" />
+        )}
+      </Page>
+    );
+  }
+
+  const nothing = !Object.keys(summary.values).length && summary.nights.length === 0;
+  const last = summary.days.length - 1;
+  const i = last - dayOffset;
+  const signals = (['hrv', 'restingHr', 'sleep'] as MetricKey[])
+    .filter((key) => metricsFor(setup).includes(key) && hasData(summary, METRICS[key].stored))
+    .map((key) => readingFor(key, summary, i));
+  const night = nightOn(summary, i);
+  const steps = readingFor('steps', summary, i);
+  const stepsWeek = seriesOf(summary, 'steps').slice(Math.max(0, i - 6), i + 1);
+  const heart = heartHighlights(setup, summary);
+  const lastSynced = sync.connection?.lastSyncedAt;
+
+  return (
+    <Page>
+      {data.error ? (
+        <Failed testID="health-error" message={data.error} onRetry={data.retry} />
       ) : null}
 
-      {/* What it's all from -- set up or changed any time. */}
-      {anything ? (
-        <Pressable
-          testID="health-devices"
-          onPress={() => open('devices')}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.devices, pressed && styles.faded]}
+      {nothing ? (
+        <Prompt
+          testID="health-nothing"
+          icon="cloud-sync-outline"
+          title="Nothing from your watch yet"
+          body="Wear it through a day and a night, and Health fills in as Apple Health syncs."
+          accent={accent}
         >
-          <Feather name="link" size={14} color={colors.textMuted} />
-          <Text style={styles.devicesText} numberOfLines={1}>
-            {setupNames(setup)} · synced 5 min ago
-          </Text>
-          <Text style={[styles.devicesManage, { color: accent }]}>Manage</Text>
-        </Pressable>
-      ) : null}
-    </ScrollView>
+          <SecondaryButton
+            testID="health-sync-now"
+            label={sync.phase === 'syncing' ? 'Syncing…' : 'Sync Now'}
+            loading={sync.phase === 'syncing'}
+            onPress={() => void syncAppleHealth('manual')}
+          />
+        </Prompt>
+      ) : (
+        <>
+          <View style={styles.dateRow}>
+            <Pressable
+              testID="health-day-back"
+              onPress={() => setDayOffset((d) => Math.min(last, d + 1))}
+              disabled={dayOffset >= last}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Previous day"
+              style={[styles.dateArrow, dayOffset >= last && styles.faded]}
+            >
+              <Feather name="chevron-left" size={18} color={colors.textSecondary} />
+            </Pressable>
+            <Text testID="health-day" style={styles.dateText}>
+              {dayLabel(dayOffset)}
+            </Text>
+            <Pressable
+              testID="health-day-forward"
+              onPress={() => setDayOffset((d) => Math.max(0, d - 1))}
+              disabled={dayOffset === 0}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Next day"
+              style={[styles.dateArrow, dayOffset === 0 && styles.faded]}
+            >
+              <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+
+          {/* Recovery: the signals behind it, each against the 7 days before. No score of Progresso's own. */}
+          {signals.length > 0 ? (
+            <Tile
+              testID="health-recovery-signals"
+              onPress={() => open('recovery')}
+              style={styles.signals}
+              accessibilityLabel={`Recovery signals. ${signals.map(readingLabel).join('. ')}`}
+            >
+              <View style={styles.signalsHead}>
+                <Text style={styles.kicker}>RECOVERY SIGNALS</Text>
+                <Feather name="chevron-right" size={16} color={colors.textMuted} />
+              </View>
+              <View style={styles.pair}>
+                {signals.map((reading) => (
+                  <View
+                    key={reading.key}
+                    testID={`health-signal-${reading.key}`}
+                    style={styles.signal}
+                  >
+                    <Text style={styles.signalValue}>
+                      {reading.value ?? '—'}
+                      {reading.value && reading.unit ? (
+                        <Text style={styles.tileUnit}> {reading.unit}</Text>
+                      ) : null}
+                    </Text>
+                    <Text style={styles.caption}>{reading.short}</Text>
+                    {reading.change ? (
+                      <Text style={[styles.signalChange, { color: accent }]}>{reading.change}</Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </Tile>
+          ) : null}
+
+          <View style={styles.pair}>
+            {hasData(summary, 'sleep_asleep_s') ? (
+              <Tile
+                testID="health-sleep"
+                onPress={() => open('sleep')}
+                style={styles.half}
+                accessibilityLabel={
+                  night?.asleepS != null
+                    ? `Sleep ${hoursMinutes(night.asleepS)}`
+                    : 'Sleep, nothing that night'
+                }
+              >
+                <View style={styles.tileHead}>
+                  <Feather name="moon" size={14} color={accent} />
+                  <Text style={styles.tileName}>Sleep</Text>
+                </View>
+                <Text testID="health-sleep-value" style={styles.tileValue}>
+                  {night?.asleepS != null ? hoursMinutes(night.asleepS) : '—'}
+                </Text>
+                {night && stageParts(night, accent).length > 0 ? (
+                  <StackedBar height={8} parts={stageParts(night, accent).reverse()} />
+                ) : null}
+                <Text style={styles.caption}>
+                  {night?.inBedS != null
+                    ? `In bed ${hoursMinutes(night.inBedS)}`
+                    : 'No night logged'}
+                </Text>
+              </Tile>
+            ) : null}
+            <Tile
+              testID="health-activity"
+              onPress={() => open('activity')}
+              style={styles.half}
+              accessibilityLabel={`Activity. ${readingLabel(steps)}`}
+            >
+              <View style={styles.tileHead}>
+                <Feather name="trending-up" size={14} color={accent} />
+                <Text style={styles.tileName}>Activity</Text>
+              </View>
+              <Text testID="health-activity-steps" style={styles.tileValue}>
+                {steps.value !== null && !steps.asOf ? steps.value : '—'}
+                <Text style={styles.tileUnit}> steps</Text>
+              </Text>
+              {stepsWeek.some((v) => v !== null) ? (
+                <Columns
+                  values={stepsWeek}
+                  highlight={stepsWeek.length - 1}
+                  height={22}
+                  color={accent}
+                  gap={2}
+                />
+              ) : null}
+              <Text testID="health-activity-source" style={styles.caption}>
+                {steps.source ?? 'From Apple Health'}
+              </Text>
+            </Tile>
+          </View>
+
+          {heart.length > 0 ? (
+            <View style={styles.block}>
+              <BlockTitle
+                title="Heart"
+                action="All"
+                onAction={() => open('heart')}
+                accent={accent}
+              />
+              <View style={styles.pair}>
+                {heart.map((key) => (
+                  <MetricTile
+                    key={key}
+                    testID={`health-heart-${key}`}
+                    reading={readingFor(key, summary, i)}
+                    accent={accent}
+                    onPress={() => open('metric', key)}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </>
+      )}
+
+      <TrainingTile accent={accent} wearable onOpen={() => open('training')} />
+
+      <Pressable
+        testID="health-devices"
+        onPress={() => open('devices')}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.devices, pressed && styles.faded]}
+      >
+        <Feather name="link" size={14} color={colors.textMuted} />
+        <Text style={styles.devicesText} numberOfLines={1}>
+          {setupNames(setup)}
+          {lastSynced ? ` · synced ${syncedAgo(lastSynced)}` : ''}
+        </Text>
+        <Text style={[styles.devicesManage, { color: accent }]}>Manage</Text>
+      </Pressable>
+
+      <Text style={styles.caption}>
+        Changes are against the 7 days before. For general fitness, not medical advice.
+      </Text>
+    </Page>
   );
 }
 
@@ -410,37 +564,13 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: spacing.xl,
   },
-  previewBar: {
-    gap: spacing.sm,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-  },
-  previewHead: {
-    flexDirection: 'row',
+  loading: {
+    paddingVertical: spacing.xl,
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  previewLink: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-  },
-  previewChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  previewChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassBorderStrong,
-  },
-  previewChipText: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textSecondary,
+  failed: {
+    gap: spacing.sm,
+    alignItems: 'flex-start',
   },
   dateRow: {
     flexDirection: 'row',
@@ -476,26 +606,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    padding: spacing.lg,
-  },
-  heroScore: {
-    fontFamily: fonts.monoBold,
-    fontSize: 34,
-    color: colors.textPrimary,
-  },
-  heroScoreLabel: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-    letterSpacing: 1.2,
-  },
-  heroWords: {
-    flex: 1,
-    gap: 6,
-  },
   kicker: {
     ...typeScale.caption,
     fontFamily: fonts.semibold,
@@ -504,19 +614,6 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     ...typeScale.cardTitle,
-    color: colors.textPrimary,
-  },
-  contributor: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  contributorName: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  contributorValue: {
-    ...typeScale.secondary,
-    fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
   signals: {

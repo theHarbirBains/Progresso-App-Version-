@@ -4,61 +4,45 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../design/Text';
 import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../../design/theme';
 import { withAlpha } from '../../theme/accentColor';
-import {
-  SOURCE_NAMES,
-  type ConnectionState,
-  type HealthInsight,
-  type HealthMetric,
-  type HealthSource,
-} from './sampleHealthData';
+import type { MetricReading } from '../data/healthSummary';
+import type { ConnectionState } from './healthCatalog';
 
-// The Health prototype's small shared pieces (Phase 1): the sample-data note, a trend, a source,
-// a connection state, a metric's tile and row, an insight, and a block's heading.
+// Health's small shared pieces: a trend, a source, a connection state, a metric's tile and row,
+// and a block's heading.
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
 /**
- * "Sample data" -- on the prototype's pages, so nothing sample reads as real. Where the real steps
- * show beside it, it says so.
+ * A metric's change against the days before, its arrow coloured only where better has a
+ * direction.
  */
-export function SampleNote({ testID, exceptSteps }: { testID?: string; exceptSteps?: boolean }) {
-  return (
-    <View testID={testID} style={styles.sample}>
-      <Feather name="eye" size={12} color={colors.textMuted} />
-      <Text style={styles.sampleText}>
-        {exceptSteps ? 'Preview · sample data, except your steps' : 'Preview · sample data'}
-      </Text>
-    </View>
-  );
-}
-
-/** A metric's change against their usual, its arrow coloured only where better has a direction. */
-export function TrendChip({ metric, accent }: { metric: HealthMetric; accent: string }) {
+export function TrendChip({ reading, accent }: { reading: MetricReading; accent: string }) {
+  if (!reading.change) return null;
   const icon: FeatherName =
-    metric.direction === 'up'
+    reading.direction === 'up'
       ? 'arrow-up-right'
-      : metric.direction === 'down'
+      : reading.direction === 'down'
         ? 'arrow-down-right'
         : 'minus';
   const good =
-    (metric.better === 'higher' && metric.direction === 'up') ||
-    (metric.better === 'lower' && metric.direction === 'down');
+    (reading.better === 'higher' && reading.direction === 'up') ||
+    (reading.better === 'lower' && reading.direction === 'down');
   const color = good ? accent : colors.textSecondary;
   return (
     <View style={styles.trend}>
       <Feather name={icon} size={12} color={color} />
-      <Text style={[styles.trendText, { color }]}>{metric.change}</Text>
+      <Text style={[styles.trendText, { color }]}>{reading.change}</Text>
     </View>
   );
 }
 
-/** Where a figure came from: a dot and the source's name. */
-export function SourceTag({ source }: { source: HealthSource | null }) {
-  if (!source) return null;
+/** Where a figure came from: a dot and the source's name ("Apple Watch"). */
+export function SourceTag({ label }: { label: string | null }) {
+  if (!label) return null;
   return (
     <View style={styles.source}>
       <View style={styles.sourceDot} />
-      <Text style={styles.sourceText}>{SOURCE_NAMES[source]}</Text>
+      <Text style={styles.sourceText}>{label}</Text>
     </View>
   );
 }
@@ -147,47 +131,52 @@ export function Tile({
   );
 }
 
-/** A metric in a small tile: its name, value and unit, its change -- or not available. */
+/** What a screen reader hears for a metric: its name, figure, day and change. */
+export function readingLabel(reading: MetricReading): string {
+  if (reading.value === null) return `${reading.name}, not measured yet`;
+  const unit = reading.unit ? ` ${reading.unit}` : '';
+  const day = reading.asOf ? `, ${reading.asOf}` : '';
+  const change = reading.change ? `, ${reading.change} against the 7 days before` : '';
+  return `${reading.name}, ${reading.value}${unit}${day}${change}`;
+}
+
+/** A metric in a small tile: its name, value and unit, the day it's from if earlier, its change. */
 export function MetricTile({
-  metric,
-  available,
+  reading,
   accent,
   onPress,
   testID,
 }: {
-  metric: HealthMetric;
-  available: boolean;
+  reading: MetricReading;
   accent: string;
   onPress?: () => void;
   testID?: string;
 }) {
+  const measured = reading.value !== null;
   return (
     <Tile
       testID={testID}
-      onPress={available ? onPress : undefined}
+      onPress={measured ? onPress : undefined}
       style={styles.metricTile}
-      accessibilityLabel={
-        available
-          ? `${metric.name}, ${metric.value} ${metric.unit}, ${metric.change}`
-          : `${metric.name}, not available`
-      }
+      accessibilityLabel={readingLabel(reading)}
     >
       <View style={styles.metricTileTop}>
-        <Feather name={metric.icon} size={14} color={available ? accent : colors.textMuted} />
+        <Feather name={reading.icon} size={14} color={measured ? accent : colors.textMuted} />
         <Text style={styles.metricTileName} numberOfLines={1}>
-          {metric.short}
+          {reading.short}
         </Text>
       </View>
-      {available ? (
+      {measured ? (
         <>
           <Text style={styles.metricTileValue} numberOfLines={1}>
-            {metric.value}
-            <Text style={styles.metricTileUnit}> {metric.unit}</Text>
+            {reading.value}
+            {reading.unit ? <Text style={styles.metricTileUnit}> {reading.unit}</Text> : null}
           </Text>
-          <TrendChip metric={metric} accent={accent} />
+          <TrendChip reading={reading} accent={accent} />
+          {reading.asOf ? <Text style={styles.asOf}>{reading.asOf}</Text> : null}
         </>
       ) : (
-        <Text style={styles.unavailable}>Not available</Text>
+        <Text style={styles.unavailable}>Not measured yet</Text>
       )}
     </Tile>
   );
@@ -195,89 +184,54 @@ export function MetricTile({
 
 /** A metric as a row: its icon, name and source, its value and change, and a chevron. */
 export function MetricRow({
-  metric,
-  source,
-  available,
+  reading,
   accent,
   onPress,
   divider,
   testID,
 }: {
-  metric: HealthMetric;
-  source: HealthSource | null;
-  available: boolean;
+  reading: MetricReading;
   accent: string;
   onPress?: () => void;
   divider?: boolean;
   testID?: string;
 }) {
+  const measured = reading.value !== null;
   return (
     <Pressable
       testID={testID}
-      onPress={available ? onPress : undefined}
-      disabled={!available}
+      onPress={measured ? onPress : undefined}
+      disabled={!measured}
       accessibilityRole="button"
+      accessibilityLabel={readingLabel(reading)}
       style={({ pressed }) => [styles.row, divider && styles.rowDivider, pressed && styles.pressed]}
     >
       <View
-        style={[styles.rowIcon, { backgroundColor: withAlpha(accent, available ? 0.12 : 0.05) }]}
+        style={[styles.rowIcon, { backgroundColor: withAlpha(accent, measured ? 0.12 : 0.05) }]}
       >
-        <Feather name={metric.icon} size={16} color={available ? accent : colors.textMuted} />
+        <Feather name={reading.icon} size={16} color={measured ? accent : colors.textMuted} />
       </View>
       <View style={styles.rowWords}>
-        <Text style={styles.rowName}>{metric.name}</Text>
-        {available ? (
-          <SourceTag source={source} />
+        <Text style={styles.rowName}>{reading.name}</Text>
+        {measured ? (
+          <SourceTag
+            label={reading.asOf ? `${reading.source} · ${reading.asOf}` : reading.source}
+          />
         ) : (
-          <Text style={styles.unavailable}>Not available from your devices</Text>
+          <Text style={styles.unavailable}>Not measured yet</Text>
         )}
       </View>
-      {available ? (
+      {measured ? (
         <View style={styles.rowFigures}>
           <Text style={styles.rowValue}>
-            {metric.value}
-            <Text style={styles.metricTileUnit}> {metric.unit}</Text>
+            {reading.value}
+            {reading.unit ? <Text style={styles.metricTileUnit}> {reading.unit}</Text> : null}
           </Text>
-          <TrendChip metric={metric} accent={accent} />
+          <TrendChip reading={reading} accent={accent} />
         </View>
       ) : null}
-      {available ? <Feather name="chevron-right" size={16} color={colors.textMuted} /> : null}
+      {measured ? <Feather name="chevron-right" size={16} color={colors.textMuted} /> : null}
     </Pressable>
-  );
-}
-
-const INSIGHT_ICONS: Record<HealthInsight['icon'], FeatherName> = {
-  moon: 'moon',
-  heart: 'heart',
-  'trending-up': 'trending-up',
-  activity: 'activity',
-  calendar: 'calendar',
-};
-
-/** An observation: its icon, a headline and one line -- and what it's drawn from. */
-export function InsightRow({
-  insight,
-  accent,
-  divider,
-  testID,
-}: {
-  insight: HealthInsight;
-  accent: string;
-  divider?: boolean;
-  testID?: string;
-}) {
-  const tint = insight.tone === 'watch' ? colors.textSecondary : accent;
-  return (
-    <View testID={testID} style={[styles.insight, divider && styles.rowDivider]}>
-      <View style={[styles.rowIcon, { backgroundColor: withAlpha(tint, 0.12) }]}>
-        <Feather name={INSIGHT_ICONS[insight.icon]} size={16} color={tint} />
-      </View>
-      <View style={styles.rowWords}>
-        <Text style={styles.insightTitle}>{insight.title}</Text>
-        <Text style={styles.insightDetail}>{insight.detail}</Text>
-        <Text style={styles.insightBasis}>{insight.basis}</Text>
-      </View>
-    </View>
   );
 }
 
@@ -314,20 +268,6 @@ export const healthStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  sample: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceLift,
-  },
-  sampleText: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-  },
   trend: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -409,6 +349,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     color: colors.textMuted,
   },
+  asOf: {
+    ...typeScale.caption,
+    color: colors.textMuted,
+  },
   unavailable: {
     ...typeScale.caption,
     color: colors.textMuted,
@@ -449,25 +393,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoBold,
     fontSize: 16,
     color: colors.textPrimary,
-  },
-  insight: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  insightTitle: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
-    color: colors.textPrimary,
-  },
-  insightDetail: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
-  },
-  insightBasis: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-    marginTop: 2,
   },
 });

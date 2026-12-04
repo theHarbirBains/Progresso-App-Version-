@@ -1,24 +1,15 @@
-import { useSyncExternalStore } from 'react';
-import type { DeviceSetup, MetricKey } from './sampleHealthData';
+import type { MetricKey } from './healthCatalog';
 
 /**
- * The Health prototype (Phase 1 of Harbir's Health & Wearables brief, 2026-11-27) shows only in
- * development builds -- Expo Go and dev clients -- so its sample data never reaches anyone on
- * TestFlight or the App Store. Nothing in it reads Apple Health, Oura, the API or the database.
+ * Health (the Health & Wearables brief, now Phase 5: real data) shows only in development builds
+ * -- Expo Go and dev clients -- until Harbir switches it on for everyone; TestFlight and the App
+ * Store keep the steps alone. (Its name is from Phase 1's prototype.)
  */
 export const HEALTH_PREVIEW_ENABLED: boolean = __DEV__;
 
-/** The prototype's pages beyond the overview. */
+/** Health's pages beyond the overview. */
 export type HealthPage =
-  | 'recovery'
-  | 'sleep'
-  | 'activity'
-  | 'heart'
-  | 'training'
-  | 'devices'
-  | 'insights'
-  | 'metric'
-  | 'setup';
+  'recovery' | 'sleep' | 'activity' | 'heart' | 'training' | 'devices' | 'metric' | 'setup';
 
 export const HEALTH_PAGE_TITLES: Record<HealthPage, string> = {
   recovery: 'Recovery',
@@ -27,7 +18,6 @@ export const HEALTH_PAGE_TITLES: Record<HealthPage, string> = {
   heart: 'Heart',
   training: 'Training & Recovery',
   devices: 'Devices',
-  insights: 'Insights',
   metric: 'Metric',
   setup: 'Set Up Health',
 };
@@ -35,29 +25,4 @@ export const HEALTH_PAGE_TITLES: Record<HealthPage, string> = {
 export interface HealthPreviewParams {
   page: HealthPage;
   metric?: MetricKey;
-  /** The setup page as onboarding would show it. */
-  onboarding?: boolean;
-}
-
-/**
- * Which devices the preview pretends someone has -- shared by every page of it, so choosing them
- * in Set Up Health tailors the whole of Health, as a real setup would. In memory only, for the
- * prototype; nothing is saved.
- */
-let previewSetup: DeviceSetup = { iphone: true, appleWatch: true, oura: false, otherWatch: false };
-const listeners = new Set<() => void>();
-
-export function setPreviewSetup(next: DeviceSetup): void {
-  previewSetup = next;
-  listeners.forEach((listener) => listener());
-}
-
-export function usePreviewSetup(): DeviceSetup {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => previewSetup,
-  );
 }

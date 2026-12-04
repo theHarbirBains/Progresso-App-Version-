@@ -22,17 +22,24 @@ import { ContactSuggestions } from '../social/ContactSuggestions';
 import { PeopleList } from '../social/PeopleList';
 import { usePeopleSearch } from '../social/usePeopleSearch';
 import { useAppTheme } from '../theme/appThemeContext';
+import { useHealthSetup } from '../health/data/useHealthSetup';
+import { askForIPhoneHealth } from '../health/iphone/iphoneHealthRead';
+import { anyDevice, needsAppleHealthSync } from '../health/preview/healthCatalog';
+import { HEALTH_PREVIEW_ENABLED } from '../health/preview/healthPreview';
+import { connectAppleHealth } from '../health/sync/appleHealthSyncStore';
 import { AuthFrame } from './AuthFrame';
 import { authStyles } from './authStyles';
 
-type Step = 'photo' | 'friends';
+type Step = 'photo' | 'friends' | 'health';
 
 /**
  * A new account's welcome, right after onboarding's answers are saved (App.tsx shows it in place
  * of the app, onboarding/welcomeStage.ts): a profile photo, then **Find your friends** -- a search
  * for anyone on Progresso by name or username, and with nothing typed the people in their contacts
  * already on Progresso (Harbir's call, 2026-12-03: contacts and search), each to follow -- each
- * step skippable. It first reads the profile, daily targets and
+ * step skippable -- then, for someone who said in onboarding they use an iPhone or a watch,
+ * **Connect Apple Health** (Health, development builds only for now: Harbir's call, 2026-12-04 --
+ * ask in onboarding, connect once the account exists). It first reads the profile, daily targets and
  * training history again, so the app opens on everything onboarding just saved -- a trainer's
  * history claimed with their code among it (it moved after the account's first, empty read).
  */
@@ -54,6 +61,29 @@ export function WelcomeScreen({
   const [lifted, setLifted] = useState(!goodLift);
   const [typed, setTyped] = useState('');
   const people = usePeopleSearch(session?.access_token, typed);
+  const health = useHealthSetup();
+  const [connecting, setConnecting] = useState(false);
+  const [healthError, setHealthError] = useState<string | null>(null);
+  // Connect Apple Health follows friends where they said they use something it reads.
+  const asksHealth = HEALTH_PREVIEW_ENABLED && health.setup !== null && anyDevice(health.setup);
+  const watch = health.setup !== null && needsAppleHealthSync(health.setup);
+
+  async function connectHealth() {
+    setConnecting(true);
+    setHealthError(null);
+    try {
+      // A watch: Apple Health sync (asks, then brings in 90 days). An iPhone alone: read on the
+      // phone, never stored -- only Apple Health's own sheet.
+      const ok = watch ? await connectAppleHealth() : (await askForIPhoneHealth(), true);
+      if (ok) onDone();
+      else
+        setHealthError('Apple Health couldn’t be connected. You can connect it later in Health.');
+    } catch {
+      setHealthError('Apple Health couldn’t be connected. You can connect it later in Health.');
+    } finally {
+      setConnecting(false);
+    }
+  }
 
   useEffect(() => {
     void refetchProfile();
@@ -68,6 +98,38 @@ export function WelcomeScreen({
   if (!lifted) {
     // The account made: the three judges' lights come on, then the welcome (Harbir's pick, section 9).
     content = <GoodLift lit onFinished={() => setLifted(true)} />;
+  } else if (step === 'health') {
+    content = (
+      <AuthFrame
+        title="Connect Apple Health"
+        subtitle={
+          watch
+            ? 'Bring in your watch’s sleep, heart and activity. Progresso only reads them -- it never writes to Apple Health -- and keeps them where only you see them.'
+            : 'See your steps and how you walk. They’re read from Apple Health on this iPhone and never stored.'
+        }
+      >
+        <View testID="welcome-health" />
+        {healthError ? (
+          <Text testID="welcome-health-error" style={authStyles.errorText}>
+            {healthError}
+          </Text>
+        ) : null}
+        <PrimaryButton
+          testID="welcome-health-connect"
+          label="Connect Apple Health"
+          onPress={() => void connectHealth()}
+          loading={connecting}
+          accentColor={accent.accent}
+          onAccentColor={accent.onAccent}
+        />
+        <TextButton
+          testID="welcome-health-skip"
+          label="Not Now"
+          onPress={onDone}
+          disabled={connecting}
+        />
+      </AuthFrame>
+    );
   } else if (step === 'friends') {
     content = (
       <AuthFrame
@@ -113,8 +175,8 @@ export function WelcomeScreen({
         </View>
         <PrimaryButton
           testID="welcome-done"
-          label="Done"
-          onPress={onDone}
+          label={asksHealth ? 'Continue' : 'Done'}
+          onPress={asksHealth ? () => setStep('health') : onDone}
           accentColor={accent.accent}
           onAccentColor={accent.onAccent}
         />

@@ -33,6 +33,9 @@ jest.mock('../lib/api', () => ({
   updateMyProfile: jest.fn(),
 }));
 
+jest.mock('../health/data/healthQueries', () => ({
+  saveHealthSetup: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('../lib/pushNotifications', () => ({
   requestNotificationPermission: jest.fn(),
   requestPushToken: jest.fn(),
@@ -1383,13 +1386,18 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     expect(await screen.findByTestId('onboarding-step-email-preference')).toBeTruthy();
   });
 
-  it('asks about Apple Health steps where it can, after notifications', async () => {
+  it('asks what they use and about Apple Health steps where it can, after notifications', async () => {
     jest.mocked(stepsAccess).mockResolvedValue('notAsked');
     await startAt('pushNotifications', { pushNotificationsOptIn: null });
     await screen.findByTestId('onboarding-step-push-notifications');
     await settle();
 
     fireEvent.press(screen.getByTestId('onboarding-step-push-notifications-skip'));
+    // Do you use a fitness tracker? (Health, development builds only): Oura is Coming Soon.
+    await screen.findByTestId('onboarding-step-health-devices');
+    expect(screen.getByTestId('health-setup-oura-coming-soon')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('health-setup-iphone'));
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
     await screen.findByTestId('onboarding-step-apple-health');
     fireEvent.press(screen.getByTestId('onboarding-step-apple-health-connect'));
 

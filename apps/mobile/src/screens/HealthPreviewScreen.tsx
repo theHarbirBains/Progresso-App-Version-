@@ -1,57 +1,59 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
+import { SecondaryButton } from '../design/Button';
 import { Screen } from '../design/Screen';
-import { spacing } from '../design/theme';
+import { Text } from '../design/Text';
+import { colors, spacing, typeScale } from '../design/theme';
+import { useHealthData } from '../health/data/useHealthData';
+import { useHealthSetup } from '../health/data/useHealthSetup';
 import {
   ActivityPage,
   DevicesPage,
   HeartPage,
-  InsightsPage,
   MetricPage,
   RecoveryPage,
   SetupPage,
   SleepPage,
   TrainingPage,
 } from '../health/preview/HealthPages';
-import {
-  HEALTH_PAGE_TITLES,
-  usePreviewSetup,
-  type HealthPage,
-} from '../health/preview/healthPreview';
-import { METRICS, type MetricKey } from '../health/preview/sampleHealthData';
+import { hasWearable, METRICS, type MetricKey } from '../health/preview/healthCatalog';
+import { HEALTH_PAGE_TITLES, type HealthPage } from '../health/preview/healthPreview';
+import { useAppleHealthSync } from '../health/sync/appleHealthSyncStore';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useAppTheme } from '../theme/appThemeContext';
 
 type Props = RootStackScreenProps<'HealthPreview'>;
 
+// The pages that read what Health keeps; the rest (Set Up Health, Devices, Training) don't wait.
+const READS: HealthPage[] = ['recovery', 'sleep', 'activity', 'heart', 'training', 'metric'];
+
 /**
  * One of Health's deeper pages -- Recovery, Sleep, Activity, Heart, Training & Recovery, Devices,
- * Insights, a metric's own page, or Set Up Health (as onboarding would show it, too) -- opened
- * from Health on Progress, each made for the devices the preview has. PHASE 1 PROTOTYPE: sample
- * data only, development builds only (health/preview/healthPreview.ts).
+ * a metric's own page, or Set Up Health -- opened from Health on Progress, each made for the
+ * devices someone said they use, from what Health keeps for them (Phase 5). Development builds
+ * only for now (health/preview/healthPreview.ts).
  */
 export function HealthPreviewScreen({ navigation, route }: Props) {
   const accent = useAppTheme().accent.accent;
-  const setup = usePreviewSetup();
-  const { page, metric, onboarding } = route.params;
-  const open = (next: HealthPage, nextMetric?: MetricKey, nextOnboarding?: boolean) =>
-    navigation.push('HealthPreview', {
-      page: next,
-      metric: nextMetric,
-      onboarding: nextOnboarding,
-    });
-  const title =
-    page === 'metric' && metric
-      ? METRICS[metric].name
-      : page === 'setup' && onboarding
-        ? 'Welcome to Progresso'
-        : HEALTH_PAGE_TITLES[page];
+  const health = useHealthSetup();
+  const sync = useAppleHealthSync();
+  const { page, metric } = route.params;
+  const setup = health.setup;
+  const connected = sync.connection !== null && sync.connection.status !== 'disconnected';
+  const reads = READS.includes(page) && setup !== null && hasWearable(setup) && connected;
+  const data = useHealthData(reads);
+  const open = (next: HealthPage, nextMetric?: MetricKey) =>
+    navigation.push('HealthPreview', { page: next, metric: nextMetric });
+  const title = page === 'metric' && metric ? METRICS[metric].name : HEALTH_PAGE_TITLES[page];
   const pageProps = {
     setup,
+    summary: data.summary,
     accent,
     open,
     connectAppleHealth: () => navigation.navigate('AppleHealthConnect'),
   };
+  const waiting = !health.loaded || (reads && data.summary === null && data.loading);
+  const failed = health.error ?? (reads && data.summary === null ? data.error : null);
   return (
     <Screen
       scrollTestID="health-preview-scroll"
@@ -64,17 +66,33 @@ export function HealthPreviewScreen({ navigation, route }: Props) {
         />
       }
     >
-      {page === 'recovery' ? <RecoveryPage {...pageProps} /> : null}
-      {page === 'sleep' ? <SleepPage {...pageProps} /> : null}
-      {page === 'activity' ? <ActivityPage {...pageProps} /> : null}
-      {page === 'heart' ? <HeartPage {...pageProps} /> : null}
-      {page === 'training' ? <TrainingPage {...pageProps} /> : null}
-      {page === 'devices' ? <DevicesPage {...pageProps} /> : null}
-      {page === 'insights' ? <InsightsPage {...pageProps} /> : null}
-      {page === 'metric' && metric ? <MetricPage {...pageProps} metric={metric} /> : null}
-      {page === 'setup' ? (
-        <SetupPage {...pageProps} onboarding={onboarding} onDone={() => navigation.goBack()} />
-      ) : null}
+      {failed ? (
+        <View testID="health-page-error" style={styles.state}>
+          <Text style={styles.stateText}>{failed}</Text>
+          <SecondaryButton
+            label="Try Again"
+            size="md"
+            onPress={health.error ? health.retry : data.retry}
+          />
+        </View>
+      ) : waiting ? (
+        <View testID="health-page-loading" style={styles.state}>
+          <Text style={styles.stateText}>Reading your health data…</Text>
+        </View>
+      ) : (
+        <>
+          {page === 'recovery' ? <RecoveryPage {...pageProps} /> : null}
+          {page === 'sleep' ? <SleepPage {...pageProps} /> : null}
+          {page === 'activity' ? <ActivityPage {...pageProps} /> : null}
+          {page === 'heart' ? <HeartPage {...pageProps} /> : null}
+          {page === 'training' ? <TrainingPage {...pageProps} /> : null}
+          {page === 'devices' ? <DevicesPage {...pageProps} /> : null}
+          {page === 'metric' && metric ? <MetricPage {...pageProps} metric={metric} /> : null}
+          {page === 'setup' ? (
+            <SetupPage {...pageProps} onSave={health.save} onDone={() => navigation.goBack()} />
+          ) : null}
+        </>
+      )}
     </Screen>
   );
 }
@@ -83,5 +101,14 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.md,
     paddingBottom: spacing.xxxl,
+  },
+  state: {
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+    paddingVertical: spacing.lg,
+  },
+  stateText: {
+    ...typeScale.secondary,
+    color: colors.textSecondary,
   },
 });

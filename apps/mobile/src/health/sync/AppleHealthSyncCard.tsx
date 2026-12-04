@@ -7,7 +7,7 @@ import { Text } from '../../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../../design/theme';
 import { withAlpha } from '../../theme/accentColor';
 import { StatusPill } from '../preview/healthParts';
-import type { ConnectionState } from '../preview/sampleHealthData';
+import type { ConnectionState } from '../preview/healthCatalog';
 import { appleHealthMetricName, formatHealthValue } from './appleHealthMetrics';
 import {
   connectedHere,

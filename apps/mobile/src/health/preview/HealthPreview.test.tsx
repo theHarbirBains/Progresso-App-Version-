@@ -1,59 +1,158 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import {
-  getRequestStatusForAuthorization,
-  isHealthDataAvailable,
-  queryStatisticsCollectionForQuantity,
-} from '@kingstinct/react-native-healthkit';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { CLIENT_PROGRESS_SECTIONS, ownProgressSections } from '../../progress/progressSections';
 import { HealthPreviewScreen } from '../../screens/HealthPreviewScreen';
-import { heartHighlights, HealthOverview, setupNames } from './HealthOverview';
-import { moreWithDevices, sectionsFor } from './HealthPages';
-import { setPreviewSetup, type HealthPage } from './healthPreview';
+import { buildHealthSummary, healthWindow, type HealthSummary } from '../data/healthSummary';
+import type { HealthDailyRow, HealthNightRow } from '../data/healthQueries';
+import { useHealthData } from '../data/useHealthData';
+import { useHealthSetup, type HealthSetup } from '../data/useHealthSetup';
+import { askForIPhoneHealth } from '../iphone/iphoneHealthRead';
 import {
-  insightsFor,
-  metricsFor,
-  NO_DEVICES,
-  sourceOf,
-  type DeviceSetup,
-  type MetricKey,
-} from './sampleHealthData';
+  syncAppleHealth,
+  useAppleHealthSync,
+  type AppleHealthSyncState,
+} from '../sync/appleHealthSyncStore';
+import { heartHighlights, HealthOverview } from './HealthOverview';
+import { periodColumns, sectionsFor } from './HealthPages';
+import { NO_DEVICES, setupNames, type DeviceSetup, type MetricKey } from './healthCatalog';
+import type { HealthPage } from './healthPreview';
 
-// Devices' real Apple Health card reads the person's own connection; none here.
 jest.mock('../../lib/supabase', () => ({ supabase: {} }));
+jest.mock('../data/useHealthSetup', () => ({ useHealthSetup: jest.fn() }));
+jest.mock('../data/useHealthData', () => ({ useHealthData: jest.fn() }));
+jest.mock('../sync/appleHealthSyncStore', () => ({
+  useAppleHealthSync: jest.fn(),
+  syncAppleHealth: jest.fn(),
+  disconnectAppleHealthSync: jest.fn(),
+  connectedHere: jest.fn(() => true),
+}));
+jest.mock('../iphone/iphoneHealthRead', () => ({
+  ...jest.requireActual('../iphone/iphoneHealthRead'),
+  askForIPhoneHealth: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('../../progress/AllTimeStatsProvider', () => ({
+  useAllTimeStats: () => ({
+    allWorkouts: [{ performedAt: new Date().toISOString() }],
+    allSetHistory: [],
+  }),
+}));
+jest.mock('../../progress/useProgressTheme', () => ({
+  useProgressTheme: () => ({ weightUnit: 'kg' }),
+}));
 
 const ACCENT = '#D99A50';
+const NOW = new Date();
+const { days } = healthWindow(NOW);
+const today = days[days.length - 1]!;
+const daysAgo = (n: number) => days[days.length - 1 - n]!;
 
 const setups: Record<string, DeviceSetup> = {
   nothing: NO_DEVICES,
   phone: { ...NO_DEVICES, iphone: true },
   watch: { ...NO_DEVICES, iphone: true, appleWatch: true },
-  oura: { ...NO_DEVICES, oura: true },
-  watchAndOura: { ...NO_DEVICES, iphone: true, appleWatch: true, oura: true },
   otherWatch: { ...NO_DEVICES, iphone: true, otherWatch: true },
 };
 
-function use(setup: DeviceSetup) {
-  act(() => setPreviewSetup(setup));
+function row(metric: string, day: string, value: number): HealthDailyRow {
+  return { metric, day, value, source: 'apple_health', device: 'Apple Watch' };
 }
 
-function renderPage(page: HealthPage, metric?: MetricKey, onboarding?: boolean) {
-  const navigation = { push: jest.fn(), goBack: jest.fn() };
+const NIGHT: HealthNightRow = {
+  day: today,
+  source: 'apple_health',
+  device: 'Apple Watch',
+  startedAt: new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 1, 22, 50).toISOString(),
+  endedAt: new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate(), 6, 50).toISOString(),
+  inBedS: 8 * 3600,
+  asleepS: 7 * 3600 + 30 * 60,
+  awakeS: 30 * 60,
+  remS: 90 * 60,
+  lightS: 4 * 3600,
+  deepS: 2 * 3600,
+};
+
+/** A week of an Apple Watch's data, today's HRV up on the days before. */
+function watchSummary(): HealthSummary {
+  const rows: HealthDailyRow[] = [];
+  for (let n = 0; n <= 13; n += 1) {
+    rows.push(row('hrv_sdnn_ms', daysAgo(n), n === 0 ? 62 : 58));
+    rows.push(row('resting_hr_bpm', daysAgo(n), 54));
+    rows.push(row('steps', daysAgo(n), n === 0 ? 8412 : 8000));
+    rows.push(row('sleep_asleep_s', daysAgo(n), 7 * 3600 + 30 * 60));
+  }
+  rows.push(row('vo2max', daysAgo(2), 47.2));
+  rows.push(row('active_energy_kcal', today, 486));
+  return buildHealthSummary(rows, [NIGHT], NOW);
+}
+
+const CONNECTED: AppleHealthSyncState = {
+  available: true,
+  asked: true,
+  connection: {
+    status: 'connected',
+    devices: ['iPhone', 'Apple Watch'],
+    connectedAt: NOW.toISOString(),
+    lastSyncedAt: new Date(NOW.getTime() - 5 * 60_000).toISOString(),
+    lastError: null,
+  },
+  loaded: true,
+  phase: 'idle',
+  lastSync: null,
+  error: null,
+  latest: [],
+};
+
+function given({
+  setup,
+  summary = null,
+  sync = CONNECTED,
+  error = null,
+  save = jest.fn().mockResolvedValue(undefined),
+}: {
+  setup: DeviceSetup | null;
+  summary?: HealthSummary | null;
+  sync?: AppleHealthSyncState;
+  error?: string | null;
+  save?: jest.Mock;
+}) {
+  const retry = jest.fn();
+  jest.mocked(useHealthSetup).mockReturnValue({
+    loaded: true,
+    setup,
+    error: null,
+    retry: jest.fn(),
+    save,
+  } as HealthSetup);
+  jest.mocked(useHealthData).mockReturnValue({ summary, loading: false, error, retry });
+  jest.mocked(useAppleHealthSync).mockReturnValue(sync);
+  return { save, retry };
+}
+
+function renderOverview() {
+  const onOpen = jest.fn();
+  const connectAppleHealth = jest.fn();
+  render(
+    <HealthOverview accent={ACCENT} onOpen={onOpen} connectAppleHealth={connectAppleHealth} />,
+  );
+  return { onOpen, connectAppleHealth };
+}
+
+function renderPage(page: HealthPage, metric?: MetricKey) {
+  const navigation = { push: jest.fn(), goBack: jest.fn(), navigate: jest.fn() };
   render(
     <HealthPreviewScreen
       navigation={navigation as never}
-      route={{ key: 'k', name: 'HealthPreview', params: { page, metric, onboarding } } as never}
+      route={{ key: 'k', name: 'HealthPreview', params: { page, metric } } as never}
     />,
   );
   return navigation;
 }
 
-afterEach(() => use(setups.watch));
+beforeEach(() => jest.clearAllMocks());
 
-describe('the Health prototype is never real, and never in a release', () => {
-  it('shows Health (the steps), once it is open, on iPhone, off it only in development builds, never on a trainer’s view', () => {
-    // Hidden from everyone until it's finished (Harbir's call, 2026-12-03).
-    expect(ownProgressSections(true).map((s) => s.key)).not.toContain('Health');
+describe('where Health shows', () => {
+  it('in development builds while it’s being finished, on iPhone, never on a trainer’s view', () => {
+    expect(ownProgressSections(true, false).map((s) => s.key)).not.toContain('Health');
     expect(ownProgressSections(false, true).map((s) => s.key)).toContain('Health');
     const os = Platform.OS;
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
@@ -65,229 +164,241 @@ describe('the Health prototype is never real, and never in a release', () => {
     }
     expect(CLIENT_PROGRESS_SECTIONS.map((s) => s.key)).not.toContain('Health');
   });
-
-  it('says it is sample data, and never makes a readiness score of its own', () => {
-    use(setups.watch);
-    render(<HealthOverview accent={ACCENT} onOpen={jest.fn()} />);
-    expect(screen.getByTestId('health-sample-note')).toHaveTextContent(
-      /sample data, except your steps/,
-    );
-    // A watch alone: the signals, no score.
-    expect(screen.queryByTestId('health-readiness')).toBeNull();
-    expect(screen.getByTestId('health-recovery-signals')).toBeTruthy();
-  });
 });
 
-describe('Health, made for each person’s devices', () => {
-  it('with nothing connected: their training, and Set Up Health -- no sleep, heart or recovery', () => {
-    use(setups.nothing);
-    const onOpen = jest.fn();
-    render(<HealthOverview accent={ACCENT} onOpen={onOpen} />);
-    expect(screen.getByTestId('health-set-up')).toHaveTextContent(/Bring in your health data/);
-    expect(screen.getByTestId('health-training')).toBeTruthy();
-    for (const id of [
-      'health-sleep',
-      'health-activity',
-      'health-recovery-signals',
-      'health-heart-hrv',
-    ]) {
-      expect(screen.queryByTestId(id)).toBeNull();
-    }
+describe('Health’s overview, made for each person’s devices', () => {
+  it('starts from their training with Set Up Health before they’ve set it up', () => {
+    given({ setup: null });
+    const { onOpen } = renderOverview();
+
+    expect(screen.getByTestId('health-set-up')).toBeTruthy();
+    expect(screen.getByTestId('health-training-title')).toHaveTextContent('1 workout this week');
     fireEvent.press(screen.getByTestId('health-set-up-button'));
-    expect(onOpen).toHaveBeenLastCalledWith('setup', undefined);
+    expect(onOpen).toHaveBeenCalledWith('setup', undefined);
   });
 
-  it('with just an iPhone: the iPhone-only design, a watch or ring offered -- no sleep or heart', () => {
-    use(setups.phone);
-    const onOpen = jest.fn();
-    render(<HealthOverview accent={ACCENT} onOpen={onOpen} />);
+  it('is their training alone, a device a tap away, with nothing to connect', () => {
+    given({ setup: setups.nothing });
+    renderOverview();
+
+    expect(screen.queryByTestId('health-set-up')).toBeNull();
+    expect(screen.getByTestId('health-add-wearable')).toBeTruthy();
+    expect(screen.queryByTestId('health-sleep')).toBeNull();
+  });
+
+  it('is iPhone-only Health for just an iPhone -- no sleep, no heart', () => {
+    given({ setup: setups.phone });
+    renderOverview();
+
     expect(screen.getByTestId('iphone-health')).toBeTruthy();
     expect(screen.queryByTestId('health-sleep')).toBeNull();
-    expect(screen.queryByTestId('health-heart-restingHr')).toBeNull();
-    // All of it sample, steps too.
-    expect(screen.getByTestId('health-sample-note')).toHaveTextContent(/Preview · sample data$/);
-    expect(screen.getByTestId('health-sample-note')).not.toHaveTextContent(/except/);
-    fireEvent.press(screen.getByTestId('iphone-health-add-device'));
-    expect(onOpen).toHaveBeenLastCalledWith('setup', undefined);
+    expect(screen.queryByTestId('health-heart-hrv')).toBeNull();
   });
 
-  it('with an Oura Ring: Oura’s own readiness, and its temperature among the heart’s figures', () => {
-    use(setups.oura);
-    render(<HealthOverview accent={ACCENT} onOpen={jest.fn()} />);
-    expect(screen.getByTestId('health-readiness')).toHaveTextContent(/OURA/);
-    expect(heartHighlights(setups.oura)).toEqual(['restingHr', 'hrv', 'temperature']);
-    expect(heartHighlights(setups.watch)).toEqual(['restingHr', 'hrv', 'vo2max']);
+  it('asks to connect Apple Health for a watch not connected yet', () => {
+    given({ setup: setups.watch, sync: { ...CONNECTED, connection: null } });
+    const { connectAppleHealth } = renderOverview();
+
+    fireEvent.press(screen.getByTestId('health-connect-button'));
+    expect(connectAppleHealth).toHaveBeenCalled();
+    expect(screen.getByTestId('health-training')).toBeTruthy();
   });
 
-  it('each device brings its own data, and with two, each measurement has one source', () => {
-    expect(metricsFor(setups.phone)).toEqual(['steps']);
-    expect(metricsFor(setups.oura)).toContain('temperature');
-    expect(metricsFor(setups.oura)).not.toContain('vo2max');
-    expect(metricsFor(setups.watch)).toContain('vo2max');
-    expect(sourceOf('sleep', setups.watchAndOura)).toBe('oura');
-    expect(sourceOf('steps', setups.watchAndOura)).toBe('appleWatch');
-    expect(sourceOf('steps', setups.phone)).toBe('iphone');
-    expect(setupNames(setups.watchAndOura)).toBe('iPhone, Apple Watch and Oura Ring');
+  it('shows the watch’s real figures, each against the 7 days before', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderOverview();
+
+    expect(screen.getByTestId('health-signal-hrv')).toHaveTextContent(/62.*ms.*\+4 ms/);
+    expect(screen.getByTestId('health-signal-restingHr')).toHaveTextContent(/54.*Same/);
+    expect(screen.getByTestId('health-sleep-value')).toHaveTextContent('7h 30m');
+    expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('8,412 steps');
+    expect(screen.getByTestId('health-activity-source')).toHaveTextContent('Apple Watch');
+    // VO₂ Max is from two days ago: shown, with its day.
+    expect(screen.getByTestId('health-heart-vo2max')).toHaveTextContent(/47\.2 ml\/kg\/min/);
+    expect(screen.getByTestId('health-devices')).toHaveTextContent(
+      /Apple Watch and iPhone|iPhone and Apple Watch/,
+    );
+    expect(screen.getByTestId('health-devices')).toHaveTextContent(/synced 5 min ago/);
+    // No readiness score of Progresso's own.
+    expect(screen.queryByText(/readiness/i)).toBeNull();
   });
 
-  it('the preview’s device chips change what Health shows', () => {
-    use(setups.phone);
-    render(<HealthOverview accent={ACCENT} onOpen={jest.fn()} />);
-    expect(screen.queryByTestId('health-sleep')).toBeNull();
-    fireEvent.press(screen.getByTestId('health-preview-device-oura'));
-    expect(screen.getByTestId('health-sleep')).toBeTruthy();
+  it('moves back a day, its figures that day’s', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderOverview();
+
+    fireEvent.press(screen.getByTestId('health-day-back'));
+    expect(screen.getByTestId('health-day')).toHaveTextContent('Yesterday');
+    expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('8,000 steps');
+    // Last night ended today; yesterday's morning has no night kept.
+    expect(screen.getByTestId('health-sleep-value')).toHaveTextContent('—');
+  });
+
+  it('says nothing has come in yet, with Sync Now', () => {
+    given({ setup: setups.watch, summary: buildHealthSummary([], [], NOW) });
+    renderOverview();
+
+    fireEvent.press(screen.getByTestId('health-sync-now'));
+    expect(syncAppleHealth).toHaveBeenCalledWith('manual');
+  });
+
+  it('shows a failed read, with Try Again', () => {
+    const { retry } = given({ setup: setups.watch, error: 'Network request failed' });
+    renderOverview();
+
+    expect(screen.getByTestId('health-error')).toHaveTextContent(/Network request failed/);
+    fireEvent.press(screen.getByText('Try Again'));
+    expect(retry).toHaveBeenCalled();
   });
 });
 
-describe('steps are real -- Apple Health’s, never sample', () => {
-  const day = (daysAgo: number, quantity: number) => {
-    const now = new Date();
-    return {
-      startDate: new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo),
-      sumQuantity: { unit: 'count', quantity },
-    };
-  };
+describe('Health’s pages', () => {
+  it('Recovery: the signals, this week against last, and no score', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderPage('recovery');
 
-  afterEach(() => {
-    jest.mocked(isHealthDataAvailable).mockReturnValue(false);
-    jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(1);
-    jest.mocked(queryStatisticsCollectionForQuantity).mockResolvedValue([] as never);
+    expect(screen.getByTestId('health-recovery-signals')).toHaveTextContent(/HRV/);
+    expect(screen.getByTestId('health-recovery-hrv')).toBeTruthy();
+    expect(screen.getByTestId('health-recovery-workouts')).toHaveTextContent('1 workout');
+    expect(screen.getByText(/doesn’t make one of its own/)).toBeTruthy();
   });
 
-  it('shows today’s count from Apple Health on the Activity tile', async () => {
-    jest.mocked(isHealthDataAvailable).mockReturnValue(true);
-    jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(2);
-    jest
-      .mocked(queryStatisticsCollectionForQuantity)
-      .mockResolvedValue([day(1, 9000), day(0, 5321)] as never);
-    use(setups.watch);
-    render(<HealthOverview accent={ACCENT} onOpen={jest.fn()} />);
+  it('Sleep: last night, its stages -- Apple’s Core for light -- and the week', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderPage('sleep');
 
-    await waitFor(() =>
-      expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('5,321 steps'),
-    );
-    expect(screen.getByTestId('health-activity-source')).toHaveTextContent('From Apple Health');
+    expect(screen.getByTestId('health-sleep-asleep')).toHaveTextContent('7h 30m');
+    expect(screen.getByTestId('health-sleep-stages')).toHaveTextContent(/Core/);
+    expect(screen.getByTestId('health-sleep-stages')).toHaveTextContent(/Deep/);
+    expect(screen.getByTestId('health-sleep-week')).toBeTruthy();
   });
 
-  it('shows no count -- never a 0 -- until Apple Health is connected, and says so', async () => {
-    jest.mocked(isHealthDataAvailable).mockReturnValue(true);
-    render(<HealthOverview accent={ACCENT} onOpen={jest.fn()} />);
+  it('Heart: only what their watch measured', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderPage('heart');
 
-    await waitFor(() =>
-      expect(screen.getByTestId('health-activity-source')).toHaveTextContent(
-        'Connect Apple Health',
-      ),
-    );
-    expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('— steps');
+    expect(screen.getByTestId('health-heart-restingHr')).toBeTruthy();
+    expect(screen.getByTestId('health-heart-vo2max')).toBeTruthy();
+    expect(screen.queryByTestId('health-heart-bloodOxygen')).toBeNull();
   });
 
-  it('says where Apple Health isn’t available', async () => {
-    render(<HealthOverview accent={ACCENT} onOpen={jest.fn()} />);
-    await waitFor(() =>
-      expect(screen.getByTestId('health-activity-source')).toHaveTextContent(
-        'Apple Health isn’t available here',
-      ),
-    );
+  it('a metric: its figure, against the 7 days before, and its periods', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
+    renderPage('metric', 'hrv');
+
+    expect(screen.getByTestId('health-metric-value')).toHaveTextContent('62 ms');
+    expect(screen.getByText('7% above the 7 days before')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('health-metric-period-90'));
+    expect(screen.getByText('Weekly averages')).toBeTruthy();
   });
 
-  it('opens Activity on the real steps -- the same as a release build’s Health tab -- then the sample extras', async () => {
-    jest.mocked(isHealthDataAvailable).mockReturnValue(true);
-    jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(2);
-    jest.mocked(queryStatisticsCollectionForQuantity).mockResolvedValue([day(0, 5321)] as never);
-    use(setups.watch);
+  it('Activity: steps, and the watch’s day', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
     renderPage('activity');
 
-    expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent(/5,321/);
-    expect(screen.getByTestId('health-activity-today')).toHaveTextContent(/sample data/);
-  });
-});
-
-describe('the pages', () => {
-  const pages: HealthPage[] = [
-    'recovery',
-    'sleep',
-    'activity',
-    'heart',
-    'training',
-    'devices',
-    'insights',
-    'setup',
-  ];
-  for (const [name, setup] of Object.entries(setups)) {
-    for (const page of pages) {
-      it(`${page} -- ${name}`, () => {
-        use(setup);
-        renderPage(page);
-        expect(screen.getByTestId('health-preview-header')).toBeTruthy();
-      });
-    }
-  }
-
-  it('lists only the heart figures their devices give, and what others would add', () => {
-    use(setups.oura);
-    renderPage('heart');
-    expect(screen.getByTestId('health-heart-temperature')).toBeTruthy();
-    expect(screen.queryByTestId('health-heart-vo2max')).toBeNull();
-    expect(screen.getByTestId('health-heart-more')).toHaveTextContent(/VO₂ Max.*Apple Watch/);
-    expect(moreWithDevices(setups.watchAndOura)).toEqual([]);
+    expect(screen.getByTestId('health-activity-today')).toHaveTextContent(/486/);
   });
 
-  it('leaves training-only rows on Training & Recovery without a wearable', () => {
-    use(setups.phone);
-    renderPage('training');
-    expect(screen.getByTestId('health-training-Volume')).toBeTruthy();
-    expect(screen.queryByTestId('health-training-Sleep')).toBeNull();
-  });
-
-  it('opens a metric’s own page with its periods, source and when it was updated', () => {
-    use(setups.watch);
-    renderPage('metric', 'hrv');
-    expect(screen.getByTestId('health-metric-hero')).toHaveTextContent(/62/);
-    fireEvent.press(screen.getByTestId('health-metric-period-7'));
-    fireEvent.press(screen.getByTestId('health-metric-period-90'));
-    expect(screen.getByText('Apple Watch')).toBeTruthy();
-    expect(screen.getByText('Today, 6:41 AM')).toBeTruthy();
-  });
-
-  it('Devices: theirs with a state to preview, and the others to add any time', () => {
-    use(setups.watch);
+  it('Devices: what they use, Apple Health’s real card, and Oura Coming Soon', () => {
+    given({ setup: setups.watch, summary: watchSummary() });
     renderPage('devices');
-    expect(screen.getByTestId('health-device-appleWatch')).toHaveTextContent(/Connected/);
-    expect(screen.getByTestId('health-add-oura')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('health-device-state-permission'));
-    expect(screen.getByTestId('health-device-appleWatch')).toHaveTextContent(/Permission needed/);
+
+    expect(screen.getByTestId('health-devices-mine')).toHaveTextContent(/Apple Watch/);
+    expect(screen.getByTestId('health-device-oura-coming-soon')).toHaveTextContent('Coming Soon');
+  });
+
+  it('Devices for just an iPhone says it’s read on the phone, never stored', () => {
+    given({ setup: setups.phone });
+    renderPage('devices');
+
+    expect(screen.getByTestId('health-device-iphone')).toHaveTextContent(/never stored/);
+  });
+
+  it('shows a page’s failed read, with Try Again', () => {
+    const { retry } = given({ setup: setups.watch, error: 'Offline' });
+    renderPage('sleep');
+
+    expect(screen.getByTestId('health-page-error')).toHaveTextContent(/Offline/);
+    fireEvent.press(screen.getByText('Try Again'));
+    expect(retry).toHaveBeenCalled();
   });
 });
 
-describe('Set Up Health, and onboarding’s step', () => {
-  it('asks what they use, shows what each brings, and tailors Health to it', () => {
-    use(setups.nothing);
-    const navigation = renderPage('setup', undefined, true);
-    expect(screen.getByTestId('health-setup-onboarding')).toBeTruthy();
-    expect(screen.getByText('Do you use a fitness tracker?')).toBeTruthy();
+describe('Set Up Health', () => {
+  it('saves just an iPhone, asking Apple Health on the way', async () => {
+    const { save } = given({ setup: null });
+    const navigation = renderPage('setup');
 
-    fireEvent.press(screen.getByTestId('health-setup-oura'));
+    fireEvent.press(screen.getByTestId('health-setup-iphone'));
     fireEvent.press(screen.getByTestId('health-setup-continue'));
-    expect(screen.getByTestId('health-setup-connect-oura')).toHaveTextContent(/Readiness score/);
-    fireEvent.press(screen.getByTestId('health-setup-connect-oura-button'));
-    expect(screen.getByTestId('health-setup-connect-oura')).toHaveTextContent(/Connected/);
+    fireEvent.press(screen.getByTestId('health-setup-allow-iphone'));
+    await waitFor(() => expect(askForIPhoneHealth).toHaveBeenCalled());
+    expect(await screen.findByTestId('health-setup-connected')).toBeTruthy();
     fireEvent.press(screen.getByTestId('health-setup-next'));
-    expect(screen.getByTestId('health-setup-summary')).toHaveTextContent(/Readiness \(Oura\)/);
+    expect(screen.getByTestId('health-setup-summary')).toHaveTextContent(
+      /Activity and how you walk/,
+    );
     fireEvent.press(screen.getByTestId('health-setup-done'));
-    expect(navigation.goBack).toHaveBeenCalled();
 
-    render(<HealthOverview accent={ACCENT} onOpen={jest.fn()} />);
-    expect(screen.getByTestId('health-readiness')).toBeTruthy();
+    await waitFor(() => expect(save).toHaveBeenCalledWith(setups.phone));
+    expect(navigation.goBack).toHaveBeenCalled();
   });
 
-  it('lets someone with no tracker go straight on -- Health still has their training', () => {
-    expect(sectionsFor(NO_DEVICES)).toEqual([
-      { name: 'Training', on: true },
-      { name: 'Activity', on: false },
-      { name: 'Recovery signals', on: false },
-      { name: 'Sleep', on: false },
-      { name: 'Heart', on: false },
-    ]);
-    expect(insightsFor(NO_DEVICES).map((insight) => insight.id)).toEqual(['volume-up']);
+  it('connects Apple Health for a watch', () => {
+    given({ setup: null, sync: { ...CONNECTED, connection: null } });
+    const navigation = renderPage('setup');
+
+    fireEvent.press(screen.getByTestId('health-setup-appleWatch'));
+    fireEvent.press(screen.getByTestId('health-setup-continue'));
+    fireEvent.press(screen.getByTestId('health-setup-connect-apple'));
+    expect(navigation.navigate).toHaveBeenCalledWith('AppleHealthConnect');
+  });
+
+  it('lists Oura as Coming Soon, never picked', () => {
+    given({ setup: null });
+    renderPage('setup');
+
+    expect(screen.getByTestId('health-setup-oura-coming-soon')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('health-setup-oura'));
+    expect(screen.getByTestId('health-setup-continue')).toBeDisabled();
+  });
+
+  it('saves None of these straight away, and says so when it can’t save', async () => {
+    const save = jest.fn().mockRejectedValue(new Error('Offline'));
+    given({ setup: null, save });
+    renderPage('setup');
+
+    fireEvent.press(screen.getByTestId('health-setup-none'));
+    fireEvent.press(screen.getByTestId('health-setup-continue'));
+    fireEvent.press(screen.getByTestId('health-setup-done'));
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith(NO_DEVICES));
+    expect(await screen.findByTestId('health-setup-error')).toHaveTextContent('Offline');
+  });
+});
+
+describe('Health’s helpers', () => {
+  it('names a setup, and says what Health will show for it', () => {
+    expect(setupNames(setups.watch)).toBe('iPhone and Apple Watch');
+    expect(setupNames(NO_DEVICES)).toBe('No devices');
+    expect(
+      sectionsFor(setups.phone)
+        .filter((s) => s.on)
+        .map((s) => s.name),
+    ).toEqual(['Training', 'Activity and how you walk']);
+    expect(sectionsFor(setups.watch).every((s) => s.on)).toBe(true);
+  });
+
+  it('puts on the heart’s tiles only what was measured', () => {
+    expect(heartHighlights(setups.watch, watchSummary())).toEqual(['restingHr', 'hrv', 'vo2max']);
+    expect(heartHighlights(setups.otherWatch, watchSummary())).toEqual(['restingHr', 'hrv']);
+  });
+
+  it('charts 90 days as weekly averages, a week with nothing left empty', () => {
+    const series = Array.from({ length: 90 }, (_, i) => (i < 20 ? null : 10));
+    const weeks = periodColumns(series, 90);
+    expect(weeks).toHaveLength(12);
+    expect(weeks[0]).toBeNull();
+    expect(weeks[weeks.length - 1]).toBe(10);
   });
 });

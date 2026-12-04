@@ -382,6 +382,8 @@ jest.mock('@kingstinct/react-native-healthkit', () => ({
   queryStatisticsForQuantity: jest.fn().mockResolvedValue({ sources: [] }),
   queryStatisticsCollectionForQuantity: jest.fn().mockResolvedValue([]),
   queryCategorySamples: jest.fn().mockResolvedValue([]),
+  // iPhone-only Health's walking steadiness (health/iphone).
+  queryQuantitySamples: jest.fn().mockResolvedValue([]),
   // Apple Health sync (health/sync): HealthKit's change observers and background delivery.
   subscribeToChanges: jest.fn(() => ({ remove: jest.fn() })),
   configureBackgroundTypes: jest.fn().mockResolvedValue(true),

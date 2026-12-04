@@ -8,24 +8,27 @@ import { colors, fonts, radii, spacing, typeScale, widgetGap } from '../../desig
 import { withAlpha } from '../../theme/accentColor';
 import { Columns, Ring } from '../preview/healthCharts';
 import {
+  anythingRead,
+  figuresFor,
   METRIC_INFO,
   PERIOD_CAPTION,
-  sampleFigures,
-  STEADINESS_LEVELS,
-  STEADINESS_UPDATED,
-  steadinessLevel,
+  RATIO_LABEL,
+  steadinessWhen,
   type Change,
   type HealthPeriod,
-  type IPhonePreviewState,
   type MetricKey,
-} from './iphoneHealthSample';
+  type PeriodFigures,
+} from './iphoneHealthFigures';
+import type { IPhoneHealthRead } from './iphoneHealthRead';
+import { useIPhoneHealth, type IPhoneHealth as IPhoneHealthState } from './useIPhoneHealth';
 
-// iPhone-only Health -- a UI PROTOTYPE (Harbir's brief, 2026-11-27, approved): what Health shows
-// when the preview's devices are just an iPhone -- what an iPhone measures by itself, at a glance. Activity (steps, walking and running distance,
-// flights climbed) and Mobility (walking speed, steadiness, asymmetry, double support time), each
-// in its own widget with a large figure, a compact chart and how it compares -- for today, the
-// last 7 days or the last 30. Sample data only; nothing is read. No sleep and no heart: an
-// iPhone alone can't measure them reliably. A figure that isn't there says why, never 0.
+// iPhone-only Health (Harbir's brief, 2026-11-27, approved as a design; made real in Phase 5): what
+// Health shows someone whose only device is an iPhone -- what an iPhone measures by itself, at a
+// glance. Activity (steps, walking and running distance, flights climbed) and Mobility (walking
+// speed, steadiness, asymmetry, double support time), each in its own widget with a large figure,
+// a compact chart and how it compares with the days before -- for today, the last 7 days or the
+// last 30. Read from Apple Health on the phone, never stored (useIPhoneHealth). No sleep and no
+// heart: an iPhone alone can't measure them reliably. A figure that isn't there says why, never 0.
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
@@ -34,19 +37,6 @@ const PERIODS: { label: string; value: HealthPeriod }[] = [
   { label: 'Week', value: 'week' },
   { label: 'Month', value: 'month' },
 ];
-
-const PREVIEW_STATES: { label: string; value: IPhonePreviewState }[] = [
-  { label: 'All data', value: 'all' },
-  { label: 'Some missing', value: 'someMissing' },
-  { label: 'Nothing yet', value: 'nothing' },
-];
-
-/** Steps against their usual -- the ring's fill and its words, per period. */
-const STEPS_AGAINST: Record<HealthPeriod, { ratio: number; label: string }> = {
-  day: { ratio: 8412 / 7772, label: 'of your usual' },
-  week: { ratio: 1.04, label: 'of the week before' },
-  month: { ratio: 0.98, label: 'of the month before' },
-};
 
 /**
  * A widget: a raised tile, as the rest of Health's are -- Health sits inside Progress's own card,
@@ -95,7 +85,7 @@ function ChangeLine({ change, testID }: { change: Change; testID?: string }) {
   return (
     <View testID={testID} style={styles.change}>
       <Feather name={icon} size={12} color={colors.textSecondary} />
-      <Text style={styles.changeText} numberOfLines={1}>
+      <Text style={styles.changeText} numberOfLines={2}>
         {change.text}
       </Text>
     </View>
@@ -148,21 +138,24 @@ function NotMeasured({ reason, testID }: { reason: string; testID?: string }) {
   );
 }
 
+/** Whether a chart has anything to draw. */
+function drawable(chart: (number | null)[]): boolean {
+  return chart.some((v) => v !== null && v > 0);
+}
+
 // --- Activity ---------------------------------------------------------------------------------
 
-/** Steps: the one hero -- the figure, a ring against their usual, and the period's columns. */
+/** Steps: the one hero -- the figure, a ring against the days before, and the period's columns. */
 function StepsHero({
   period,
-  state,
+  figures,
   accent,
 }: {
   period: HealthPeriod;
-  state: IPhonePreviewState;
+  figures: PeriodFigures;
   accent: string;
 }) {
-  const figures = sampleFigures('steps', period, state);
-  const against = STEPS_AGAINST[period];
-  const percent = Math.round(against.ratio * 100);
+  const percent = figures.ratio !== null ? Math.round(figures.ratio * 100) : null;
   return (
     <Widget accent={accent} hero testID="iphone-health-steps">
       <View style={styles.heroBody}>
@@ -189,12 +182,12 @@ function StepsHero({
               </>
             )}
           </View>
-          {figures.value !== null ? (
+          {figures.value !== null && figures.ratio !== null && percent !== null ? (
             <Ring
               testID="iphone-health-steps-ring"
               size={84}
               stroke={8}
-              progress={Math.min(1, against.ratio)}
+              progress={Math.min(1, figures.ratio)}
               color={accent}
             >
               <Text style={styles.ringValue}>{percent}%</Text>
@@ -203,18 +196,24 @@ function StepsHero({
         </View>
         {figures.value !== null ? (
           <>
-            <Text style={styles.ringCaption}>
-              {percent}% {against.label}
-            </Text>
-            <Columns
-              testID="iphone-health-steps-chart"
-              values={figures.chart}
-              highlight={figures.chart.length - 1}
-              height={64}
-              color={accent}
-              gap={period === 'month' ? 2 : period === 'day' ? 3 : 8}
-            />
-            <Axis labels={figures.axis} />
+            {percent !== null ? (
+              <Text style={styles.ringCaption}>
+                {percent}% {RATIO_LABEL[period]}
+              </Text>
+            ) : null}
+            {drawable(figures.chart) ? (
+              <>
+                <Columns
+                  testID="iphone-health-steps-chart"
+                  values={figures.chart}
+                  highlight={figures.chart.length - 1}
+                  height={64}
+                  color={accent}
+                  gap={period === 'month' ? 2 : period === 'day' ? 3 : 8}
+                />
+                <Axis labels={figures.axis} />
+              </>
+            ) : null}
             {figures.change ? (
               <ChangeLine change={figures.change} testID="iphone-health-steps-change" />
             ) : null}
@@ -229,16 +228,15 @@ function StepsHero({
 function ActivityTile({
   metric,
   period,
-  state,
+  figures,
   accent,
 }: {
   metric: 'distance' | 'flights';
   period: HealthPeriod;
-  state: IPhonePreviewState;
+  figures: PeriodFigures;
   accent: string;
 }) {
   const info = METRIC_INFO[metric];
-  const figures = sampleFigures(metric, period, state);
   return (
     <View style={styles.half}>
       <Widget accent={accent} testID={`iphone-health-${metric}`}>
@@ -252,13 +250,15 @@ function ActivityTile({
                 {formatValue(metric, figures.value)}
                 <Text style={styles.tileUnit}> {info.unit}</Text>
               </Text>
-              <Columns
-                values={figures.chart}
-                highlight={figures.chart.length - 1}
-                height={30}
-                color={accent}
-                gap={period === 'week' ? 4 : 1}
-              />
+              {drawable(figures.chart) ? (
+                <Columns
+                  values={figures.chart}
+                  highlight={figures.chart.length - 1}
+                  height={30}
+                  color={accent}
+                  gap={period === 'week' ? 4 : 1}
+                />
+              ) : null}
               {figures.change ? <ChangeLine change={figures.change} /> : null}
             </>
           )}
@@ -270,69 +270,17 @@ function ActivityTile({
 
 // --- Mobility ---------------------------------------------------------------------------------
 
-/** Today against their own usual range: a track, the range in a soft accent, the day as a dot. */
-function UsualRange({
-  value,
-  usual,
-  accent,
-  digits,
-  unit,
-}: {
-  value: number;
-  usual: [number, number];
-  accent: string;
-  digits: number;
-  unit: string;
-}) {
-  // A scale with room either side of their usual.
-  const spread = usual[1] - usual[0];
-  const low = usual[0] - spread;
-  const high = usual[1] + spread;
-  const at = (v: number) => `${Math.max(0, Math.min(100, ((v - low) / (high - low)) * 100))}%`;
-  const fixed = (v: number) => v.toFixed(digits);
-  return (
-    <View
-      style={styles.range}
-      accessible
-      accessibilityLabel={`Your usual is ${fixed(usual[0])} to ${fixed(usual[1])}${unit ? ` ${unit}` : ''}`}
-    >
-      <View style={styles.rangeTrack}>
-        <View
-          style={[
-            styles.rangeUsual,
-            {
-              left: at(usual[0]) as `${number}%`,
-              width: `${((usual[1] - usual[0]) / (high - low)) * 100}%`,
-              backgroundColor: withAlpha(accent, 0.28),
-            },
-          ]}
-        />
-        <View
-          style={[styles.rangeDot, { left: at(value) as `${number}%`, backgroundColor: accent }]}
-        />
-      </View>
-      <Text style={styles.rangeCaption} numberOfLines={1}>
-        Your usual {fixed(usual[0])}–{fixed(usual[1])}
-        {unit === '%' ? '%' : unit ? ` ${unit}` : ''}
-      </Text>
-    </View>
-  );
-}
-
-/** Walking speed, asymmetry, double support: the figure, then today's place in their usual, or the period's columns. */
+/** Walking speed, asymmetry, double support: the figure, the period's columns and the comparison. */
 function MobilityTile({
   metric,
-  period,
-  state,
+  figures,
   accent,
 }: {
   metric: 'walkingSpeed' | 'asymmetry' | 'doubleSupport';
-  period: HealthPeriod;
-  state: IPhonePreviewState;
+  figures: PeriodFigures;
   accent: string;
 }) {
   const info = METRIC_INFO[metric];
-  const figures = sampleFigures(metric, period, state);
   return (
     <View style={styles.half}>
       <Widget accent={accent} testID={`iphone-health-${metric}`}>
@@ -352,24 +300,15 @@ function MobilityTile({
                 {formatValue(metric, figures.value)}
                 <Text style={styles.tileUnit}>{info.unit === '%' ? '%' : ` ${info.unit}`}</Text>
               </Text>
-              {period === 'day' && figures.usual ? (
-                <UsualRange
-                  value={figures.value}
-                  usual={figures.usual}
-                  accent={accent}
-                  digits={info.digits}
-                  unit={info.unit}
-                />
-              ) : (
+              {drawable(figures.chart) ? (
                 <Columns
                   values={figures.chart}
                   highlight={figures.chart.length - 1}
-                  band={figures.usual}
                   height={30}
                   color={accent}
-                  gap={4}
+                  gap={figures.chart.length > 7 ? 1 : 4}
                 />
-              )}
+              ) : null}
               {figures.change ? <ChangeLine change={figures.change} /> : null}
             </>
           )}
@@ -379,19 +318,22 @@ function MobilityTile({
   );
 }
 
-/** Walking steadiness: Apple's own level, and where it sits on its three. */
+/**
+ * Walking steadiness: Apple's own figure and when it was worked out (about weekly). Apple's three
+ * levels aren't shown: the library offers no way to ask Apple for them, and Progresso never guesses
+ * Apple's cut-offs.
+ */
 function SteadinessTile({
-  period,
-  state,
+  read,
+  now,
   accent,
 }: {
-  period: HealthPeriod;
-  state: IPhonePreviewState;
+  read: IPhoneHealthRead;
+  now: Date;
   accent: string;
 }) {
   const info = METRIC_INFO.steadiness;
-  const figures = sampleFigures('steadiness', period, state);
-  const level = figures.value === null ? null : steadinessLevel(figures.value);
+  const steadiness = read.steadiness;
   return (
     <View style={styles.half}>
       <Widget accent={accent} testID="iphone-health-steadiness">
@@ -400,45 +342,21 @@ function SteadinessTile({
           <Text style={styles.what} numberOfLines={1}>
             {info.what}
           </Text>
-          {figures.value === null || level === null ? (
+          {steadiness === null ? (
             <NotMeasured
-              reason={figures.missing ?? 'Not measured yet'}
+              reason="Needs a few weeks of walking with your iPhone in a pocket"
               testID="iphone-health-steadiness-missing"
             />
           ) : (
             <>
               <Text testID="iphone-health-steadiness-value" style={styles.tileValue}>
-                {level}
+                {Math.round(steadiness.pct)}
+                <Text style={styles.tileUnit}>%</Text>
               </Text>
-              <View
-                style={styles.levels}
-                accessible
-                accessibilityLabel={`Walking steadiness ${level}, of Very Low, Low and OK`}
-              >
-                {STEADINESS_LEVELS.map((name, i) => (
-                  <View key={name} style={styles.level}>
-                    <View
-                      style={[
-                        styles.levelBar,
-                        {
-                          backgroundColor:
-                            name === level ? accent : withAlpha(accent, 0.18 + i * 0.06),
-                        },
-                      ]}
-                    />
-                    <Text
-                      style={[styles.levelName, name === level && styles.levelNameOn]}
-                      numberOfLines={1}
-                    >
-                      {name}
-                    </Text>
-                  </View>
-                ))}
-              </View>
               <View style={styles.change}>
                 <Feather name="calendar" size={12} color={colors.textSecondary} />
                 <Text style={styles.changeText} numberOfLines={1}>
-                  {STEADINESS_UPDATED}
+                  {steadinessWhen(steadiness.at, now)}
                 </Text>
               </View>
             </>
@@ -462,25 +380,42 @@ function SectionTitle({ title, note }: { title: string; note?: string }) {
   );
 }
 
-/** Nothing yet: one card saying what an iPhone already counts -- not a page of empty widgets. */
-function NothingYet({ accent, onConnect }: { accent: string; onConnect: () => void }) {
+/**
+ * One card in place of a page of empty widgets: not connected yet (Connect asks Apple Health), not
+ * here at all, or connected with nothing come back -- Apple never says whether reading was
+ * allowed, so that last one says where to check.
+ */
+function OneCard({ accent, health }: { accent: string; health: IPhoneHealthState }) {
+  const notAsked = health.access === 'notAsked';
+  const unavailable = health.access === 'unavailable';
+  const title = notAsked
+    ? 'Your iPhone already counts your steps'
+    : unavailable
+      ? 'Apple Health isn’t available here'
+      : 'Nothing from Apple Health yet';
+  const body = notAsked
+    ? 'Connect Apple Health to see your activity and how you walk, with no watch needed. It’s read on this iPhone and never stored.'
+    : unavailable
+      ? 'Your activity shows here on an iPhone with Apple Health.'
+      : 'Carry your iPhone as you walk and it fills in. If you turned Progresso off in Apple Health, turn it back on in the Health app.';
   return (
     <Widget accent={accent} hero testID="iphone-health-nothing">
       <View style={styles.nothing}>
         <View style={[styles.nothingIcon, { backgroundColor: withAlpha(accent, 0.14) }]}>
           <Feather name="smartphone" size={22} color={accent} />
         </View>
-        <Text style={styles.nothingTitle}>Your iPhone already counts your steps</Text>
-        <Text style={styles.nothingBody}>
-          Connect Apple Health to see your activity and how you walk, with no watch needed.
-        </Text>
-        <SecondaryButton
-          testID="iphone-health-connect"
-          label="Connect Apple Health"
-          icon="heart"
-          size="md"
-          onPress={onConnect}
-        />
+        <Text style={styles.nothingTitle}>{title}</Text>
+        <Text style={styles.nothingBody}>{body}</Text>
+        {notAsked ? (
+          <SecondaryButton
+            testID="iphone-health-connect"
+            label="Connect Apple Health"
+            icon="heart"
+            size="md"
+            loading={health.connecting}
+            onPress={() => void health.connect()}
+          />
+        ) : null}
       </View>
     </Widget>
   );
@@ -489,31 +424,38 @@ function NothingYet({ accent, onConnect }: { accent: string; onConnect: () => vo
 export function IPhoneHealth({
   accent,
   onAddDevice,
+  health: given,
 }: {
   accent: string;
   /** A watch or ring is always a tap away, never pushed. */
   onAddDevice?: () => void;
+  /** For tests: what's read, in place of Apple Health. */
+  health?: IPhoneHealthState;
 }) {
   const [period, setPeriod] = useState<HealthPeriod>('day');
-  const [state, setState] = useState<IPhonePreviewState>('all');
+  const own = useIPhoneHealth();
+  const health = given ?? own;
+  const read = health.read;
+  const now = health.readAt ?? new Date();
+  const showPage = health.access === 'asked' && read !== null && anythingRead(read);
 
   return (
     <View testID="iphone-health" style={styles.page}>
-      {/* The prototype's own control: what it pretends Apple Health has. */}
-      <View style={styles.preview}>
-        <SegmentedControl
-          testID="iphone-health-preview"
-          options={PREVIEW_STATES}
-          value={state}
-          onChange={setState}
-          accentColor={accent}
-          stretch
-        />
-      </View>
+      {health.error ? (
+        <View testID="iphone-health-error" style={styles.error}>
+          <Text style={styles.errorText}>{health.error}</Text>
+          <SecondaryButton label="Try Again" size="md" onPress={health.retry} />
+        </View>
+      ) : null}
 
-      {state === 'nothing' ? (
-        // In the prototype, connecting shows what's there once it's connected.
-        <NothingYet accent={accent} onConnect={() => setState('all')} />
+      {health.access === null || (health.loading && read === null && health.access === 'asked') ? (
+        <View testID="iphone-health-loading" style={styles.loading}>
+          <Text style={styles.periodCaption}>Reading Apple Health…</Text>
+        </View>
+      ) : !showPage ? (
+        health.error && health.access === 'asked' ? null : (
+          <OneCard accent={accent} health={health} />
+        )
       ) : (
         <>
           <View style={styles.periods}>
@@ -531,21 +473,51 @@ export function IPhoneHealth({
           </View>
 
           <SectionTitle title="Activity" />
-          <StepsHero period={period} state={state} accent={accent} />
+          <StepsHero
+            period={period}
+            figures={figuresFor('steps', period, read, now)}
+            accent={accent}
+          />
           <View style={styles.row}>
-            <ActivityTile metric="distance" period={period} state={state} accent={accent} />
-            <ActivityTile metric="flights" period={period} state={state} accent={accent} />
+            <ActivityTile
+              metric="distance"
+              period={period}
+              figures={figuresFor('distance', period, read, now)}
+              accent={accent}
+            />
+            <ActivityTile
+              metric="flights"
+              period={period}
+              figures={figuresFor('flights', period, read, now)}
+              accent={accent}
+            />
           </View>
 
           <SectionTitle title="Mobility" note="From how you walk with your iPhone in a pocket" />
           <View style={styles.row}>
-            <MobilityTile metric="walkingSpeed" period={period} state={state} accent={accent} />
-            <SteadinessTile period={period} state={state} accent={accent} />
+            <MobilityTile
+              metric="walkingSpeed"
+              figures={figuresFor('walkingSpeed', period, read, now)}
+              accent={accent}
+            />
+            <SteadinessTile read={read} now={now} accent={accent} />
           </View>
           <View style={styles.row}>
-            <MobilityTile metric="asymmetry" period={period} state={state} accent={accent} />
-            <MobilityTile metric="doubleSupport" period={period} state={state} accent={accent} />
+            <MobilityTile
+              metric="asymmetry"
+              figures={figuresFor('asymmetry', period, read, now)}
+              accent={accent}
+            />
+            <MobilityTile
+              metric="doubleSupport"
+              figures={figuresFor('doubleSupport', period, read, now)}
+              accent={accent}
+            />
           </View>
+          <Text style={styles.footnote}>
+            Read from Apple Health on this iPhone, never stored. Changes are against the days
+            before, never judged good or bad.
+          </Text>
         </>
       )}
 
@@ -557,7 +529,7 @@ export function IPhoneHealth({
           style={({ pressed }) => [styles.addRow, pressed && styles.pressed]}
         >
           <Feather name="plus-circle" size={16} color={accent} />
-          <Text style={styles.addText}>Add a watch or ring</Text>
+          <Text style={styles.addText}>Add a watch</Text>
         </Pressable>
       ) : null}
     </View>
@@ -572,8 +544,20 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  preview: {
+  error: {
     gap: spacing.sm,
+    alignItems: 'flex-start',
+  },
+  errorText: {
+    ...typeScale.secondary,
+    color: colors.textSecondary,
+  },
+  loading: {
+    paddingVertical: spacing.xl,
+  },
+  footnote: {
+    ...typeScale.caption,
+    color: colors.textMuted,
   },
   periods: {
     gap: spacing.xs,
@@ -708,55 +692,6 @@ const styles = StyleSheet.create({
   },
   axisEnd: {
     textAlign: 'right',
-  },
-  range: {
-    gap: spacing.xs,
-  },
-  rangeTrack: {
-    height: 8,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceRaised,
-    justifyContent: 'center',
-  },
-  rangeUsual: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    borderRadius: radii.pill,
-  },
-  rangeDot: {
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    marginLeft: -6,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.background,
-  },
-  rangeCaption: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-  },
-  levels: {
-    flexDirection: 'row',
-    gap: 3,
-  },
-  level: {
-    flex: 1,
-    gap: 4,
-  },
-  levelBar: {
-    height: 8,
-    borderRadius: radii.pill,
-  },
-  levelName: {
-    ...typeScale.caption,
-    fontSize: 10,
-    color: colors.textMuted,
-  },
-  levelNameOn: {
-    color: colors.textPrimary,
-    fontFamily: fonts.semibold,
   },
   notMeasured: {
     gap: spacing.xs,

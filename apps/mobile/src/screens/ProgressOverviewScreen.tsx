@@ -351,18 +351,17 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
               />
             ) : null}
 
-            {/* Health: steps, its real part, from Apple Health -- read as the tab opens -- and, in
-            a development build, the Health prototype around them (HealthSection), which scrolls
-            on its own under the title and tabs. */}
+            {/* Health: steps from Apple Health -- read as the tab opens -- and, in a development
+            build, Health itself (HealthSection, Phase 5), which scrolls on its own under the title
+            and tabs. */}
             {contentReady && activeSection === 'Health' ? (
               <View
                 style={[styles.sectionFill, HEALTH_PREVIEW_ENABLED && { paddingTop: topHeight }]}
               >
                 <HealthSection
                   accent={theme.accent}
-                  onOpen={(page, metric, onboarding) =>
-                    navigation.navigate('HealthPreview', { page, metric, onboarding })
-                  }
+                  onOpen={(page, metric) => navigation.navigate('HealthPreview', { page, metric })}
+                  connectAppleHealth={() => navigation.navigate('AppleHealthConnect')}
                 />
               </View>
             ) : null}

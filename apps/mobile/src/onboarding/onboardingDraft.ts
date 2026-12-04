@@ -1,3 +1,6 @@
+import { fromStoredDevices } from '../health/data/healthDevices';
+import { saveHealthSetup } from '../health/data/healthQueries';
+import { HEALTH_PREVIEW_ENABLED } from '../health/preview/healthPreview';
 import { Alert } from 'react-native';
 import {
   claimTrainerHistory,
@@ -80,6 +83,11 @@ export interface OnboardingDraft {
   /** Answered the Apple Health question: true if they asked to connect, false for Not Now. Kept
    * only here -- Apple Health itself remembers what they allowed. */
   appleHealthAsked: boolean | null;
+  /** What they use, as Health keeps it (health_profiles' devices: "iphone", "apple_watch",
+   * "other_watch", or "none" alone) -- saved once the account exists. Null until answered. */
+  healthDevices: string[] | null;
+  /** Skipped "Do you use a fitness tracker?": nothing saved, and Health asks again later. */
+  healthDevicesSkipped: boolean;
   /** Also sets the starting rep range: see defaultRepRange. */
   trainingComfort: TrainingComfort | null;
   workoutFrequencyDays: number | null;
@@ -154,6 +162,8 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   howItWorksSeen: false,
   summarySeen: false,
   appleHealthAsked: null,
+  healthDevices: null,
+  healthDevicesSkipped: false,
   trainingComfort: null,
   workoutFrequencyDays: null,
   averageWorkoutLength: null,
@@ -212,7 +222,9 @@ export const STEP_ORDER = [
   'howItWorks',
   'emailPreference',
   'pushNotifications',
-  // Where Apple Health is there to ask.
+  // Where Apple Health is there to ask: what they use (Health, development builds only for now),
+  // then whether to read their steps.
+  'healthDevices',
   'appleHealth',
   'trainerCode',
   'referralSource',
@@ -254,7 +266,10 @@ export const STEP_SECTIONS: readonly { title: string; steps: readonly Onboarding
     ],
   },
   { title: 'How It Works', steps: ['howItWorks'] },
-  { title: 'Staying in Touch', steps: ['emailPreference', 'pushNotifications', 'appleHealth'] },
+  {
+    title: 'Staying in Touch',
+    steps: ['emailPreference', 'pushNotifications', 'healthDevices', 'appleHealth'],
+  },
   { title: 'Your Account', steps: ['trainerCode', 'referralSource', 'summary', 'createAccount'] },
 ];
 
@@ -324,6 +339,8 @@ export function stepApplies(
       return draft.membershipTier !== null && !includesNutrition(draft.membershipTier);
     case 'appleHealth':
       return context.healthAvailable;
+    case 'healthDevices':
+      return HEALTH_PREVIEW_ENABLED && context.healthAvailable;
     case 'location':
       return context.locationAvailable;
     default:
@@ -402,6 +419,8 @@ export function isStepAnswered(step: OnboardingStep, draft: OnboardingDraft): bo
       return draft.summarySeen;
     case 'appleHealth':
       return draft.appleHealthAsked != null;
+    case 'healthDevices':
+      return draft.healthDevices != null || draft.healthDevicesSkipped;
     case 'trainingComfort':
       return draft.trainingComfort != null;
     case 'workoutFrequency':
@@ -540,6 +559,11 @@ export async function submitOnboardingDraft(
     await saveTargets(userId, draft.nutritionTargets);
   }
   if (draft.pushNotificationsOptIn) await registerThisDevice(accessToken);
+  // What they use, for Health: a setting, so it never stops the account from being made --
+  // Health simply asks again if it didn't save.
+  if (draft.healthDevices) {
+    await saveHealthSetup(userId, fromStoredDevices(draft.healthDevices)).catch(() => undefined);
+  }
   if (draft.hasTrainerCode && draft.trainerCode)
     await claimTrainerCode(accessToken, draft.trainerCode);
   // Build My Own Split: the builder opens as the app does (customSplitAfterSignUp.ts).

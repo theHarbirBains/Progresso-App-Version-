@@ -25,6 +25,19 @@ jest.mock('../lib/api', () => ({
   searchUsers: (...args: unknown[]) => mockSearchUsers(...args),
   sendFollowRequest: (...args: unknown[]) => mockSendFollowRequest(...args),
 }));
+// Health: what they said they use in onboarding, and connecting Apple Health.
+let mockHealthSetup: Record<string, boolean> | null = null;
+jest.mock('../health/data/useHealthSetup', () => ({
+  useHealthSetup: () => ({ loaded: true, setup: mockHealthSetup, error: null }),
+}));
+const mockConnectAppleHealth = jest.fn();
+jest.mock('../health/sync/appleHealthSyncStore', () => ({
+  connectAppleHealth: () => mockConnectAppleHealth(),
+}));
+const mockAskForIPhoneHealth = jest.fn();
+jest.mock('../health/iphone/iphoneHealthRead', () => ({
+  askForIPhoneHealth: () => mockAskForIPhoneHealth(),
+}));
 // The contacts part has its own tests (FindPeopleScreen's Suggested).
 jest.mock('../social/ContactSuggestions', () => {
   const { Text } = jest.requireActual('react-native');
@@ -38,6 +51,9 @@ let avatarUrl: string | null = null;
 
 beforeEach(() => {
   avatarUrl = null;
+  mockHealthSetup = null;
+  mockConnectAppleHealth.mockReset().mockResolvedValue(true);
+  mockAskForIPhoneHealth.mockReset().mockResolvedValue(undefined);
   refetchProfile.mockReset().mockResolvedValue(true);
   refetchGoals.mockReset().mockResolvedValue(true);
   choosePhoto.mockReset().mockResolvedValue(undefined);
@@ -137,6 +153,37 @@ describe('WelcomeScreen', () => {
 
     fireEvent.changeText(screen.getByTestId('welcome-friends-search'), '');
     expect(screen.getByTestId('contact-suggestions')).toBeTruthy();
+  });
+
+  it('then Connect Apple Health for a watch they said they use -- syncing it, or Not Now', async () => {
+    mockHealthSetup = { iphone: true, appleWatch: true, oura: false, otherWatch: false };
+    const onDone = jest.fn();
+    render(<WelcomeScreen onDone={onDone} />);
+    fireEvent.press(screen.getByTestId('welcome-photo-skip'));
+    fireEvent.press(screen.getByTestId('welcome-done'));
+
+    expect(screen.getByTestId('welcome-health')).toBeTruthy();
+    expect(screen.getByText(/sleep, heart and activity/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('welcome-health-connect'));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(mockConnectAppleHealth).toHaveBeenCalled();
+    expect(mockAskForIPhoneHealth).not.toHaveBeenCalled();
+  });
+
+  it('asks Apple Health on the phone for just an iPhone, and says so when it can’t connect', async () => {
+    mockHealthSetup = { iphone: true, appleWatch: false, oura: false, otherWatch: false };
+    mockAskForIPhoneHealth.mockRejectedValue(new Error('No'));
+    const onDone = jest.fn();
+    render(<WelcomeScreen onDone={onDone} />);
+    fireEvent.press(screen.getByTestId('welcome-photo-skip'));
+    fireEvent.press(screen.getByTestId('welcome-done'));
+
+    expect(screen.getByText(/never stored/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('welcome-health-connect'));
+    expect(await screen.findByTestId('welcome-health-error')).toHaveTextContent(/later in Health/);
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('welcome-health-skip'));
+    expect(onDone).toHaveBeenCalled();
   });
 
   it('opens on the good lift for a new account, then the photo', () => {

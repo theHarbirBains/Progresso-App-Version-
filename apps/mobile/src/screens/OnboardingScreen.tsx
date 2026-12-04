@@ -62,6 +62,9 @@ import { WeightField } from '../onboarding/WeightField';
 import { WorkoutSplitStep } from '../onboarding/WorkoutSplitStep';
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
 import { QUESTION_TEXT } from '../onboarding/catchUpQuestions';
+import { fromStoredDevices, toStoredDevices } from '../health/data/healthDevices';
+import { DeviceChoices } from '../health/preview/DeviceChoices';
+import { NO_DEVICES } from '../health/preview/healthCatalog';
 import { useAppTheme } from '../theme/appThemeContext';
 import { onboardingStyles as styles } from '../onboarding/onboardingStyles';
 
@@ -80,6 +83,8 @@ const CONTINUE_STEPS = new Set<OnboardingStep>([
   // Several goals can be picked, so a tap can't be the answer -- nor up to three priorities.
   'fitnessGoal',
   'trainingPriorities',
+  // Several devices can be picked too.
+  'healthDevices',
   // The trainer's code is typed.
   'trainerCode',
   // How Progresso works is read, then moved on from.
@@ -739,6 +744,39 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           ) : null}
 
           {step === 'pushNotifications' ? <NotificationsAsk onAnswer={answer} /> : null}
+
+          {step === 'healthDevices' ? (
+            <>
+              <Text style={styles.stepTitle}>Do you use a fitness tracker?</Text>
+              <Text style={styles.stepExplanation}>
+                Pick everything you have, so Health shows only what your devices measure.
+              </Text>
+              <View testID="onboarding-step-health-devices">
+                <DeviceChoices
+                  chosen={draft.healthDevices ? fromStoredDevices(draft.healthDevices) : NO_DEVICES}
+                  none={draft.healthDevices?.[0] === 'none'}
+                  accent={accent.accent}
+                  onChange={({ chosen, none }) => {
+                    const devices = toStoredDevices(none ? NO_DEVICES : chosen);
+                    updateDraft({
+                      healthDevices: none || devices[0] !== 'none' ? devices : null,
+                      healthDevicesSkipped: false,
+                    });
+                  }}
+                />
+              </View>
+              <View style={styles.footer}>
+                <TextButton
+                  testID="onboarding-skip-health-devices"
+                  label="Skip for now"
+                  onPress={() => {
+                    updateDraft({ healthDevices: null, healthDevicesSkipped: true });
+                    advance();
+                  }}
+                />
+              </View>
+            </>
+          ) : null}
 
           {step === 'appleHealth' ? <AppleHealthAsk onAnswer={answer} /> : null}
 

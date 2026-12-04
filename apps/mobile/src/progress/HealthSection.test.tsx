@@ -6,6 +6,20 @@ import {
 } from '@kingstinct/react-native-healthkit';
 import { HealthSection } from './HealthSection';
 
+jest.mock('../lib/supabase', () => ({ supabase: {} }));
+jest.mock('../health/data/useHealthSetup', () => ({
+  useHealthSetup: () => ({
+    loaded: true,
+    setup: null,
+    error: null,
+    retry: jest.fn(),
+    save: jest.fn(),
+  }),
+}));
+jest.mock('./AllTimeStatsProvider', () => ({
+  useAllTimeStats: () => ({ allWorkouts: [], allSetHistory: [] }),
+}));
+
 const ACCENT = '#D99A50';
 
 afterEach(() => {
@@ -25,7 +39,14 @@ describe('Progress’s Health tab', () => {
         sumQuantity: { unit: 'count', quantity: 4210 },
       },
     ] as never);
-    render(<HealthSection accent={ACCENT} onOpen={jest.fn()} preview={false} />);
+    render(
+      <HealthSection
+        accent={ACCENT}
+        onOpen={jest.fn()}
+        connectAppleHealth={jest.fn()}
+        preview={false}
+      />,
+    );
 
     await waitFor(() =>
       expect(screen.getByTestId('progress-steps-today')).toHaveTextContent(/4,210/),
@@ -34,13 +55,13 @@ describe('Progress’s Health tab', () => {
     expect(screen.queryByText(/sample data/)).toBeNull();
   });
 
-  it('is the Health prototype in a development build, its steps the real ones', async () => {
-    render(<HealthSection accent={ACCENT} onOpen={jest.fn()} preview />);
+  it('is Health itself in a development build, from their training before it’s set up', () => {
+    render(
+      <HealthSection accent={ACCENT} onOpen={jest.fn()} connectAppleHealth={jest.fn()} preview />,
+    );
 
     expect(screen.getByTestId('health-overview')).toBeTruthy();
-    expect(screen.getByTestId('health-sample-note')).toHaveTextContent(/except your steps/);
-    await waitFor(() =>
-      expect(screen.getByTestId('health-activity-source')).toHaveTextContent(/Apple Health/),
-    );
+    expect(screen.getByTestId('health-set-up')).toBeTruthy();
+    expect(screen.queryByText(/sample data/)).toBeNull();
   });
 });
