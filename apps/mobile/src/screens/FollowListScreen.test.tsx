@@ -60,6 +60,58 @@ describe('FollowListScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('PersonProfile', { userId: 'jo' });
   });
 
+  it('finds someone in the list by name or username, a Follow tapped mid-search kept', async () => {
+    (listPersonFollowers as jest.Mock).mockResolvedValue([
+      person('jo', 'Jo', 'none'),
+      {
+        ...person('jose', 'José Ruiz', 'none'),
+        user: { ...person('jose', 'José Ruiz', 'none').user, username: 'jruiz' },
+      },
+      person('sam', 'Sam', 'accepted'),
+    ]);
+    (sendFollowRequest as jest.Mock).mockResolvedValue({ status: 'pending' });
+    render(
+      <FollowListScreen
+        navigation={navigation}
+        route={{ params: { userId: 'kim', which: 'followers', name: 'Kim' } } as never}
+      />,
+    );
+    await screen.findByTestId('follow-list-person-jo');
+
+    // Accents and an "@" don't matter; a username counts as much as a name.
+    fireEvent.changeText(screen.getByTestId('follow-list-search'), 'jose');
+    expect(screen.getByTestId('follow-list-person-jose')).toBeTruthy();
+    expect(screen.queryByTestId('follow-list-person-jo')).toBeNull();
+    expect(screen.queryByTestId('follow-list-person-sam')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('follow-list-search'), '@JRU');
+    expect(screen.getByTestId('follow-list-person-jose')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('follow-list-person-jose-follow'));
+    });
+    fireEvent.changeText(screen.getByTestId('follow-list-search'), 'j');
+    expect(screen.getByTestId('follow-list-person-jose-requested')).toBeTruthy();
+    expect(screen.getByTestId('follow-list-person-jo')).toBeTruthy();
+
+    fireEvent.changeText(screen.getByTestId('follow-list-search'), 'zz');
+    expect(screen.getByTestId('follow-list-no-match')).toHaveTextContent(/No one matches “zz”/);
+    fireEvent.changeText(screen.getByTestId('follow-list-search'), '');
+    expect(screen.getByTestId('follow-list-person-sam')).toBeTruthy();
+    expect(screen.queryByTestId('follow-list-no-match')).toBeNull();
+  });
+
+  it('offers no search until there is someone to search for', async () => {
+    (listPersonFollowing as jest.Mock).mockResolvedValue([]);
+    render(
+      <FollowListScreen
+        navigation={navigation}
+        route={{ params: { userId: 'sam', which: 'following' } } as never}
+      />,
+    );
+    await screen.findByTestId('follow-list-empty');
+    expect(screen.queryByTestId('follow-list-search')).toBeNull();
+  });
+
   it('says when someone follows no one yet', async () => {
     (listPersonFollowing as jest.Mock).mockResolvedValue([]);
     render(

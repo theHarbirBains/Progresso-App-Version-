@@ -53,6 +53,10 @@ function useViewerVideo(
   },
 ): VideoPlayer | null {
   const [player, setPlayer] = useState<VideoPlayer | null>(null);
+  // Players already let go. Closing releases the one showing before this hook's state drops it,
+  // and the play/pause below runs in that same update: a released player throws when touched,
+  // which took the whole profile down to its error screen on closing a montage on a video.
+  const released = useRef(new WeakSet<VideoPlayer>()).current;
   const handlers = useRef({ onProgress, onEnd });
   handlers.current = { onProgress, onEnd };
   const id = item?.kind === 'video' ? item.id : null;
@@ -76,6 +80,7 @@ function useViewerVideo(
     setPlayer(made);
     return () => {
       listeners.forEach((listener) => listener.remove());
+      released.add(made);
       made.release();
     };
     // A new player for each showing, never for a fresh link to the same one.
@@ -83,13 +88,13 @@ function useViewerVideo(
   }, [id, turn]);
 
   useEffect(() => {
-    if (player) player.muted = muted;
-  }, [player, muted]);
+    if (player && !released.has(player)) player.muted = muted;
+  }, [player, muted, released]);
   useEffect(() => {
-    if (!player) return;
+    if (!player || released.has(player)) return;
     if (playing) player.play();
     else player.pause();
-  }, [player, playing]);
+  }, [player, playing, released]);
   return player;
 }
 

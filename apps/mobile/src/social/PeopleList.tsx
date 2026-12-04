@@ -15,6 +15,26 @@ import {
 import { confirmUnfollow, unfollowName } from './confirmUnfollow';
 import { FollowButton } from './FollowButton';
 
+/** Text compared as people read it: lower case, accents taken off ("José" is "jose"). */
+function plain(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Whether someone is who a list's search is after: what's typed (an "@" before it or not) inside
+ * their name or username. Nothing typed matches everyone.
+ */
+export function matchesPerson(user: FollowSearchResult['user'], query: string): boolean {
+  const typed = plain(query.trim().replace(/^@/, ''));
+  if (!typed) return true;
+  return [user.displayName, user.username].some(
+    (field) => typeof field === 'string' && plain(field).includes(typed),
+  );
+}
+
 /** "Sam Lee" over "@sam", or "@sam" alone, or "Someone" -- and "Private" after it for a private
  * profile ("@sam · Private"). */
 export function personLabel(user: FollowSearchResult['user']): {
@@ -47,12 +67,18 @@ export function PeopleList({
   onOpen,
   testIDPrefix,
   edge = false,
+  query = '',
 }: {
   people: FollowSearchResult[];
   selfId: string;
   onOpen: (userId: string) => void;
   testIDPrefix: string;
   edge?: boolean;
+  /**
+   * A list's search: only the people it matches are shown (matchesPerson). Filtered here, never by
+   * handing a shorter list, so a Follow tapped mid-search stays as it was tapped.
+   */
+  query?: string;
 }) {
   const accessToken = useAuth().session?.access_token;
   const [status, setStatus] = useState<Record<string, FollowStatus>>({});
@@ -85,51 +111,53 @@ export function PeopleList({
 
   return (
     <>
-      {people.map((person, index) => {
-        const { title, subtitle } = personLabel(person.user);
-        const id = person.user.id;
-        return (
-          <ListRow
-            key={id}
-            testID={`${testIDPrefix}-${id}`}
-            divider={!edge && index > 0}
-            style={edge ? [peopleRowStyles.row, index > 0 && peopleRowStyles.divider] : undefined}
-            onPress={() => onOpen(id)}
-            accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
-            leading={
-              <RankFramed peak={person.user.rankPeak} size={40}>
-                <Avatar
-                  uri={person.user.avatarUrl}
-                  initial={nameInitial(title)}
-                  size={40}
-                  iconSize={18}
-                  iconColor={colors.textSecondary}
-                  circle
-                />
-              </RankFramed>
-            }
-            title={id === selfId ? `${title} (you)` : title}
-            subtitle={subtitle}
-            trailing={
-              id === selfId ? undefined : (
-                <FollowButton
-                  testID={`${testIDPrefix}-${id}`}
-                  status={status[id] ?? person.status}
-                  loading={Boolean(pending[id])}
-                  onFollow={() => void change(id, true)}
-                  onUnfollow={() => {
-                    if ((status[id] ?? person.status) === 'accepted') {
-                      confirmUnfollow(unfollowName(person.user), () => void change(id, false));
-                    } else {
-                      void change(id, false);
-                    }
-                  }}
-                />
-              )
-            }
-          />
-        );
-      })}
+      {people
+        .filter((person) => matchesPerson(person.user, query))
+        .map((person, index) => {
+          const { title, subtitle } = personLabel(person.user);
+          const id = person.user.id;
+          return (
+            <ListRow
+              key={id}
+              testID={`${testIDPrefix}-${id}`}
+              divider={!edge && index > 0}
+              style={edge ? [peopleRowStyles.row, index > 0 && peopleRowStyles.divider] : undefined}
+              onPress={() => onOpen(id)}
+              accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}, open profile`}
+              leading={
+                <RankFramed peak={person.user.rankPeak} size={40}>
+                  <Avatar
+                    uri={person.user.avatarUrl}
+                    initial={nameInitial(title)}
+                    size={40}
+                    iconSize={18}
+                    iconColor={colors.textSecondary}
+                    circle
+                  />
+                </RankFramed>
+              }
+              title={id === selfId ? `${title} (you)` : title}
+              subtitle={subtitle}
+              trailing={
+                id === selfId ? undefined : (
+                  <FollowButton
+                    testID={`${testIDPrefix}-${id}`}
+                    status={status[id] ?? person.status}
+                    loading={Boolean(pending[id])}
+                    onFollow={() => void change(id, true)}
+                    onUnfollow={() => {
+                      if ((status[id] ?? person.status) === 'accepted') {
+                        confirmUnfollow(unfollowName(person.user), () => void change(id, false));
+                      } else {
+                        void change(id, false);
+                      }
+                    }}
+                  />
+                )
+              }
+            />
+          );
+        })}
       {error ? (
         <Text testID={`${testIDPrefix}-error`} style={[styles.error, edge && peopleRowStyles.row]}>
           {error}

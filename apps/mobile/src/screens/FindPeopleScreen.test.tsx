@@ -138,11 +138,28 @@ describe('FindPeopleScreen -- following tab', () => {
     // No picture: their initial in a circle -- a username's own letter, never its "@".
     expect(screen.getByTestId('find-people-following-user-3')).toHaveTextContent(/^B\s*Bob Smith/);
     expect(screen.getByTestId('find-people-following-user-4')).toHaveTextContent(/^S\s*@sam/);
-    // No search field: it's who you follow, not a search.
+    // Not the search for people on Progresso: its own search, through who you follow.
     expect(screen.queryByTestId('find-people-search-input')).toBeNull();
+    expect(screen.getByTestId('find-people-following-search')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('find-people-following-user-3'));
     expect(mockNavigate).toHaveBeenCalledWith('PersonProfile', { userId: 'user-3' });
+  });
+
+  it('finds someone you follow by name or username', async () => {
+    mockListPersonFollowing.mockResolvedValue(following);
+    renderScreen();
+    fireEvent.press(await screen.findByTestId('find-people-tab-following'));
+    await screen.findByTestId('find-people-following-card');
+
+    fireEvent.changeText(screen.getByTestId('find-people-following-search'), 'bob');
+    expect(screen.getByTestId('find-people-following-user-3')).toBeTruthy();
+    expect(screen.queryByTestId('find-people-following-user-4')).toBeNull();
+
+    fireEvent.changeText(screen.getByTestId('find-people-following-search'), 'nobody');
+    expect(screen.getByTestId('find-people-following-no-match')).toHaveTextContent(
+      /No one matches “nobody”/,
+    );
   });
 
   it('unfollows from the list with its Following button, which then offers Follow again', async () => {

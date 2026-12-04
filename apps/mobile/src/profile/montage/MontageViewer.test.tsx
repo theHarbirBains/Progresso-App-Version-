@@ -130,4 +130,34 @@ describe('MontageViewer', () => {
     fireEvent.press(screen.getByTestId('viewer-close'));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('closes cleanly on a video -- its player let go, never touched after', async () => {
+    const props = {
+      testID: 'viewer',
+      items: [video('a'), photo('b')],
+      ownerName: 'Sam',
+      isOwn: false,
+      onClose: jest.fn(),
+      accent: '#D99A50',
+    };
+    const { rerender } = render(<MontageViewer {...props} visible />);
+    await act(async () => {});
+    const [player] = players();
+    expect(player.play).toHaveBeenCalled();
+
+    // Closed, as the profile does once Close is pressed or it's swiped down.
+    await act(async () => {
+      rerender(<MontageViewer {...props} visible={false} />);
+    });
+
+    expect(player.release).toHaveBeenCalled();
+    expect(player.pause).not.toHaveBeenCalled();
+
+    // And it opens again from the start, with a fresh player.
+    await act(async () => {
+      rerender(<MontageViewer {...props} visible />);
+    });
+    expect(players()).toHaveLength(2);
+    expect(players()[1]!.play).toHaveBeenCalled();
+  });
 });

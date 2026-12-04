@@ -32,7 +32,7 @@ import {
 import type { RootStackScreenProps } from '../navigation/types';
 import { ContactSuggestions } from '../social/ContactSuggestions';
 import { FollowButton } from '../social/FollowButton';
-import { PeopleList, peopleRowStyles, personLabel } from '../social/PeopleList';
+import { matchesPerson, PeopleList, peopleRowStyles, personLabel } from '../social/PeopleList';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { findPeopleStyles as styles } from './findPeopleStyles';
 import { SkeletonRows } from '../design/Skeleton';
@@ -100,6 +100,8 @@ export function FindPeopleScreen({ navigation, route }: Props) {
 
   // Who you follow, and your friends: them and everyone who follows you.
   const [following, setFollowing] = useState<FollowSearchResult[] | null>(null);
+  // The Following tab's own search, through the people already listed (matchesPerson).
+  const [followingQuery, setFollowingQuery] = useState('');
   const [friends, setFriends] = useState<FollowSearchResult[] | null>(null);
   const [followingError, setFollowingError] = useState<string | null>(null);
 
@@ -331,6 +333,18 @@ export function FindPeopleScreen({ navigation, route }: Props) {
                 leftAccessory={<Feather name="search" size={16} color={colors.textMuted} />}
               />
             </View>
+          ) : tab === 'following' && following && following.length > 0 ? (
+            <View style={styles.searchRow}>
+              <TextInput
+                testID="find-people-following-search"
+                placeholder="Search following"
+                value={followingQuery}
+                onChangeText={setFollowingQuery}
+                autoCapitalize="none"
+                returnKeyType="search"
+                leftAccessory={<Feather name="search" size={16} color={colors.textMuted} />}
+              />
+            </View>
           ) : null}
         </View>
       }
@@ -376,7 +390,18 @@ export function FindPeopleScreen({ navigation, route }: Props) {
                 onOpen={openProfile}
                 testIDPrefix="find-people-following"
                 edge
+                query={followingQuery}
               />
+              {followingQuery.trim() !== '' &&
+              !following.some((person) => matchesPerson(person.user, followingQuery)) ? (
+                <View style={styles.gutter}>
+                  <EmptyState
+                    testID="find-people-following-no-match"
+                    title={`No one matches “${followingQuery.trim()}”`}
+                    description="Try part of their name or username."
+                  />
+                </View>
+              ) : null}
             </View>
           )
         ) : tab === 'requests' ? (

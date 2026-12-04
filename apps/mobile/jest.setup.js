@@ -65,7 +65,9 @@ jest.mock('expo-image-picker', () => ({
 
 // expo-video plays a profile montage's videos. Its players and views are native: a test gets a
 // player whose methods are jest.fn()s (play, pause, release, addListener) and a plain view in
-// VideoView's place.
+// VideoView's place. Like the real one, a released player throws when it's played or paused
+// (iPhone: "Unable to find the native shared object"), so a test catches a player used after
+// it's let go.
 // The share card's Save to Photos (ShareWorkoutScreen): the native module isn't there in Jest.
 jest.mock('expo-media-library/legacy', () => ({
   getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
@@ -83,9 +85,16 @@ jest.mock('expo-video', () => {
       audioMixingMode: 'auto',
       duration: 0,
       timeUpdateEventInterval: 0,
-      play: jest.fn(),
-      pause: jest.fn(),
-      release: jest.fn(),
+      released: false,
+      play: jest.fn(function play() {
+        if (this.released) throw new Error('Unable to find the native shared object (released)');
+      }),
+      pause: jest.fn(function pause() {
+        if (this.released) throw new Error('Unable to find the native shared object (released)');
+      }),
+      release: jest.fn(function release() {
+        this.released = true;
+      }),
       // Its events (timeUpdate, playToEnd): a test fires one through `listeners`.
       listeners: {},
       addListener: jest.fn(function addListener(event, listener) {
