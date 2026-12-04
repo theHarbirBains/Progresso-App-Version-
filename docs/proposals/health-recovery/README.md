@@ -1,11 +1,11 @@
 # Recovery and personal baselines — Phase 6 proposal
 
-Status: **built (2026-12-04), development builds only, awaiting approval.** Phase 5 (Health on
+Status: **built and approved (2026-12-04, "Approve 6, then plan Oura"), development builds only, untested.** Phase 5 (Health on
 real data) was approved on 2026-12-04 ("Phase 5 approved"). Harbir chose every recommendation in
 §9 the same day and said to start building. Built in `apps/mobile/src/health/data`
 (`baselines.ts`, `recovery.ts`, `insights.ts`), with nothing stored, no migration and no API
 change. Built as proposed, plus one detail: while a usual is learned, the 7-day comparison
-also uses only the same source's days. Phase 4 (Oura) stays deferred (no ring to test with);
+also uses only the same source's days. Phase 4 (Oura) is planned in docs/proposals/health-oura/README.md;
 Phase 7 (polish) needs its own approval.
 
 ## 1. What Phase 6 adds
