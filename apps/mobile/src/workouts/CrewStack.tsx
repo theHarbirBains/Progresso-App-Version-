@@ -151,6 +151,7 @@ function Face({
         size={FACE}
         iconSize={14}
         iconColor={colors.textSecondary}
+        circle
       />
     </Animated.View>
   );

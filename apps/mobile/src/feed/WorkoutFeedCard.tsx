@@ -117,7 +117,7 @@ export function WorkoutFeedCard({
           size={44}
           iconSize={22}
           iconColor={colors.textSecondary}
-          initialStyle={styles.initial}
+          circle
         />
       </TouchableOpacity>
 
@@ -240,10 +240,6 @@ const styles = StyleSheet.create({
   },
   avatarTap: {
     paddingTop: 2,
-  },
-  initial: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
   },
   body: {
     flex: 1,

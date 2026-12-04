@@ -251,6 +251,7 @@ function LeaderboardRow({
         size={36}
         iconSize={16}
         iconColor={colors.textSecondary}
+        circle
       />
       <View style={styles.who}>
         <Text style={styles.name} numberOfLines={1}>

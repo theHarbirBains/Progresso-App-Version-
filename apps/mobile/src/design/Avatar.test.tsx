@@ -32,6 +32,30 @@ describe('Avatar', () => {
     expect(screen.getByTestId('avatar')).toHaveTextContent('H');
   });
 
+  it('with `circle`, holds the initial in a circle the size of the picture, so rows line up', () => {
+    render(<Avatar {...baseProps} size={44} uri={null} initial="H" circle />);
+
+    const circle = screen.getByTestId('avatar');
+    expect(circle).toHaveTextContent('H');
+    expect(circle).toHaveStyle({
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.surfaceRaised,
+    });
+    expect(circle.props.accessibilityLabel).toBe('Profile picture');
+  });
+
+  it('with `circle`, the person icon sits in the circle too, and a photo is still just the photo', () => {
+    const { rerender } = render(<Avatar {...baseProps} uri={null} circle />);
+    expect(screen.getByTestId('avatar')).toHaveStyle({ width: 72, height: 72 });
+
+    rerender(<Avatar {...baseProps} uri="https://example.test/a.jpg" circle />);
+    expect(screen.getByTestId('avatar').props.source).toEqual({
+      uri: 'https://example.test/a.jpg',
+    });
+  });
+
   it('shows the person icon (not an initial or an image) when there is no picture and no initial', () => {
     render(<Avatar {...baseProps} uri={null} initial={null} />);
 

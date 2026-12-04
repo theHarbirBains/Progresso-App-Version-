@@ -39,6 +39,7 @@ export function HiddenWorkoutCard({
           size={56}
           iconSize={24}
           iconColor={colors.textSecondary}
+          circle
         />
         <View style={styles.words}>
           <Text style={styles.name} numberOfLines={1}>
