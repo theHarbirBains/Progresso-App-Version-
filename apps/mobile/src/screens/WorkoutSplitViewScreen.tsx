@@ -1,19 +1,23 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Text } from '../design/Text';
 import { AppHeader } from '../design/AppHeader';
+import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { Lights } from '../design/Lights';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
+import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
 import { computeNextWorkout } from '../workouts/nextWorkout';
 import { fetchPlansForDays, type PlannedExercise } from '../workouts/splitPlanQueries';
 import {
+  deleteWorkoutSplit,
+  duplicateWorkoutSplit,
   fetchLastWorkoutSplitDayId,
   fetchWorkoutSplitDetail,
   type WorkoutSplitDetail,
@@ -41,11 +45,18 @@ function planSummary(plan: PlannedExercise[]): string {
 // here are information, not controls, so they are not chips or badges. On
 // the active split, the day Start Workout will suggest is marked "Next" --
 // the day after the last one done, so a missed workout never moves it on.
+// At its foot (since Workout Splits was simplified, 2026-12-04 -- the list
+// only opens a split): Make Active (on any but the active one), Duplicate
+// (opening the copy) and Delete Split, each asked first where it changes
+// something.
 export function WorkoutSplitViewScreen({ navigation, route }: Props) {
   const { splitId } = route.params;
   const { theme, themeLoading, activeWorkoutSplitId } = useProgressTheme();
   const { user } = useAuth();
   const userId = user?.id;
+  const { updateProfile } = useProfile();
+  const [busy, setBusy] = useState<'activate' | 'duplicate' | 'delete' | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [detail, setDetail] = useState<WorkoutSplitDetail | null>(null);
   const [plans, setPlans] = useState<Map<string, PlannedExercise[]>>(new Map());
@@ -88,6 +99,56 @@ export function WorkoutSplitViewScreen({ navigation, route }: Props) {
     const unsubscribe = navigation.addListener('focus', load);
     return unsubscribe;
   }, [navigation, load]);
+
+  const isActive = detail !== null && detail.id === activeWorkoutSplitId;
+
+  async function act(kind: 'activate' | 'duplicate' | 'delete', run: () => Promise<void>) {
+    setBusy(kind);
+    setActionError(null);
+    try {
+      await run();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'That couldn’t be done just now.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function confirmActivate(split: WorkoutSplitDetail) {
+    Alert.alert('Make this your active workout split?', split.name, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Make Active',
+        onPress: () =>
+          void act('activate', async () => {
+            await updateProfile({ activeWorkoutSplitId: split.id });
+          }),
+      },
+    ]);
+  }
+
+  function duplicate(split: WorkoutSplitDetail) {
+    if (!userId) return;
+    void act('duplicate', async () => {
+      const copy = await duplicateWorkoutSplit(userId, split.id);
+      navigation.replace('WorkoutSplitView', { splitId: copy.id });
+    });
+  }
+
+  function confirmDelete(split: WorkoutSplitDetail) {
+    Alert.alert('Delete Workout Split', `Delete "${split.name}"? This cannot be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () =>
+          void act('delete', async () => {
+            await deleteWorkoutSplit(split.id);
+            navigation.goBack();
+          }),
+      },
+    ]);
+  }
 
   if (loading || themeLoading) {
     return <LoadingState testID="workout-split-view-loading" />;
@@ -183,11 +244,63 @@ export function WorkoutSplitViewScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
       ))}
+
+      {detail ? (
+        <View testID="workout-split-view-actions" style={local.actions}>
+          {actionError ? (
+            <Text testID="workout-split-view-action-error" style={styles.errorText}>
+              {actionError}
+            </Text>
+          ) : null}
+          {isActive ? (
+            <Text
+              testID="workout-split-view-active"
+              style={[local.activeLine, { color: theme.accent }]}
+            >
+              Your active split
+            </Text>
+          ) : (
+            <PrimaryButton
+              testID="workout-split-view-activate"
+              label="Make Active"
+              loading={busy === 'activate'}
+              disabled={busy !== null}
+              onPress={() => confirmActivate(detail)}
+              accentColor={theme.accent}
+              onAccentColor={theme.onAccent}
+            />
+          )}
+          <SecondaryButton
+            testID="workout-split-view-duplicate"
+            label="Duplicate"
+            icon="copy"
+            loading={busy === 'duplicate'}
+            disabled={busy !== null}
+            onPress={() => duplicate(detail)}
+          />
+          <TextButton
+            testID="workout-split-view-delete"
+            label="Delete Split"
+            destructive
+            loading={busy === 'delete'}
+            disabled={busy !== null}
+            onPress={() => confirmDelete(detail)}
+          />
+        </View>
+      ) : null}
     </Screen>
   );
 }
 
 const local = StyleSheet.create({
+  actions: {
+    gap: spacing.sm,
+    paddingTop: spacing.lg,
+  },
+  activeLine: {
+    ...typeScale.footnote,
+    textAlign: 'center',
+  },
   day: {
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,

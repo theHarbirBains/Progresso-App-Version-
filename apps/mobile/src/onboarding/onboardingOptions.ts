@@ -33,6 +33,9 @@ export const FITNESS_GOAL_OPTIONS: { value: FitnessGoal; label: string; icon: Gl
   { value: 'maintain_fitness', label: 'Maintain Fitness', icon: 'shield' },
 ];
 
+/** The most fitness goals a person picks -- enough to say what matters, few enough to mean it. */
+export const MAX_FITNESS_GOALS = 3;
+
 /** Whether onboarding offers this goal (General Health and Other were taken out). */
 export function isOfferedGoal(goal: FitnessGoal): boolean {
   return FITNESS_GOAL_OPTIONS.some((option) => option.value === goal);

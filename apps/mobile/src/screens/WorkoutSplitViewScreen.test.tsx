@@ -1,8 +1,11 @@
-import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Alert, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { updateMyProfile } from '../lib/api';
 import { useAuth } from '../auth/AuthProvider';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import {
+  deleteWorkoutSplit,
+  duplicateWorkoutSplit,
   fetchLastWorkoutSplitDayId,
   fetchWorkoutSplitDetail,
 } from '../workouts/workoutSplitQueries';
@@ -21,6 +24,12 @@ jest.mock('../auth/AuthProvider', () => ({
 jest.mock('../workouts/workoutSplitQueries', () => ({
   fetchWorkoutSplitDetail: jest.fn(),
   fetchLastWorkoutSplitDayId: jest.fn(),
+  duplicateWorkoutSplit: jest.fn(),
+  deleteWorkoutSplit: jest.fn(),
+}));
+
+jest.mock('../lib/api', () => ({
+  updateMyProfile: jest.fn(),
 }));
 
 jest.mock('../workouts/splitPlanQueries', () => ({
@@ -37,6 +46,7 @@ const mockGoBack = jest.fn();
 const navigation: any = {
   navigate: mockNavigate,
   goBack: mockGoBack,
+  replace: jest.fn(),
   addListener: jest.fn((event: string, cb: () => void) => {
     if (event === 'focus') cb();
     return jest.fn();
@@ -302,5 +312,95 @@ describe('WorkoutSplitViewScreen -- day plans and the next day', () => {
 
     expect(screen.queryByTestId(/-next$/)).toBeNull();
     expect(fetchLastWorkoutSplitDayId).not.toHaveBeenCalled();
+  });
+});
+
+/** Presses the given button of the alert just shown. */
+function pressAlertButton(label: string) {
+  const alert = jest.mocked(Alert.alert);
+  const buttons = alert.mock.calls[alert.mock.calls.length - 1]![2]!;
+  act(() => {
+    buttons.find((button) => button.text === label)!.onPress!();
+  });
+}
+
+// Since Workout Splits was simplified (2026-12-04), a split is made active, duplicated and deleted
+// from its own page.
+describe('WorkoutSplitViewScreen -- making it active, duplicating and deleting it', () => {
+  beforeEach(() => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    (updateMyProfile as jest.Mock)
+      .mockReset()
+      .mockImplementation((_token, input) =>
+        Promise.resolve({ id: 'user-1', email: 'a@example.com', role: 'user', ...input }),
+      );
+    (duplicateWorkoutSplit as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({ id: 'split-copy', name: 'Copy' });
+    (deleteWorkoutSplit as jest.Mock).mockReset().mockResolvedValue(undefined);
+    navigation.replace.mockClear();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('makes a split active once asked', async () => {
+    render(<WorkoutSplitViewScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    fireEvent.press(await screen.findByTestId('workout-split-view-activate'));
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Make this your active workout split?',
+      'PPL - Hypertrophy',
+      expect.any(Array),
+    );
+    pressAlertButton('Make Active');
+
+    await waitFor(() =>
+      expect(updateMyProfile).toHaveBeenCalledWith('token-123', {
+        activeWorkoutSplitId: 'split-1',
+      }),
+    );
+    expect(await screen.findByTestId('workout-split-view-active')).toHaveTextContent(
+      'Your active split',
+    );
+    expect(screen.queryByTestId('workout-split-view-activate')).toBeNull();
+  });
+
+  it('duplicates a split and opens the copy', async () => {
+    render(<WorkoutSplitViewScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    fireEvent.press(await screen.findByTestId('workout-split-view-duplicate'));
+
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledWith('WorkoutSplitView', {
+        splitId: 'split-copy',
+      }),
+    );
+    expect(duplicateWorkoutSplit).toHaveBeenCalledWith('user-1', 'split-1');
+  });
+
+  it('deletes a split once asked, then goes back', async () => {
+    render(<WorkoutSplitViewScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    fireEvent.press(await screen.findByTestId('workout-split-view-delete'));
+    expect(deleteWorkoutSplit).not.toHaveBeenCalled();
+    pressAlertButton('Delete');
+
+    await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
+    expect(deleteWorkoutSplit).toHaveBeenCalledWith('split-1');
+  });
+
+  it('says why when one fails, and stays', async () => {
+    (duplicateWorkoutSplit as jest.Mock).mockRejectedValue(new Error('Offline'));
+    render(<WorkoutSplitViewScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    fireEvent.press(await screen.findByTestId('workout-split-view-duplicate'));
+
+    expect(await screen.findByTestId('workout-split-view-action-error')).toHaveTextContent(
+      'Offline',
+    );
+    expect(navigation.replace).not.toHaveBeenCalled();
   });
 });

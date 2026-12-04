@@ -374,8 +374,9 @@ export function nextStepIndex(
 /** A trainer's claim code as the API takes it: 8 to 12 letters and numbers, dashes and spaces allowed. */
 const TRAINER_CODE_PATTERN = /^[A-Za-z0-9 -]{8,12}$/;
 
-/** The most fitness goals a person picks -- enough to say what matters, few enough to mean it. */
-export const MAX_FITNESS_GOALS = 3;
+// The most fitness goals a person picks: onboardingOptions.ts (Find My Split asks it too, without
+// the draft).
+export { MAX_FITNESS_GOALS } from './onboardingOptions';
 
 export type OnboardingStep = (typeof STEP_ORDER)[number];
 

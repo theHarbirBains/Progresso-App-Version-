@@ -142,7 +142,11 @@ export type RootStackParamList = {
   /** Connect Apple Health (Phase 3, development builds only for now): what's read, then iPhone's ask. */
   AppleHealthConnect: undefined;
   /** Workout Splits, on its My Splits or Programs tab (My Splits when absent). */
-  WorkoutSplits: { tab?: 'splits' | 'programs' } | undefined;
+  WorkoutSplits: undefined;
+  /** Find My Split: a few questions, then the split to use. */
+  FindSplit: undefined;
+  /** Every program and ready-made split, off Workout Splits' Browse All Splits. */
+  BrowseSplits: undefined;
   WorkoutSplitView: { splitId: string };
   /** One split day's planned exercises; `muscleGroups`, the day's, shown at its top. */
   SplitDayPlan: {

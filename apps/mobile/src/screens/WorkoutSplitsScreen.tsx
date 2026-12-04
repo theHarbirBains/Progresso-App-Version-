@@ -1,75 +1,45 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
-import { Text } from '../design/Text';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
-import { EmptyState } from '../design/EmptyState';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
+import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
+import { Text } from '../design/Text';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
-import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import { SegmentedControl } from '../design/SegmentedControl';
-import { ProgramBrowser } from '../programs/ProgramBrowser';
-import { PROGRAMS_OPEN } from '../programs/programsAvailability';
-import { preferencesFromProfile } from '../programs/programPreferences';
-import {
-  deleteWorkoutSplit,
-  duplicateWorkoutSplit,
-  fetchWorkoutSplits,
-  materializeWorkoutSplitPreset,
-  type WorkoutSplitSummary,
-} from '../workouts/workoutSplitQueries';
-import { PresetCard, SplitCard, SplitsHeading, WorkoutProgramsCard } from '../workouts/SplitCards';
-import { WORKOUT_SPLIT_PRESETS, type WorkoutSplitPreset } from '../workouts/workoutSplitPresets';
+import { withAlpha } from '../theme/accentColor';
+import { fetchWorkoutSplits, type WorkoutSplitSummary } from '../workouts/workoutSplitQueries';
 import { workoutSplitStyles as styles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'WorkoutSplits'>;
 
-type Tab = 'splits' | 'programs';
+/** "3 days", or nothing where its days weren't read. */
+function daysLabel(split: WorkoutSplitSummary): string | undefined {
+  if (split.dayCount === undefined) return undefined;
+  return `${split.dayCount} ${split.dayCount === 1 ? 'day' : 'days'}`;
+}
 
-/** How many ready-made splits My Splits shows under Browse Splits; View All has every one. */
-const MY_SPLITS_PRESETS = 3;
-
-// Laid out after Harbir's reference (November 2026): the title with a line under it, then two tabs,
-// My Splits (with how many) and Browse Splits, each with its glyph. My Splits: My Workout Splits --
-// the active split first, outlined in the accent, then the rest, each a card (workouts/
-// SplitCards.tsx) with its name, its days, Active and its switch, and Edit / Duplicate / Delete
-// along its foot, a tap on its name opening it -- then Create Workout Split, the one filled
-// button; Workout Programs (Coming Soon while PROGRAMS_OPEN is false); and Browse Splits, the
-// first few ready-made splits with View All. Browse Splits: Workout Programs (and, once open,
-// Harbir's library, programs/ProgramBrowser.tsx, with a way to tell us what to recommend from) and
-// every ready-made split. A ready-made split tapped becomes one of their own, and the active one.
-export function WorkoutSplitsScreen({ navigation, route }: Props) {
+// Workout Splits, simplified (Harbir's call, 2026-12-04 -- the page was too complicated): one
+// page, no tabs. Find Your Split first -- a few questions, then the split to use (FindSplitScreen)
+// -- then their splits as plain rows, the active one first and marked, each opening its own page
+// (where it's edited, made active, duplicated or deleted), Create Split, and Browse All Splits:
+// the programs and every ready-made split on a page of their own (BrowseSplitsScreen).
+export function WorkoutSplitsScreen({ navigation }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const { theme, activeWorkoutSplitId, themeLoading } = useProgressTheme();
-  const { profile, updateProfile } = useProfile();
-  const preferences = useMemo(() => preferencesFromProfile(profile), [profile]);
-  const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'splits');
-  // Explore More Programs comes back here on Programs.
-  const requestedTab = route.params?.tab;
-  useEffect(() => {
-    if (requestedTab) setTab(requestedTab);
-  }, [requestedTab]);
-  // A profile handed back by an API from before these were asked has none of them.
-  const noPreferences =
-    (profile?.trainingPriorities ?? []).length === 0 && (profile?.equipmentAccess ?? null) === null;
 
   const [splits, setSplits] = useState<WorkoutSplitSummary[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busySplitId, setBusySplitId] = useState<string | null>(null);
-  // Only the very first load should replace the whole screen with a
-  // spinner -- every later call (the focus listener, or refreshing the
-  // list after a duplicate/delete, which already has its own per-row
-  // busySplitId feedback) is a background refresh, same pattern as
-  // DashboardScreen/ProfileScreen.
+  // Only the very first load replaces the page with a spinner; coming back to it refreshes the
+  // list in place.
   const hasLoadedOnce = useRef(false);
 
   const load = useCallback(async () => {
@@ -86,130 +56,22 @@ export function WorkoutSplitsScreen({ navigation, route }: Props) {
     }
   }, [userId]);
 
-  // Loads each time the page comes into view -- including the first, so no separate mount load.
+  // Loads each time the page comes into view -- including the first, so no separate mount load:
+  // a split made, changed or deleted one page away is in the list on the way back.
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', load);
     return unsubscribe;
   }, [navigation, load]);
 
-  useEffect(() => {
-    setActiveId(activeWorkoutSplitId);
-  }, [activeWorkoutSplitId]);
-
-  async function makeActive(split: WorkoutSplitSummary) {
-    setBusySplitId(split.id);
-    try {
-      await updateProfile({ activeWorkoutSplitId: split.id });
-      setActiveId(split.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to set active split');
-    } finally {
-      setBusySplitId(null);
-    }
-  }
-
-  function confirmSelectActive(split: WorkoutSplitSummary) {
-    if (split.id === activeId) return;
-    Alert.alert('Make this your active workout split?', split.name, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Make Active', onPress: () => makeActive(split) },
-    ]);
-  }
-
-  async function handleDuplicate(split: WorkoutSplitSummary) {
-    if (!userId) return;
-    setBusySplitId(split.id);
-    try {
-      await duplicateWorkoutSplit(userId, split.id);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to duplicate split');
-    } finally {
-      setBusySplitId(null);
-    }
-  }
-
-  async function performDelete(split: WorkoutSplitSummary) {
-    setBusySplitId(split.id);
-    try {
-      await deleteWorkoutSplit(split.id);
-      if (split.id === activeId) setActiveId(null);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete split');
-    } finally {
-      setBusySplitId(null);
-    }
-  }
-
-  function confirmDelete(split: WorkoutSplitSummary) {
-    Alert.alert('Delete Workout Split', `Delete "${split.name}"? This cannot be undone.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => performDelete(split) },
-    ]);
-  }
-
-  // WorkoutSplitPresetPicker (materializeImmediately) only creates the new
-  // split and hands back its id -- actually making it the active one, same
-  // as picking a preset from Choose Workout Split, is this screen's own job.
-  async function handlePresetActivated(newSplitId: string) {
-    setError(null);
-    try {
-      await updateProfile({ activeWorkoutSplitId: newSplitId });
-      setActiveId(newSplitId);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to select workout split');
-    }
-  }
-
-  // A ready-made split chosen: made a split of their own and the active one, as Choose Workout
-  // Split does it (one at a time; the others wait).
-  const [busyPresetId, setBusyPresetId] = useState<string | null>(null);
-  async function choosePreset(preset: WorkoutSplitPreset) {
-    if (!userId || busyPresetId) return;
-    setError(null);
-    setBusyPresetId(preset.id);
-    try {
-      const made = await materializeWorkoutSplitPreset(userId, preset);
-      await handlePresetActivated(made.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to select workout split');
-    } finally {
-      setBusyPresetId(null);
-    }
-  }
-
-  // The active split first, the rest in the order they came.
-  const activeSplit = splits.find((split) => split.id === activeId) ?? null;
-  const ordered = activeSplit
-    ? [activeSplit, ...splits.filter((split) => split.id !== activeId)]
-    : splits;
-
   if (loading || themeLoading) {
     return <LoadingState testID="workout-splits-loading" />;
   }
 
-  const presetCards = (presets: readonly WorkoutSplitPreset[]) =>
-    presets.map((preset) => (
-      <PresetCard
-        key={preset.id}
-        testID={`workout-splits-presets-preset-${preset.id}`}
-        preset={preset}
-        busy={busyPresetId === preset.id}
-        disabled={busyPresetId !== null && busyPresetId !== preset.id}
-        accentColor={theme.accent}
-        onPress={() => void choosePreset(preset)}
-      />
-    ));
-  const programsCard = (
-    <WorkoutProgramsCard
-      testID="workout-splits-library"
-      open={PROGRAMS_OPEN}
-      accentColor={theme.accent}
-      onPress={() => setTab('programs')}
-    />
-  );
+  // The active split first, the rest in the order they came.
+  const activeSplit = splits.find((split) => split.id === activeWorkoutSplitId) ?? null;
+  const ordered = activeSplit
+    ? [activeSplit, ...splits.filter((split) => split.id !== activeSplit.id)]
+    : splits;
 
   return (
     <Screen
@@ -219,160 +81,130 @@ export function WorkoutSplitsScreen({ navigation, route }: Props) {
         <AppHeader
           testID="workout-splits-header"
           title="Workout Splits"
-          subtitle="Manage your workout plans or discover new splits."
           onBack={() => navigation.goBack()}
         />
       }
     >
-      <SegmentedControl<Tab>
-        testID="workout-splits-tabs"
-        stretch
-        options={[
-          {
-            value: 'splits',
-            label: `My Splits (${splits.length})`,
-            accessibilityLabel: `My Splits, ${splits.length}`,
-            icon: (color) => <MaterialCommunityIcons name="dumbbell" size={18} color={color} />,
-          },
-          {
-            value: 'programs',
-            label: 'Browse Splits',
-            icon: (color) => <Feather name="layers" size={17} color={color} />,
-          },
-        ]}
-        value={tab}
-        onChange={setTab}
-        accentColor={theme.accent}
-        onAccentColor={theme.onAccent}
-      />
+      {error ? (
+        <Text testID="workout-splits-error" style={styles.errorText}>
+          {error}
+        </Text>
+      ) : null}
 
-      {tab === 'programs' ? (
-        <View style={styles.libraryTab}>
-          {error ? (
-            <Text testID="workout-splits-error" style={styles.errorText}>
-              {error}
-            </Text>
-          ) : null}
-          <SplitsHeading label="Workout Programs" accentColor={theme.accent} />
-          {programsCard}
-          {PROGRAMS_OPEN ? (
-            <View style={styles.sectionGap}>
-              <ProgramBrowser
-                testID="workout-splits-programs"
-                preferences={preferences}
-                chosen={null}
-                onOpen={(choice) => navigation.navigate('ProgramDetail', choice)}
-                onEditHomeEquipment={() => navigation.navigate('SettingsWorkoutPreferences')}
-                recommendationsPrompt={
-                  noPreferences ? (
-                    <AppCard>
-                      <ListRow
-                        testID="workout-splits-preferences"
-                        icon="sliders"
-                        title="Get recommendations"
-                        subtitle="Tell us what to prioritize and where you train."
-                        onPress={() => navigation.navigate('SettingsWorkoutPreferences')}
-                      />
-                    </AppCard>
+      <AppCard hero testID="workout-splits-find">
+        <View style={local.find}>
+          <Text accessibilityRole="header" style={local.findTitle}>
+            Find Your Split
+          </Text>
+          <Text style={local.findLine}>
+            Answer 4 quick questions and Progresso recommends a split for you.
+          </Text>
+          <PrimaryButton
+            testID="workout-splits-find-start"
+            label="Find My Split"
+            icon="compass"
+            onPress={() => navigation.navigate('FindSplit')}
+            accentColor={theme.accent}
+            onAccentColor={theme.onAccent}
+          />
+        </View>
+      </AppCard>
+
+      <Part
+        title="My Splits"
+        titleTestID="workout-splits-heading-mine"
+        testID="workout-splits-mine"
+      >
+        {ordered.length === 0 ? (
+          <Text testID="workout-splits-empty" style={local.empty}>
+            No splits yet. Find one above, or create your own.
+          </Text>
+        ) : (
+          ordered.map((split, index) => {
+            const active = split.id === activeSplit?.id;
+            return (
+              <ListRow
+                key={split.id}
+                testID={`workout-splits-split-${split.id}`}
+                titleTestID={`workout-splits-split-${split.id}-name`}
+                divider={index > 0}
+                title={split.name}
+                subtitle={daysLabel(split)}
+                chevron
+                trailing={
+                  active ? (
+                    <View style={local.trailing}>
+                      <View
+                        testID={`workout-splits-split-${split.id}-active`}
+                        style={[
+                          local.activePill,
+                          { backgroundColor: withAlpha(theme.accent, 0.16) },
+                        ]}
+                      >
+                        <Text style={[local.activeText, { color: theme.accent }]}>Active</Text>
+                      </View>
+                      <Feather name="chevron-right" size={18} color={colors.textMuted} />
+                    </View>
                   ) : undefined
                 }
+                accessibilityLabel={`${split.name}${daysLabel(split) ? `, ${daysLabel(split)}` : ''}${active ? ', your active split' : ''}`}
+                onPress={() => navigation.navigate('WorkoutSplitView', { splitId: split.id })}
               />
-            </View>
-          ) : null}
-          <View style={styles.sectionGap}>
-            <SplitsHeading
-              testID="workout-splits-browse-heading"
-              label="Browse Splits"
-              accentColor={theme.accent}
-            />
-          </View>
-          <View testID="workout-splits-presets" style={styles.cardStack}>
-            {presetCards(WORKOUT_SPLIT_PRESETS)}
-          </View>
-        </View>
-      ) : (
-        <>
-          {error ? (
-            <Text testID="workout-splits-error" style={styles.errorText}>
-              {error}
-            </Text>
-          ) : null}
+            );
+          })
+        )}
+        <ListRow
+          testID="workout-splits-create"
+          leading={<Feather name="plus" size={20} color={theme.accent} />}
+          title="Create Split"
+          chevron={false}
+          divider={ordered.length > 0}
+          onPress={() => navigation.navigate('WorkoutSplitForm', {})}
+        />
+      </Part>
 
-          <View style={styles.firstHeading}>
-            <SplitsHeading
-              testID="workout-splits-heading-mine"
-              label="My Workout Splits"
-              accentColor={theme.accent}
-            />
-          </View>
-          {splits.length === 0 ? (
-            <EmptyState
-              testID="workout-splits-empty"
-              title="Create a split to plan your training days."
-            />
-          ) : (
-            ordered.map((split) => (
-              <SplitCard
-                key={split.id}
-                split={split}
-                active={split.id === activeId}
-                busy={busySplitId === split.id}
-                accentColor={theme.accent}
-                onAccentColor={theme.onAccent}
-                onOpen={() => navigation.navigate('WorkoutSplitView', { splitId: split.id })}
-                onActivate={() => confirmSelectActive(split)}
-                onEdit={() => navigation.navigate('WorkoutSplitForm', { splitId: split.id })}
-                onDuplicate={() => void handleDuplicate(split)}
-                onDelete={() => confirmDelete(split)}
-              />
-            ))
-          )}
-
-          <View style={styles.createWrap}>
-            <PrimaryButton
-              testID="workout-splits-create"
-              label="Create Workout Split"
-              icon="plus-circle"
-              onPress={() => navigation.navigate('WorkoutSplitForm', {})}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-            />
-          </View>
-
-          <View style={styles.sectionGap}>
-            <SplitsHeading
-              label="Workout Programs"
-              accentColor={theme.accent}
-              action={
-                PROGRAMS_OPEN
-                  ? {
-                      label: 'View All',
-                      onPress: () => setTab('programs'),
-                      testID: 'workout-splits-programs-all',
-                    }
-                  : undefined
-              }
-            />
-          </View>
-          {programsCard}
-
-          <View style={styles.sectionGap}>
-            <SplitsHeading
-              testID="workout-splits-browse-heading"
-              label="Browse Splits"
-              accentColor={theme.accent}
-              action={{
-                label: 'View All',
-                onPress: () => setTab('programs'),
-                testID: 'workout-splits-browse-all',
-              }}
-            />
-          </View>
-          <View testID="workout-splits-presets" style={styles.cardStack}>
-            {presetCards(WORKOUT_SPLIT_PRESETS.slice(0, MY_SPLITS_PRESETS))}
-          </View>
-        </>
-      )}
+      <Part testID="workout-splits-browse">
+        <ListRow
+          testID="workout-splits-browse-all"
+          title="Browse All Splits"
+          subtitle="Programs and ready-made splits"
+          chevron
+          onPress={() => navigation.navigate('BrowseSplits')}
+        />
+      </Part>
     </Screen>
   );
 }
+
+const local = StyleSheet.create({
+  find: {
+    gap: spacing.sm,
+  },
+  findTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+  },
+  findLine: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
+  },
+  empty: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+    paddingVertical: spacing.sm,
+  },
+  trailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  activePill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+  },
+  activeText: {
+    ...typeScale.caption,
+  },
+});

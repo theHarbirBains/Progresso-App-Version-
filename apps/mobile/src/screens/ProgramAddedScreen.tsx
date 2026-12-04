@@ -120,9 +120,9 @@ export function ProgramAddedScreen({ navigation, route }: Props) {
           testID="program-added-explore"
           label="Explore More Programs"
           onPress={() =>
-            // In the app the programs are Workout Splits' Programs tab; onboarding's sheet starts on them.
+            // In the app the programs are on Browse Splits; onboarding's sheet starts on them.
             host.mode === 'app'
-              ? navigation.popTo('WorkoutSplits', { tab: 'programs' })
+              ? navigation.popTo('BrowseSplits')
               : navigation.popTo('WorkoutPrograms')
           }
         />

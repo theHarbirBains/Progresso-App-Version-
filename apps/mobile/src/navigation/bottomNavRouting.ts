@@ -20,6 +20,8 @@ const ROUTE_TABS: Partial<Record<keyof RootStackParamList, BottomNavDestination 
   LogPastWorkout: 'train',
   ActiveWorkout: 'train',
   WorkoutSplits: 'train',
+  FindSplit: 'train',
+  BrowseSplits: 'train',
   WorkoutSplitView: 'train',
   SplitDayPlan: 'train',
   WorkoutSplitForm: 'train',

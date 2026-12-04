@@ -679,9 +679,9 @@ describe('ProgramAddedScreen', () => {
     );
     fireEvent.press(screen.getByTestId('program-added-view-split'));
     expect(navigation.navigate).toHaveBeenCalledWith('WorkoutSplitView', { splitId: 'split-9' });
-    // In the app the programs are Workout Splits' Programs tab.
+    // In the app the programs are on Browse Splits.
     fireEvent.press(screen.getByTestId('program-added-explore'));
-    expect(navigation.popTo).toHaveBeenCalledWith('WorkoutSplits', { tab: 'programs' });
+    expect(navigation.popTo).toHaveBeenCalledWith('BrowseSplits');
   });
 
   it('goes on with onboarding once a program is chosen there', async () => {

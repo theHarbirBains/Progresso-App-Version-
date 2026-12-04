@@ -7,7 +7,7 @@ A program has three parts, kept apart so the library can be complete before any 
 written:
 
 - **The library**, [`programLibrary.ts`](../apps/mobile/src/programs/programLibrary.ts): Harbir's
-  Workout Split Library as the Split Library tab lists it -- his nine sections in his order, each
+  Workout Split Library as the Split Library (Browse Splits) lists it -- his nine sections in his order, each
   title as he wrote it ("Upper / Lower (Chest Emphasis)"), each pointing at its program and its
   variations in the catalogue, one variation per day count the title names ("3 or 6 Days").
 - **The catalogue**, [`programCatalog.ts`](../apps/mobile/src/programs/programCatalog.ts): every

@@ -138,6 +138,8 @@ import { WorkoutDetailScreen } from './src/screens/WorkoutDetailScreen';
 import { WorkoutHistoryScreen } from './src/screens/WorkoutHistoryScreen';
 import { WorkoutSplitFormScreen } from './src/screens/WorkoutSplitFormScreen';
 import { WorkoutSplitsScreen } from './src/screens/WorkoutSplitsScreen';
+import { FindSplitScreen } from './src/screens/FindSplitScreen';
+import { BrowseSplitsScreen } from './src/screens/BrowseSplitsScreen';
 import { PROGRAM_SCREENS } from './src/programs/programScreens';
 import { WorkoutSplitViewScreen } from './src/screens/WorkoutSplitViewScreen';
 import { SplitDayPlanScreen } from './src/screens/SplitDayPlanScreen';
@@ -589,6 +591,8 @@ function Root() {
                     {/* Apple Health sync (Phase 3): development builds only for now. */}
                     <Stack.Screen name="AppleHealthConnect" component={AppleHealthConnectScreen} />
                     <Stack.Screen name="WorkoutSplits" component={WorkoutSplitsScreen} />
+                    <Stack.Screen name="FindSplit" component={FindSplitScreen} />
+                    <Stack.Screen name="BrowseSplits" component={BrowseSplitsScreen} />
                     {/* Workout Programs (programs/programScreens.ts) -- onboarding's sheet has them too. */}
                     {PROGRAM_SCREENS.map((screen) => (
                       <Stack.Screen

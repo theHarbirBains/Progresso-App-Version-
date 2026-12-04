@@ -1,0 +1,73 @@
+import { WORKOUT_SPLIT_PRESETS, type WorkoutSplitPreset } from '../workouts/workoutSplitPresets';
+import { WORKOUT_PROGRAMS } from './programCatalog';
+import type { WorkoutProgram } from './programTypes';
+import { recommendPrograms, type ProgramPreferences, type Recommendation } from './recommendations';
+
+// Find My Split (Harbir's call, 2026-12-04): a few questions, then the split to use. A written
+// program that fits comes first -- on exactly their days a week (1-2 as 2, 7 as 6) -- then the
+// ready-made split their days a week call for, so everyone gets an answer. The matches are his
+// (2026-12-04): nothing here is made up about a split, only which one goes with which days.
+
+/** One split Find My Split suggests: a written program on its variation, or a ready-made split. */
+export type SplitSuggestion =
+  | { kind: 'program'; recommendation: Recommendation }
+  | { kind: 'preset'; preset: WorkoutSplitPreset; reason: string };
+
+/**
+ * His matches, days a week to the ready-made split first and the one that also fits: 1-2 days
+ * Full Body (also Upper / Lower), 3 Push / Pull / Legs (also Full Body -- Full Body first for a
+ * beginner), 4 Upper / Lower (also Full Body), 5 Push / Pull / Legs / Upper / Lower (also Bro
+ * Split), 6-7 Push / Pull / Legs twice through (also the Arnold Split).
+ */
+export function readyMadeFor(
+  daysPerWeek: number,
+  beginner: boolean,
+): { top: string; also: string } {
+  if (daysPerWeek <= 2) return { top: 'full-body', also: 'upper-lower' };
+  if (daysPerWeek === 3) {
+    return beginner ? { top: 'full-body', also: 'ppl' } : { top: 'ppl', also: 'full-body' };
+  }
+  if (daysPerWeek === 4) return { top: 'upper-lower', also: 'full-body' };
+  if (daysPerWeek === 5) return { top: 'ppl-upper-lower', also: 'bro-split' };
+  return { top: 'ppl', also: 'arnold' };
+}
+
+/** The days a week a written program has to be on: theirs, 1-2 as 2 and 7 as 6. */
+function programDays(daysPerWeek: number): number {
+  return Math.min(6, Math.max(2, daysPerWeek));
+}
+
+/** "Fits your 4 days a week" -- 1-2 days a week is asked as 1. */
+function daysReason(daysPerWeek: number): string {
+  return daysPerWeek <= 2 ? 'Fits your 1-2 days a week' : `Fits your ${daysPerWeek} days a week`;
+}
+
+/**
+ * What to suggest, best first: the written programs on exactly their days, then the two ready-made
+ * splits for their days -- leaving out one named as a program suggested is (the program is the
+ * same split with its exercises written). Nothing without their days a week.
+ */
+export function findSplits(
+  prefs: ProgramPreferences,
+  programs: readonly WorkoutProgram[] = WORKOUT_PROGRAMS,
+  presets: readonly WorkoutSplitPreset[] = WORKOUT_SPLIT_PRESETS,
+): SplitSuggestion[] {
+  if (prefs.daysPerWeek === null) return [];
+  const days = programDays(prefs.daysPerWeek);
+  const written: SplitSuggestion[] = recommendPrograms(programs, prefs)
+    .filter((recommendation) => recommendation.variation.daysPerWeek === days)
+    .map((recommendation) => ({ kind: 'program', recommendation }));
+
+  const match = readyMadeFor(prefs.daysPerWeek, prefs.level === 'beginner');
+  const reason = daysReason(prefs.daysPerWeek);
+  const programNames = new Set(
+    written.map((s) => (s.kind === 'program' ? s.recommendation.program.name : '')),
+  );
+  const readyMade: SplitSuggestion[] = [match.top, match.also].flatMap((id) => {
+    const preset = presets.find((p) => p.id === id);
+    return preset && !programNames.has(preset.name)
+      ? [{ kind: 'preset' as const, preset, reason }]
+      : [];
+  });
+  return [...written, ...readyMade];
+}
