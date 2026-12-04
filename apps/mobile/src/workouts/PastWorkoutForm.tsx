@@ -313,6 +313,8 @@ export function PastExerciseCard({
       style={[
         liveWorkoutStyles.exerciseSection,
         reorder?.dragged ? [liveWorkoutStyles.cardDragged, { borderColor: accentColor }] : null,
+        // After the lift's own padding: held or not, the exercise stays in the workout's gutter.
+        liveWorkoutStyles.pastExerciseGutter,
       ]}
     >
       <View style={liveWorkoutStyles.exerciseHeader}>

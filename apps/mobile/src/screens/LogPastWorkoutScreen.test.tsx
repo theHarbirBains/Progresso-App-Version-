@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { PropsWithChildren } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { toLocalDateKey } from '../design/calendarGrid';
 import { fetchAllExercises } from '../exercises/exerciseQueries';
@@ -303,6 +304,8 @@ describe('LogPastWorkoutScreen -- exercises and sets', () => {
     expect(screen.getByTestId(`${EX}-set-1-weight`)).toBeTruthy();
     expect(screen.getByTestId(`${EX}-set-1-reps`)).toBeTruthy();
     expect(screen.queryByTestId(`${EX}-set-2-weight`)).toBeNull();
+    // The exercise and its sets sit in the workout's 24pt gutter, never against the screen's sides.
+    expect(StyleSheet.flatten(block.props.style)).toMatchObject({ paddingHorizontal: 24 });
   });
 
   it('Add Set appends another row; removing it (a swipe, or the VoiceOver action) takes it back out', async () => {

@@ -12,15 +12,23 @@ import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '..
 // card -- a slim bar on top (the name, the clock, sets done), then each exercise
 // as a section on a hairline: its name, its all-time best, and its sets, each
 // with last time's matching set faint beside it and its three lights.
+
+/**
+ * The room either side of an exercise and its sets while they're logged -- the live workout,
+ * Log a Past Workout and Edit Workout alike: wider than the app's 16pt gutter (Harbir's call,
+ * 2026-12-03 -- the text sat too close to the screen's sides).
+ */
+export const WORKOUT_GUTTER = spacing.xxl;
+
 export const liveWorkoutStyles = StyleSheet.create({
   // ---- Frame ---------------------------------------------------------------
   // The scrolling body: exercise blocks, then the add-exercise actions.
   flex: {
     flex: 1,
   },
-  // The live workout's exercises: sections on hairlines, the screen's 16pt gutter.
+  // The live workout's exercises: sections on hairlines, in the workout's own gutter.
   liveContent: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: WORKOUT_GUTTER,
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
   },
@@ -194,6 +202,11 @@ export const liveWorkoutStyles = StyleSheet.create({
     height: minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // Log a Past Workout's and Edit Workout's exercises, on a page whose widgets reach its edges:
+  // the hairline from edge to edge, the exercise and its sets in the workout's gutter.
+  pastExerciseGutter: {
+    paddingHorizontal: WORKOUT_GUTTER,
   },
   // A section held for a drag: lifted onto the raised surface, its edge in the accent (set inline).
   cardDragged: {
