@@ -1,9 +1,9 @@
 # Health polish — Phase 7 proposal
 
-Status: **built 2026-12-04, development builds only, awaiting approval.** Phase 4 (the Oura
-Ring) was approved the same day ("Approve phase 4"), untested like Phases 3, 5 and 6. Harbir chose
-A, B, D, E, F and G (§3) and said to build them. §4 is what was built; §5 holds G's drafts for his
-approval. Next: the one end-to-end test on a development build.
+Status: **built and approved 2026-12-04 ("Phase 7 approved"), development builds only,
+untested** like Phases 3 to 6. Harbir chose A, B, D, E, F and G (§3) and said to build them. §4 is
+what was built; §5 holds G's drafts, made only when Health is switched on for everyone (its own
+decision, after the test). Next: the one end-to-end test on a development build.
 
 ## 1. What Phase 7 is
 
