@@ -20,7 +20,7 @@ import { colors } from './src/design/theme';
 import { BottomNavBar } from './src/design/BottomNavBar';
 import { SideMenu, SideMenuContext, type MenuAnchor } from './src/design/SideMenu';
 import {
-  appMenuSectionsFor,
+  APP_MENU_SECTIONS,
   TRAINER_MENU_SECTIONS,
   type AppMenuRoute,
 } from './src/navigation/appMenuSections';
@@ -661,11 +661,7 @@ function Root() {
               <SideMenu
                 visible={menu.open}
                 anchor={menu.anchor}
-                sections={
-                  workspace === 'trainer'
-                    ? TRAINER_MENU_SECTIONS
-                    : appMenuSectionsFor(membership.nutrition)
-                }
+                sections={workspace === 'trainer' ? TRAINER_MENU_SECTIONS : APP_MENU_SECTIONS}
                 activeRoute={currentRouteName}
                 onNavigate={openFromMenu}
                 onClose={closeMenu}

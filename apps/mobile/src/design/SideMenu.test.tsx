@@ -1,11 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import {
-  APP_MENU_SECTIONS,
-  appMenuSectionsFor,
-  TRAINER_MENU_SECTIONS,
-} from '../navigation/appMenuSections';
+import { APP_MENU_SECTIONS, TRAINER_MENU_SECTIONS } from '../navigation/appMenuSections';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import { MenuButton, SideMenu, SideMenuContext } from './SideMenu';
 
@@ -45,11 +41,9 @@ describe('SideMenu', () => {
     const labels = [
       'Log a Past Workout',
       'Achievements',
+      'Leaderboard',
       'Workout Splits',
       'Exercise Library',
-      'Food Library',
-      'Nutrition Goals',
-      'Nutrition History',
       'Find People',
       'Trainer Access',
       'Settings',
@@ -63,7 +57,7 @@ describe('SideMenu', () => {
     expect(screen.getByTestId('side-menu-Achievements')).toHaveProp('accessibilityState', {
       selected: true,
     });
-    expect(screen.getByTestId('side-menu-FoodLibrary')).toHaveProp('accessibilityState', {
+    expect(screen.getByTestId('side-menu-Leaderboard')).toHaveProp('accessibilityState', {
       selected: false,
     });
   });
@@ -106,11 +100,18 @@ describe('SideMenu', () => {
 });
 
 describe('the menu', () => {
-  it("leaves Nutrition's rows out without Nutrition in the membership", () => {
-    const routes = appMenuSectionsFor(false).flatMap((s) => s.items.map((i) => i.route));
-    expect(routes).not.toContain('FoodLibrary');
-    expect(routes).toContain('ExerciseLibrary');
-    expect(appMenuSectionsFor(true)).toBe(APP_MENU_SECTIONS);
+  it("never lists Nutrition's pages: the Nutrition tab opens each of them", () => {
+    const routes = APP_MENU_SECTIONS.flatMap((s) => s.items.map((i) => i.route));
+    expect(routes).toEqual([
+      'LogPastWorkout',
+      'Achievements',
+      'Leaderboard',
+      'WorkoutSplits',
+      'ExerciseLibrary',
+      'FindPeople',
+      'TrainerAccess',
+      'AccountSettings',
+    ]);
   });
 
   it("is the Trainer Workspace's own pages there", () => {
