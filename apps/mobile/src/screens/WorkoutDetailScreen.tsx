@@ -23,6 +23,8 @@ import { getFriendWorkout, type FollowUser } from '../lib/api';
 import { listTrainerClients } from '../lib/trainerApi';
 import { friendWorkoutDetail } from '../social/friendWorkout';
 import { HiddenWorkoutCard } from '../social/HiddenWorkoutCard';
+import { announceBlocked } from '../social/blockEvents';
+import { PersonActionsSheet, personName } from '../social/PersonActionsSheet';
 import { GymPicker } from '../gyms/GymPicker';
 import { WORKOUT_GYMS_OPEN } from '../gyms/gymsAvailability';
 import {
@@ -181,6 +183,8 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
   // Where this workout was done -- your own only: nobody else is ever shown it.
   const [gym, setGym] = useState<WorkoutGym | null>(null);
   const [gymPickerOpen, setGymPickerOpen] = useState(false);
+  // A friend's workout: its report and block sheet (moved here from Feed's rows, Harbir's call).
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [gymError, setGymError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState(workoutId);
   // Which muscle group's exercises show, as in the live workout -- or its cardio alone; All to
@@ -542,7 +546,14 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                     : 'Edit workout',
                   testID: 'workout-detail-edit',
                 }
-              : undefined
+              : friend && author
+                ? {
+                    icon: 'more-horizontal',
+                    onPress: () => setActionsOpen(true),
+                    accessibilityLabel: `Report or block ${personName(author)}`,
+                    testID: 'workout-detail-more',
+                  }
+                : undefined
           }
           rightAction2={
             isOwn && workout.completedAt && !clientId && (loggedSetCount > 0 || cardio.length > 0)
@@ -852,6 +863,20 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
             removeWorkoutGym(workoutId)
               .then(() => setGym(null))
               .catch(() => setGymError("Couldn't remove the gym. Try again."));
+          }}
+          accentColor={theme.accent}
+          onAccentColor={theme.onAccent}
+        />
+      ) : null}
+      {friend && author ? (
+        <PersonActionsSheet
+          person={actionsOpen ? author : null}
+          workoutId={workoutId}
+          onClose={() => setActionsOpen(false)}
+          onBlocked={(blockedId) => {
+            // Off Feed at once; and their workout is no longer theirs to show you.
+            announceBlocked(blockedId);
+            navigation.goBack();
           }}
           accentColor={theme.accent}
           onAccentColor={theme.onAccent}

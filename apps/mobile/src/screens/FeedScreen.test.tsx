@@ -10,7 +10,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { fetchFeedItems } from '../feed/feedQueries';
 import { fetchFriendsFeed, fetchUnreadNotificationCount, type MembershipTier } from '../lib/api';
 import { MembershipContext } from '../membership/useMembership';
-import { blockUser } from '../lib/safetyApi';
+import { announceBlocked } from '../social/blockEvents';
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { PrimaryButton } from '../design/Button';
@@ -717,32 +717,23 @@ describe('FeedScreen -- merged Friends activity', () => {
     expect(await card.findByText(/^Jane Doe · /)).toBeTruthy();
   });
 
-  it("offers report and block on a friend's workout, and not on your own", async () => {
+  it('has no More button on any workout -- report and block are on the workout itself', async () => {
     mockFetchFeedItems.mockResolvedValue(feedPage([workoutItem]));
     mockFetchFriendsFeed.mockResolvedValue(feedPage([friendWorkoutItem]));
     renderScreen();
     await screen.findByTestId('feed-item-workout-fw1');
 
     expect(screen.queryByTestId('feed-item-workout-w1-more')).toBeNull();
-    fireEvent.press(screen.getByTestId('feed-item-workout-fw1-more'));
-
-    expect(screen.getByTestId('person-actions-report')).toHaveTextContent(/Report Workout/);
-    expect(screen.getByLabelText("More options for Jane Doe's workout")).toBeTruthy();
+    expect(screen.queryByTestId('feed-item-workout-fw1-more')).toBeNull();
   });
 
-  it("takes a blocked friend's workouts off Feed straight away", async () => {
-    (blockUser as jest.Mock).mockResolvedValue({ success: true });
-    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
-      buttons?.find((b) => b.text === 'Block')?.onPress?.();
-    });
+  it("takes a blocked friend's workouts off Feed straight away, wherever they were blocked", async () => {
     mockFetchFriendsFeed.mockResolvedValue(feedPage([friendWorkoutItem]));
     renderScreen();
     await screen.findByTestId('feed-item-workout-fw1');
 
-    fireEvent.press(screen.getByTestId('feed-item-workout-fw1-more'));
-    fireEvent.press(screen.getByTestId('person-actions-block'));
+    act(() => announceBlocked('user-2'));
 
-    await waitFor(() => expect(blockUser).toHaveBeenCalledWith(expect.any(String), 'user-2'));
     await waitFor(() => expect(screen.queryByTestId('feed-item-workout-fw1')).toBeNull());
   });
 

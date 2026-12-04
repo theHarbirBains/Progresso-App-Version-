@@ -26,7 +26,6 @@ import {
   fetchFriendsFeed,
   fetchUnreadNotificationCount,
   listGroups,
-  type FollowUser,
   type FriendsFeedItem,
   type GroupSummary,
 } from '../lib/api';
@@ -45,7 +44,7 @@ import { feedCardWorkout } from '../feed/feedCardWorkout';
 import { useAppTheme } from '../theme/appThemeContext';
 import { useSocialSummaries } from '../social/useSocialSummaries';
 import { useOwnRankPeak } from '../achievements/achievementsContext';
-import { PersonActionsSheet } from '../social/PersonActionsSheet';
+import { onBlocked } from '../social/blockEvents';
 import { FeedGreeting } from '../feed/FeedGreeting';
 import { DailyStepsWidget } from '../feed/DailyStepsWidget';
 import { useStepsToday } from '../health/useStepsToday';
@@ -80,8 +79,6 @@ interface DisplayItem {
   /** The frame round their picture (social/RankFrame.tsx), where it's theirs to show. */
   rankPeak?: number;
   onPress?: () => void;
-  /** A friend's workout: report it, or block them. */
-  onMore?: () => void;
   /** A friend's: their profile, from the byline. */
   onAuthorPress?: () => void;
   /** Opens the workout at its likes and comments. */
@@ -172,20 +169,24 @@ export function FeedScreen({ navigation }: Props) {
   const [friendsItems, setFriendsItems] = useState<FriendsFeedItem[]>(shown.friends?.items ?? []);
   const [friendsPage, setFriendsPage] = useState(0);
   const [friendsHasMore, setFriendsHasMore] = useState(shown.friends?.hasMore ?? false);
-  // A friend's workout whose report/block sheet is open.
-  const [actionsFor, setActionsFor] = useState<{ person: FollowUser; workoutId: string } | null>(
-    null,
+  // Blocking someone (from their workout or profile) ends following each other, so their
+  // workouts leave Feed now, and from what a reopened Feed starts with.
+  const friendsHasMoreRef = useRef(friendsHasMore);
+  friendsHasMoreRef.current = friendsHasMore;
+  useEffect(
+    () =>
+      onBlocked((blockedId) => {
+        setFriendsItems((prev) => {
+          const next = prev.filter((item) => item.author.id !== blockedId);
+          rememberShown(userId, 'feed.friends', {
+            items: next,
+            hasMore: friendsHasMoreRef.current,
+          });
+          return next;
+        });
+      }),
+    [userId],
   );
-
-  // Blocking a friend ends following each other, so their workouts leave Feed now, and from
-  // what a reopened Feed starts with.
-  function handleBlocked(blockedId: string) {
-    setFriendsItems((prev) => {
-      const next = prev.filter((item) => item.author.id !== blockedId);
-      rememberShown(userId, 'feed.friends', { items: next, hasMore: friendsHasMore });
-      return next;
-    });
-  }
   const [friendsLoading, setFriendsLoading] = useState(!shown.friends);
   const [friendsLoadingMore, setFriendsLoadingMore] = useState(false);
   const [friendsError, setFriendsError] = useState<string | null>(null);
@@ -557,7 +558,6 @@ export function FeedScreen({ navigation }: Props) {
       item.author.displayName ?? (item.author.username ? `@${item.author.username}` : 'Someone'),
     avatarUrl: item.author.avatarUrl,
     rankPeak: item.author.rankPeak,
-    onMore: () => setActionsFor({ person: item.author, workoutId: item.workout.id }),
     onPress: () =>
       navigation.navigate('WorkoutDetail', {
         workoutId: item.workout.id,
@@ -879,7 +879,6 @@ export function FeedScreen({ navigation }: Props) {
                     timestamp={item.timestamp}
                     weightUnit={weightUnit}
                     onPress={item.onPress}
-                    onMore={item.onMore}
                     onAuthorPress={item.onAuthorPress}
                     social={
                       social.summaries[item.workout.id]
@@ -907,12 +906,6 @@ export function FeedScreen({ navigation }: Props) {
           </TutorialTarget>
         )}
       </RiseInGroup>
-      <PersonActionsSheet
-        person={actionsFor?.person ?? null}
-        workoutId={actionsFor?.workoutId}
-        onClose={() => setActionsFor(null)}
-        onBlocked={handleBlocked}
-      />
     </Screen>
   );
 }

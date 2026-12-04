@@ -47,7 +47,6 @@ function renderCard(data: WorkoutCardData) {
 describe('WorkoutFeedCard', () => {
   it("lets VoiceOver reach its own buttons -- the card isn't one element folding them in -- and opens from its name", () => {
     const onPress = jest.fn();
-    const onMore = jest.fn();
     render(
       <WorkoutFeedCard
         idPrefix="card"
@@ -56,20 +55,18 @@ describe('WorkoutFeedCard', () => {
         timestamp="2026-11-20T10:00:00Z"
         weightUnit="kg"
         onPress={onPress}
-        onMore={onMore}
         onAuthorPress={jest.fn()}
       />,
     );
 
     expect(screen.getByTestId('card-w1')).toHaveProp('accessible', false);
-    expect(screen.getByTestId('card-w1-more')).toHaveProp('accessibilityRole', 'button');
+    // No More button: report and block are on the workout's own page.
+    expect(screen.queryByTestId('card-w1-more')).toBeNull();
+    expect(screen.getByTestId('card-w1-author')).toHaveProp('accessibilityRole', 'button');
     expect(screen.getByTestId('card-w1-name')).toHaveProp('accessibilityRole', 'button');
     expect(screen.getByTestId('card-w1-name')).toHaveProp('accessibilityHint', 'Opens the workout');
 
     fireEvent.press(screen.getByTestId('card-w1-name'));
-    expect(onPress).toHaveBeenCalledTimes(1);
-    fireEvent.press(screen.getByTestId('card-w1-more'));
-    expect(onMore).toHaveBeenCalledTimes(1);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 

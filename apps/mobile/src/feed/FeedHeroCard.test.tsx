@@ -12,7 +12,7 @@ const preview = {
 };
 
 describe('FeedHeroCard', () => {
-  it("is the next workout as an attempt card: its name, up next with its lights unlit, each exercise's boxes with last time inside", () => {
+  it("is the next workout as an attempt card: its name, up next, each exercise's boxes with last time inside", () => {
     const onPress = jest.fn();
     render(
       <FeedHeroCard
@@ -30,7 +30,8 @@ describe('FeedHeroCard', () => {
 
     expect(screen.getByTestId('hero')).toHaveTextContent(/Push Day.*Chest, Shoulders · after Pull/);
     expect(screen.getByTestId('hero-up-next')).toHaveTextContent('Up next');
-    expect(screen.getByLabelText('Not started')).toBeTruthy();
+    // Just the words -- no lights beside them (Harbir's call, 2026-12-03).
+    expect(screen.queryByLabelText('Not started')).toBeNull();
     expect(screen.getByTestId('hero-plan')).toHaveTextContent(
       /4 exercises · 13 sets.*Last time, kg/,
     );

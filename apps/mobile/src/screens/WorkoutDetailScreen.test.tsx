@@ -1081,6 +1081,24 @@ describe("WorkoutDetailScreen -- a friend's workout", () => {
     expect(mockNavigate).toHaveBeenCalledWith('PersonProfile', { userId: 'sam' });
   });
 
+  it('offers Report Workout and Block from its header -- moved here from Feed', async () => {
+    const { getFriendWorkout } = jest.requireMock('../lib/api') as { getFriendWorkout: jest.Mock };
+    getFriendWorkout.mockResolvedValue(theirs);
+    render(
+      <WorkoutDetailScreen
+        navigation={navigation}
+        route={{ params: { workoutId: 'fw1', authorId: 'sam' } } as never}
+      />,
+      { wrapper: ProfileProvider },
+    );
+
+    const more = await screen.findByTestId('workout-detail-more');
+    expect(more.props.accessibilityLabel).toBe('Report or block Sam Lee');
+    fireEvent.press(more);
+    expect(screen.getByTestId('person-actions-report')).toHaveTextContent(/Report Workout/);
+    expect(screen.getByTestId('person-actions-block')).toBeTruthy();
+  });
+
   it("shows a friend's group workout person by person: theirs, a public profile's, and only the name of a private one", async () => {
     const { getFriendWorkout } = jest.requireMock('../lib/api') as { getFriendWorkout: jest.Mock };
     const pat = { id: 'pat', username: 'pat', displayName: 'Pat Doe', avatarUrl: null };

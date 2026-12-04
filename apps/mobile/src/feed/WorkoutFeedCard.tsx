@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { Avatar } from '../design/Avatar';
 import { RankFramed } from '../social/RankFrame';
 import { Text } from '../design/Text';
-import { colors, minTouchTarget, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { GlyphWell } from '../design/GlyphWell';
 import { CARDIO_INFO, cardioDetails, cardioName } from '../cardio/cardioActivities';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -41,8 +40,6 @@ interface Props {
   timestamp: string;
   weightUnit: 'kg' | 'lb';
   onPress?: () => void;
-  /** Shows a "more" glyph in the byline -- a friend's workout, to report it or block them. */
-  onMore?: () => void;
   /** The byline (avatar and name) opens its person's profile. */
   onAuthorPress?: () => void;
   /** Likes and comments under it (social/WorkoutSocialBar): absent, no bar. */
@@ -73,7 +70,6 @@ export function WorkoutFeedCard({
   timestamp,
   weightUnit,
   onPress,
-  onMore,
   onAuthorPress,
   social,
   actions,
@@ -84,7 +80,7 @@ export function WorkoutFeedCard({
   const accent = useAppTheme().accent.accent;
   // The author, More, like and comment are buttons of their own, so the row isn't one accessible
   // element folding them in: VoiceOver reaches each, and the workout's name opens it.
-  const ownButtons = Boolean(onAuthorPress || onMore || social || actions);
+  const ownButtons = Boolean(onAuthorPress || social || actions);
   const duration =
     cardio.length > 0 && workout.totalMinutes != null
       ? workout.totalMinutes
@@ -133,17 +129,6 @@ export function WorkoutFeedCard({
             {authorName}
             <Text style={styles.when}> · {formatCardDate(timestamp)}</Text>
           </Text>
-          {onMore ? (
-            <TouchableOpacity
-              testID={`${testID}-more`}
-              onPress={onMore}
-              style={styles.more}
-              accessibilityRole="button"
-              accessibilityLabel={`More options for ${authorName}'s workout`}
-            >
-              <Feather name="more-horizontal" size={18} color={colors.textMuted} />
-            </TouchableOpacity>
-          ) : null}
         </View>
 
         <Text
@@ -264,15 +249,6 @@ const styles = StyleSheet.create({
   when: {
     fontFamily: typeScale.subhead.fontFamily,
     color: colors.textMuted,
-  },
-  // A bare glyph with a full 44pt target, pulled toward the edge so it lines up with the text.
-  more: {
-    width: minTouchTarget,
-    height: minTouchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: -11,
-    marginRight: -12,
   },
   title: {
     ...typeScale.title3,

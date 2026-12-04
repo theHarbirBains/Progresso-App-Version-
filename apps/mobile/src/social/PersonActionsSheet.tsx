@@ -39,7 +39,7 @@ export function personName(person: FollowUser): string {
 /**
  * What you can do about another person: report them (or the workout you opened this from)
  * and block them. A mini profile at the top -- avatar, name, username -- says who it's
- * about. Shared by Find People and the Friends feed.
+ * about. Shared by Find People, a person's profile and a friend's workout (its header's ···).
  */
 export function PersonActionsSheet({
   person,

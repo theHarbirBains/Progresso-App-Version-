@@ -53,6 +53,7 @@ import { EmblemGlint } from '../achievements/EmblemGlint';
 import { PeopleList, personLabel } from '../social/PeopleList';
 import { OwnProfileSheet } from '../social/OwnProfileSheet';
 import { PersonActionsSheet } from '../social/PersonActionsSheet';
+import { announceBlocked } from '../social/blockEvents';
 import { ProfileAchievements } from '../social/ProfileAchievements';
 import { ProfileFollowActions } from '../social/ProfileFollowActions';
 import { ProfileFollowCounts } from '../social/ProfileFollowCounts';
@@ -811,7 +812,11 @@ export function PersonProfilePage({
       <PersonActionsSheet
         person={actionsOpen && profile ? profile.user : null}
         onClose={() => setActionsOpen(false)}
-        onBlocked={() => navigation.goBack()}
+        onBlocked={(blockedId) => {
+          // Their workouts leave Feed at once.
+          announceBlocked(blockedId);
+          navigation.goBack();
+        }}
       />
       <OwnProfileSheet
         visible={ownMenuOpen}

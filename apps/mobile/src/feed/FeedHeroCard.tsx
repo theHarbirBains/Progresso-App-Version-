@@ -2,7 +2,6 @@ import { StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
 import { Glow } from '../design/Glow';
-import { Lights } from '../design/Lights';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -53,7 +52,6 @@ export function FeedHeroCard({
         {status === 'next' ? (
           <View testID={`${testID}-up-next`} style={styles.status}>
             <Text style={styles.statusText}>Up next</Text>
-            <Lights done={false} accessibilityLabel="Not started" />
           </View>
         ) : status === 'live' ? (
           <Text testID={`${testID}-live`} style={[styles.statusText, { color: accent.accent }]}>
