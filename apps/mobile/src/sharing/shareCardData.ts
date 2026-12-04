@@ -28,6 +28,8 @@ import {
   type CompletedSetRecord,
 } from '../workouts/workoutQueries';
 import { computeLifetimeVolumeKg } from '../progress/lifetimeStats';
+import { fetchEarlierSets } from './earlierSets';
+import { isNewBest } from './newBests';
 import { shareDisplayNames, shareTitle } from './shareNames';
 
 // Pure data assembly for the workout share card. Every value here comes from
@@ -40,7 +42,7 @@ import { shareDisplayNames, shareTitle } from './shareNames';
 
 export interface ShareTopSet {
   exerciseName: string;
-  /** The name as the card shows it (sharing/shareNames.ts): never stored, never ambiguous. */
+  /** Its everyday name, as the card shows it (sharing/shareNames.ts): never stored. */
   displayName: string;
   /** "Top Set" for a weighted exercise, "Best Set" for a bodyweight one, "Longest" for a timed one. */
   label: string;
@@ -56,6 +58,11 @@ export interface ShareTopSet {
   durationSeconds: number | null;
   /** "8 Rep PR" / "1RM" (or "PR" for a bodyweight or timed record) when this set is CURRENTLY the live record -- never "estimated". */
   prLabel: string | null;
+  /**
+   * NEW PB: it beats the best top set from every earlier workout of this exercise
+   * (sharing/newBests.ts) -- never on a first time or a tie. False when that can't be read.
+   */
+  newBest: boolean;
 }
 
 /** One cardio activity as the card draws it: its glyph, its name and its figures. */
@@ -88,6 +95,8 @@ export interface ShareCardData {
   exerciseCount: number;
   /** Sets actually logged (completed) -- never planned or blank ones, warm-ups or drops. */
   totalSets: number;
+  /** The reps of those sets, every kind but timed. */
+  totalReps: number;
   /** Sum of weight x reps over the logged sets of weighted exercises, in canonical kilograms; the card converts it to the user's unit. Never estimated. */
   totalVolumeKg: number;
   /** How many of its logged sets are CURRENTLY records -- as its own page counts them. */
@@ -141,9 +150,22 @@ export async function fetchShareCardData(
     new Set(detail.exercises.map((e) => MUSCLE_GROUP_LABELS[e.muscleGroup])),
   );
   // Each top set is the heaviest within your rep range for it, else the heaviest (topSetRanges.ts).
-  const rangeFor = await fetchRangeBooks([userId])
-    .then((books) => rangeForBook(books.get(userId)))
-    .catch(() => NO_RANGES);
+  // Every earlier set of these exercises comes with them, for NEW PB -- never a reason the card
+  // can't be made.
+  const [rangeFor, earlier] = await Promise.all([
+    fetchRangeBooks([userId])
+      .then((books) => rangeForBook(books.get(userId)))
+      .catch(() => NO_RANGES),
+    fetchEarlierSets(
+      userId,
+      workoutId,
+      detail.performedAt,
+      detail.exercises.map((exercise) => ({
+        exerciseId: exercise.exerciseId,
+        type: measurementTypeOf(exercise),
+      })),
+    ).catch(() => null),
+  ]);
 
   const done = (
     await Promise.all(
@@ -161,13 +183,21 @@ export async function fetchShareCardData(
         const recordSets = loggedSets(exercise.sets, type).filter((set) =>
           isLiveRecord(set, type, records),
         ).length;
-        return { exercise, type, topSet, prLabel, recordSets };
+        const newBest = earlier
+          ? isNewBest(
+              type,
+              topSet,
+              earlier.get(exercise.exerciseId) ?? [],
+              rangeFor(exercise.exerciseId),
+            )
+          : false;
+        return { exercise, type, topSet, prLabel, recordSets, newBest };
       }),
     )
   ).filter((entry) => entry !== null);
 
   const displayNames = shareDisplayNames(done.map(({ exercise }) => exercise.exerciseName));
-  const topSets: ShareTopSet[] = done.map(({ exercise, type, topSet, prLabel }, index) => {
+  const topSets: ShareTopSet[] = done.map(({ exercise, type, topSet, prLabel, newBest }, index) => {
     const { weightKg, reps, durationSeconds } = setValuesOf(topSet, type);
     return {
       exerciseName: exercise.exerciseName,
@@ -179,6 +209,7 @@ export async function fetchShareCardData(
       reps,
       durationSeconds,
       prLabel,
+      newBest,
     };
   });
 
@@ -214,6 +245,10 @@ export async function fetchShareCardData(
     cardioSeconds: cardioEntries.reduce((sum, entry) => sum + entry.durationSeconds, 0),
     exerciseCount: logged.filter((sets) => sets.length > 0).length,
     totalSets: logged.reduce((sum, sets) => sum + sets.length, 0),
+    totalReps: logged.reduce(
+      (sum, sets) => sum + sets.reduce((reps, set) => reps + (set.reps ?? 0), 0),
+      0,
+    ),
     totalVolumeKg: computeLifetimeVolumeKg(weightedSets),
     recordCount: done.reduce((sum, entry) => sum + entry.recordSets, 0),
     topSets,

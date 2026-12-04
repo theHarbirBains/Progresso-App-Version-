@@ -1,51 +1,190 @@
-import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useState, type ComponentProps, type Ref } from 'react';
-import { View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
-import { BackgroundPattern } from '../design/BackgroundPattern';
+import type { ComponentProps, Ref } from 'react';
+import { StyleSheet, View, type TextStyle, type ViewInstance } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { PROGRESSO_MARK } from '../design/brandMark';
 import { Text } from '../design/Text';
-import { formatCardioTime } from '../cardio/cardioActivities';
-import { formatWeightKg, fromKg, roundWeight } from '../lib/units';
+import { colors, fonts } from '../design/theme';
+import { formatWeightKg } from '../lib/units';
 import { withAlpha } from '../theme/accentColor';
 import { formatSetValues } from '../workouts/setValues';
-import { formatCardDuration } from '../workouts/workoutFormat';
 import type { ShareCardData, ShareTopSet } from './shareCardData';
-import { photoRect, type SharePhoto } from './sharePhoto';
+import { framedRect } from '../profile/montage/montageFrame';
+import type { SharePhoto } from './sharePhoto';
 import {
-  DENSITIES,
-  DENSITY,
-  STORY_PALETTE,
-  shareCardStyles,
-  storyStyles,
-  wordsBottom,
-  type StoryDensity,
-} from './shareCardStyles';
-import { STORY_CANVAS } from './storyLayout';
+  spotlightHeadline,
+  templateStats,
+  type ShareStat,
+  type ShareTemplateId,
+} from './shareTemplates';
+import { STORY_CANVAS, STORY_CLEAR } from './storyLayout';
 
 export { STORY_CANVAS, STORY_CAPTURE, STORY_CLEAR } from './storyLayout';
 
-const GOLD = STORY_PALETTE.gold;
+/** What the story sits on: the theme's photo, the person's own, or nothing (see-through). */
+export type StoryBackground =
+  | { kind: 'theme'; key: string; source: number }
+  | { kind: 'photo'; key: string; photo: SharePhoto }
+  | { kind: 'clear'; key: 'clear' };
+
+const INK = colors.textPrimary;
+const INK_SOFT = withAlpha(INK, 0.78);
+/** How far the words sit in from the image's sides. */
+const SIDE = 22;
+/** The words' foot: just above where a story app's reply bar sits. */
+const FOOT = STORY_CLEAR.bottom + 16;
 
 /** The card's words, at their own size whatever the phone's text size: the image never depends on the phone. */
-function CardText(props: ComponentProps<typeof Text>) {
-  return <Text allowFontScaling={false} {...props} />;
+function CardText({ style, ...props }: ComponentProps<typeof Text>) {
+  return <Text allowFontScaling={false} style={[styles.shadow, style]} {...props} />;
 }
 
-interface Props {
-  data: ShareCardData;
-  /** The user's own weight unit -- every weight on the card is shown in it. */
-  weightUnit: 'kg' | 'lb';
-  /** The person's own photo, when they've added one (sharePhoto.ts); none leaves the card as it was. */
-  photo?: SharePhoto | null;
-  /** The photo is drawn (or couldn't be): the card can be captured with it. */
-  onPhotoLoad?: (key: string) => void;
-  onPhotoError?: (key: string) => void;
-  storyRef?: Ref<ViewInstance>;
+/**
+ * The darkening over a photo, so the words read: even for Spotlight's middle, deepest at the foot
+ * where the figures sit, and most of all under Top Sets' list.
+ */
+const SCRIMS: Record<ShareTemplateId, [number, number, number]> = {
+  spotlight: [0.3, 0.5, 0.35],
+  band: [0.15, 0.1, 0.8],
+  stack: [0.15, 0.15, 0.8],
+  footer: [0.15, 0.1, 0.8],
+  'top-sets': [0.55, 0.62, 0.85],
+};
+
+function Scrim({ template }: { template: ShareTemplateId }) {
+  const [top, middle, bottom] = SCRIMS[template];
+  return (
+    <Svg
+      style={StyleSheet.absoluteFill}
+      width={STORY_CANVAS.width}
+      height={STORY_CANVAS.height}
+      pointerEvents="none"
+    >
+      <Defs>
+        <LinearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000000" stopOpacity={top} />
+          <Stop offset="0.5" stopColor="#000000" stopOpacity={middle} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={bottom} />
+        </LinearGradient>
+      </Defs>
+      <Rect width={STORY_CANVAS.width} height={STORY_CANVAS.height} fill="url(#scrim)" />
+    </Svg>
+  );
 }
 
-// The date with no year ("Thu, Nov 12") -- specific enough to be theirs, without pinning the
-// post to an exact day of the year.
+/**
+ * The photo under the card, covering it: the theme's own, or the person's -- a montage photo
+ * framed as they framed it, any other from its middle. Nothing for a see-through card.
+ */
+function Backdrop({
+  background,
+  template,
+  onLoad,
+  onError,
+}: {
+  background: StoryBackground;
+  template: ShareTemplateId;
+  onLoad?: (key: string) => void;
+  onError?: (key: string) => void;
+}) {
+  if (background.kind === 'clear') return null;
+  const source = background.kind === 'theme' ? background.source : background.photo.source;
+  const photo = background.kind === 'photo' ? background.photo : null;
+  const rect =
+    photo?.size && photo.size.width > 0 && photo.size.height > 0
+      ? framedRect(STORY_CANVAS, photo.size, photo.frame)
+      : null;
+  return (
+    <>
+      <Image
+        testID="share-story-backdrop"
+        source={source}
+        style={rect ? { position: 'absolute', ...rect } : StyleSheet.absoluteFill}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        onLoad={() => onLoad?.(background.key)}
+        onError={() => onError?.(background.key)}
+        accessibilityIgnoresInvertColors
+      />
+      <Scrim template={template} />
+    </>
+  );
+}
+
+/**
+ * Progresso's mark and name, `height` tall -- side by side, or stacked (the mark over a small name)
+ * where a row of figures needs the room beside it.
+ */
+export function ShareWordmark({
+  height,
+  stacked = false,
+  testID,
+}: {
+  height: number;
+  stacked?: boolean;
+  testID?: string;
+}) {
+  const name = stacked ? height * 0.36 : height * 0.95;
+  return (
+    <View testID={testID} style={stacked ? styles.wordmarkStacked : styles.wordmark}>
+      <Image
+        source={PROGRESSO_MARK}
+        style={{ width: (height * 720) / 598, height }}
+        contentFit="contain"
+        accessibilityIgnoresInvertColors
+      />
+      <CardText
+        style={[
+          styles.wordmarkText,
+          { fontSize: name, lineHeight: name * 1.15, letterSpacing: name * 0.1 },
+        ]}
+      >
+        PROGRESSO
+      </CardText>
+    </View>
+  );
+}
+
+/** One figure: its label over it. */
+function Stat({
+  stat,
+  size,
+  align = 'left',
+}: {
+  stat: ShareStat;
+  size: 'small' | 'large';
+  align?: 'left' | 'center';
+}) {
+  const alignment: TextStyle = { textAlign: align };
+  return (
+    <View testID={`share-stat-${stat.key}`} style={align === 'center' && styles.centred}>
+      <CardText
+        style={[size === 'large' ? styles.labelLarge : styles.labelSmall, alignment]}
+        numberOfLines={1}
+      >
+        {stat.label}
+      </CardText>
+      <CardText
+        style={[size === 'large' ? styles.valueLarge : styles.valueSmall, alignment]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {stat.value}
+      </CardText>
+    </View>
+  );
+}
+
+/** A top set's figure: "225 lb × 8", "15 reps", "1:30". */
+function topSetFigure(set: ShareTopSet, unit: 'kg' | 'lb'): string {
+  if (set.measurementType === 'weight_reps') {
+    return `${formatWeightKg(set.weightKg ?? 0, unit)} ${unit} × ${set.reps ?? 0}`;
+  }
+  return formatSetValues(set, unit);
+}
+
+// The date with no year ("Thu, Nov 12"): theirs, without pinning the post to a day of the year.
 function formatCardDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     weekday: 'short',
@@ -54,382 +193,443 @@ function formatCardDate(iso: string): string {
   });
 }
 
-/** "115lb × 7" -- the reference's own compact wording; "12 reps", "1:30" otherwise. */
-function topSetValue(set: ShareTopSet, unit: 'kg' | 'lb'): string {
-  if (set.measurementType === 'weight_reps') {
-    return `${formatWeightKg(set.weightKg ?? 0, unit)}${unit} × ${set.reps ?? 0}`;
-  }
-  return formatSetValues(set, unit);
-}
+/** How many of Top Sets' rows fit roomy, and at most at all. */
+const ROOMY_ROWS = 7;
+const MOST_ROWS = 10;
 
-function formatVolume(kg: number, unit: 'kg' | 'lb'): string {
-  return `${Math.round(roundWeight(fromKg(kg, unit))).toLocaleString()} ${unit}`;
-}
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/**
- * How roomy a workout's card can start: by its rows, a long name counting for half another
- * (it may wrap), and the person's photo for two. The card then measures itself and tightens until
- * it fits (ShareStory).
- */
-export function startingDensity(data: ShareCardData, withPhoto = false): StoryDensity {
-  const longNames = data.topSets.filter((set) => set.displayName.length > 24).length;
-  const rows =
-    data.topSets.length + data.cardio.length * 1.3 + longNames * 0.5 + (withPhoto ? 2 : 0);
-  return rows <= 6.5 ? 'roomy' : rows <= 10 ? 'snug' : 'tight';
-}
-
-/**
- * The person's photo in its gold ring: covering its circle, never stretched -- framed as its owner
- * framed it where it's a montage photo, else from its middle (a photo picked for it was cropped
- * square as it was picked).
- */
-function StoryPhoto({
-  photo,
-  density,
-  onLoad,
-  onError,
+/** Top Sets: the brand and date, the workout, each exercise's top set (NEW PB marked), its figures. */
+function TopSetsLayout({
+  data,
+  unit,
+  accent,
+  onAccent,
 }: {
-  photo: SharePhoto;
-  density: StoryDensity;
-  onLoad?: (key: string) => void;
-  onError?: (key: string) => void;
+  data: ShareCardData;
+  unit: 'kg' | 'lb';
+  accent: string;
+  onAccent: string;
 }) {
-  const s = storyStyles[density];
-  const diameter = DENSITY[density].photo;
-  const rect = photoRect(diameter, photo);
+  const rows = [
+    ...data.topSets.map((set, index) => ({ kind: 'lift' as const, set, index })),
+    ...data.cardio.map((cardio, index) => ({ kind: 'cardio' as const, cardio, index })),
+  ];
+  const compact = rows.length > ROOMY_ROWS;
+  const shown = rows.length > MOST_ROWS ? rows.slice(0, MOST_ROWS - 1) : rows;
+  const more = rows.length - shown.length;
+  const nameStyle = compact ? styles.rowNameCompact : styles.rowName;
+  const figureStyle = compact ? styles.rowFigureCompact : styles.rowFigure;
   return (
-    <View testID="share-card-photo" style={s.photoRing}>
-      <View style={s.photoCircle}>
-        <Image
-          testID="share-card-photo-image"
-          source={photo.source}
-          style={
-            rect
-              ? {
-                  position: 'absolute',
-                  left: rect.left,
-                  top: rect.top,
-                  width: rect.width,
-                  height: rect.height,
-                }
-              : { width: diameter, height: diameter }
-          }
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          onLoad={() => onLoad?.(photo.key)}
-          onError={() => onError?.(photo.key)}
-          accessibilityIgnoresInvertColors
-        />
+    <View testID="share-layout-top-sets" style={styles.topSets}>
+      <View style={styles.topSetsHead}>
+        <ShareWordmark height={15} />
+        <CardText style={styles.date}>{formatCardDate(data.performedAt)}</CardText>
+      </View>
+      <CardText testID="share-story-title" style={styles.title} numberOfLines={2}>
+        {data.title}
+      </CardText>
+      <View style={styles.rows}>
+        {shown.map((row) =>
+          row.kind === 'lift' ? (
+            <View
+              key={`lift-${row.index}`}
+              testID={`share-top-set-${row.index}`}
+              style={[styles.row, compact && styles.rowCompact]}
+            >
+              <View style={styles.rowNameWrap}>
+                <CardText style={nameStyle} numberOfLines={1}>
+                  {row.set.displayName}
+                </CardText>
+                {row.set.newBest ? (
+                  <View
+                    testID={`share-top-set-${row.index}-pb`}
+                    style={[styles.pb, { backgroundColor: accent }]}
+                  >
+                    <Text allowFontScaling={false} style={[styles.pbText, { color: onAccent }]}>
+                      NEW PB
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <CardText style={figureStyle} numberOfLines={1}>
+                {topSetFigure(row.set, unit)}
+              </CardText>
+            </View>
+          ) : (
+            <View
+              key={`cardio-${row.index}`}
+              testID={`share-cardio-${row.index}`}
+              style={[styles.row, compact && styles.rowCompact]}
+            >
+              <View style={styles.rowNameWrap}>
+                <CardText style={nameStyle} numberOfLines={1}>
+                  {row.cardio.name}
+                </CardText>
+              </View>
+              <CardText style={figureStyle} numberOfLines={1}>
+                {Math.max(1, Math.round(row.cardio.durationSeconds / 60))} min
+              </CardText>
+            </View>
+          ),
+        )}
+        {more > 0 ? (
+          <CardText testID="share-top-sets-more" style={styles.more}>
+            +{more} more
+          </CardText>
+        ) : null}
+      </View>
+      <View style={styles.statRow}>
+        {templateStats('top-sets', data, unit).map((stat) => (
+          <View key={stat.key} style={styles.statCell}>
+            <Stat stat={stat} size="small" />
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
-/** A small dumbbell, the card's mark for a lift (Feather has none). */
-function Dumbbell({ size, color }: { size: number; color: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <G
-        transform="rotate(-35 12 12)"
-        stroke={color}
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        fill="none"
-      >
-        <Path d="M2.5 10v4M5.5 7v10M18.5 7v10M21.5 10v4M5.5 12h13" />
-      </G>
-    </Svg>
-  );
+/** What VoiceOver reads for a story: the template and what's on it. */
+function storyLabel(template: ShareTemplateId, data: ShareCardData, unit: 'kg' | 'lb'): string {
+  if (template === 'spotlight') {
+    const { figure, words } = spotlightHeadline(data, unit);
+    return `${figure} ${words}`;
+  }
+  if (template === 'top-sets') {
+    const lifts = data.topSets
+      .map(
+        (set) =>
+          `${set.displayName}, ${topSetFigure(set, unit)}${set.newBest ? ', new personal best' : ''}`,
+      )
+      .join('. ');
+    return `${data.title}. ${lifts}`;
+  }
+  return templateStats(template, data, unit)
+    .map((stat) => `${stat.label}: ${stat.value}`)
+    .join('. ');
+}
+
+interface Props {
+  template: ShareTemplateId;
+  data: ShareCardData;
+  /** The person's own weight unit -- every weight on the card is shown in it. */
+  weightUnit: 'kg' | 'lb';
+  background: StoryBackground;
+  /** The theme's accent, and the ink that reads on it: NEW PB's mark. */
+  accent: string;
+  onAccent: string;
+  /** The photo under it is drawn (or couldn't be): the story can be captured with it. */
+  onBackgroundLoad?: (key: string) => void;
+  onBackgroundError?: (key: string) => void;
+  storyRef?: Ref<ViewInstance>;
+  testID?: string;
 }
 
 /**
- * The foot of the image: soft hills in the gold, darkening into the night. Drawn to its own
- * height, so a tighter card keeps the same scene, shorter.
- */
-function Landscape({ height: h }: { height: number }) {
-  const w = STORY_CANVAS.width;
-  return (
-    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
-      <Path
-        d={`M0 ${h * 0.55}C90 ${h * 0.3} 170 ${h * 0.62} 260 ${h * 0.42}C300 ${h * 0.34} 335 ${h * 0.4} ${w} ${h * 0.36}L${w} ${h}L0 ${h}Z`}
-        fill={withAlpha(GOLD, 0.08)}
-      />
-      <Path
-        d={`M0 ${h * 0.8}C80 ${h * 0.6} 160 ${h * 0.86} 250 ${h * 0.7}C300 ${h * 0.62} 340 ${h * 0.7} ${w} ${h * 0.66}L${w} ${h}L0 ${h}Z`}
-        fill={withAlpha(GOLD, 0.16)}
-      />
-      <Path
-        d={`M0 ${h * 0.94}C100 ${h * 0.84} 210 ${h * 0.98} ${w} ${h * 0.86}L${w} ${h}L0 ${h}Z`}
-        fill={withAlpha(GOLD, 0.24)}
-      />
-    </Svg>
-  );
-}
-
-/**
- * The shareable workout image, after Harbir's reference: a 9:16 story (360x640pt, captured at
- * 1080x1920) on a deep green, gold sparkles across it and soft hills at its foot. Then the brand -- and, if they've added one, the person's own photo in a gold ring --
- * WORKOUT COMPLETE, the workout's name and date; its four figures
- * (duration -- start to finish, its cardio in it once -- sets, volume in the user's unit and
- * records held); every exercise's top set in the order done -- its name, which wraps rather than
- * shrinking, "Top Set" under it and the figure in a gold pill in its own column; its cardio,
- * each activity with its figures; and one line on what it was. Everything is real logged data in
- * the user's unit; nothing is estimated, and no name, email or id is drawn.
- *
- * It fits any workout: it starts as roomy as the workout allows (startingDensity), measures its
- * words and tightens -- snug, then tight -- until they sit above the landscape; and when even
- * tight can't hold every exercise readably, the last rows give way to "+N more exercises", said
- * on the card, never dropped silently. The whole canvas is what gets captured.
+ * The shareable workout image (Harbir's redesign, 2026-12-03): a 9:16 story laid out at its one
+ * size (360x640pt, captured at 1080x1920) in one of five templates (shareTemplates.ts) over its
+ * background -- the theme's own photo, darkened so the words read; the person's own photo; or
+ * nothing, a see-through image to lay over their own story. Every figure is real logged data in
+ * their unit; every exercise is its everyday name and its top set alone, NEW PB where it beats
+ * every earlier one; nothing is estimated, and no name, email or id is drawn. The whole canvas is
+ * what gets captured; the words stay between a story app's own controls (STORY_CLEAR).
  */
 export function ShareStory({
+  template,
   data,
   weightUnit,
-  photo = null,
-  onPhotoLoad,
-  onPhotoError,
+  background,
+  accent,
+  onAccent,
+  onBackgroundLoad,
+  onBackgroundError,
   storyRef,
+  testID = `share-story-${template}`,
 }: Props) {
-  const withPhoto = photo !== null;
-  const [fit, setFit] = useState<{ density: StoryDensity; limit: number; withPhoto: boolean }>(
-    () => ({ density: startingDensity(data, withPhoto), limit: Infinity, withPhoto }),
-  );
-  // A photo added or taken off: fit the card afresh, from as roomy as it can start.
-  if (fit.withPhoto !== withPhoto) {
-    setFit({ density: startingDensity(data, withPhoto), limit: Infinity, withPhoto });
-  }
-  const { density, limit } = fit;
-  const s = storyStyles[density];
-  const d = DENSITY[density];
-
-  const cardioOnly = data.topSets.length === 0 && data.cardio.length > 0;
-  const overflow = data.topSets.length > limit;
-  const shown = overflow ? data.topSets.slice(0, Math.max(1, limit - 1)) : data.topSets;
-  const hidden = data.topSets.length - shown.length;
-
-  // Too tall for the image at this density: tighten, or at the tightest, give a row way.
-  function measure(event: LayoutChangeEvent) {
-    const bottom = d.top + event.nativeEvent.layout.height;
-    if (bottom <= wordsBottom(density)) return;
-    const next = DENSITIES[DENSITIES.indexOf(density) + 1];
-    // The exercise rows there are now, "+N more" included: one fewer.
-    const rows = overflow ? limit : data.topSets.length;
-    if (next) setFit({ density: next, limit, withPhoto });
-    else if (rows > 2) setFit({ density, limit: rows - 1, withPhoto });
-  }
-
-  const duration = data.durationMinutes !== null ? formatCardDuration(data.durationMinutes) : '—';
-  const stats = cardioOnly
-    ? [
-        { key: 'duration', icon: 'clock' as const, value: duration, label: 'Duration' },
-        {
-          key: 'activities',
-          icon: 'activity' as const,
-          value: String(data.cardio.length),
-          label: data.cardio.length === 1 ? 'Activity' : 'Activities',
-        },
-        {
-          key: 'cardio-time',
-          icon: 'trending-up' as const,
-          value: formatCardioTime(data.cardioSeconds),
-          label: 'Cardio',
-        },
-      ]
-    : [
-        { key: 'duration', icon: 'clock' as const, value: duration, label: 'Duration' },
-        { key: 'sets', icon: 'layers' as const, value: String(data.totalSets), label: 'Sets' },
-        {
-          key: 'volume',
-          icon: null,
-          value: formatVolume(data.totalVolumeKg, weightUnit),
-          label: 'Volume',
-        },
-        {
-          key: 'records',
-          icon: 'award' as const,
-          value: String(data.recordCount),
-          label: data.recordCount === 1 ? 'Record' : 'Records',
-        },
-      ];
-
-  const summaryParts = [
-    data.exerciseCount > 0 ? plural(data.exerciseCount, 'Exercise', 'Exercises') : null,
-    data.cardio.length > 0
-      ? `${formatCardioTime(data.cardioSeconds)} Cardio`
-      : data.exerciseCount > 0
-        ? 'Strength Training'
-        : null,
-  ].filter((part): part is string => part !== null);
-  // A picture to VoiceOver: what's on it, in one label.
-  const accessibilityLabel = [
-    `${data.title}, ${formatCardDate(data.performedAt)}`,
-    ...(withPhoto ? ['With your photo'] : []),
-    ...stats.map((stat) => `${stat.label} ${stat.value}`),
-    ...data.topSets.map((set) => `${set.displayName}: ${topSetValue(set, weightUnit)}`),
-    ...data.cardio.map((entry) => `${entry.name}: ${entry.figures}`),
-  ].join('. ');
-
+  const clear = background.kind === 'clear';
+  const headline = spotlightHeadline(data, weightUnit);
   return (
     <View
       ref={storyRef}
+      testID={testID}
       collapsable={false}
-      testID="share-story"
-      style={shareCardStyles.story}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={storyLabel(template, data, weightUnit)}
+      style={[styles.canvas, !clear && styles.canvasFilled]}
     >
-      <BackgroundPattern
-        pattern="sparkles"
-        color={GOLD}
-        background={STORY_PALETTE.background}
-        fade={false}
-        testID="share-story-stars"
+      <Backdrop
+        background={background}
+        template={template}
+        onLoad={onBackgroundLoad}
+        onError={onBackgroundError}
       />
-      <View testID="share-story-landscape" style={s.landscape} pointerEvents="none">
-        <Landscape height={d.landscape} />
-      </View>
-
-      <View testID="share-card" style={s.words} onLayout={measure}>
-        <View testID="share-card-header" style={s.header}>
-          <View style={s.brandWrap}>
-            <CardText testID="share-card-brand" style={s.brand}>
-              Progresso
-            </CardText>
-          </View>
-          {photo ? (
-            <StoryPhoto
-              photo={photo}
-              density={density}
-              onLoad={onPhotoLoad}
-              onError={onPhotoError}
-            />
-          ) : null}
-          <View style={s.kickerRow}>
-            <View style={s.kickerRule} />
-            <CardText style={s.kicker}>WORKOUT COMPLETE</CardText>
-            <View style={s.kickerRule} />
-          </View>
+      {template === 'spotlight' ? (
+        <View testID="share-layout-spotlight" style={styles.spotlight}>
           <CardText
-            testID="share-card-workout-name"
-            style={s.title}
-            numberOfLines={2}
+            testID="share-story-headline"
+            style={styles.headlineFigure}
+            numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.75}
           >
-            {data.title}
+            {headline.figure}
           </CardText>
-          <CardText testID="share-card-date" style={s.date}>
-            {formatCardDate(data.performedAt)}
-          </CardText>
+          <CardText style={styles.headlineWords}>{headline.words}</CardText>
+          <View style={styles.spotlightMark}>
+            <ShareWordmark height={17} />
+          </View>
         </View>
-
-        <View testID="share-card-stats" style={[s.panel, s.stats]}>
-          {stats.map((stat, index) => (
-            <View key={stat.key} style={[s.stat, index > 0 && s.statDivided]}>
-              {stat.icon ? (
-                <Feather name={stat.icon} size={d.statValue} color={GOLD} />
-              ) : (
-                <Dumbbell size={d.statValue + 2} color={GOLD} />
-              )}
-              <CardText
-                testID={`share-card-${stat.key}`}
-                style={s.statValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-              >
-                {stat.value}
-              </CardText>
-              <CardText style={s.statLabel} numberOfLines={1}>
-                {stat.label}
-              </CardText>
-            </View>
+      ) : template === 'band' ? (
+        <View testID="share-layout-band" style={styles.band}>
+          <ShareWordmark height={26} stacked />
+          <View style={styles.bandStats}>
+            {templateStats('band', data, weightUnit).map((stat) => (
+              <View key={stat.key} style={styles.statCell}>
+                <Stat stat={stat} size="small" />
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : template === 'stack' ? (
+        <View testID="share-layout-stack" style={styles.stack}>
+          {templateStats('stack', data, weightUnit).map((stat) => (
+            <Stat key={stat.key} stat={stat} size="large" />
           ))}
+          <View style={styles.stackMark}>
+            <ShareWordmark height={20} />
+          </View>
         </View>
-
-        {shown.length > 0 ? (
-          <View testID="share-card-top-sets" style={[s.panel, s.rows]}>
-            {density === 'tight' ? <CardText style={s.sectionLabel}>TOP SETS</CardText> : null}
-            {shown.map((set, index) => (
-              <View
-                key={`${set.exerciseName}-${index}`}
-                testID={`share-card-top-set-row-${index}`}
-                style={[s.row, index > 0 && s.rowDivided]}
-              >
-                <View style={s.iconRound}>
-                  <Dumbbell size={d.icon * 0.55} color={GOLD} />
-                </View>
-                <View style={s.rowText}>
-                  <CardText
-                    testID={`share-card-top-set-name-${index}`}
-                    style={s.name}
-                    numberOfLines={3}
-                  >
-                    {set.displayName}
-                  </CardText>
-                  {density === 'tight' ? null : <CardText style={s.label}>{set.label}</CardText>}
-                </View>
-                <View testID={`share-card-top-set-pill-${index}`} style={s.pill}>
-                  <CardText
-                    testID={`share-card-top-set-${index}`}
-                    style={s.value}
-                    numberOfLines={1}
-                  >
-                    {topSetValue(set, weightUnit)}
-                  </CardText>
-                </View>
-              </View>
-            ))}
-            {hidden > 0 ? (
-              <CardText testID="share-card-top-sets-more" style={[s.more, s.rowDivided]}>
-                {`+${hidden} more ${hidden === 1 ? 'exercise' : 'exercises'}`}
-              </CardText>
-            ) : null}
-          </View>
-        ) : null}
-
-        {data.cardio.length > 0 ? (
-          <View testID="share-card-cardio" style={[s.panel, s.rows]}>
-            {data.cardio.map((entry, index) => (
-              <View
-                key={`${entry.name}-${index}`}
-                testID={`share-card-cardio-row-${index}`}
-                style={[s.row, index > 0 && s.rowDivided]}
-              >
-                <View style={s.iconSquare}>
-                  <Feather name={entry.icon} size={d.cardioIcon * 0.48} color={GOLD} />
-                </View>
-                <View style={s.iconDivider} />
-                <View style={s.rowText}>
-                  <CardText style={s.name} numberOfLines={2}>
-                    {entry.name}
-                  </CardText>
-                  <CardText
-                    testID={`share-card-cardio-${index}`}
-                    style={s.figures}
-                    numberOfLines={2}
-                  >
-                    {entry.figures}
-                  </CardText>
-                </View>
+      ) : template === 'footer' ? (
+        <View testID="share-layout-footer" style={styles.footer}>
+          <ShareWordmark height={20} />
+          <View style={styles.footerStats}>
+            {templateStats('footer', data, weightUnit).map((stat) => (
+              <View key={stat.key} style={styles.statCell}>
+                <Stat stat={stat} size="small" align="center" />
               </View>
             ))}
           </View>
-        ) : null}
-
-        {summaryParts.length > 0 ? (
-          <CardText testID="share-card-summary" style={s.summary}>
-            {summaryParts.map((part, index) => (
-              <CardText key={part}>
-                {index > 0 ? <CardText style={s.summaryBar}>{'   |   '}</CardText> : null}
-                {part}
-              </CardText>
-            ))}
-          </CardText>
-        ) : null}
-      </View>
+        </View>
+      ) : (
+        <TopSetsLayout data={data} unit={weightUnit} accent={accent} onAccent={onAccent} />
+      )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  canvas: {
+    width: STORY_CANVAS.width,
+    height: STORY_CANVAS.height,
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
+  },
+  // Under a photo, while it's drawn: the app's own ground.
+  canvasFilled: {
+    backgroundColor: colors.background,
+  },
+  // A soft shadow under every word, so it reads over any photo -- a see-through card's too.
+  shadow: {
+    color: INK,
+    textShadowColor: 'rgba(0, 0, 0, 0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  centred: {
+    alignItems: 'center',
+  },
+  wordmark: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  wordmarkStacked: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  wordmarkText: {
+    fontFamily: fonts.display,
+    color: INK,
+  },
+  // ---- Spotlight -----------------------------------------------------------
+  spotlight: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SIDE,
+  },
+  headlineFigure: {
+    fontFamily: fonts.display,
+    fontSize: 76,
+    lineHeight: 80,
+    letterSpacing: -0.5,
+  },
+  headlineWords: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 18,
+    lineHeight: 22,
+    color: INK_SOFT,
+  },
+  spotlightMark: {
+    marginTop: 18,
+  },
+  // ---- Band, Stack, Footer -------------------------------------------------
+  band: {
+    position: 'absolute',
+    left: SIDE,
+    right: SIDE,
+    bottom: FOOT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  bandStats: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 10,
+  },
+  stack: {
+    position: 'absolute',
+    left: SIDE + 4,
+    right: SIDE,
+    bottom: FOOT,
+    gap: 12,
+  },
+  stackMark: {
+    marginTop: 8,
+  },
+  footer: {
+    position: 'absolute',
+    left: SIDE - 6,
+    right: SIDE - 6,
+    bottom: FOOT,
+    alignItems: 'center',
+    gap: 16,
+  },
+  footerStats: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    gap: 6,
+  },
+  statCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  labelSmall: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 10.5,
+    lineHeight: 13,
+    color: INK_SOFT,
+  },
+  valueSmall: {
+    fontFamily: fonts.display,
+    fontSize: 17,
+    lineHeight: 20,
+  },
+  labelLarge: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 12,
+    lineHeight: 15,
+    color: INK_SOFT,
+  },
+  valueLarge: {
+    fontFamily: fonts.display,
+    fontSize: 26,
+    lineHeight: 29,
+  },
+  // ---- Top Sets ------------------------------------------------------------
+  topSets: {
+    position: 'absolute',
+    left: SIDE,
+    right: SIDE,
+    top: STORY_CLEAR.top + 10,
+    bottom: FOOT,
+  },
+  topSetsHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  date: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 12,
+    lineHeight: 15,
+    color: INK_SOFT,
+  },
+  title: {
+    fontFamily: fonts.display,
+    fontSize: 32,
+    lineHeight: 34,
+    marginTop: 18,
+  },
+  rows: {
+    flex: 1,
+    marginTop: 14,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: withAlpha(INK, 0.2),
+  },
+  rowCompact: {
+    paddingVertical: 5,
+  },
+  rowNameWrap: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rowName: {
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    lineHeight: 19,
+    flexShrink: 1,
+  },
+  rowNameCompact: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    lineHeight: 17,
+    flexShrink: 1,
+  },
+  rowFigure: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 22,
+  },
+  rowFigureCompact: {
+    fontFamily: fonts.display,
+    fontSize: 15,
+    lineHeight: 19,
+  },
+  pb: {
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+  },
+  pbText: {
+    fontFamily: fonts.bold,
+    fontSize: 9,
+    lineHeight: 11,
+    letterSpacing: 0.6,
+  },
+  more: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 12,
+    lineHeight: 15,
+    color: INK_SOFT,
+    marginTop: 8,
+  },
+  statRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 12,
+  },
+});

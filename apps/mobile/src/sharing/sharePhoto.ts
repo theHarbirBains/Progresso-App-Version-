@@ -6,23 +6,21 @@ import { resizeForUpload } from '../lib/imageResize';
 import { framedRect, photoSize, type Rect, type Size } from '../profile/montage/montageFrame';
 import { photoSource } from '../profile/montage/montageMedia';
 
-// The person's own photo on their share card, if they want one: their profile picture, a photo
-// from their profile montage, or one picked from their phone's photos. Which -- and whether it's
-// on the card at all -- is kept on the phone, per person, and a picked photo is kept in the app's
-// own folder on the phone: none of it is ever uploaded. It's drawn only into the image made on
-// the phone, which leaves only through the share sheet or into their own Photos.
+// The person's own photo behind their share card, when they choose Your Photo for its background
+// (shareLook.ts): their profile picture, a photo from their profile montage, or one picked from
+// their phone's photos. Which is kept on the phone, per person, and a picked photo is kept in the
+// app's own folder on the phone: none of it is ever uploaded. It's drawn only into the image made
+// on the phone, which leaves only through the share sheet or into their own Photos.
 
-/** Which photo the card shows. */
+/** Which photo the card sits on. */
 export type SharePhotoChoice =
   { kind: 'avatar' } | { kind: 'montage'; id: string } | { kind: 'library'; uri: string };
 
 export interface SharePhotoSetting {
-  /** Whether the card shows it -- off keeps the choice for next time. */
-  include: boolean;
   choice: SharePhotoChoice | null;
 }
 
-export const NO_SHARE_PHOTO: SharePhotoSetting = { include: false, choice: null };
+export const NO_SHARE_PHOTO: SharePhotoSetting = { choice: null };
 
 /** A photo as the card draws it. */
 export interface SharePhoto {
@@ -53,9 +51,9 @@ export async function readSharePhotoSetting(userId: string): Promise<SharePhotoS
   try {
     const raw = await AsyncStorage.getItem(storageKey(userId));
     if (!raw) return NO_SHARE_PHOTO;
-    const parsed = JSON.parse(raw) as { include?: unknown; choice?: unknown };
+    const parsed = JSON.parse(raw) as { choice?: unknown };
     const choice = isChoice(parsed.choice) ? parsed.choice : null;
-    return { include: choice !== null && parsed.include === true, choice };
+    return { choice };
   } catch {
     return NO_SHARE_PHOTO;
   }

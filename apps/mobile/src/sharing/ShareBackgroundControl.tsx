@@ -2,17 +2,16 @@ import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { BottomSheet } from '../design/BottomSheet';
-import { GlyphWell } from '../design/GlyphWell';
 import { ListRow } from '../design/ListRow';
+import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
-import { Toggle } from '../design/Toggle';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { photoRect, type SharePhoto } from './sharePhoto';
+import type { ShareBackgroundKind } from './shareLook';
 import type { SharePhotoState } from './useSharePhoto';
 
-const THUMB = 40;
+const THUMB = 36;
 const CHOICE = 64;
 
 /** A photo in a circle `size` across, covering it as the card draws it. */
@@ -31,29 +30,25 @@ function PhotoCircle({ photo, size }: { photo: SharePhoto; size: number }) {
   );
 }
 
-/** What the row says under "Your Photo". */
-function statusLine(state: SharePhotoState): string {
-  if (state.picking) return 'Adding your photo…';
-  if (state.resolving && state.setting?.choice) return 'Finding your photo…';
-  if (state.photo && state.onCard) return `${state.photo.label} · On the card`;
-  if (state.photo) return 'Not on the card';
-  return 'Add your photo to the card';
-}
-
 /**
- * Share Workout's photo control: one widget above Share -- the photo chosen (or a `user` glyph),
- * "Your Photo" and what's on the card, and a switch putting it on or taking it off (kept either
- * way). The widget opens the chooser: the profile picture and the montage's photos as circles
- * (the one chosen ringed in the accent), Choose From Photos, cropped square as it's picked, and
- * Remove Photo once there's one -- with a line that the photo stays on the phone.
+ * Share Workout's background (Harbir's redesign, 2026-12-03): what the card sits on -- Theme Photo
+ * (the theme's own, darkened so the words read: the default), Your Photo, or See-Through (nothing,
+ * to lay over their own story). With Your Photo, the photo chosen and Change Photo under it; with
+ * none chosen yet, the chooser opens -- the profile picture and the montage's photos as circles
+ * (the one chosen ringed in the accent), Choose From Photos, and Remove Photo once there's one,
+ * with a line that the photo stays on the phone.
  */
-export function SharePhotoControl({
+export function ShareBackgroundControl({
+  background,
+  onChange,
   state,
   accentColor,
   onAccentColor,
   disabled = false,
-  testID = 'share-photo',
+  testID = 'share-background',
 }: {
+  background: ShareBackgroundKind;
+  onChange: (background: ShareBackgroundKind) => void;
   state: SharePhotoState;
   accentColor: string;
   onAccentColor: string;
@@ -61,7 +56,6 @@ export function SharePhotoControl({
   testID?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const status = statusLine(state);
   const busy = disabled || state.picking || state.setting === null;
 
   function openChooser() {
@@ -69,58 +63,70 @@ export function SharePhotoControl({
     setOpen(true);
   }
 
-  function onSwitch(on: boolean) {
-    if (!on) state.setIncluded(false);
-    else if (state.photo) state.setIncluded(true);
-    else openChooser();
+  function choose(next: ShareBackgroundKind) {
+    onChange(next);
+    // Your Photo with no photo yet: choose one.
+    if (next === 'photo' && !state.photo && !state.resolving) openChooser();
   }
 
   const chosenKey = state.photo?.key ?? null;
 
   return (
     <>
-      <AppCard testID={testID} style={styles.card}>
-        <View style={styles.row}>
-          <TouchableOpacity
-            testID={`${testID}-open`}
-            style={styles.open}
-            onPress={openChooser}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel={`Your photo. ${status}. Choose a photo`}
-          >
-            {state.photo ? (
-              <PhotoCircle photo={state.photo} size={THUMB} />
-            ) : (
-              <GlyphWell icon="user" accentColor={accentColor} size={THUMB} />
-            )}
-            <View style={styles.words}>
-              <Text style={styles.title}>Your Photo</Text>
-              <Text testID={`${testID}-status`} style={styles.status} numberOfLines={1}>
-                {status}
-              </Text>
-            </View>
-          </TouchableOpacity>
+      <SegmentedControl
+        testID={testID}
+        options={[
+          { value: 'theme', label: 'Theme Photo' },
+          { value: 'photo', label: 'Your Photo' },
+          { value: 'clear', label: 'See-Through' },
+        ]}
+        value={background}
+        onChange={choose}
+        disabled={disabled}
+        accentColor={accentColor}
+        onAccentColor={onAccentColor}
+        stretch
+        sliding
+      />
+      {background === 'photo' ? (
+        <TouchableOpacity
+          testID={`${testID}-photo-row`}
+          style={styles.photoRow}
+          onPress={openChooser}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={
+            state.photo ? `${state.photo.label}. Change photo` : 'Choose your photo'
+          }
+        >
           {state.picking ? (
-            <ActivityIndicator color={accentColor} />
+            <View style={[styles.circle, styles.thumbWaiting]}>
+              <ActivityIndicator color={accentColor} />
+            </View>
+          ) : state.photo ? (
+            <PhotoCircle photo={state.photo} size={THUMB} />
           ) : (
-            <Toggle
-              testID={`${testID}-switch`}
-              value={state.onCard}
-              onValueChange={onSwitch}
-              disabled={busy}
-              accentColor={accentColor}
-              onAccentColor={onAccentColor}
-              accessibilityLabel="Show your photo on the card"
-            />
+            <View style={[styles.circle, styles.thumbWaiting]}>
+              <Feather name="image" size={16} color={colors.textSecondary} />
+            </View>
           )}
-        </View>
-      </AppCard>
+          <Text style={styles.photoLabel} numberOfLines={1}>
+            {state.picking
+              ? 'Adding your photo…'
+              : state.photo
+                ? state.photo.label
+                : 'No photo chosen'}
+          </Text>
+          <Text style={[styles.change, { color: accentColor }]}>
+            {state.photo ? 'Change Photo' : 'Choose Photo'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} testID={`${testID}-sheet`}>
-        <Text style={styles.sheetTitle}>Your Photo on the Card</Text>
+        <Text style={styles.sheetTitle}>Your Photo</Text>
         <Text style={styles.sheetNote}>
-          It stays on this phone, and is only in the image you share or save.
+          The card sits on it. It stays on this phone, and is only in the image you share or save.
         </Text>
 
         <Text style={styles.kicker}>FROM YOUR PROFILE</Text>
@@ -206,39 +212,33 @@ export function SharePhotoControl({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    paddingVertical: spacing.md,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  open: {
-    flex: 1,
-    minWidth: 0,
+  // Your Photo's line: the photo, its name, and Change Photo.
+  photoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     minHeight: 44,
   },
+  thumbWaiting: {
+    width: THUMB,
+    height: THUMB,
+    borderRadius: THUMB / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoLabel: {
+    ...typeScale.callout,
+    flex: 1,
+    minWidth: 0,
+    color: colors.textPrimary,
+  },
+  change: {
+    ...typeScale.callout,
+    fontFamily: fonts.semibold,
+  },
   circle: {
     overflow: 'hidden',
     backgroundColor: colors.surfaceRaised,
-  },
-  words: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  title: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
-    color: colors.textPrimary,
-  },
-  status: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
   },
   sheetTitle: {
     ...typeScale.cardTitle,

@@ -1,6 +1,5 @@
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Fraunces_700Bold, Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces';
 import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -754,9 +753,6 @@ function App() {
     BarlowCondensed_700Bold: require('./assets/fonts/BarlowCondensed-Bold.ttf'),
     JetBrainsMono_500Medium,
     JetBrainsMono_700Bold,
-    // The share card's own serif (sharing/shareCardStyles.ts), nowhere else.
-    Fraunces_700Bold,
-    Fraunces_800ExtraBold,
   });
 
   return (

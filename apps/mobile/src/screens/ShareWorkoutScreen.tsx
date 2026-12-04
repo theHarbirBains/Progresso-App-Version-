@@ -1,43 +1,84 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import * as Sharing from 'expo-sharing';
+import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
+import { haptic } from '../design/haptics';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { radii } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
 import { prCheer, showPrCheer } from '../notifications/reminderScheduler';
 import { useReminders } from '../notifications/remindersContext';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import { STORY_CANVAS, STORY_CAPTURE, ShareStory } from '../sharing/ShareCard';
+import {
+  STORY_CANVAS,
+  STORY_CAPTURE,
+  ShareStory,
+  type StoryBackground,
+} from '../sharing/ShareCard';
+import { ShareBackgroundControl } from '../sharing/ShareBackgroundControl';
 import { fetchShareCardData, type ShareCardData } from '../sharing/shareCardData';
-import { FinishMoment } from '../workouts/FinishMoment';
-import { shareCardStyles as styles } from '../sharing/shareCardStyles';
-import { SharePhotoControl } from '../sharing/SharePhotoControl';
+import {
+  DEFAULT_SHARE_LOOK,
+  readShareLook,
+  writeShareLook,
+  type ShareLook,
+} from '../sharing/shareLook';
+import { SHARE_TEMPLATES } from '../sharing/shareTemplates';
 import { useSharePhoto } from '../sharing/useSharePhoto';
+import { useAppTheme } from '../theme/appThemeContext';
+import { FinishMoment } from '../workouts/FinishMoment';
 
 type Props = RootStackScreenProps<'ShareWorkout'>;
 
-/** How far the preview may enlarge the story: past this its text would start to soften. */
-const MAX_PREVIEW_SCALE = 1.2;
+/** The room between one template and the next. */
+const GAP = spacing.md;
+/** How much of the templates either side shows, so it reads as one to swipe through. */
+const PEEK = 22;
 
-// A finished workout as a story image (9:16) for Instagram, TikTok and the like: the screen is the
-// image and two ways out with it -- Share (the one filled button), which opens the system share
-// sheet, and Save to Photos. The story on screen IS the view that gets captured (via storyRef):
-// always laid out at its one size (360x640pt, captured at 1080x1920), so the image never depends
-// on the device -- only the preview is scaled, to fill the room above the buttons. The image is
-// made on the phone and only leaves through the share sheet or into the person's own Photos --
-// nothing is uploaded. Above the buttons, Your Photo puts the person's own photo on the card if
-// they want it (sharing/useSharePhoto.ts: their profile picture, a montage photo or one from their
-// photos, kept on the phone); without one the card is exactly as it was. Opened as the workout is finished, a new PR in it is cheered with a
-// notification ("KEEP GOING, HARBIR!"), when PR Cheers is on; the achievements it earned wait
-// until this page is left (AchievementUnlockHost).
+/** A see-through card's preview: the checks that say so. Never in the image itself. */
+function SeeThrough({ width, height }: { width: number; height: number }) {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width={width} height={height} pointerEvents="none">
+      <Defs>
+        <Pattern id="checks" width={16} height={16} patternUnits="userSpaceOnUse">
+          <Rect width={16} height={16} fill="#8A8A8A" />
+          <Rect width={8} height={8} fill="#6E6E6E" />
+          <Rect x={8} y={8} width={8} height={8} fill="#6E6E6E" />
+        </Pattern>
+      </Defs>
+      <Rect width={width} height={height} fill="url(#checks)" />
+    </Svg>
+  );
+}
+
+// A finished workout as a story image (9:16) for Instagram, TikTok and the like (Harbir's
+// redesign, 2026-12-03): its templates side by side to swipe through -- the one in the middle is
+// the one shared -- with a dot each under them, then what it sits on (the theme's photo, your own
+// or see-through), then Share (the one filled button), which opens the system share sheet, and
+// Save to Photos. Each story is laid out at its one size (360x640pt, captured at 1080x1920), so
+// the image never depends on the phone -- only the previews are scaled. The template and
+// background chosen are kept on the phone for next time. The image is made on the phone and only
+// leaves through the share sheet or into the person's own Photos -- nothing is uploaded. Opened as
+// the workout is finished, a new PR in it is cheered with a notification ("KEEP GOING, HARBIR!"),
+// when PR Cheers is on; the achievements it earned wait until this page is left
+// (AchievementUnlockHost).
 export function ShareWorkoutScreen({ route, navigation }: Props) {
   const { workoutId, justFinished = false } = route.params;
   const { profile } = useProfile();
@@ -47,14 +88,24 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
   const userId = user?.id ?? '';
   const accessToken = session?.access_token;
   const { theme, weightUnit } = useProgressTheme();
+  const { theme: appTheme } = useAppTheme();
 
-  const storyRef = useRef<ViewInstance>(null);
+  // One story a template; the one in view is captured.
+  const storyRefs = useRef<(ViewInstance | null)[]>([]);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const [cardData, setCardData] = useState<ShareCardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  // The room above the buttons: the preview fills it.
+  // The room above the controls: the previews fill it.
   const [stage, setStage] = useState<{ width: number; height: number } | null>(null);
+
+  const [look, setLook] = useState<ShareLook>(DEFAULT_SHARE_LOOK);
+  const [lookRead, setLookRead] = useState(false);
+  const index = Math.max(
+    0,
+    SHARE_TEMPLATES.findIndex((template) => template.id === look.template),
+  );
 
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
   // A workout just finished: the finish moment plays over the page first (Harbir's pick) -- and
@@ -64,19 +115,59 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
     if (loadError) setFinishing(false);
   }, [loadError]);
 
-  // The person's own photo on the card, if they want one -- and whether it's drawn yet, so the
-  // card is never captured before it's there. One that can't be loaded is left off.
   const sharePhoto = useSharePhoto(userId, profile?.avatarUrl ?? null);
-  const [photoLoad, setPhotoLoad] = useState<{ key: string; ok: boolean } | null>(null);
-  const chosenPhoto = sharePhoto.onCard ? sharePhoto.photo : null;
-  const photoFailed = chosenPhoto !== null && photoLoad?.key === chosenPhoto.key && !photoLoad.ok;
-  const cardPhoto = photoFailed ? null : chosenPhoto;
-  const photoWaiting =
-    sharePhoto.resolving ||
-    sharePhoto.picking ||
-    (cardPhoto !== null && photoLoad?.key !== cardPhoto.key);
+  // Which photo each template has drawn, so a story is never captured before it -- and the photos
+  // that couldn't be drawn, which are never tried again on this page.
+  const [drawn, setDrawn] = useState<Record<number, string>>({});
+  const [unloadable, setUnloadable] = useState<ReadonlySet<string>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+
+  // Read the look kept on the phone as the page opens.
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    void readShareLook(userId).then((kept) => {
+      if (!live) return;
+      setLook(kept);
+      setLookRead(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+
+  const changeLook = useCallback(
+    (next: Partial<ShareLook>) => {
+      setLook((previous) => {
+        const merged = { ...previous, ...next };
+        if (userId) void writeShareLook(userId, merged);
+        return merged;
+      });
+      setSaved(false);
+    },
+    [userId],
+  );
+
+  // What the stories sit on. Your Photo without a photo that can be drawn is the theme's own.
+  const photoFailed =
+    look.background === 'photo' &&
+    sharePhoto.photo !== null &&
+    unloadable.has(sharePhoto.photo.key);
+  const background = useMemo<StoryBackground>(() => {
+    if (look.background === 'clear') return { kind: 'clear', key: 'clear' };
+    if (look.background === 'photo' && sharePhoto.photo && !photoFailed) {
+      return { kind: 'photo', key: sharePhoto.photo.key, photo: sharePhoto.photo };
+    }
+    return { kind: 'theme', key: `theme:${appTheme.id}`, source: appTheme.photo };
+  }, [look.background, sharePhoto.photo, photoFailed, appTheme]);
+
+  // Drawn -- or never to be (the card is then captured on the app's plain ground).
+  const backgroundReady =
+    background.kind === 'clear' ||
+    drawn[index] === background.key ||
+    unloadable.has(background.key);
+  const waiting = !backgroundReady || sharePhoto.picking || sharePhoto.resolving;
 
   const load = useCallback(async () => {
     if (!userId || !accessToken) return;
@@ -106,15 +197,48 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
     if (cheer) void showPrCheer(cheer);
   }, [justFinished, cardData, reminders.active, reminders.settings, profile, weightUnit]);
 
+  // Each preview as big as the room allows: the full height, or the width less a peek either side.
+  const previewWidth = stage
+    ? Math.min(
+        stage.width - 2 * (PEEK + GAP),
+        (stage.height * STORY_CANVAS.width) / STORY_CANVAS.height,
+      )
+    : 0;
+  const scale = previewWidth / STORY_CANVAS.width;
+  const previewHeight = STORY_CANVAS.height * scale;
+  const pitch = previewWidth + GAP;
+  const sideInset = stage ? (stage.width - previewWidth) / 2 : 0;
+
+  // On the template kept from last time, once the stage is measured and the look read.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (placed.current || !stage || !lookRead || !cardData || pitch <= 0) return;
+    placed.current = true;
+    scrollRef.current?.scrollTo({ x: index * pitch, animated: false });
+  }, [stage, lookRead, cardData, pitch, index]);
+
   function handleStageLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
     setStage({ width, height });
   }
 
-  /** The story as a 1080x1920 PNG on the phone. */
+  function handleScrollEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (pitch <= 0) return;
+    const landed = Math.min(
+      SHARE_TEMPLATES.length - 1,
+      Math.max(0, Math.round(event.nativeEvent.contentOffset.x / pitch)),
+    );
+    if (landed !== index) {
+      haptic('selection');
+      changeLook({ template: SHARE_TEMPLATES[landed]!.id });
+    }
+  }
+
+  /** The story in view as a 1080x1920 PNG on the phone -- see-through where it's see-through. */
   async function captureStory(): Promise<string> {
-    if (!storyRef.current) throw new Error('The card is not ready yet');
-    return captureRef(storyRef, { ...STORY_CAPTURE, format: 'png', quality: 1 });
+    const story = storyRefs.current[index];
+    if (!story) throw new Error('The card is not ready yet');
+    return captureRef(story, { ...STORY_CAPTURE, format: 'png', quality: 1 });
   }
 
   async function handleShare() {
@@ -209,52 +333,92 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
     );
   }
 
-  // The whole image, as large as the room above the buttons allows.
-  const scale = stage
-    ? Math.min(
-        MAX_PREVIEW_SCALE,
-        stage.width / STORY_CANVAS.width,
-        stage.height / STORY_CANVAS.height,
-      )
-    : 0;
-
   return (
     <View style={styles.page}>
-      <Screen scroll={false} contentContainerStyle={styles.content} header={header}>
+      <Screen scroll={false} padded={false} contentContainerStyle={styles.content} header={header}>
         <View testID="share-card-stage" style={styles.stage} onLayout={handleStageLayout}>
-          {/* Scales the preview only: the story inside keeps its own size, so the captured image is the same on every phone. */}
-          <View
-            testID="share-card-preview"
-            style={{
-              width: STORY_CANVAS.width * scale,
-              height: STORY_CANVAS.height * scale,
-              borderRadius: radii.lg,
-              overflow: 'hidden',
-              opacity: stage === null ? 0 : 1,
-            }}
-          >
-            <View
-              style={{
-                position: 'absolute',
-                left: (STORY_CANVAS.width * scale - STORY_CANVAS.width) / 2,
-                top: (STORY_CANVAS.height * scale - STORY_CANVAS.height) / 2,
-                transform: [{ scale }],
-              }}
+          {/* Drawn from the start (each photo starts loading), shown once the room is measured. */}
+          <View style={[styles.stage, { opacity: stage ? 1 : 0 }]}>
+            <ScrollView
+              keyboardDismissMode="on-drag"
+              ref={scrollRef}
+              testID="share-templates"
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={pitch}
+              decelerationRate="fast"
+              disableIntervalMomentum
+              contentContainerStyle={{ paddingHorizontal: sideInset, gap: GAP }}
+              onMomentumScrollEnd={handleScrollEnd}
+              accessibilityLabel="Templates"
             >
-              <ShareStory
-                storyRef={storyRef}
-                data={cardData}
-                weightUnit={weightUnit}
-                photo={cardPhoto}
-                onPhotoLoad={(key) => setPhotoLoad({ key, ok: true })}
-                onPhotoError={(key) => setPhotoLoad({ key, ok: false })}
-              />
-            </View>
+              {SHARE_TEMPLATES.map((template, i) => (
+                // Scales the preview only: the story inside keeps its own size, so the captured
+                // image is the same on every phone.
+                <View
+                  key={template.id}
+                  testID={`share-template-${template.id}`}
+                  accessibilityLabel={`${template.name} template, ${i + 1} of ${
+                    SHARE_TEMPLATES.length
+                  }`}
+                  accessibilityState={{ selected: i === index }}
+                  style={[styles.preview, { width: previewWidth, height: previewHeight }]}
+                >
+                  {background.kind === 'clear' ? (
+                    <SeeThrough width={previewWidth} height={previewHeight} />
+                  ) : null}
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: (previewWidth - STORY_CANVAS.width) / 2,
+                      top: (previewHeight - STORY_CANVAS.height) / 2,
+                      transform: [{ scale }],
+                    }}
+                  >
+                    <ShareStory
+                      storyRef={(view) => {
+                        storyRefs.current[i] = view;
+                      }}
+                      template={template.id}
+                      data={cardData}
+                      weightUnit={weightUnit}
+                      background={background}
+                      accent={theme.accent}
+                      onAccent={theme.onAccent}
+                      onBackgroundLoad={(key) =>
+                        setDrawn((previous) => ({ ...previous, [i]: key }))
+                      }
+                      onBackgroundError={(key) =>
+                        setUnloadable((previous) => new Set(previous).add(key))
+                      }
+                    />
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
           </View>
         </View>
 
+        {/* A dot a template, the one in the middle filled (never a longer pill). */}
+        <View
+          testID="share-template-dots"
+          style={styles.dots}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {SHARE_TEMPLATES.map((template, i) => (
+            <View
+              key={template.id}
+              testID={`share-template-dot-${i}`}
+              style={[styles.dot, i === index && styles.dotCurrent]}
+            />
+          ))}
+        </View>
+
         <View style={styles.actions}>
-          <SharePhotoControl
+          <ShareBackgroundControl
+            background={look.background}
+            onChange={(next) => changeLook({ background: next })}
             state={sharePhoto}
             accentColor={theme.accent}
             onAccentColor={theme.onAccent}
@@ -266,14 +430,14 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
             </Text>
           ) : photoFailed ? (
             <Text testID="share-photo-failed" style={styles.actionNote}>
-              {"Your photo couldn't be loaded, so it's left off the card."}
+              {"Your photo couldn't be loaded, so the card sits on your theme's photo."}
             </Text>
           ) : null}
           <PrimaryButton
             testID="share-workout-share"
             label="Share"
             loading={busy === 'share'}
-            disabled={busy !== null || photoWaiting}
+            disabled={busy !== null || waiting}
             onPress={handleShare}
             accentColor={theme.accent}
             onAccentColor={theme.onAccent}
@@ -283,7 +447,7 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
             label={saved ? 'Saved to Photos' : 'Save to Photos'}
             icon={saved ? 'check' : 'download'}
             loading={busy === 'save'}
-            disabled={busy !== null || photoWaiting}
+            disabled={busy !== null || waiting}
             onPress={handleSave}
           />
           {actionError ? (
@@ -297,3 +461,57 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  page: {
+    flex: 1,
+  },
+  content: {
+    flex: 1,
+    gap: spacing.md,
+    paddingBottom: spacing.lg,
+  },
+  // Takes whatever height is left above the controls; the previews are scaled to fit it.
+  stage: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  preview: {
+    borderRadius: radii.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+  },
+  dots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.textMuted,
+  },
+  dotCurrent: {
+    backgroundColor: colors.textPrimary,
+  },
+  actions: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  errorText: {
+    ...typeScale.callout,
+    color: colors.destructive,
+    textAlign: 'center',
+  },
+  actionError: {
+    ...typeScale.callout,
+    color: colors.destructive,
+    textAlign: 'center',
+  },
+  actionNote: {
+    ...typeScale.callout,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+});

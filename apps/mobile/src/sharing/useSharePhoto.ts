@@ -15,11 +15,12 @@ import {
 } from './sharePhoto';
 
 /**
- * The share card's photo, for Share Workout: the person's last choice read from the phone as the
- * page opens (sharePhoto.ts), their profile picture and montage photos to choose from (the montage
- * read straight from Supabase, as the Montage page reads it -- once as the page opens if a montage
- * photo is the one chosen, else when the chooser opens), and a photo picked from the phone, cropped
- * square as it's picked. Every change is kept on the phone at once.
+ * The photo behind the share card when its background is Your Photo, for Share Workout: the
+ * person's last choice read from the phone as the page opens (sharePhoto.ts), their profile
+ * picture and montage photos to choose from (the montage read straight from Supabase, as the
+ * Montage page reads it -- once as the page opens if a montage photo is the one chosen, else when
+ * the chooser opens), and a photo picked from the phone, whole. Every change is kept on the phone
+ * at once.
  */
 export function useSharePhoto(userId: string, avatarUrl: string | null) {
   const [setting, setSetting] = useState<SharePhotoSetting | null>(null);
@@ -92,7 +93,7 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
     if (previous?.kind === 'library' && !(next.kind === 'library' && next.uri === previous.uri)) {
       dropPickedPhoto(previous.uri);
     }
-    update({ include: true, choice: next });
+    update({ choice: next });
   }
 
   return {
@@ -100,8 +101,6 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
     setting,
     /** The photo chosen, as it can be drawn now -- null when none is, or it's gone. */
     photo,
-    /** On the card: chosen, still there, and switched on. */
-    onCard: Boolean(setting?.include && photo),
     resolving,
     profilePhotos,
     montageLoading: montageStatus === 'loading',
@@ -114,7 +113,7 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
       if (key.startsWith('avatar:')) choose({ kind: 'avatar' });
       else if (key.startsWith('montage:')) choose({ kind: 'montage', id: key.slice(8) });
     },
-    /** One from the phone's photos, cropped square as it's picked, kept on the phone. */
+    /** One from the phone's photos, whole (it fills the card), kept on the phone. */
     async chooseFromLibrary() {
       setError(null);
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -124,8 +123,6 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1],
         quality: 0.85,
       });
       const picked = result.canceled ? undefined : result.assets?.[0];
@@ -139,12 +136,7 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
         setPicking(false);
       }
     },
-    /** Shows or hides the chosen photo; it's kept either way. */
-    setIncluded(include: boolean) {
-      if (!setting?.choice) return;
-      update({ ...setting, include });
-    },
-    /** Forgets the photo: off the card, and a photo picked from the phone deleted. */
+    /** Forgets the photo: a photo picked from the phone deleted too. */
     remove() {
       setError(null);
       if (setting?.choice?.kind === 'library') dropPickedPhoto(setting.choice.uri);

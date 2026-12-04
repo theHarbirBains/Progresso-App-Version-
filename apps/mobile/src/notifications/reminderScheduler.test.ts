@@ -97,6 +97,7 @@ describe('prCheer', () => {
       reps: 8,
       durationSeconds: null,
       prLabel: null,
+      newBest: false,
       ...overrides,
     };
   }

@@ -181,7 +181,7 @@ describe('Text in every theme', () => {
     expect(fontOf('bold')).toBe(fonts.bold);
   });
 
-  it("never changes a face named for itself (the share card's own serif)", () => {
+  it('never changes a face named for itself', () => {
     expect(
       StyleSheet.flatten(resolveTextStyle({ fontFamily: 'Fraunces_700Bold' }))?.fontFamily,
     ).toBe('Fraunces_700Bold');

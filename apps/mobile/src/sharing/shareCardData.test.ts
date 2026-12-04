@@ -1,5 +1,6 @@
 import { fetchOneRepMax, fetchRepPRs } from '../workouts/prQueries';
 import { fetchWorkoutDetail } from '../workouts/workoutQueries';
+import { fetchEarlierSets } from './earlierSets';
 import { fetchShareCardData } from './shareCardData';
 
 jest.mock('../workouts/workoutQueries', () => ({
@@ -13,6 +14,10 @@ jest.mock('../workouts/prQueries', () => ({
   fetchOneRepMax: jest.fn(),
 }));
 
+// Every earlier set of the workout's exercises, for NEW PB; the comparison itself is real.
+jest.mock('./earlierSets', () => ({ fetchEarlierSets: jest.fn() }));
+
+const mockFetchEarlierSets = fetchEarlierSets as jest.Mock;
 const mockFetchWorkoutDetail = fetchWorkoutDetail as jest.Mock;
 const mockFetchRepPRs = fetchRepPRs as jest.Mock;
 const mockFetchOneRepMax = fetchOneRepMax as jest.Mock;
@@ -44,6 +49,86 @@ beforeEach(() => {
   mockFetchWorkoutDetail.mockReset().mockResolvedValue(workoutDetail());
   mockFetchRepPRs.mockReset().mockResolvedValue([]);
   mockFetchOneRepMax.mockReset().mockResolvedValue(null);
+  mockFetchEarlierSets.mockReset().mockResolvedValue(new Map());
+});
+
+/** A finished working set from an earlier workout. */
+const earlierSet = (id: string, weightKg: number, reps: number) => ({
+  id,
+  setIndex: 1,
+  weightKg,
+  reps,
+  completedAt: '2025-12-01T10:00:00Z',
+  side: null,
+});
+
+describe('fetchShareCardData -- the redesign', () => {
+  it("gives each exercise its everyday name, and counts the reps of every set but a timed one's", async () => {
+    mockFetchWorkoutDetail.mockResolvedValue(
+      workoutDetail({
+        exercises: [
+          exercise({
+            exerciseName: 'Lat Pulldown — Wide-Grip Straight Bar',
+            sets: [
+              { id: 's1', setIndex: 1, weightKg: 60, reps: 10, completedAt: 'x' },
+              { id: 's2', setIndex: 2, weightKg: 60, reps: 8, completedAt: 'x' },
+              // A warm-up counts toward nothing.
+              { id: 's3', setIndex: 0, weightKg: 30, reps: 12, completedAt: 'x', isWarmup: true },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const result = await fetchShareCardData('w1', 'user-1');
+
+    expect(result.topSets[0]).toMatchObject({
+      exerciseName: 'Lat Pulldown — Wide-Grip Straight Bar',
+      displayName: 'Lat Pulldown',
+    });
+    expect(result.totalReps).toBe(18);
+  });
+
+  it('marks a top set NEW PB when it beats the best top set of every earlier workout', async () => {
+    mockFetchWorkoutDetail.mockResolvedValue(
+      workoutDetail({
+        exercises: [
+          exercise({
+            sets: [{ id: 's1', setIndex: 1, weightKg: 102.5, reps: 8, completedAt: 'x' }],
+          }),
+        ],
+      }),
+    );
+    mockFetchEarlierSets.mockResolvedValue(
+      new Map([['ex1', [earlierSet('old1', 100, 8), earlierSet('old2', 95, 10)]]]),
+    );
+
+    const result = await fetchShareCardData('w1', 'user-1');
+
+    expect(mockFetchEarlierSets).toHaveBeenCalledWith('user-1', 'w1', '2026-01-01T10:00:00Z', [
+      { exerciseId: 'ex1', type: 'weight_reps' },
+    ]);
+    expect(result.topSets[0]!.newBest).toBe(true);
+  });
+
+  it('never marks a first time, a tie or a lighter top set -- nor one when earlier sets cannot be read', async () => {
+    mockFetchWorkoutDetail.mockResolvedValue(
+      workoutDetail({
+        exercises: [
+          exercise({ sets: [{ id: 's1', setIndex: 1, weightKg: 100, reps: 8, completedAt: 'x' }] }),
+        ],
+      }),
+    );
+    // A first time: nothing earlier.
+    expect((await fetchShareCardData('w1', 'user-1')).topSets[0]!.newBest).toBe(false);
+    // A tie.
+    mockFetchEarlierSets.mockResolvedValue(new Map([['ex1', [earlierSet('old', 100, 8)]]]));
+    expect((await fetchShareCardData('w1', 'user-1')).topSets[0]!.newBest).toBe(false);
+    // Unreadable: the card is still made.
+    mockFetchEarlierSets.mockRejectedValue(new Error('offline'));
+    const result = await fetchShareCardData('w1', 'user-1');
+    expect(result.topSets[0]!.newBest).toBe(false);
+  });
 });
 
 describe('fetchShareCardData', () => {
@@ -239,6 +324,7 @@ describe('fetchShareCardData', () => {
         reps: 8,
         durationSeconds: null,
         prLabel: null,
+        newBest: false,
       },
     ]);
   });
@@ -355,6 +441,7 @@ describe('fetchShareCardData', () => {
       reps: 50,
       durationSeconds: null,
       prLabel: null,
+      newBest: false,
     });
   });
 });

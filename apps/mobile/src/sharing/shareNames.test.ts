@@ -1,14 +1,50 @@
 import { isLiveRecord } from '../workouts/topSetSummary';
-import { shareDisplayNames, shareTitle } from './shareNames';
+import { everydayExerciseName, shareDisplayNames, shareTitle } from './shareNames';
 
-describe('shareDisplayNames', () => {
-  it('leaves a closing parenthetical off where that confuses it with nothing else', () => {
-    expect(
-      shareDisplayNames(['Machine Shoulder Press (Double Stack)', 'Romanian Deadlift (RDL)']),
-    ).toEqual(['Machine Shoulder Press', 'Romanian Deadlift']);
+describe('everydayExerciseName', () => {
+  it('is the name before its variation, without a closing parenthetical', () => {
+    expect(everydayExerciseName('Lat Pulldown — Wide-Grip Straight Bar')).toBe('Lat Pulldown');
+    expect(everydayExerciseName('T-Bar Row — Upper Handles (Pronated Grip)')).toBe('T-Bar Row');
+    expect(everydayExerciseName('Machine Shoulder Press (Double Stack)')).toBe(
+      'Machine Shoulder Press',
+    );
+    expect(everydayExerciseName('Hack Squat -- Narrow Stance')).toBe('Hack Squat');
+    expect(everydayExerciseName('Bench Press')).toBe('Bench Press');
   });
 
-  it('keeps it where two exercises would read the same, or another is already called that', () => {
+  it('keeps a hyphen that belongs to the name', () => {
+    expect(everydayExerciseName('Chest-Supported T-Bar Row')).toBe('Chest-Supported T-Bar Row');
+    expect(everydayExerciseName('Pull-Up')).toBe('Pull-Up');
+  });
+
+  it('never leaves a name empty', () => {
+    expect(everydayExerciseName('(Custom)')).toBe('(Custom)');
+  });
+});
+
+describe('shareDisplayNames', () => {
+  it("shows each exercise's everyday name", () => {
+    expect(
+      shareDisplayNames([
+        'Seated Cable Row — Close-Grip V-Handle',
+        'Machine Shoulder Press (Double Stack)',
+        'Bench Press',
+      ]),
+    ).toEqual(['Seated Cable Row', 'Machine Shoulder Press', 'Bench Press']);
+  });
+
+  it('keeps what tells two apart where they would read the same', () => {
+    expect(
+      shareDisplayNames([
+        'Lat Pulldown — Wide-Grip Straight Bar',
+        'Lat Pulldown — Close-Grip V-Handle',
+        'Bench Press',
+      ]),
+    ).toEqual([
+      'Lat Pulldown — Wide-Grip Straight Bar',
+      'Lat Pulldown — Close-Grip V-Handle',
+      'Bench Press',
+    ]);
     expect(shareDisplayNames(['Leg Press (Wide)', 'Leg Press (Narrow)'])).toEqual([
       'Leg Press (Wide)',
       'Leg Press (Narrow)',
@@ -16,12 +52,6 @@ describe('shareDisplayNames', () => {
     expect(shareDisplayNames(['Leg Press (Plate Loaded)', 'Leg Press'])).toEqual([
       'Leg Press (Plate Loaded)',
       'Leg Press',
-    ]);
-  });
-
-  it('never shortens a variation written into the name itself', () => {
-    expect(shareDisplayNames(['Seated Cable Row — Close-Grip V-Handle'])).toEqual([
-      'Seated Cable Row — Close-Grip V-Handle',
     ]);
   });
 });

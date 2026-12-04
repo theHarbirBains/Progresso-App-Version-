@@ -9,13 +9,13 @@ import { useAuth } from '../auth/AuthProvider';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { fetchShareCardData, type ShareCardData } from '../sharing/shareCardData';
-import { DENSITY, STORY_PALETTE } from '../sharing/shareCardStyles';
 import { AppThemeContext } from '../theme/appThemeContext';
 import { themeById } from '../theme/appThemes';
 import { ShareWorkoutScreen } from './ShareWorkoutScreen';
 import { fetchMyProfile } from '../profile/profileQueries';
 import { fetchOwnMontage } from '../profile/montage/montageQueries';
-import { photoRect } from '../sharing/sharePhoto';
+import { framedRect } from '../profile/montage/montageFrame';
+import { STORY_CANVAS } from '../sharing/ShareCard';
 
 jest.mock('../profile/profileQueries', () => ({
   fetchMyProfile: jest.fn(),
@@ -112,6 +112,7 @@ function topSet(name: string, overrides: Partial<ShareCardData['topSets'][number
     reps: 10,
     durationSeconds: null,
     prLabel: null,
+    newBest: false,
     ...overrides,
   };
 }
@@ -126,11 +127,16 @@ const cardData: ShareCardData = {
   cardioSeconds: 0,
   exerciseCount: 2,
   totalSets: 9,
+  totalReps: 72,
   totalVolumeKg: 2293,
   recordCount: 1,
   topSets: [
-    topSet('Bench Press', { weightKg: 110, reps: 8, prLabel: '8 Rep PR' }),
-    topSet('Overhead Press', { weightKg: 60, reps: 8 }),
+    topSet('Bench Press', { weightKg: 110, reps: 8, prLabel: '8 Rep PR', newBest: true }),
+    topSet('Lat Pulldown — Wide-Grip Straight Bar', {
+      displayName: 'Lat Pulldown',
+      weightKg: 60,
+      reps: 10,
+    }),
   ],
 };
 
@@ -189,214 +195,148 @@ beforeEach(() => {
   mockGoBack.mockClear();
 });
 
-describe('ShareWorkoutScreen -- the card, after the reference', () => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
+});
+
+/** The theme photo -- or the person's -- drawn under every template, so the cards can be captured. */
+function drawBackdrops(event: 'load' | 'error' = 'load') {
+  act(() => {
+    for (const backdrop of screen.getAllByTestId('share-story-backdrop')) {
+      fireEvent(backdrop, event);
+    }
+  });
+}
+
+/** The room above the controls, measured: 390 wide, 600 tall -> each preview 322 wide. */
+const PITCH = 322 + 12;
+function measureStage() {
+  act(() => {
+    fireEvent(screen.getByTestId('share-card-stage'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 600 } },
+    });
+  });
+}
+
+/** Swipes the templates to the n-th (0-based). */
+function swipeTo(n: number) {
+  act(() => {
+    fireEvent(screen.getByTestId('share-templates'), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: n * PITCH, y: 0 } },
+    });
+  });
+}
+
+const stored = async (key: string) => JSON.parse((await AsyncStorage.getItem(key)) ?? 'null');
+
+describe('ShareWorkoutScreen -- the templates', () => {
   it('shows a loading placeholder while fetching', async () => {
     renderShare();
     expect(screen.getByTestId('share-workout-loading')).toBeTruthy();
-    await screen.findByTestId('share-card', {}, { timeout: 5000 });
+    await screen.findByTestId('share-story-spotlight', {}, { timeout: 5000 });
     await settle();
   });
 
-  it('heads it with the brand, WORKOUT COMPLETE, the workout and its date -- no year', async () => {
+  it('offers his four templates and Top Sets side by side, a dot each, the one in view filled', async () => {
     renderShare();
-    expect(await screen.findByTestId('share-card-header')).toHaveTextContent(
-      /Progresso.*WORKOUT COMPLETE.*Push Day/,
+    await screen.findByTestId('share-story-spotlight');
+    for (const id of ['spotlight', 'band', 'stack', 'footer', 'top-sets']) {
+      expect(screen.getByTestId(`share-template-${id}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('share-template-spotlight').props.accessibilityLabel).toBe(
+      'Spotlight template, 1 of 5',
     );
-    expect(screen.getByTestId('share-card-date')).not.toHaveTextContent('2026');
+    const dot = (i: number) =>
+      StyleSheet.flatten(
+        screen.getByTestId(`share-template-dot-${i}`, { includeHiddenElements: true }).props.style,
+      );
+    expect(dot(0)).toMatchObject({ width: 6, backgroundColor: '#F5F0E8' });
+    expect(dot(1).width).toBe(6);
+    expect(dot(1).backgroundColor).not.toBe('#F5F0E8');
     await settle();
   });
 
-  it("gives its four figures: the whole duration, sets, volume in the user's unit and records", async () => {
-    mockFetchMyProfile.mockResolvedValue({
-      id: 'user-1',
-      email: 'a@example.com',
-      role: 'user',
-      displayName: null,
-      username: null,
-      weightUnit: 'lb',
-    });
+  it('lays each story out at its one size and scales only the previews, the next ones peeking in', async () => {
     renderShare();
-    await screen.findByTestId('share-card-stats');
-    await waitFor(() =>
-      expect(screen.getByTestId('share-card-volume')).toHaveTextContent('5,055 lb'),
+    const story = StyleSheet.flatten(
+      (await screen.findByTestId('share-story-spotlight')).props.style,
     );
-    expect(screen.getByTestId('share-card-duration')).toHaveTextContent('1h 22m');
-    expect(screen.getByTestId('share-card-sets')).toHaveTextContent('9');
-    expect(screen.getByTestId('share-card-records')).toHaveTextContent('1');
-    expect(screen.getByTestId('share-card-stats')).toHaveTextContent(
-      /Duration.*Sets.*Volume.*Record/,
-    );
+    expect(story).toMatchObject({ width: 360, height: 640 });
+    measureStage();
+    // Width-bound: 390 less 34 either side.
+    const preview = StyleSheet.flatten(screen.getByTestId('share-template-band').props.style);
+    expect(preview.width).toBe(322);
+    expect(preview.height).toBeCloseTo((322 * 640) / 360);
     await settle();
   });
 
-  it('says a duration not logged is unknown, never 0', async () => {
-    mockFetchShareCardData.mockResolvedValue({ ...cardData, durationMinutes: null });
+  it("puts one figure in Spotlight: the weight lifted, in the person's unit", async () => {
     renderShare();
-    expect(await screen.findByTestId('share-card-duration')).toHaveTextContent('—');
-    await settle();
-  });
-
-  it('lists only each exercise\'s top set, in order: its name, "Top Set" and the figure in its own pill', async () => {
-    renderShare();
-    expect(await screen.findByTestId('share-card-top-set-row-0')).toHaveTextContent(
-      /Bench Press.*Top Set.*110kg × 8/,
+    expect(await screen.findByTestId('share-story-headline')).toHaveTextContent('2,293');
+    expect(screen.getByTestId('share-story-spotlight')).toHaveTextContent(
+      /2,293kilograms lifted.*PROGRESSO/,
     );
-    expect(screen.getByTestId('share-card-top-set-row-1')).toHaveTextContent(
-      /Overhead Press.*60kg × 8/,
-    );
-    expect(screen.queryByTestId('share-card-top-set-row-2')).toBeNull();
-    // A bodyweight exercise's best and a timed one's longest read as theirs.
     await settle();
   });
 
-  it('wraps a long name onto more lines at the same size, never shrinking it or crowding the figure', async () => {
-    const long = 'Seated Cable Row — Close-Grip V-Handle With A Very Long Gym Name';
-    mockFetchShareCardData.mockResolvedValue({ ...cardData, topSets: [topSet(long)] });
+  it("gives Band, Stack and Footer their references' figures, in their order", async () => {
     renderShare();
-    const name = await screen.findByTestId('share-card-top-set-name-0');
-    expect(name).toHaveTextContent(long);
-    expect(name.props.numberOfLines).toBe(3);
-    expect(name.props.adjustsFontSizeToFit).toBeUndefined();
-    const pill = screen.getByTestId('share-card-top-set-pill-0');
-    expect(StyleSheet.flatten(pill.props.style).flexShrink).toBe(0);
+    await screen.findByTestId('share-story-band');
+    expect(screen.getByTestId('share-story-band')).toHaveTextContent(
+      'PROGRESSOWeight Lifted2,293 kgReps Logged72 repsSets Logged9 sets',
+    );
+    expect(screen.getByTestId('share-story-stack')).toHaveTextContent(
+      'Weight Lifted2,293 kgReps Logged72 repsSets Logged9 setsWorkout Time1h 22mPROGRESSO',
+    );
+    expect(screen.getByTestId('share-story-footer')).toHaveTextContent(
+      'PROGRESSOWeight Lifted2,293 kgWorkout Time1h 22mReps Logged72 repsSets Logged9 sets',
+    );
     await settle();
   });
 
-  it('gives cardio a panel of its own, each activity with what it recorded', async () => {
+  it('lists every top set in Top Sets by its everyday name, NEW PB only where it beats every earlier one', async () => {
+    renderShare();
+    await screen.findByTestId('share-story-top-sets');
+    expect(screen.getByTestId('share-story-title')).toHaveTextContent('Push Day');
+    expect(screen.getByTestId('share-top-set-0')).toHaveTextContent('Bench PressNEW PB110 kg × 8');
+    expect(screen.getByTestId('share-top-set-0-pb')).toBeTruthy();
+    expect(screen.getByTestId('share-top-set-1')).toHaveTextContent('Lat Pulldown60 kg × 10');
+    expect(screen.queryByTestId('share-top-set-1-pb')).toBeNull();
+    expect(screen.getByTestId('share-story-top-sets')).not.toHaveTextContent(/Wide-Grip/);
+    // VoiceOver hears the card whole, NEW PB said in words.
+    expect(screen.getByTestId('share-story-top-sets').props.accessibilityLabel).toBe(
+      'Push Day. Bench Press, 110 kg × 8, new personal best. Lat Pulldown, 60 kg × 10',
+    );
+    await settle();
+  });
+
+  it("says how many more when Top Sets can't hold them all, and lists cardio by its time", async () => {
     mockFetchShareCardData.mockResolvedValue({
       ...cardData,
-      cardio: [
-        treadmill,
-        {
-          ...treadmill,
-          activity: 'rowing',
-          icon: 'anchor',
-          name: 'Rowing',
-          figures: '10 min · 2 km · 2:30 /500 m',
-        },
-      ],
-      cardioSeconds: 1500,
-    });
-    renderShare();
-    expect(await screen.findByTestId('share-card-cardio-row-0')).toHaveTextContent(
-      /Treadmill.*15 min · 3 km · Speed 6.5 · Incline 5/,
-    );
-    expect(screen.getByTestId('share-card-cardio-1')).toHaveTextContent(/2:30 \/500 m$/);
-    expect(screen.getByTestId('share-card-summary')).toHaveTextContent(
-      /2 Exercises.*\|.*25 min Cardio/,
-    );
-    expect(screen.getByTestId('share-card')).not.toHaveTextContent(/\bcal\b/);
-    await settle();
-  });
-
-  it('leaves the cardio panel out without cardio, and says it was strength training', async () => {
-    renderShare();
-    await screen.findByTestId('share-card');
-    expect(screen.queryByTestId('share-card-cardio')).toBeNull();
-    expect(screen.getByTestId('share-card-summary')).toHaveTextContent(
-      /2 Exercises.*Strength Training/,
-    );
-    await settle();
-  });
-
-  it('shows cardio alone as its duration, activities and time -- no sets, volume or records', async () => {
-    mockFetchShareCardData.mockResolvedValue({
-      ...cardData,
-      title: 'Cardio',
-      exerciseCount: 0,
-      totalSets: 0,
-      totalVolumeKg: 0,
-      recordCount: 0,
-      topSets: [],
       cardio: [treadmill],
       cardioSeconds: 900,
     });
-    renderShare();
-    expect(await screen.findByTestId('share-card-activities')).toHaveTextContent('1');
-    expect(screen.getByTestId('share-card-cardio-time')).toHaveTextContent('15 min');
-    expect(screen.getByTestId('share-card-cardio')).toHaveTextContent(/Treadmill/);
-    expect(screen.queryByTestId('share-card-sets')).toBeNull();
-    expect(screen.queryByTestId('share-card-volume')).toBeNull();
-    expect(screen.queryByTestId('share-card-top-sets')).toBeNull();
-    await settle();
-  });
+    const view = renderShare();
+    expect(await screen.findByTestId('share-cardio-0')).toHaveTextContent('Treadmill15 min');
+    view.unmount();
 
-  it('opens on the card at once when opened later -- no finish moment', async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => topSet(`Lift ${i + 1}`));
+    mockFetchShareCardData.mockResolvedValue({ ...cardData, topSets: twelve });
     renderShare();
-    await screen.findByTestId('share-card');
-    expect(screen.queryByTestId('finish-moment')).toBeNull();
-    await settle();
-  });
-
-  it('is never dressed for the holidays -- stars, but no lights or hat', async () => {
-    renderShare();
-    await screen.findByTestId('share-card');
-    expect(screen.queryByTestId('share-story-lights', { includeHiddenElements: true })).toBeNull();
-    expect(screen.queryByTestId('share-card-hat', { includeHiddenElements: true })).toBeNull();
-    expect(screen.getByTestId('share-story-stars', { includeHiddenElements: true })).toBeTruthy();
-    await settle();
-  });
-
-  it("paints its own palette whatever the app's theme: its deep green", async () => {
-    renderShare();
-    const story = StyleSheet.flatten((await screen.findByTestId('share-story')).props.style);
-    expect(story.backgroundColor).toBe('#0D1511');
-    // Its own gold, not the app's accent (the theme here is Forest's green).
-    expect(STORY_PALETTE.gold).toBe('#EBC27C');
-    await settle();
-  });
-
-  it('starts roomy for a short workout and snug or tight for a long one', async () => {
-    renderShare();
-    const short = await screen.findByTestId('share-card-top-set-name-0');
-    expect(StyleSheet.flatten(short.props.style).fontSize).toBe(DENSITY.roomy.name);
-    await settle();
-  });
-
-  it('tightens when its words would run into the landscape, and at the tightest says how many more there are', async () => {
-    const twenty = Array.from({ length: 20 }, (_, i) => topSet(`Lift ${i + 1}`));
-    mockFetchShareCardData.mockResolvedValue({ ...cardData, topSets: twenty, exerciseCount: 20 });
-    renderShare();
-    const words = await screen.findByTestId('share-card');
-    // Twenty rows start tight.
-    expect(
-      StyleSheet.flatten(screen.getByTestId('share-card-top-set-name-0').props.style).fontSize,
-    ).toBe(DENSITY.tight.name);
-    // Measured too tall: a row gives way to "+N more exercises", said on the card.
-    act(() => {
-      fireEvent(words, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 336, height: 900 } },
-      });
-    });
-    expect(screen.getByTestId('share-card-top-sets-more')).toHaveTextContent('+2 more exercises');
-    expect(screen.getByTestId('share-card-top-set-row-17')).toBeTruthy();
-    expect(screen.queryByTestId('share-card-top-set-row-18')).toBeNull();
+    expect(await screen.findByTestId('share-top-sets-more')).toHaveTextContent('+3 more');
+    expect(screen.queryByTestId('share-top-set-9')).toBeNull();
     await settle();
   });
 
   it('never renders email, user id, or nutrition information', async () => {
     renderShare();
-    const card = await screen.findByTestId('share-card');
-    expect(card).not.toHaveTextContent('a@example.com');
-    expect(card).not.toHaveTextContent('user-1');
-    expect(card).not.toHaveTextContent(/protein/i);
-    await settle();
-  });
-
-  it('lays the story out at its one size and scales only the preview to fit the room', async () => {
-    renderShare();
-    const story = StyleSheet.flatten((await screen.findByTestId('share-story')).props.style);
-    expect(story.width).toBe(360);
-    expect(story.height).toBe(640);
-    act(() => {
-      fireEvent(screen.getByTestId('share-card-stage'), 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 393, height: 480 } },
-      });
-    });
-    // Height-bound: 480 / 640 = 0.75.
-    const preview = StyleSheet.flatten(screen.getByTestId('share-card-preview').props.style);
-    expect(preview.width).toBe(270);
-    expect(preview.height).toBe(480);
+    await screen.findByTestId('share-story-top-sets');
+    for (const id of ['spotlight', 'band', 'stack', 'footer', 'top-sets']) {
+      const story = screen.getByTestId(`share-story-${id}`);
+      expect(story).not.toHaveTextContent('a@example.com');
+      expect(story).not.toHaveTextContent('user-1');
+      expect(story).not.toHaveTextContent(/protein|calorie/i);
+    }
     await settle();
   });
 
@@ -408,13 +348,13 @@ describe('ShareWorkoutScreen -- the card, after the reference', () => {
     );
     mockFetchShareCardData.mockResolvedValue(cardData);
     fireEvent.press(screen.getByTestId('share-workout-retry'));
-    expect(await screen.findByTestId('share-card-workout-name')).toBeTruthy();
+    expect(await screen.findByTestId('share-story-spotlight')).toBeTruthy();
     await settle();
   });
 
   it('closes when Close is pressed, named for assistive tech', async () => {
     renderShare();
-    await screen.findByTestId('share-card-workout-name');
+    await screen.findByTestId('share-story-spotlight');
     expect(screen.getByTestId('share-workout-close').props.accessibilityLabel).toBe('Close');
     fireEvent.press(screen.getByTestId('share-workout-close'));
     expect(mockGoBack).toHaveBeenCalled();
@@ -423,9 +363,242 @@ describe('ShareWorkoutScreen -- the card, after the reference', () => {
 
   it('renders no bare text outside <Text>', async () => {
     renderShare();
-    await screen.findByTestId('share-card');
+    await screen.findByTestId('share-story-spotlight');
     expectNoBareText();
     await settle();
+  });
+});
+
+describe('ShareWorkoutScreen -- what the card sits on', () => {
+  const AVATAR = 'https://cdn.example.com/avatars/user-1/1.jpg';
+  const mockFetchOwnMontage = fetchOwnMontage as jest.Mock;
+  const withAvatar = () =>
+    mockFetchMyProfile.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@example.com',
+      role: 'user',
+      displayName: null,
+      username: null,
+      weightUnit: 'kg',
+      avatarUrl: AVATAR,
+    });
+
+  beforeEach(() => {
+    mockFiles.clear();
+    mockFetchOwnMontage.mockReset().mockResolvedValue([]);
+    jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync).mockResolvedValue({
+      granted: true,
+    } as never);
+  });
+
+  it("sits on the theme's own photo by default, and shares only once it's drawn", async () => {
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    const backdrops = screen.getAllByTestId('share-story-backdrop');
+    expect(backdrops).toHaveLength(5);
+    expect(backdrops[0]!.props.source).toBe(themeById('forest').photo);
+    expect(screen.getByTestId('share-background-theme').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+
+    fireEvent.press(screen.getByTestId('share-workout-share'));
+    expect(mockCaptureRef).not.toHaveBeenCalled();
+
+    drawBackdrops();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('share-workout-share'));
+    });
+    expect(mockCaptureRef).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ width: 1080, height: 1920, format: 'png' }),
+    );
+  });
+
+  it('is see-through when chosen: no photo under it, checks only in the preview -- and remembered', async () => {
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    fireEvent.press(screen.getByTestId('share-background-clear'));
+
+    expect(screen.queryByTestId('share-story-backdrop')).toBeNull();
+    expect(
+      StyleSheet.flatten(screen.getByTestId('share-story-spotlight').props.style).backgroundColor,
+    ).toBe('transparent');
+    // Nothing to wait for.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('share-workout-share'));
+    });
+    expect(mockCaptureRef).toHaveBeenCalled();
+    await waitFor(async () =>
+      expect(await stored('@progresso/shareLook/user-1')).toEqual({
+        template: 'spotlight',
+        background: 'clear',
+      }),
+    );
+  });
+
+  it('swipes to a template, shares that one and remembers it for next time', async () => {
+    const view = renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    measureStage();
+    swipeTo(4);
+
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('share-template-dot-4', { includeHiddenElements: true }).props.style,
+      ).backgroundColor,
+    ).toBe('#F5F0E8');
+    expect(screen.getByTestId('share-template-top-sets').props.accessibilityState).toEqual({
+      selected: true,
+    });
+    await waitFor(async () =>
+      expect(await stored('@progresso/shareLook/user-1')).toEqual({
+        template: 'top-sets',
+        background: 'theme',
+      }),
+    );
+    view.unmount();
+
+    // The next card opens on it.
+    renderShare();
+    await screen.findByTestId('share-story-top-sets');
+    await waitFor(() =>
+      expect(screen.getByTestId('share-template-top-sets').props.accessibilityState).toEqual({
+        selected: true,
+      }),
+    );
+  });
+
+  it('asks for a photo when Your Photo has none yet, then sits the card on it', async () => {
+    withAvatar();
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    fireEvent.press(screen.getByTestId('share-background-photo'));
+
+    fireEvent.press(await screen.findByTestId('share-background-choice-avatar'));
+    expect(screen.getAllByTestId('share-story-backdrop')[0]!.props.source).toEqual({
+      uri: AVATAR,
+    });
+    // Under the switch: the photo, and a way to change it.
+    expect(screen.getByTestId('share-background-photo-row')).toHaveTextContent(
+      'Profile PictureChange Photo',
+    );
+    expect(await stored('@progresso/sharePhoto/user-1')).toEqual({ choice: { kind: 'avatar' } });
+  });
+
+  it('frames a montage photo as its owner framed it -- never offering its videos', async () => {
+    const photo = {
+      id: 'gym',
+      kind: 'photo',
+      url: 'https://signed.example.com/gym.jpg',
+      width: 1080,
+      height: 1920,
+      durationSeconds: null,
+      frame: { x: 0.5, y: 0.3, zoom: 1.5 },
+      path: 'user-1/gym.jpg',
+    };
+    mockFetchOwnMontage.mockResolvedValue([
+      { ...photo, id: 'clip', kind: 'video', url: 'https://signed.example.com/clip.mp4' },
+      photo,
+    ]);
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    fireEvent.press(screen.getByTestId('share-background-photo'));
+
+    fireEvent.press(await screen.findByTestId('share-background-choice-montage-gym'));
+    expect(screen.queryByTestId('share-background-choice-montage-clip')).toBeNull();
+    const backdrop = screen.getAllByTestId('share-story-backdrop')[0]!;
+    expect(backdrop.props.source).toEqual({ uri: photo.url, cacheKey: 'profile-montage-gym' });
+    const rect = framedRect(STORY_CANVAS, { width: 1080, height: 1920 }, photo.frame);
+    expect(StyleSheet.flatten(backdrop.props.style)).toMatchObject({
+      position: 'absolute',
+      ...rect,
+    });
+  });
+
+  it("adds one from the phone's photos, whole, and removes it", async () => {
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'file:///cache/ImagePicker/p.jpg', width: 900, height: 1600 }],
+    } as never);
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    fireEvent.press(screen.getByTestId('share-background-photo'));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('share-background-library'));
+    });
+
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(
+      expect.not.objectContaining({ allowsEditing: true }),
+    );
+    const kept = screen.getAllByTestId('share-story-backdrop')[0]!.props.source.uri as string;
+    expect(kept).toMatch(/^file:\/\/\/docs\/share-photo\/user-1\/\d+\.jpg$/);
+
+    fireEvent.press(screen.getByTestId('share-background-photo-row'));
+    fireEvent.press(await screen.findByTestId('share-background-remove'));
+    expect(mockFiles.has(kept)).toBe(false);
+    // Back on the theme's photo.
+    expect(screen.getAllByTestId('share-story-backdrop')[0]!.props.source).toBe(
+      themeById('forest').photo,
+    );
+  });
+
+  it('says how to allow Photos when turned down, adding nothing', async () => {
+    jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync).mockResolvedValueOnce({
+      granted: false,
+    } as never);
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    fireEvent.press(screen.getByTestId('share-background-photo'));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('share-background-library'));
+    });
+
+    expect(screen.getByTestId('share-photo-error')).toHaveTextContent(
+      'Allow Progresso to use Photos in iPhone Settings to add a photo.',
+    );
+  });
+
+  it("sits on the theme's photo when yours can't be loaded, says so, and still shares", async () => {
+    withAvatar();
+    await AsyncStorage.setItem(
+      '@progresso/sharePhoto/user-1',
+      JSON.stringify({ choice: { kind: 'avatar' } }),
+    );
+    await AsyncStorage.setItem(
+      '@progresso/shareLook/user-1',
+      JSON.stringify({ template: 'spotlight', background: 'photo' }),
+    );
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    await waitFor(() =>
+      expect(screen.getAllByTestId('share-story-backdrop')[0]!.props.source).toEqual({
+        uri: AVATAR,
+      }),
+    );
+    drawBackdrops('error');
+
+    expect(screen.getByTestId('share-photo-failed')).toHaveTextContent(
+      "Your photo couldn't be loaded, so the card sits on your theme's photo.",
+    );
+    expect(screen.getAllByTestId('share-story-backdrop')[0]!.props.source).toBe(
+      themeById('forest').photo,
+    );
+    drawBackdrops();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('share-workout-share'));
+    });
+    expect(mockCaptureRef).toHaveBeenCalled();
+  });
+
+  it('says when there are no profile photos to choose from', async () => {
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    fireEvent.press(screen.getByTestId('share-background-photo'));
+
+    expect(await screen.findByTestId('share-background-none')).toHaveTextContent(
+      'No profile picture or montage photos yet.',
+    );
+    expect(screen.queryByTestId('share-background-remove')).toBeNull();
   });
 });
 
@@ -433,7 +606,8 @@ describe('ShareWorkoutScreen -- Save to Photos', () => {
   it('saves the same 1080x1920 image into Photos, asking first', async () => {
     mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
     renderShare();
-    await screen.findByTestId('share-card');
+    await screen.findByTestId('share-story-spotlight');
+    drawBackdrops();
 
     fireEvent.press(screen.getByTestId('share-workout-save'));
 
@@ -450,7 +624,8 @@ describe('ShareWorkoutScreen -- Save to Photos', () => {
   it('says how to allow it when Photos is turned down, saving nothing', async () => {
     mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: false });
     renderShare();
-    await screen.findByTestId('share-card');
+    await screen.findByTestId('share-story-spotlight');
+    drawBackdrops();
 
     fireEvent.press(screen.getByTestId('share-workout-save'));
 
@@ -463,9 +638,10 @@ describe('ShareWorkoutScreen -- Save to Photos', () => {
 });
 
 describe('ShareWorkoutScreen share action', () => {
-  it('captures the card and opens the native share sheet', async () => {
+  it('captures the card in view and opens the native share sheet', async () => {
     renderShare();
-    await screen.findByTestId('share-card-workout-name');
+    await screen.findByTestId('share-story-spotlight');
+    drawBackdrops();
 
     fireEvent.press(screen.getByTestId('share-workout-share'));
 
@@ -475,49 +651,43 @@ describe('ShareWorkoutScreen share action', () => {
         UTI: 'public.png',
       }),
     );
-    expect(mockCaptureRef).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ width: 1080, height: 1920, format: 'png' }),
-    );
     await settle();
   });
 
   it('shows an error and does not crash when capture fails', async () => {
-    mockCaptureRef.mockRejectedValue(new Error('capture failed'));
-
+    mockCaptureRef.mockRejectedValue(new Error('Capture failed'));
     renderShare();
-    await screen.findByTestId('share-card-workout-name');
+    await screen.findByTestId('share-story-spotlight');
+    drawBackdrops();
 
     fireEvent.press(screen.getByTestId('share-workout-share'));
 
     expect(await screen.findByTestId('share-workout-share-error')).toHaveTextContent(
-      'capture failed',
+      'Capture failed',
     );
-    // The already-loaded workout data must survive a share failure.
-    expect(screen.getByTestId('share-card-workout-name')).toHaveTextContent('Push Day');
+    expect(mockShareAsync).not.toHaveBeenCalled();
     await settle();
   });
 
   it('allows retrying after a share failure', async () => {
-    mockCaptureRef.mockRejectedValueOnce(new Error('capture failed'));
-
+    mockCaptureRef.mockRejectedValueOnce(new Error('Capture failed'));
     renderShare();
-    await screen.findByTestId('share-card-workout-name');
+    await screen.findByTestId('share-story-spotlight');
+    drawBackdrops();
 
     fireEvent.press(screen.getByTestId('share-workout-share'));
     await screen.findByTestId('share-workout-share-error');
 
     fireEvent.press(screen.getByTestId('share-workout-share'));
-
     await waitFor(() => expect(mockShareAsync).toHaveBeenCalled());
-    expect(screen.queryByTestId('share-workout-share-error')).toBeNull();
     await settle();
   });
 
   it('shows Share as busy while the card is being captured', async () => {
-    mockCaptureRef.mockReturnValue(new Promise(() => undefined));
+    mockCaptureRef.mockReturnValue(new Promise(() => {}));
     renderShare();
-    await screen.findByTestId('share-card');
+    await screen.findByTestId('share-story-spotlight');
+    drawBackdrops();
 
     fireEvent.press(screen.getByTestId('share-workout-share'));
 
@@ -596,226 +766,10 @@ describe('ShareWorkoutScreen -- cheering a new PR', () => {
 
   it('does not cheer a workout opened to share later, or with PR Cheers off', async () => {
     renderFinished(true, route);
-    await screen.findByTestId('share-card', {}, { timeout: 5000 });
+    await screen.findByTestId('share-story-spotlight', {}, { timeout: 5000 });
     renderFinished(false);
     await settle();
 
     expect(scheduleNotificationAsync).not.toHaveBeenCalled();
-  });
-});
-
-describe('ShareWorkoutScreen -- your photo on the card', () => {
-  const AVATAR = 'https://cdn.example.com/avatars/user-1/1.jpg';
-  const KEY = '@progresso/sharePhoto/user-1';
-  const mockFetchOwnMontage = fetchOwnMontage as jest.Mock;
-  const withAvatar = () =>
-    mockFetchMyProfile.mockResolvedValue({
-      id: 'user-1',
-      email: 'a@example.com',
-      role: 'user',
-      displayName: null,
-      username: null,
-      weightUnit: 'kg',
-      avatarUrl: AVATAR,
-    });
-  const stored = async () => JSON.parse((await AsyncStorage.getItem(KEY)) ?? 'null');
-
-  beforeEach(async () => {
-    await AsyncStorage.clear();
-    mockFiles.clear();
-    mockFetchOwnMontage.mockReset().mockResolvedValue([]);
-    jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync).mockResolvedValue({
-      granted: true,
-    } as never);
-  });
-
-  it('leaves the card exactly as it was without one, and says how to add one', async () => {
-    renderShare();
-    await screen.findByTestId('share-card');
-
-    expect(screen.queryByTestId('share-card-photo')).toBeNull();
-    expect(screen.getByTestId('share-photo-status')).toHaveTextContent(
-      'Add your photo to the card',
-    );
-    expect(screen.getByTestId('share-photo-switch').props.value).toBe(false);
-    expect(
-      StyleSheet.flatten(screen.getByTestId('share-card-top-set-name-0').props.style).fontSize,
-    ).toBe(DENSITY.roomy.name);
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('share-workout-share'));
-    });
-    expect(mockCaptureRef).toHaveBeenCalled();
-    expectNoBareText();
-  });
-
-  it('puts the profile picture on the card, and shares only once it is drawn', async () => {
-    withAvatar();
-    renderShare();
-    fireEvent.press(await screen.findByTestId('share-photo-open'));
-    fireEvent.press(await screen.findByTestId('share-photo-choice-avatar'));
-
-    const image = screen.getByTestId('share-card-photo-image');
-    expect(image.props.source).toEqual({ uri: AVATAR });
-    // Between the brand and WORKOUT COMPLETE, in its circle.
-    expect(screen.getByTestId('share-story').props.accessibilityLabel).toMatch(/With your photo/);
-    expect(screen.getByTestId('share-photo-status')).toHaveTextContent(
-      'Profile Picture · On the card',
-    );
-    // Not captured before it's there.
-    fireEvent.press(screen.getByTestId('share-workout-share'));
-    expect(mockCaptureRef).not.toHaveBeenCalled();
-
-    fireEvent(image, 'load');
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('share-workout-share'));
-    });
-    expect(mockCaptureRef).toHaveBeenCalled();
-    expect(await stored()).toEqual({ include: true, choice: { kind: 'avatar' } });
-  });
-
-  it('remembers it for the next card, and switches it off and on again without losing it', async () => {
-    withAvatar();
-    await AsyncStorage.setItem(KEY, JSON.stringify({ include: true, choice: { kind: 'avatar' } }));
-    renderShare();
-    expect(await screen.findByTestId('share-card-photo')).toBeTruthy();
-
-    fireEvent(screen.getByTestId('share-photo-switch'), 'valueChange', false);
-    expect(screen.queryByTestId('share-card-photo')).toBeNull();
-    expect(screen.getByTestId('share-photo-status')).toHaveTextContent('Not on the card');
-    await waitFor(async () =>
-      expect(await stored()).toEqual({ include: false, choice: { kind: 'avatar' } }),
-    );
-
-    fireEvent(screen.getByTestId('share-photo-switch'), 'valueChange', true);
-    expect(screen.getByTestId('share-card-photo')).toBeTruthy();
-  });
-
-  it("offers the montage's photos -- never its videos -- framed as their owner framed them", async () => {
-    const photo = {
-      id: 'gym',
-      kind: 'photo',
-      url: 'https://signed.example.com/gym.jpg',
-      width: 1080,
-      height: 1920,
-      durationSeconds: null,
-      frame: { x: 0.5, y: 0.3, zoom: 1.5 },
-      path: 'user-1/gym.jpg',
-    };
-    mockFetchOwnMontage.mockResolvedValue([
-      { ...photo, id: 'clip', kind: 'video', url: 'https://signed.example.com/clip.mp4' },
-      photo,
-    ]);
-    renderShare();
-    fireEvent.press(await screen.findByTestId('share-photo-open'));
-
-    fireEvent.press(await screen.findByTestId('share-photo-choice-montage-gym'));
-    expect(screen.queryByTestId('share-photo-choice-montage-clip')).toBeNull();
-    expect(mockFetchOwnMontage).toHaveBeenCalledWith('user-1');
-
-    const image = screen.getByTestId('share-card-photo-image');
-    expect(image.props.source).toEqual({
-      uri: photo.url,
-      cacheKey: 'profile-montage-gym',
-    });
-    // Two lifts and the photo still start roomy; the photo covers its circle at its own shape.
-    const rect = photoRect(DENSITY.roomy.photo, {
-      size: { width: photo.width, height: photo.height },
-      frame: photo.frame,
-    })!;
-    expect(StyleSheet.flatten(image.props.style)).toMatchObject({
-      position: 'absolute',
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height,
-    });
-    expect(screen.getByTestId('share-photo-status')).toHaveTextContent(
-      'Montage Photo 2 · On the card',
-    );
-  });
-
-  it("adds one from the phone's photos, cropped square as it's picked, and removes it", async () => {
-    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'file:///cache/ImagePicker/p.jpg', width: 900, height: 900 }],
-    } as never);
-    renderShare();
-    fireEvent.press(await screen.findByTestId('share-photo-open'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('share-photo-library'));
-    });
-
-    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ allowsEditing: true, aspect: [1, 1] }),
-    );
-    const image = await screen.findByTestId('share-card-photo-image');
-    const kept = image.props.source.uri as string;
-    expect(kept).toMatch(/^file:\/\/\/docs\/share-photo\/user-1\/\d+\.jpg$/);
-    expect(screen.getByTestId('share-photo-status')).toHaveTextContent(
-      'From Your Photos · On the card',
-    );
-
-    fireEvent.press(screen.getByTestId('share-photo-open'));
-    fireEvent.press(screen.getByTestId('share-photo-remove'));
-    expect(screen.queryByTestId('share-card-photo')).toBeNull();
-    expect(mockFiles.has(kept)).toBe(false);
-    await waitFor(async () => expect(await stored()).toBeNull());
-  });
-
-  it('says how to allow Photos when turned down, adding nothing', async () => {
-    jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync).mockResolvedValueOnce({
-      granted: false,
-    } as never);
-    renderShare();
-    fireEvent.press(await screen.findByTestId('share-photo-open'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('share-photo-library'));
-    });
-
-    expect(screen.getByTestId('share-photo-error')).toHaveTextContent(
-      'Allow Progresso to use Photos in iPhone Settings to add a photo.',
-    );
-    expect(screen.queryByTestId('share-card-photo')).toBeNull();
-  });
-
-  it("leaves a photo that can't be loaded off the card, and still shares", async () => {
-    withAvatar();
-    await AsyncStorage.setItem(KEY, JSON.stringify({ include: true, choice: { kind: 'avatar' } }));
-    renderShare();
-    fireEvent(await screen.findByTestId('share-card-photo-image'), 'error');
-
-    expect(screen.queryByTestId('share-card-photo')).toBeNull();
-    expect(screen.getByTestId('share-photo-failed')).toHaveTextContent(
-      "Your photo couldn't be loaded, so it's left off the card.",
-    );
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('share-workout-share'));
-    });
-    expect(mockCaptureRef).toHaveBeenCalled();
-  });
-
-  it('starts a longer workout a step tighter with the photo, and roomy again without it', async () => {
-    withAvatar();
-    const six = Array.from({ length: 6 }, (_, i) => topSet(`Lift ${i + 1}`));
-    mockFetchShareCardData.mockResolvedValue({ ...cardData, topSets: six, exerciseCount: 6 });
-    await AsyncStorage.setItem(KEY, JSON.stringify({ include: true, choice: { kind: 'avatar' } }));
-    renderShare();
-    await screen.findByTestId('share-card-photo');
-
-    const nameSize = () =>
-      StyleSheet.flatten(screen.getByTestId('share-card-top-set-name-0').props.style).fontSize;
-    expect(nameSize()).toBe(DENSITY.snug.name);
-    fireEvent(screen.getByTestId('share-photo-switch'), 'valueChange', false);
-    expect(nameSize()).toBe(DENSITY.roomy.name);
-  });
-
-  it('says when there are no profile photos to choose from', async () => {
-    renderShare();
-    fireEvent.press(await screen.findByTestId('share-photo-open'));
-
-    expect(await screen.findByTestId('share-photo-none')).toHaveTextContent(
-      'No profile picture or montage photos yet.',
-    );
-    expect(screen.queryByTestId('share-photo-remove')).toBeNull();
   });
 });

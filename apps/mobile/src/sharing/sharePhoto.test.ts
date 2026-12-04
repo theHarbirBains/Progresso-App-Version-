@@ -171,11 +171,8 @@ describe('what the card shows', () => {
 describe('keeping the choice on the phone', () => {
   it('reads nothing kept as no photo, and keeps a choice per person', async () => {
     expect(await readSharePhotoSetting('user-1')).toEqual(NO_SHARE_PHOTO);
-    await writeSharePhotoSetting('user-1', { include: true, choice: { kind: 'avatar' } });
-    expect(await readSharePhotoSetting('user-1')).toEqual({
-      include: true,
-      choice: { kind: 'avatar' },
-    });
+    await writeSharePhotoSetting('user-1', { choice: { kind: 'avatar' } });
+    expect(await readSharePhotoSetting('user-1')).toEqual({ choice: { kind: 'avatar' } });
     expect(await readSharePhotoSetting('user-2')).toEqual(NO_SHARE_PHOTO);
     // Removing it forgets it.
     await writeSharePhotoSetting('user-1', NO_SHARE_PHOTO);
@@ -185,20 +182,20 @@ describe('keeping the choice on the phone', () => {
   it('treats anything it can’t read as no photo', async () => {
     for (const raw of [
       'not json',
-      JSON.stringify({ include: true }),
-      JSON.stringify({ include: true, choice: { kind: 'video', id: 'x' } }),
-      JSON.stringify({ include: true, choice: { kind: 'montage' } }),
-      JSON.stringify({ include: true, choice: { kind: 'library', uri: '' } }),
+      JSON.stringify({}),
+      JSON.stringify({ choice: { kind: 'video', id: 'x' } }),
+      JSON.stringify({ choice: { kind: 'montage' } }),
+      JSON.stringify({ choice: { kind: 'library', uri: '' } }),
     ]) {
       await AsyncStorage.setItem('@progresso/sharePhoto/user-1', raw);
       expect(await readSharePhotoSetting('user-1')).toEqual(NO_SHARE_PHOTO);
     }
+    // A choice kept by an earlier version, with its old on/off: the choice is what's read.
     await AsyncStorage.setItem(
       '@progresso/sharePhoto/user-1',
-      JSON.stringify({ include: 'yes', choice: { kind: 'montage', id: 'gym' } }),
+      JSON.stringify({ include: false, choice: { kind: 'montage', id: 'gym' } }),
     );
     expect(await readSharePhotoSetting('user-1')).toEqual({
-      include: false,
       choice: { kind: 'montage', id: 'gym' },
     });
   });
