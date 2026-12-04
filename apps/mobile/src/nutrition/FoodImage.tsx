@@ -15,6 +15,8 @@ interface Props {
   name: string;
   /** Edge length in points. Default 48: a list row. Use ~96 for a detail hero. */
   size?: number;
+  /** Its height, where it isn't square: `size` is then its width (a food card's banner). */
+  height?: number;
   /**
    * Tapping a real photo opens it full screen, to pinch and look around (PhotoLightbox). Only
    * where a tap on the picture does nothing else -- in a row that logs its food when tapped, the
@@ -31,10 +33,12 @@ interface Props {
 // to load. Decorative: the food's name always sits beside it as text, so it is
 // hidden from screen readers -- unless it's `zoomable` and has a photo, when
 // it's a button ("View Oreo photo") that opens the photo full screen.
-export function FoodImage({ uri, name, size = 48, zoomable, testID }: Props) {
+export function FoodImage({ uri, name, size = 48, height, zoomable, testID }: Props) {
   const [failed, setFailed] = useState(false);
   const reduceMotion = useReduceMotionPreference();
-  const frame = { width: size, height: size };
+  const frame = { width: size, height: height ?? size };
+  // The glyph half the picture's shorter side, never past a detail hero's (48).
+  const glyphSize = Math.min(48, Math.round(Math.min(size, height ?? size) * 0.5));
   const showPhoto = Boolean(uri) && !failed;
   const canZoom = Boolean(zoomable) && showPhoto;
 
@@ -60,7 +64,7 @@ export function FoodImage({ uri, name, size = 48, zoomable, testID }: Props) {
         <MaterialCommunityIcons
           testID={testID ? `${testID}-glyph` : undefined}
           name={foodGlyph(name)}
-          size={Math.round(size * 0.5)}
+          size={glyphSize}
           color={colors.textSecondary}
         />
       )}

@@ -23,6 +23,13 @@ import { wholeFigure } from './wholeFigures';
 export const FOOD_CARD_WIDTH = 216;
 const CARD_GAP = spacing.sm;
 const PICTURE = 52;
+/**
+ * From this much room up, a card stands as a tile: the food's picture across its top, filling
+ * what's left, over its name and figures. Below it, the picture sits beside them.
+ */
+export const TALL_CARD_HEIGHT = 150;
+/** The picture's width as a tile's banner: the card's, less its padding. */
+const BANNER_WIDTH = FOOD_CARD_WIDTH - spacing.sm * 2;
 
 /** The three macros, each by its letter. */
 const MACROS = [
@@ -108,6 +115,31 @@ function Landing({
   );
 }
 
+/**
+ * A tall card's picture: across the card, as tall as the room its words leave it (measured, so it
+ * fits whatever size the text is).
+ */
+function BannerPicture({ log }: { log: FoodLogRow }) {
+  const [height, setHeight] = useState<number | null>(null);
+  return (
+    <View
+      testID={`food-log-banner-${log.id}`}
+      style={styles.banner}
+      onLayout={(event) => setHeight(Math.floor(event.nativeEvent.layout.height))}
+    >
+      {height !== null && height > 0 ? (
+        <FoodImage
+          testID={`food-log-image-${log.id}`}
+          uri={log.imageUrl}
+          name={log.foodNameSnapshot}
+          size={BANNER_WIDTH}
+          height={height}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /** A log's amount as it was typed, or in servings: "2 cookies", "150 g", "1 serving". */
 export function logAmountText(log: FoodLogRow): string {
   return amountText(
@@ -137,6 +169,10 @@ export function FoodCarousel({
   testID = 'nutrition-today-foods-scroll',
 }: Props) {
   const scroll = useRef<ScrollViewInstance>(null);
+  // The room the row has: the cards (and the tiles after them) stand all of it, and from
+  // TALL_CARD_HEIGHT up a card is a tile with its picture across the top.
+  const [rowHeight, setRowHeight] = useState(0);
+  const tall = rowHeight >= TALL_CARD_HEIGHT;
   // The foods already shown: one that wasn't is new, and comes into view. The first render only
   // records them.
   const known = useRef<Set<string> | null>(null);
@@ -151,7 +187,12 @@ export function FoodCarousel({
   }, [logs, reduceMotion]);
 
   return (
-    <View {...swipeZone} style={[styles.zone, { marginHorizontal: -bleed }]}>
+    <View
+      {...swipeZone}
+      testID={`${testID}-zone`}
+      style={[styles.zone, { marginHorizontal: -bleed }]}
+      onLayout={(event) => setRowHeight(event.nativeEvent.layout.height)}
+    >
       <ScrollView
         ref={scroll}
         horizontal
@@ -178,7 +219,11 @@ export function FoodCarousel({
               <Pressable
                 testID={`food-log-row-${log.id}`}
                 onPress={() => onOpen(log)}
-                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.card,
+                  tall && styles.tallCard,
+                  pressed && styles.pressed,
+                ]}
                 accessibilityRole="button"
                 accessibilityLabel={`${log.foodNameSnapshot}, ${amount}: ${calories} calories, ${wholeFigure(
                   log.proteinG,
@@ -189,13 +234,17 @@ export function FoodCarousel({
                   if (event.nativeEvent.actionName === 'delete') onDelete(log);
                 }}
               >
-                <FoodImage
-                  testID={`food-log-image-${log.id}`}
-                  uri={log.imageUrl}
-                  name={log.foodNameSnapshot}
-                  size={PICTURE}
-                />
-                <View style={styles.info}>
+                {tall ? (
+                  <BannerPicture log={log} />
+                ) : (
+                  <FoodImage
+                    testID={`food-log-image-${log.id}`}
+                    uri={log.imageUrl}
+                    name={log.foodNameSnapshot}
+                    size={PICTURE}
+                  />
+                )}
+                <View style={[styles.info, tall && styles.tallInfo]}>
                   <Text style={styles.name} numberOfLines={1}>
                     {log.foodNameSnapshot}
                   </Text>
@@ -247,14 +296,14 @@ export function FoodCarousel({
 }
 
 const styles = StyleSheet.create({
-  // Whatever height the foods card has left -- the row sits at its top, as tall as its cards:
-  // the row never grows past them, so Copy Yesterday and Log Food stand exactly a card's height
-  // (Harbir's call, 2026-12-04 -- stretched to the room left, they stood taller than the foods).
+  // Whatever height the foods card has left, and the row fills it: every card stands all of it,
+  // and Copy Yesterday and Log Food after them stand exactly as tall (Harbir's calls, 2026-12-04
+  // -- the tiles were once taller than the foods, then the room under them sat empty).
   zone: {
     flexGrow: 1,
   },
   scroll: {
-    flexGrow: 0,
+    flexGrow: 1,
   },
   row: {
     gap: CARD_GAP,
@@ -262,6 +311,8 @@ const styles = StyleSheet.create({
   card: {
     width: FOOD_CARD_WIDTH,
     minHeight: PICTURE + 12,
+    // As tall as the row: the card fills the box it lands in.
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -272,6 +323,20 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.hairlineStrong,
     backgroundColor: colors.surface,
+  },
+  // A tile: its picture across the top, filling what its words leave, the words under it.
+  tallCard: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  banner: {
+    flex: 1,
+    minHeight: 0,
+  },
+  tallInfo: {
+    flex: 0,
   },
   // A card lights while it's pressed, as a row does.
   pressed: {
@@ -317,7 +382,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   // Copy Yesterday and Log Food: narrow outlined tiles, like the ways to log above, as tall as the
-  // food cards beside them (the row's height -- never less than a card's).
+  // food cards beside them (both the row's height -- never less than a card's).
   shortcut: {
     width: 84,
     minHeight: PICTURE + 12,

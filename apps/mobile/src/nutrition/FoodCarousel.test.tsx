@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import type { FoodLogRow } from './foodLogQueries';
-import { FoodCarousel } from './FoodCarousel';
+import { FoodCarousel, TALL_CARD_HEIGHT } from './FoodCarousel';
 
 function log(id: string, name: string): FoodLogRow {
   return {
@@ -72,11 +72,12 @@ describe('FoodCarousel -- a food landing', () => {
   });
 });
 
-// Copy Yesterday and Log Food stand as tall as the food cards beside them (Harbir's call,
-// 2026-12-04): the row never grows into the room left under it, so nothing in it can outgrow a card.
-describe('FoodCarousel -- its tiles are as tall as its cards', () => {
-  it('keeps the row its cards’ height, with the tiles stretched to it and never shorter than one', () => {
-    render(
+// The row fills the room the page leaves it (Harbir's calls, 2026-12-04): every card stands all of
+// it, Copy Yesterday and Log Food exactly as tall, and with room enough a card is a tile with the
+// food's picture across its top.
+describe('FoodCarousel -- filling the room it has', () => {
+  function withTile() {
+    return (
       <FoodCarousel
         logs={[log('a', 'Oats')]}
         accentColor="#D99A50"
@@ -86,7 +87,7 @@ describe('FoodCarousel -- its tiles are as tall as its cards', () => {
           {
             key: 'log-food',
             testID: 'tile-log-food',
-            label: 'Log\nFood',
+            label: 'Log Food',
             spoken: 'Log Food',
             icon: 'plus',
             onPress: jest.fn(),
@@ -95,13 +96,41 @@ describe('FoodCarousel -- its tiles are as tall as its cards', () => {
         bleed={16}
         swipeZone={swipeZone}
         reduceMotion
-      />,
+      />
     );
-    const row = StyleSheet.flatten(screen.getByTestId('nutrition-today-foods-scroll').props.style);
-    expect(row.flexGrow).toBe(0);
-    const card = StyleSheet.flatten(screen.getByTestId('food-log-row-a').props.style);
-    const tile = StyleSheet.flatten(screen.getByTestId('tile-log-food').props.style);
-    expect(tile.height).toBeUndefined();
-    expect(tile.minHeight).toBe(card.minHeight);
+  }
+  const styleOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+  const roomOf = (height: number) =>
+    fireEvent(screen.getByTestId('nutrition-today-foods-scroll-zone'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+    });
+
+  it('stands its cards and tiles the full height of the row, never one taller than another', () => {
+    render(withTile());
+    expect(styleOf('nutrition-today-foods-scroll').flexGrow).toBe(1);
+    expect(styleOf('food-log-row-a').flexGrow).toBe(1);
+    // Neither has a height of its own: both are the row's.
+    expect(styleOf('food-log-row-a').height).toBeUndefined();
+    expect(styleOf('tile-log-food').height).toBeUndefined();
+    expect(styleOf('tile-log-food').minHeight).toBe(styleOf('food-log-row-a').minHeight);
+  });
+
+  it('keeps the picture beside the words in a short row', () => {
+    render(withTile());
+    roomOf(TALL_CARD_HEIGHT - 1);
+    expect(styleOf('food-log-row-a').flexDirection).toBe('row');
+    expect(screen.queryByTestId('food-log-banner-a')).toBeNull();
+  });
+
+  it('makes each card a tile with room enough: its picture across the top, as tall as the room left', () => {
+    render(withTile());
+    roomOf(220);
+    expect(styleOf('food-log-row-a').flexDirection).toBe('column');
+    fireEvent(screen.getByTestId('food-log-banner-a'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 118.6 } },
+    });
+    // Hidden from VoiceOver, as every food picture beside its name is.
+    const picture = screen.getByTestId('food-log-image-a', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(picture.props.style)).toMatchObject({ width: 200, height: 118 });
   });
 });
