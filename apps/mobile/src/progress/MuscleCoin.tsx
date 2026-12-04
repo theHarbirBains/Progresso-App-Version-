@@ -10,17 +10,15 @@ import { useProfileIfAny } from '../profile/profileContext';
 import type { GroupActivity } from './muscleActivity';
 import { heatmapFor, MuscleActivityFigure } from './MuscleActivityFigure';
 
-/** How long each face rests, to be read, before the coin turns on. */
-export const COIN_HOLD_MS = 1800;
-/** How long a half turn takes, front to back or back to front. */
-export const COIN_TURN_MS = 2600;
+/** One full turn, front round to front again, at a steady speed (Harbir's call: never resting). */
+export const COIN_REVOLUTION_MS = 9000;
 /** The depth the turn is seen from: lower is a stronger 3D. */
 const PERSPECTIVE = 900;
 
 /**
  * Muscle Activity's heat map as a coin (Harbir's pick, 2026-12-03): his front and back figures are
- * its two faces, turning on its upright axis with perspective -- each face held a moment to be
- * read, then edge-on round to the other, and on round -- the colours the same through the turn.
+ * its two faces, turning on its upright axis with perspective -- constantly, at one steady speed,
+ * never resting on a face (his call, 2026-12-03) -- the colours the same through the turn.
  * Just for show (his call): nothing on it is tapped; the breakdown below opens each muscle, and
  * the one opened stands out on both faces (`selected`). It rests while its page isn't the one in
  * view. Under Reduce Motion it doesn't turn: the front and the back side by side, still.
@@ -46,21 +44,15 @@ export function MuscleCoin({
   useEffect(() => {
     if (reduceMotion || !focused) return undefined;
     turn.setValue(0);
-    const half = (toValue: number) =>
-      Animated.timing(turn, {
-        toValue,
-        duration: COIN_TURN_MS,
-        easing: Easing.inOut(Easing.sin),
-        useNativeDriver: true,
-      });
-    // Round and round: back at the front, the next turn starts from it -- no jump.
+    // Round and round at one speed: a full turn ends where the next begins (0 and 360 degrees are
+    // the same face), so the loop never jumps or pauses.
     const spin = Animated.loop(
-      Animated.sequence([
-        Animated.delay(COIN_HOLD_MS),
-        half(0.5),
-        Animated.delay(COIN_HOLD_MS),
-        half(1),
-      ]),
+      Animated.timing(turn, {
+        toValue: 1,
+        duration: COIN_REVOLUTION_MS,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
     );
     spin.start();
     return () => spin.stop();
