@@ -149,7 +149,7 @@ Users should eventually be able to export their data and delete their account/da
 | 8     | Subscriptions                      | Paused by decision — RevenueCat webhook handling (signature verification, event projection) is implemented; no in-app purchase or paywall until approved                                          |
 | 9     | Admin Dashboard                    | Not started — role-based authorization is implemented and tested end to end; the admin surface itself is a single placeholder route, not a dashboard                                              |
 | 10    | Privacy Tooling                    | Not started — no account export or account deletion yet (Delete Account is a visible "Coming Soon" placeholder)                                                                                   |
-| 11    | Design Polish + Push Notifications | Partial — theme/accent design system is implemented; devices register for push and a daily reminder job exists, but nothing triggers it yet and iOS delivery needs an APNs key; no email delivery |
+| 11    | Design Polish + Push Notifications | Partial — theme/accent design system is implemented; devices register for push and a daily reminder job exists, but nothing triggers it yet; no email delivery |
 | 12    | Beta Launch Preparation            | In progress — internal TestFlight builds through EAS, Sentry, CI checks including an iOS bundle export                                                                                            |
 
 **Post-v1:** likes/comments/leaderboards and other deeper social features, Apple Watch/Wear OS, exercise form media, AI features beyond the existing AI Food Search, other advanced functionality. Social v1 (follow graph + Friends feed) is implemented ahead of schedule as an approved, explicitly-scoped exception — see Section 17. So are iPhone home-screen widgets and Apple Health steps (Section 17).
@@ -179,7 +179,7 @@ Progresso is **past the Phase 0 foundation** and has an implemented core loop, n
 **In progress / partial (do not treat as complete):**
 
 - Subscriptions: webhook/backend projection exists; there is no in-app purchase or paywall flow yet, and none is built until approved.
-- Notifications: push/email opt-in preferences are real and persisted, and devices register their push tokens. The API's daily reminder job sends through Expo's push service, but nothing triggers it (no scheduler; its trigger secret is unset), and iOS delivery also needs an APNs key in EAS. There is no email delivery.
+- Notifications: push/email opt-in preferences are real and persisted, and devices register their push tokens. The API's daily reminder job sends through Expo's push service, but nothing triggers it (no scheduler; its trigger secret is unset). There is no email delivery.
 - Admin: authorization is real and tested end to end; the admin dashboard itself does not exist yet beyond a single placeholder route proving the auth chain.
 
 **Explicitly placeholder (visible in the UI, not backed by real functionality):**

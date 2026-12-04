@@ -114,7 +114,7 @@ A user creates a workout split (or starts from a preset), logs sets during a liv
 - Find People > Following lists everyone you follow; tap one for their profile
 - Find People's Friends tab: Your Friends (everyone who follows you or whom you follow, with Follow on anyone you don't follow back) and Suggested -- everyone in your contacts on Progresso, by email or phone number, those you don't follow yet first (with a way to let Progresso see them all when iPhone shows it only some); addresses and numbers are scrambled on the phone before anything is sent, and nothing is kept. Settings > Account & Security turns off being found by email, or by phone number
 - A phone number is part of every account: asked for at sign-up (and once of accounts from before), checked as a real number for your country, never shown to anyone
-- Push notifications for follow requests and accepts, likes and comments, each with its own switch in Settings > Notifications > Social (iOS delivery needs an APNs key in EAS)
+- Push notifications for follow requests and accepts, likes and comments, each with its own switch in Settings > Notifications > Social
 - A Notifications screen with follow requests and recent follows, likes and comments on your workouts, plus suggestions from your own data
 - Report or block someone: from their profile's "…", the "…" on a friend's workout in Feed, or a comment's "…". A block ends following each other, and keeps them from finding, following or inviting you; reports are kept for review in the Supabase dashboard (`user_reports`)
 - No likes, comments, or leaderboards yet
@@ -280,7 +280,7 @@ Progresso is **actively under development**. The core loop — accounts, onboard
 
 Some areas are intentionally incomplete rather than hidden:
 
-- **Notifications**: opt-in preferences are real and saved, and devices register for push. The API's daily reminder job sends through Expo's push service, but nothing triggers it yet (there's no scheduler, and its trigger secret is unset), and iOS delivery also needs an APNs key in EAS. There is no email delivery.
+- **Notifications**: opt-in preferences are real and saved, and devices register for push. The API's daily reminder job sends through Expo's push service, but nothing triggers it yet (there's no scheduler, and its trigger secret is unset). There is no email delivery.
 - **Account actions**: Change Email is visible in Settings but marked "Coming Soon." Delete Account works.
 - **Backups**: a nightly, encrypted database backup runs in GitHub Actions once its two secrets are set ([docs/BACKUPS.md](docs/BACKUPS.md)).
 - **Legal pages**: the Privacy Policy and Terms of Service (`/legal/privacy`, `/legal/terms`; operator and contact in `apps/api/src/legal/legal-details.ts`) are first drafts that need review before external testers.
