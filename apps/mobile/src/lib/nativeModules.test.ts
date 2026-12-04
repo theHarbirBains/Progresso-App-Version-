@@ -52,6 +52,12 @@ describe('hasHealthKitNative', () => {
     jest.spyOn(TurboModuleRegistry, 'get').mockReturnValue(null);
     expect(hasHealthKitNative()).toBe(false);
   });
+
+  it("is false in an Expo Go that carries Nitro modules: Apple Health's own module isn't there", () => {
+    jest.spyOn(TurboModuleRegistry, 'get').mockReturnValue({} as never);
+    (Constants as { executionEnvironment?: string }).executionEnvironment = 'storeClient';
+    expect(hasHealthKitNative()).toBe(false);
+  });
 });
 
 describe('hasLocationNative', () => {

@@ -31,7 +31,11 @@ export function hasLocationNative(): boolean {
   return requireOptionalNativeModule('ExpoLocation') != null;
 }
 
-/** Apple Health's native side: the library is built on Nitro modules. */
+/**
+ * Apple Health's native side: the library is built on Nitro modules -- never in Expo Go, even one
+ * that carries Nitro modules itself: it has none of this app's Apple Health module, so loading the
+ * library there fails as it loads ("requestAuthorization of undefined").
+ */
 export function hasHealthKitNative(): boolean {
-  return TurboModuleRegistry.get('NitroModules') != null;
+  return !inExpoGo() && TurboModuleRegistry.get('NitroModules') != null;
 }
