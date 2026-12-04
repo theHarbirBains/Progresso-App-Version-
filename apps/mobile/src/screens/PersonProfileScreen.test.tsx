@@ -964,7 +964,7 @@ describe('the trophy case', () => {
     );
     // Second, first, third, as on a podium -- and their total.
     expect(page).toMatch(/trophy-case-squat .*trophy-case-deadlift .*trophy-case-bench /);
-    expect(screen.getByTestId('person-profile-trophy-case-squat')).toHaveTextContent(/Squat.*180/);
+    expect(screen.getByTestId('person-profile-trophy-case-squat')).toHaveTextContent(/180.*Squat/);
     expect(screen.getByTestId('person-profile-trophy-case-deadlift-sweep')).toBeTruthy();
     expect(screen.getByTestId('person-profile-trophy-case-deadlift').props.accessibilityLabel).toBe(
       'Deadlift, first place: one rep max 230 kg',

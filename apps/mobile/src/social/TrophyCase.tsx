@@ -18,8 +18,8 @@ import {
   type TrophyPlace,
 } from './trophyLifts';
 
-/** Each place's step: first the tallest, as on a podium. */
-const STEP_HEIGHT: Record<TrophyPlace, number> = { 1: 96, 2: 70, 3: 52 };
+/** Each place's step: first the tallest, as on a podium -- each tall enough for its place and lift. */
+const STEP_HEIGHT: Record<TrophyPlace, number> = { 1: 124, 2: 100, 3: 84 };
 /** Gold, silver and bronze -- the ranks' own colours (theme's rankPalettes). */
 const MEDAL: Record<TrophyPlace, { primary: string; deep: string }> = {
   1: rankPalettes.gold,
@@ -36,9 +36,9 @@ const SWEEP_AFTER_MS = RISE_DELAY_MS[1] + 420;
  * The trophy case (Harbir's call, 2026-12-03): the 1RMs someone typed in Edit Profile, never
  * filled in from what's logged, on a podium (his ask -- "a podium for each PR"): a step for each
  * of squat, bench and deadlift they filled in, the heaviest on the tallest step in the middle,
- * then second on its left and third on its right, in gold, silver and bronze. On each step, the
- * lift and its weight; on its face, its place. With all three, their total under the floor, as a
- * meet's. Only the lifts they gave are there -- one stands alone -- and with none there's no case.
+ * then second on its left and third on its right, in gold, silver and bronze. Over each step its
+ * weight; on its face its place, and the lift's name under it (Harbir's ask, 2026-12-03). With all
+ * three, their total under the floor, as a meet's. Only the lifts they gave are there -- one stands alone -- and with none there's no case.
  * As the profile opens the steps rise out of the floor, third to first, and the first catches one
  * sweep of light; under Reduce Motion they're simply there.
  */
@@ -149,7 +149,7 @@ function PodiumStep({
       accessible
       accessibilityLabel={`${title}, ${PLACE_WORD[place]} place: one rep max ${weight} ${weightUnit}`}
     >
-      {/* What stands on the step: the lift and its weight, there once the step is. */}
+      {/* What stands on the step: its weight, there once the step is. */}
       <Animated.View
         style={[
           styles.standing,
@@ -162,22 +162,22 @@ function PodiumStep({
         ]}
       >
         {first ? <Feather name="award" size={18} color={medal.primary} /> : null}
-        <Text style={styles.lift} numberOfLines={1} adjustsFontSizeToFit>
-          {title}
-        </Text>
-        <Text
-          testID={`${testID}-weight`}
-          style={first ? styles.figureFirst : styles.figure}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          {weight}
-        </Text>
-        <Text style={styles.unit}>{weightUnit}</Text>
+        <View style={styles.weightRow}>
+          <Text
+            testID={`${testID}-weight`}
+            style={first ? styles.figureFirst : styles.figure}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {weight}
+          </Text>
+          <Text style={styles.unit}>{weightUnit}</Text>
+        </View>
       </Animated.View>
       {/* The step rises out of the floor: the well clips it until it's up. */}
       <View style={[styles.well, { height }]}>
         <Animated.View
+          testID={`${testID}-step`}
           style={[
             styles.step,
             {
@@ -197,6 +197,15 @@ function PodiumStep({
           <Text style={[first ? styles.placeFirst : styles.place, { color: medal.primary }]}>
             {place}
           </Text>
+          <Text
+            testID={`${testID}-name`}
+            style={styles.lift}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            {title}
+          </Text>
           {first ? (
             <RecordSweep color={medal.primary} delay={SWEEP_AFTER_MS} testID={`${testID}-sweep`} />
           ) : null}
@@ -208,15 +217,15 @@ function PodiumStep({
 
 const styles = StyleSheet.create({
   stage: {
-    paddingTop: spacing.lg,
-    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.xl,
+    paddingHorizontal: spacing.sm,
   },
   // Every step stands on the floor, so the tallest stands highest.
   podium: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: 3,
+    gap: spacing.xs,
   },
   column: {
     flex: 1,
@@ -227,14 +236,25 @@ const styles = StyleSheet.create({
   },
   standing: {
     alignItems: 'center',
+    gap: spacing.xs,
     paddingHorizontal: spacing.xs,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
+  // The weight and its unit on one line, on the figure's baseline.
+  weightRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 3,
+    alignSelf: 'stretch',
+  },
+  // The lift's name on the step's face, under its place.
   lift: {
     ...typeScale.label,
     color: colors.textSecondaryBright,
     textAlign: 'center',
     alignSelf: 'stretch',
+    paddingHorizontal: spacing.xs,
     marginTop: spacing.xs,
   },
   figureFirst: {
@@ -256,7 +276,7 @@ const styles = StyleSheet.create({
   step: {
     flex: 1,
     alignItems: 'center',
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
@@ -273,7 +293,7 @@ const styles = StyleSheet.create({
   },
   floor: {
     height: 3,
-    marginHorizontal: -spacing.xs,
+    marginHorizontal: -spacing.sm,
     borderRadius: 2,
     backgroundColor: colors.surfaceRaised,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -281,13 +301,14 @@ const styles = StyleSheet.create({
   },
   floorShadow: {
     height: spacing.md,
-    marginHorizontal: -spacing.xs,
+    marginHorizontal: -spacing.sm,
   },
   total: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'center',
     gap: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   totalLabel: {
     ...typeScale.label,

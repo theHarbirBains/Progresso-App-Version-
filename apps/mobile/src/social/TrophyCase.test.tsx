@@ -20,8 +20,12 @@ describe('TrophyCase', () => {
       />,
     );
     expect(screen.getByTestId('case')).toHaveTextContent(/Trophy Case/);
-    expect(screen.getByTestId('case-bench')).toHaveTextContent(/Bench Press.*315.*lb.*2/);
-    expect(screen.getByTestId('case-deadlift')).toHaveTextContent(/Deadlift.*500.*lb.*1/);
+    expect(screen.getByTestId('case-bench')).toHaveTextContent(/315.*lb.*2.*Bench Press/);
+    expect(screen.getByTestId('case-deadlift')).toHaveTextContent(/500.*lb.*1.*Deadlift/);
+    // The lift's name is on its step, under its place; its weight stands over it.
+    expect(screen.getByTestId('case-bench-step')).toHaveTextContent(/^2Bench Press$/);
+    expect(screen.getByTestId('case-deadlift-step')).toHaveTextContent(/^1Deadlift$/);
+    expect(screen.getByTestId('case-deadlift-name')).toHaveTextContent('Deadlift');
     expect(screen.queryByTestId('case-squat')).toBeNull();
     // Second on the left, first beside it.
     expect(lightIDs('case')).toEqual(['case-bench', 'case-deadlift']);
