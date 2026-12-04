@@ -70,6 +70,9 @@ Switching Health on for everyone stays its own decision, after the end-to-end te
 
 ## 3. Decisions for Harbir
 
+**Decided 2026-12-04, as recommended:** A, B, D, E, F and G are in, and C is out (1). The
+end-to-end test comes after Phase 7 is built (2). Building waits for his go-ahead.
+
 1. **What's in:** A, B, D, E, F and G recommended; C left out.
 2. **When the end-to-end test happens:** after Phase 7 is built (recommended), so one test covers
    everything, or before it, so the polish can include what the test finds. One development build
