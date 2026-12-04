@@ -33,3 +33,8 @@ export const ProfileContext = createContext<ProfileContextValue | undefined>(und
 export function useProfileIfAny(): ProfileContextValue['profile'] | null {
   return useContext(ProfileContext)?.profile ?? null;
 }
+
+/** The profile's saver where a ProfileProvider is above, else null. */
+export function useProfileUpdaterIfAny(): ProfileContextValue['updateProfile'] | null {
+  return useContext(ProfileContext)?.updateProfile ?? null;
+}

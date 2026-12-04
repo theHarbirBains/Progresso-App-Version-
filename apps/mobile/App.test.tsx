@@ -70,6 +70,7 @@ jest.mock('./src/profile/profileQueries', () => ({
     username: null,
     weightUnit: 'kg',
     onboardingCompletedAt: '2020-01-01T00:00:00.000Z',
+    pushNotificationsOptIn: false,
     phoneNumber: '+16045551234',
   }),
 }));
@@ -352,6 +353,7 @@ describe('Authentication flow', () => {
       weightUnit: 'kg',
       country: 'CA',
       onboardingCompletedAt: '2020-01-01T00:00:00.000Z',
+      pushNotificationsOptIn: false,
       phoneNumber: null,
     });
     render(<App />);
@@ -373,6 +375,7 @@ describe('Authentication flow', () => {
       weightUnit: 'kg',
       country: 'CA',
       onboardingCompletedAt: '2020-01-01T00:00:00.000Z',
+      pushNotificationsOptIn: false,
       phoneNumber: '+16045551234',
       trainingComfort: null,
       workoutFrequencyDays: 4,
@@ -556,6 +559,7 @@ describe('Opening the app signed in', () => {
       username: null,
       weightUnit: 'kg',
       onboardingCompletedAt: '2020-01-01T00:00:00.000Z',
+      pushNotificationsOptIn: false,
       phoneNumber: null,
     });
     render(<App />);
