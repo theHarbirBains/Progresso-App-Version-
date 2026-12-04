@@ -1,8 +1,10 @@
 # Oura Ring — Phase 4 proposal
 
-Status: **proposed 2026-12-04, decisions made the same day (§10), not built.** Phase 6 (your usual, recovery, insights) was approved
-the same day ("Approve 6, then plan Oura"). Nothing here is built until Harbir approves this plan,
-and the choices in §10 are his. Like Phases 3, 5 and 6, Oura would run in **development builds
+Status: **built 2026-12-04, development builds only, awaiting approval -- untested against a real
+ring.** Phase 6 (your usual, recovery, insights) was approved the same day ("Approve 6, then plan
+Oura"); Harbir made every §10 choice as recommended and said to start building. Built as planned
+(§11 lists where the build adds to it). Migration `20270108100000_oura_connections.sql` waits for
+his approval to go to production. Like Phases 3, 5 and 6, Oura would run in **development builds
 only**: TestFlight and the App Store keep Oura Ring as **Coming Soon** until he says otherwise.
 
 ## 1. What Phase 4 adds
@@ -245,3 +247,37 @@ Building waits for his go-ahead.
    calling the API, which needs a secret kept in the database.
 4. **Testing without a ring:** a development-only sandbox ring (recommended), or wait for a tester
    with a ring.
+
+## 11. As built (2026-12-04)
+
+- **Server** (`apps/api/src/health-data/oura`): `oura-api.ts` (Oura's API: paging, 429s, the
+  sandbox switch), `oura-auth.ts` (PKCE, the sealed state, the webhook signature),
+  `oura-mapping.ts` (§6), `oura-connections.ts` (connections and encrypted tokens; `forget`
+  withdraws access), `oura.service.ts` (connect, the 90 days, the two-day re-read, webhooks,
+  subscriptions), `oura.controller.ts` (`/health-data/oura/connect`, `/callback`, `/sync`,
+  `/disconnect`, `/webhook`). Settings: `PUBLIC_API_URL`, `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET`,
+  `OURA_WEBHOOK_TOKEN`, and `OURA_SANDBOX` (never in production). "Delete my health data" and
+  account deletion withdraw Oura's access first.
+- **Oura's end date may be exclusive** (the sandbox's is): every read asks one day past its window
+  and keeps only the window's days.
+- **Privacy Policy:** an Oura paragraph and choice, shown only once Oura can be connected (Oura
+  set up and health data kept) -- its wording is for Harbir's approval before that's switched on.
+- **Database:** the migration also makes `delete_health_data` drop a source's tokens and forget its
+  Oura account, a safety net behind the API's revocation.
+- **App** (`apps/mobile/src/health/oura`): `ouraStore.ts`, `OuraSync` (mounted beside Apple
+  Health's), `OuraCard` (Devices), `OURA_OPEN = __DEV__`. Connect Oura says what's read first (an
+  alert), then Oura's sign-in in the in-app browser; the sandbox ring connects with no sign-in.
+  Connecting from Devices adds the ring to their setup, so Health is tailored to it.
+- **Health's pages:** HRV and temperature resolve per person (`metricInfo`): the ring's own
+  measure (RMSSD, temperature deviation -- each with its own usual: 6 ms, 0.2 °C) wherever it's
+  kept, else the watch's, never the two in one line. Oura Readiness is a metric of its own
+  (`readiness`), shown as Oura's score above Recovery's signals and on its own page, never
+  compared. Recovery's line calls the ring's temperature "temperature".
+- **Set Up Health, the overview and the welcome:** Oura can be picked (development builds), the
+  connect step offers Connect Oura, a ring-only overview asks to connect Oura, and the welcome
+  offers Connect Oura where a ring is all someone uses (a watch and a ring: Apple Health there,
+  Oura from Devices).
+- **Testing so far:** unit and component tests throughout (server 752, app 4,881, database 679),
+  the mapping against Oura's own sandbox answers. Not yet run against Oura for real: that needs the
+  migration on production, an API with health data on, and -- for sign-in and webhooks -- the
+  registered Oura application.

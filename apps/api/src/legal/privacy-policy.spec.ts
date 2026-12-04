@@ -20,5 +20,25 @@ describe('the Privacy Policy’s Apple Health wording', () => {
     );
     expect(page).not.toContain('never leave it');
     expect(page).toContain('Last updated November 27, 2026');
+    expect(page).not.toContain('Oura Ring');
+  });
+});
+
+describe('the Privacy Policy’s Oura wording', () => {
+  it('appears only once an Oura Ring can be connected, and health data is kept', () => {
+    expect(privacyPolicyHtml(false, true)).not.toContain('Oura Ring');
+    expect(privacyPolicyHtml(true, false)).not.toContain('Oura Ring');
+    expect(privacyPolicyHtml(true, true)).toContain('<strong>Oura Ring.</strong>');
+  });
+
+  it('says what is read, how it’s kept, who sees it and how to stop it', () => {
+    const page = privacyPolicyHtml(true, true);
+    expect(page).toContain('it never passes through your phone');
+    expect(page).toContain('encrypted on our servers');
+    expect(page).toContain('Only you can see them');
+    expect(page).toContain('to train any AI');
+    expect(page).toContain('withdraws our access at Oura and deletes everything kept from it');
+    expect(page).toContain('Disconnect your Oura Ring, which deletes everything kept from it');
+    expect(page).toContain('Last updated December 4, 2026');
   });
 });

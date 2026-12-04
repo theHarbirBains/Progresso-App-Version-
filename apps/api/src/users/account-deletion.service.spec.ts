@@ -1,6 +1,7 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { AccountDeletionService } from './account-deletion.service';
+import type { OuraConnections } from '../health-data/oura/oura-connections';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const GUEST = '22222222-2222-4222-8222-222222222222';
@@ -48,11 +49,16 @@ function setup(
     },
   };
   const supabase = { getClient: () => client } as unknown as SupabaseService;
-  return { steps, service: new AccountDeletionService(supabase) };
+  const oura = {
+    forget: jest.fn(async (id: string) => {
+      steps.push(`forget oura ${id}`);
+    }),
+  } as unknown as OuraConnections;
+  return { steps, service: new AccountDeletionService(supabase, oura) };
 }
 
 describe('AccountDeletionService', () => {
-  it('removes photos, montage videos and feedback screenshots, then the data, then the auth accounts -- theirs first, then their guests', async () => {
+  it('removes photos, montage videos and feedback screenshots, withdraws Oura, then the data, then the auth accounts -- theirs first, then their guests', async () => {
     const { steps, service } = setup({
       listings: {
         avatars: [{ data: [{ id: 'a', name: 'avatar.jpg' }], error: null }],
@@ -81,6 +87,7 @@ describe('AccountDeletionService', () => {
       `list feedback-screenshots/${ME}`,
       `remove feedback-screenshots ${ME}/shot.png`,
       `list profile-montage/${ME}`,
+      `forget oura ${ME}`,
       `rpc delete_account {"p_user":"${ME}"}`,
       `deleteUser ${ME}`,
       `deleteUser ${GUEST}`,

@@ -1,7 +1,14 @@
 import { addDays, dayFromKey, dayKey } from '../../lib/dayKey';
-import { hoursMinutes, METRICS, type MetricInfo, type MetricKey } from '../preview/healthCatalog';
+import { hoursMinutes, type MetricInfo, type MetricKey } from '../preview/healthCatalog';
 import { percentile, standingOf, usualBefore, usualSpec, type Standing } from './baselines';
-import { hasData, hoursAfterSixPm, seriesOf, sourcesOf, type HealthSummary } from './healthSummary';
+import {
+  hasData,
+  hoursAfterSixPm,
+  metricInfo,
+  seriesOf,
+  sourcesOf,
+  type HealthSummary,
+} from './healthSummary';
 import { capitalised, SENTENCE_NAME } from './recovery';
 
 // Insights (Phase 6 of the Health & Wearables brief -- docs/proposals/health-recovery, Harbir's
@@ -58,7 +65,7 @@ function averageOf(values: number[]): number {
 
 /** A signal outside its usual, the same way, for the days up to today (or yesterday, if today's isn't in). */
 function outsideForDays(key: MetricKey, summary: HealthSummary): HealthInsight | null {
-  const info = METRICS[key];
+  const info = metricInfo(key, summary);
   const spec = usualSpec(info.stored);
   if (!spec) return null;
   const series = seriesOf(summary, info.stored);
@@ -80,7 +87,7 @@ function outsideForDays(key: MetricKey, summary: HealthSummary): HealthInsight |
   return {
     id: `outside-${key}`,
     icon: info.icon,
-    title: `${capitalised(SENTENCE_NAME[key]!)} has been ${standing} your usual for ${run} days.`,
+    title: `${capitalised(info.sentence ?? SENTENCE_NAME[key]!)} has been ${standing} your usual for ${run} days.`,
     basis: `${info.short} · ${run} days against your usual`,
   };
 }
@@ -167,7 +174,7 @@ function sleepAfterTraining(
 }
 
 function hrvAfterTraining(summary: HealthSummary, trainingDays: Set<string>): HealthInsight | null {
-  const info = METRICS.hrv;
+  const info = metricInfo('hrv', summary);
   const spec = usualSpec(info.stored)!;
   const today = summary.days[summary.days.length - 1]!;
   const series = seriesOf(summary, info.stored);
@@ -198,7 +205,8 @@ export function insightsFor(
   trainingDays: Set<string>,
   available: MetricKey[],
 ): HealthInsight[] {
-  const has = (key: MetricKey) => available.includes(key) && hasData(summary, METRICS[key].stored);
+  const has = (key: MetricKey) =>
+    available.includes(key) && hasData(summary, metricInfo(key, summary).stored);
   const found: (HealthInsight | null)[] = RUN_KEYS.filter(has).map((key) =>
     outsideForDays(key, summary),
   );

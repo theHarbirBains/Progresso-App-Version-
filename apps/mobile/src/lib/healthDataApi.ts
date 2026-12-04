@@ -58,3 +58,33 @@ export function disconnectAppleHealth(
     { method: 'POST', body: JSON.stringify({ deleteHistory }) },
   );
 }
+
+// Oura Ring (Phase 4): the server signs in to Oura and reads it; the app only starts and stops it.
+
+export type OuraTrigger = 'app_open' | 'manual';
+
+/** Oura's sign-in address to open -- or none, where the development sandbox ring connects at once. */
+export function startOuraConnect(accessToken: string): Promise<{ url: string | null }> {
+  return request<{ url: string | null }>('/api/v1/health-data/oura/connect', accessToken, {
+    method: 'POST',
+  });
+}
+
+/** A re-read of the last two days (at most every 15 minutes as the app opens; Sync Now always). */
+export function syncOura(accessToken: string, trigger: OuraTrigger): Promise<{ synced: boolean }> {
+  return request<{ synced: boolean }>('/api/v1/health-data/oura/sync', accessToken, {
+    method: 'POST',
+    body: JSON.stringify({ trigger }),
+  });
+}
+
+/** Withdraws Progresso's access at Oura and deletes everything kept from the ring. */
+export function disconnectOura(
+  accessToken: string,
+): Promise<{ disconnected: true; deleted: number }> {
+  return request<{ disconnected: true; deleted: number }>(
+    '/api/v1/health-data/oura/disconnect',
+    accessToken,
+    { method: 'POST' },
+  );
+}

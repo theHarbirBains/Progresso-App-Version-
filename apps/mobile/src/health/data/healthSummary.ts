@@ -1,5 +1,12 @@
 import { addDays, dayFromKey, dayKey, startOfDay } from '../../lib/dayKey';
-import { METRICS, sourceLabel, type Better, type MetricKey } from '../preview/healthCatalog';
+import {
+  METRICS,
+  sourceLabel,
+  type Better,
+  type MetricInfo,
+  type MetricKey,
+  type MetricVariant,
+} from '../preview/healthCatalog';
 import {
   STANDING_SHORT,
   standingOf,
@@ -121,6 +128,21 @@ export function hasData(summary: HealthSummary, stored: string): boolean {
   return summary.values[stored]?.some((v) => v !== null) ?? false;
 }
 
+/** A metric as someone's data has it, with its name inside a sentence where that differs. */
+export type ResolvedMetric = MetricInfo & Pick<MetricVariant, 'sentence'>;
+
+/**
+ * A metric as this person's data has it: an Oura Ring's own measure of it (its HRV, its
+ * temperature deviation) where the ring's is what's kept, else the watch's -- one or the other for
+ * the whole window, never the two mixed into one line.
+ */
+export function metricInfo(key: MetricKey, summary: HealthSummary | null): ResolvedMetric {
+  const info = METRICS[key];
+  const variant = info.oura;
+  if (!variant || !summary || !hasData(summary, variant.stored)) return info;
+  return { ...info, ...variant };
+}
+
 /** The average of what's there; null with nothing. */
 export function averageOf(values: (number | null)[]): number | null {
   const present = values.filter((v): v is number => v !== null);
@@ -185,6 +207,8 @@ export interface MetricReading {
   learning: number | null;
   /** Where it came from: "Apple Watch". */
   source: string | null;
+  /** Its name inside a sentence, where the ring's measure of it differs ("temperature"). */
+  sentence: string | null;
 }
 
 /** "Mon" within the last week, else "Nov 28". */
@@ -198,8 +222,7 @@ export function shortDay(key: string, today: string): string {
 }
 
 /** A difference as a change: "+4 ms", or "Same" where it doesn't show. */
-function changeOf(key: MetricKey, difference: number): { change: string; direction: Direction } {
-  const info = METRICS[key];
+function changeOf(info: MetricInfo, difference: number): { change: string; direction: Direction } {
   const none = info.format(Math.abs(difference)) === info.format(0);
   return {
     change: none ? 'Same' : info.formatChange(difference),
@@ -213,7 +236,7 @@ function changeOf(key: MetricKey, difference: number): { change: string; directi
  * reading before for a metric measured now and then.
  */
 export function readingFor(key: MetricKey, summary: HealthSummary, i: number): MetricReading {
-  const info = METRICS[key];
+  const info = metricInfo(key, summary);
   const series = seriesOf(summary, info.stored);
   const at = latestIndex(series, i);
   const base = {
@@ -223,6 +246,7 @@ export function readingFor(key: MetricKey, summary: HealthSummary, i: number): M
     unit: info.unit,
     icon: info.icon,
     better: info.better,
+    sentence: info.sentence ?? null,
   };
   const nothing = {
     change: null,
@@ -240,7 +264,9 @@ export function readingFor(key: MetricKey, summary: HealthSummary, i: number): M
     'change' | 'direction' | 'compared' | 'standing' | 'usual' | 'learning'
   > = nothing;
   const spec = usualSpec(info.stored);
-  if (spec) {
+  if (info.providerScore) {
+    // A provider's own score (Oura Readiness) is shown as it's given, never compared by Progresso.
+  } else if (spec) {
     const sources = sourcesOf(summary, info.stored);
     const { usual, days } = usualBefore(series, at, spec, sources);
     if (usual) {
@@ -265,7 +291,7 @@ export function readingFor(key: MetricKey, summary: HealthSummary, i: number): M
       );
       against = {
         ...nothing,
-        ...(before !== null ? { ...changeOf(key, raw - before), compared: 'days' as const } : {}),
+        ...(before !== null ? { ...changeOf(info, raw - before), compared: 'days' as const } : {}),
         learning: days,
       };
     }
@@ -274,7 +300,7 @@ export function readingFor(key: MetricKey, summary: HealthSummary, i: number): M
     if (previous >= 0) {
       against = {
         ...nothing,
-        ...changeOf(key, raw - series[previous]!),
+        ...changeOf(info, raw - series[previous]!),
         compared: 'previous',
       };
     }

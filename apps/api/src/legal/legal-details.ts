@@ -11,4 +11,6 @@ export const LEGAL_DETAILS = {
   lastUpdated: 'November 26, 2026',
   /** When the Apple Health wording for health data kept in the account was written. */
   healthDataLastUpdated: 'November 27, 2026',
+  /** When the Oura Ring wording was written. */
+  ouraLastUpdated: 'December 4, 2026',
 } as const;

@@ -7,21 +7,31 @@ import { colors, fonts, radii, spacing, typeScale, widgetGap } from '../../desig
 import { useAllTimeStats } from '../../progress/AllTimeStatsProvider';
 import { computeWeeklyVolumeKg, computeWeeklyWorkoutCounts } from '../../progress/trainingOverTime';
 import { withAlpha } from '../../theme/accentColor';
-import { hasData, nightOn, readingFor, seriesOf, type HealthSummary } from '../data/healthSummary';
+import {
+  hasData,
+  metricInfo,
+  nightOn,
+  readingFor,
+  seriesOf,
+  type HealthSummary,
+} from '../data/healthSummary';
 import { insightsFor, trainingDaysOf } from '../data/insights';
 import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
 import { useHealthData } from '../data/useHealthData';
 import { useHealthSetup } from '../data/useHealthSetup';
 import { IPhoneHealth } from '../iphone/IPhoneHealth';
 import { syncedAgo } from '../sync/AppleHealthSyncCard';
+import { askToConnectOura } from '../oura/OuraCard';
+import { OURA_OPEN } from '../oura/ouraAvailability';
+import { ouraConnected, syncOura, useOura } from '../oura/ouraStore';
 import { syncAppleHealth, useAppleHealthSync } from '../sync/appleHealthSyncStore';
 import { Columns, StackedBar } from './healthCharts';
 import {
   anyDevice,
   hasWearable,
   hoursMinutes,
-  METRICS,
   metricsFor,
+  needsAppleHealthSync,
   phoneOnly,
   setupNames,
   type DeviceSetup,
@@ -76,7 +86,7 @@ export function stageParts(
 /** The heart's three figures on the overview: resting HR and HRV, then their device's own -- each only with data. */
 export function heartHighlights(setup: DeviceSetup, summary: HealthSummary): MetricKey[] {
   const available = new Set(
-    metricsFor(setup).filter((key) => hasData(summary, METRICS[key].stored)),
+    metricsFor(setup).filter((key) => hasData(summary, metricInfo(key, summary).stored)),
   );
   const third: MetricKey[] = ['vo2max', 'temperature', 'respiratory', 'heartRate'];
   return [
@@ -148,7 +158,7 @@ function Prompt({
   children,
 }: {
   testID: string;
-  icon: 'heart-pulse' | 'watch' | 'cloud-sync-outline';
+  icon: 'heart-pulse' | 'watch' | 'ring' | 'cloud-sync-outline';
   title: string;
   body: string;
   accent: string;
@@ -295,7 +305,7 @@ export function HealthOverview({
   );
 }
 
-/** A watch's Health: what Apple Health sync keeps, one day at a time. */
+/** A watch's or ring's Health: what Apple Health sync and Oura keep, one day at a time. */
 function WearableOverview({
   setup,
   accent,
@@ -308,7 +318,11 @@ function WearableOverview({
   connectAppleHealth: () => void;
 }) {
   const sync = useAppleHealthSync();
-  const connected = sync.connection !== null && sync.connection.status !== 'disconnected';
+  const oura = useOura();
+  const appleConnected = sync.connection !== null && sync.connection.status !== 'disconnected';
+  const ring = OURA_OPEN && setup.oura;
+  const ringConnected = ring && ouraConnected(oura);
+  const connected = appleConnected || ringConnected;
   const data = useHealthData(connected);
   const [dayOffset, setDayOffset] = useState(0);
   const { allWorkouts } = useAllTimeStats();
@@ -318,7 +332,7 @@ function WearableOverview({
     [data.summary, allWorkouts, setup],
   );
 
-  if (!sync.loaded) {
+  if (!sync.loaded || (ring && !oura.loaded)) {
     return (
       <Page>
         <Loading testID="health-loading" />
@@ -327,22 +341,49 @@ function WearableOverview({
   }
 
   if (!connected) {
+    // A watch comes through Apple Health; a ring alone, from Oura itself.
+    const ringOnly = ring && !needsAppleHealthSync(setup);
     return (
       <Page>
-        <Prompt
-          testID="health-connect"
-          icon="watch"
-          title="Bring in your watch’s data"
-          body="Connect Apple Health for your sleep, heart and activity. It’s read only, never written."
-          accent={accent}
-        >
-          <PrimaryButton
-            testID="health-connect-button"
-            label="Connect Apple Health"
-            onPress={connectAppleHealth}
-            accentColor={accent}
-          />
-        </Prompt>
+        {ringOnly ? (
+          <Prompt
+            testID="health-connect"
+            icon="ring"
+            title="Bring in your ring’s data"
+            body="Connect Oura for your sleep, readiness and heart. It’s read only, never written."
+            accent={accent}
+          >
+            <PrimaryButton
+              testID="health-connect-oura"
+              label="Connect Oura"
+              loading={oura.phase === 'connecting'}
+              onPress={() => askToConnectOura()}
+              accentColor={accent}
+            />
+          </Prompt>
+        ) : (
+          <Prompt
+            testID="health-connect"
+            icon="watch"
+            title="Bring in your watch’s data"
+            body="Connect Apple Health for your sleep, heart and activity. It’s read only, never written."
+            accent={accent}
+          >
+            <PrimaryButton
+              testID="health-connect-button"
+              label="Connect Apple Health"
+              onPress={connectAppleHealth}
+              accentColor={accent}
+            />
+            {ring ? (
+              <SecondaryButton
+                testID="health-connect-oura"
+                label="Connect Oura"
+                onPress={() => askToConnectOura()}
+              />
+            ) : null}
+          </Prompt>
+        )}
         <TrainingTile accent={accent} wearable onOpen={() => open('training')} />
       </Page>
     );
@@ -365,7 +406,7 @@ function WearableOverview({
   const last = summary.days.length - 1;
   const i = last - dayOffset;
   const signalReadings = SIGNAL_KEYS.filter(
-    (key) => metricsFor(setup).includes(key) && hasData(summary, METRICS[key].stored),
+    (key) => metricsFor(setup).includes(key) && hasData(summary, metricInfo(key, summary).stored),
   ).map((key) => readingFor(key, summary, i));
   const signals = signalReadings.filter((reading) =>
     (['hrv', 'restingHr', 'sleep'] as MetricKey[]).includes(reading.key),
@@ -375,7 +416,15 @@ function WearableOverview({
   const steps = readingFor('steps', summary, i);
   const stepsWeek = seriesOf(summary, 'steps').slice(Math.max(0, i - 6), i + 1);
   const heart = heartHighlights(setup, summary);
-  const lastSynced = sync.connection?.lastSyncedAt;
+  // The latest either brought in.
+  const lastSynced =
+    [
+      appleConnected ? sync.connection?.lastSyncedAt : null,
+      ringConnected ? oura.connection?.lastSyncedAt : null,
+    ]
+      .filter((at): at is string => typeof at === 'string')
+      .sort()
+      .at(-1) ?? null;
 
   return (
     <Page>
@@ -387,16 +436,29 @@ function WearableOverview({
         <Prompt
           testID="health-nothing"
           icon="cloud-sync-outline"
-          title="Nothing from your watch yet"
-          body="Wear it through a day and a night, and Health fills in as Apple Health syncs."
+          title={appleConnected ? 'Nothing from your watch yet' : 'Nothing from your ring yet'}
+          body={
+            appleConnected
+              ? 'Wear it through a day and a night, and Health fills in as Apple Health syncs.'
+              : 'Wear it through a night and open the Oura app, and Health fills in as it syncs.'
+          }
           accent={accent}
         >
-          <SecondaryButton
-            testID="health-sync-now"
-            label={sync.phase === 'syncing' ? 'Syncing…' : 'Sync Now'}
-            loading={sync.phase === 'syncing'}
-            onPress={() => void syncAppleHealth('manual')}
-          />
+          {appleConnected ? (
+            <SecondaryButton
+              testID="health-sync-now"
+              label={sync.phase === 'syncing' ? 'Syncing…' : 'Sync Now'}
+              loading={sync.phase === 'syncing'}
+              onPress={() => void syncAppleHealth('manual')}
+            />
+          ) : (
+            <SecondaryButton
+              testID="health-sync-now"
+              label={oura.phase === 'syncing' ? 'Syncing…' : 'Sync Now'}
+              loading={oura.phase === 'syncing'}
+              onPress={() => void syncOura('manual')}
+            />
+          )}
         </Prompt>
       ) : (
         <>

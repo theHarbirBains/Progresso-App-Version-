@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { useOura } from '../oura/ouraStore';
 import { useAppleHealthSync } from '../sync/appleHealthSyncStore';
 import { fetchHealthDaily, fetchHealthNights } from './healthQueries';
 import { buildHealthSummary, healthWindow, type HealthSummary } from './healthSummary';
@@ -14,8 +15,8 @@ export interface HealthData {
 
 /**
  * What Health keeps for the signed-in person, the last 90 days: read as the page opens, whenever
- * the app comes back to the front, and again once an Apple Health sync brings something in -- no
- * cache and no staleness gate (it changes as a sync lands). Only the latest read is kept.
+ * the app comes back to the front, and again once an Apple Health or Oura sync brings something in
+ * -- no cache and no staleness gate (it changes as a sync lands). Only the latest read is kept.
  */
 export function useHealthData(enabled = true, now: () => Date = () => new Date()): HealthData {
   const [summary, setSummary] = useState<HealthSummary | null>(null);
@@ -24,6 +25,7 @@ export function useHealthData(enabled = true, now: () => Date = () => new Date()
   const latest = useRef(0);
   const clock = useRef(now);
   const lastSyncAt = useAppleHealthSync().lastSync?.at ?? null;
+  const lastOuraSyncAt = useOura().lastSyncAt;
 
   const read = useCallback(async () => {
     if (!enabled) return;
@@ -49,7 +51,7 @@ export function useHealthData(enabled = true, now: () => Date = () => new Date()
 
   useEffect(() => {
     void read();
-  }, [read, lastSyncAt]);
+  }, [read, lastSyncAt, lastOuraSyncAt]);
 
   useEffect(() => {
     if (!enabled) return undefined;

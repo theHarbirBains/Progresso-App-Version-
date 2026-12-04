@@ -17,6 +17,7 @@ import type {
   DisconnectHealthDto,
   ManualSleepDto,
 } from './dto/health-import.dto';
+import type { ClearedValueDto, HealthValueDto, SleepSessionDto } from './dto/health-import.dto';
 import type { HealthProvider } from './health-metrics';
 import {
   normaliseCleared,
@@ -26,6 +27,7 @@ import {
   type Refused,
   type SleepRow,
 } from './health-normalise';
+import { OuraConnections } from './oura/oura-connections';
 
 export interface ImportResult {
   runId: string;
@@ -34,7 +36,7 @@ export interface ImportResult {
   refused: Refused[];
 }
 
-type SyncTrigger =
+export type SyncTrigger =
   'connect' | 'app_open' | 'background' | 'webhook' | 'manual' | 'backfill' | 'nightly';
 
 /** A manual sleep's handle: "manual-<uuid>". */
@@ -57,8 +59,13 @@ export class HealthDataService {
   constructor(
     private readonly supabase: SupabaseService,
     configService: ConfigService<EnvironmentVariables, true>,
+    private readonly ouraConnections: OuraConnections,
   ) {
     this.enabled = configService.get('HEALTH_DATA_ENABLED', { infer: true });
+  }
+
+  get collecting(): boolean {
+    return this.enabled;
   }
 
   private assertCollecting(): void {
@@ -82,6 +89,38 @@ export class HealthDataService {
       clearedSleep: dto.clearedSleep ?? [],
       devices: dto.devices ?? null,
       granted: dto.granted ?? null,
+    });
+    return { ...result, refused: [...values.refused, ...cleared.refused, ...sleep.refused] };
+  }
+
+  /**
+   * What the server read from Oura (Phase 4): the same checks and the same import as Apple
+   * Health's, so a reading out of range is refused, never stored.
+   */
+  async importOura(
+    userId: string,
+    trigger: SyncTrigger,
+    sync: {
+      values: HealthValueDto[];
+      cleared: ClearedValueDto[];
+      sleep: SleepSessionDto[];
+      clearedSleep: string[];
+      devices: string[] | null;
+      granted: string[] | null;
+    },
+  ): Promise<ImportResult> {
+    this.assertCollecting();
+    const now = new Date();
+    const values = normaliseValues('oura', sync.values, now);
+    const cleared = normaliseCleared('oura', sync.cleared, now);
+    const sleep = normaliseSleep(sync.sleep, await this.timeZoneOf(userId), now);
+    const result = await this.save(userId, 'oura', trigger, {
+      metrics: values.rows,
+      cleared: cleared.rows,
+      sleep: sleep.rows,
+      clearedSleep: sync.clearedSleep,
+      devices: sync.devices,
+      granted: sync.granted,
     });
     return { ...result, refused: [...values.refused, ...cleared.refused, ...sleep.refused] };
   }
@@ -171,6 +210,7 @@ export class HealthDataService {
     userId: string,
     query: DeleteHealthDataQueryDto,
   ): Promise<{ deleted: number }> {
+    if (!query.source || query.source === 'oura') await this.ouraConnections.forget(userId);
     const { data, error } = await this.supabase.getClient().rpc('delete_health_data', {
       p_user: userId,
       p_provider: query.source ?? null,

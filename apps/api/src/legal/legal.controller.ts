@@ -15,9 +15,17 @@ export class LegalController {
   private readonly privacyPolicy: string;
 
   constructor(configService: ConfigService<EnvironmentVariables, true>) {
-    // Says Apple Health data is kept in the account exactly when the server keeps it.
+    // Says Apple Health data is kept in the account exactly when the server keeps it, and
+    // describes Oura exactly when an Oura Ring can be connected (the Oura application set up).
+    const ouraOffered = Boolean(
+      configService.get('OURA_CLIENT_ID', { infer: true }) &&
+      configService.get('OURA_CLIENT_SECRET', { infer: true }) &&
+      configService.get('PUBLIC_API_URL', { infer: true }) &&
+      configService.get('HEALTH_TOKEN_KEY', { infer: true }),
+    );
     this.privacyPolicy = privacyPolicyHtml(
       configService.get('HEALTH_DATA_ENABLED', { infer: true }),
+      ouraOffered,
     );
   }
 

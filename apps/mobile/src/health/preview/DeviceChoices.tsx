@@ -5,7 +5,13 @@ import { ChoiceTile } from '../../design/ChoiceTile';
 import { Text } from '../../design/Text';
 import { colors, fonts, radii, spacing, typeScale, widgetGap } from '../../design/theme';
 import { withAlpha } from '../../theme/accentColor';
-import { DEVICES, NO_DEVICES, type DeviceKey, type DeviceSetup } from './healthCatalog';
+import {
+  DEVICES,
+  isComingSoon,
+  NO_DEVICES,
+  type DeviceKey,
+  type DeviceSetup,
+} from './healthCatalog';
 
 /** A device's icon in its well. */
 export function DeviceIcon({
@@ -38,8 +44,8 @@ const CHOICES: { key: DeviceKey; title: string; detail: string }[] = [
 
 /**
  * What someone uses, as tiles: everything they have, or None of these. Oura is listed with
- * Coming Soon and can't be picked (Phase 4 -- Harbir's call, 2026-12-04). Shared by Set Up Health
- * and onboarding's question.
+ * Coming Soon and can't be picked outside development builds (Phase 4 -- Harbir's call,
+ * 2026-12-04; isComingSoon). Shared by Set Up Health and onboarding's question.
  */
 export function DeviceChoices({
   chosen,
@@ -57,7 +63,7 @@ export function DeviceChoices({
       {[CHOICES.slice(0, 2), CHOICES.slice(2, 4)].map((row, r) => (
         <View key={r} style={styles.row}>
           {row.map((choice) => {
-            const soon = DEVICES[choice.key].comingSoon === true;
+            const soon = isComingSoon(choice.key);
             return (
               <ChoiceTile
                 key={choice.key}

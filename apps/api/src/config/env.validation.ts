@@ -26,6 +26,21 @@ export interface EnvironmentVariables {
   HEALTH_DATA_ENABLED: boolean;
   /** Optional. 32 bytes, base64: encrypts health providers' tokens (Oura). Empty stores none. */
   HEALTH_TOKEN_KEY: string;
+  /**
+   * Optional. The API's own public address (https://..., no path), which Oura sends people back to
+   * after signing in and posts its webhooks to. Empty means Oura can't be connected.
+   */
+  PUBLIC_API_URL: string;
+  /** Optional. The Oura API application's client id and secret; empty means Oura is off. */
+  OURA_CLIENT_ID: string;
+  OURA_CLIENT_SECRET: string;
+  /** Optional. The secret Oura echoes when it checks the webhook address. */
+  OURA_WEBHOOK_TOKEN: string;
+  /**
+   * Optional, off unless "true", and never in production: every Oura read goes to Oura's sandbox
+   * (made-up data, any token), so a development build can connect a "sandbox ring".
+   */
+  OURA_SANDBOX: boolean;
 }
 
 const NODE_ENVS: EnvironmentVariables['NODE_ENV'][] = ['development', 'production', 'test'];
@@ -45,6 +60,11 @@ export function validate(config: Record<string, unknown>): EnvironmentVariables 
   const healthTokenKey = (config.HEALTH_TOKEN_KEY as string) || '';
   if (healthTokenKey && Buffer.from(healthTokenKey, 'base64').length !== 32) {
     throw new Error('Invalid HEALTH_TOKEN_KEY. Expected 32 bytes, base64-encoded.');
+  }
+
+  const publicApiUrl = ((config.PUBLIC_API_URL as string) || '').replace(/\/+$/, '');
+  if (publicApiUrl && !/^https?:\/\/[^/\s]+$/.test(publicApiUrl)) {
+    throw new Error('Invalid PUBLIC_API_URL. Expected an address like https://api.example.com.');
   }
 
   const port = Number(config.PORT ?? 4000);
@@ -68,5 +88,11 @@ export function validate(config: Record<string, unknown>): EnvironmentVariables 
     EMAIL_FROM: (config.EMAIL_FROM as string) || '',
     HEALTH_DATA_ENABLED: String(config.HEALTH_DATA_ENABLED ?? '').toLowerCase() === 'true',
     HEALTH_TOKEN_KEY: healthTokenKey,
+    PUBLIC_API_URL: publicApiUrl,
+    OURA_CLIENT_ID: (config.OURA_CLIENT_ID as string) || '',
+    OURA_CLIENT_SECRET: (config.OURA_CLIENT_SECRET as string) || '',
+    OURA_WEBHOOK_TOKEN: (config.OURA_WEBHOOK_TOKEN as string) || '',
+    OURA_SANDBOX:
+      nodeEnv !== 'production' && String(config.OURA_SANDBOX ?? '').toLowerCase() === 'true',
   };
 }

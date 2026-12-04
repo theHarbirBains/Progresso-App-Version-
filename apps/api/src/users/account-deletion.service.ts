@@ -1,4 +1,5 @@
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { OuraConnections } from '../health-data/oura/oura-connections';
 import { SupabaseService } from '../supabase/supabase.service';
 
 /**
@@ -18,8 +19,9 @@ const MAX_PAGES = 50;
 
 /**
  * Deletes the signed-in person's account and everything it owns
- * (20261020110000_account_deletion.sql): their photos from Storage, then their data and the
- * guests they added (delete_account), then the auth accounts, whose cascades remove the rest.
+ * (20261020110000_account_deletion.sql): their photos from Storage, Progresso's access to their
+ * Oura Ring withdrawn at Oura (the tokens go with the account), then their data and the guests
+ * they added (delete_account), then the auth accounts, whose cascades remove the rest.
  *
  * Photos go first. If anything after that fails the account is still there to delete again,
  * and every step is safe to repeat.
@@ -28,10 +30,15 @@ const MAX_PAGES = 50;
 export class AccountDeletionService {
   private readonly logger = new Logger(AccountDeletionService.name);
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly ouraConnections: OuraConnections,
+  ) {}
 
   async deleteAccount(userId: string): Promise<void> {
     await this.removePhotos(userId);
+    // Never fails the deletion: Oura being unreachable can't keep anyone's account.
+    await this.ouraConnections.forget(userId);
 
     const client = this.supabaseService.getClient();
     const { data, error } = await client.rpc('delete_account', { p_user: userId });

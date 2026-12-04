@@ -18,9 +18,21 @@ const APPLE_HEALTH_KEPT = `<p><strong>Apple Health.</strong> On iPhone, if you c
 const HEALTH_CHOICE_KEPT = `
   <li>Disconnect Apple Health, and delete the health data kept in your account, in Progress &gt; Health &gt; Devices.</li>`;
 
-function body(healthDataKept: boolean): string {
+// An Oura Ring (Phase 4 of the Health & Wearables brief): said only once this server can connect
+// one (Oura set up, health data kept), so the policy never describes what can't happen. Oura's
+// API agreement asks for exactly this: what's collected, kept, used and deleted, and how to stop.
+const OURA_KEPT = `
+<p><strong>Oura Ring.</strong> If you connect an Oura Ring in Progress &gt; Health &gt; Devices, you sign in to Oura and choose what to share, and our server then reads it from Oura -- it never passes through your phone: your daily activity (steps, distance and active calories), your readiness (Oura's own readiness score and your temperature deviation), your blood oxygen, and your sleep (each night's times and stages, heart rate variability, lowest heart rate and breathing rate), as one figure a day for each and each night's sleep, from the last 90 days and from then on, whenever Oura has something new. It keeps them in your Progresso account, with the access Oura gives us (encrypted on our servers) and your Oura account's ID, so Oura's updates reach you. Only you can see them: not your trainer, the people who follow you, or anyone in a group workout. They aren't used for advertising or to train any AI, sold or shared with anyone, and Progresso never writes to Oura. Disconnecting Oura in Progress &gt; Health &gt; Devices withdraws our access at Oura and deletes everything kept from it; you can also remove Progresso's access in the Oura app.</p>`;
+
+const OURA_CHOICE = `
+  <li>Disconnect your Oura Ring, which deletes everything kept from it, in Progress &gt; Health &gt; Devices.</li>`;
+
+function body(healthDataKept: boolean, ouraOffered: boolean): string {
   const APPLE_HEALTH = healthDataKept ? APPLE_HEALTH_KEPT : APPLE_HEALTH_STEPS_ONLY;
-  const HEALTH_CHOICE = healthDataKept ? HEALTH_CHOICE_KEPT : '';
+  const OURA = healthDataKept && ouraOffered ? OURA_KEPT : '';
+  const HEALTH_CHOICE = healthDataKept
+    ? `${HEALTH_CHOICE_KEPT}${ouraOffered ? OURA_CHOICE : ''}`
+    : '';
   return `
 <p>Progresso is a workout and nutrition tracker. This policy explains what we collect when you use it, why, who can see it, and how to delete it. Progresso is operated by ${operator} ("we", "us").</p>
 
@@ -69,7 +81,7 @@ function body(healthDataKept: boolean): string {
 
 <h2>Health and body information</h2>
 <p>Workouts, body measurements and what you eat say a lot about your health. We use them only to provide Progresso to you, never for advertising, and we don't share them beyond what's described above.</p>
-${APPLE_HEALTH}
+${APPLE_HEALTH}${OURA}
 <p><strong>Your location, while you sign up.</strong> On iPhone, if you allow it, Progresso asks your phone where it is once, while you sign up, so the country you're in can be listed first. Apple's own service on the iPhone names the country, and only that country is used, to sort the list. Your location isn't sent to us or kept, and only the country you pick is saved to your account.</p>
 <p><strong>Your location, and your gym.</strong> When you choose the gym you're training at, Progresso asks your phone where it is, while you're using the app, and searches Apple Maps for the gyms near it -- as you open Choose Your Gym if you've already allowed location, otherwise only once you tap Find Gyms Near Me; a gym you search for by name is looked up on Apple Maps too. Your location goes only to Apple's map service for that search (Apple's privacy policy covers it) -- never to us, and it isn't kept. Progresso never asks for your location in the background. Only the gym you choose for a workout is saved, with that workout: its name and address, and where it is on the map. Only you see it -- not your followers, not people in a group workout with you, not a trainer -- and you can change or remove it at any time. It's deleted with the workout's history when you delete your account.</p>
 <p><strong>Reminders.</strong> If you allow notifications, the reminders you turn on in Settings &gt; Notifications (your workout days, your meals, a protein and calorie check-in, your weekly summary, and a cheer for a new PR) are scheduled on your phone itself. To write them, the app uses what it already shows you, like your next workout and what you've logged today, and the reminders and your choices stay on your phone: none of it is sent to us. Turn them off in Settings at any time.</p>
@@ -110,9 +122,13 @@ ${APPLE_HEALTH}
 `;
 }
 
-/** The Privacy Policy as published: its Apple Health wording follows whether health data is kept. */
-export function privacyPolicyHtml(healthDataKept: boolean): string {
-  return healthDataKept
-    ? legalPage('Privacy Policy', body(true), LEGAL_DETAILS.healthDataLastUpdated)
-    : legalPage('Privacy Policy', body(false));
+/**
+ * The Privacy Policy as published: its Apple Health wording follows whether health data is kept,
+ * and its Oura paragraph whether an Oura Ring can be connected.
+ */
+export function privacyPolicyHtml(healthDataKept: boolean, ouraOffered = false): string {
+  if (!healthDataKept) return legalPage('Privacy Policy', body(false, false));
+  return ouraOffered
+    ? legalPage('Privacy Policy', body(true, true), LEGAL_DETAILS.ouraLastUpdated)
+    : legalPage('Privacy Policy', body(true, false), LEGAL_DETAILS.healthDataLastUpdated);
 }

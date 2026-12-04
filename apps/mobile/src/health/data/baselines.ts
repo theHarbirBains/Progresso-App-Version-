@@ -38,6 +38,9 @@ export interface UsualSpec {
  */
 const SPECS: Record<string, UsualSpec> = {
   hrv_sdnn_ms: { minWidth: 6, step: 1 },
+  // An Oura Ring's own measures (Phase 4), in Phase 6's way: as Apple's HRV, as wrist temperature.
+  hrv_rmssd_ms: { minWidth: 6, step: 1 },
+  temp_deviation_c: { minWidth: 0.2, step: 0.1 },
   resting_hr_bpm: { minWidth: 2, step: 1 },
   heart_rate_avg_bpm: { minWidth: 2, step: 1 },
   respiratory_rate: { minWidth: 0.6, step: 0.1 },

@@ -26,6 +26,8 @@ import { useHealthSetup } from '../health/data/useHealthSetup';
 import { askForIPhoneHealth } from '../health/iphone/iphoneHealthRead';
 import { anyDevice, needsAppleHealthSync } from '../health/preview/healthCatalog';
 import { HEALTH_PREVIEW_ENABLED } from '../health/preview/healthPreview';
+import { OURA_OPEN } from '../health/oura/ouraAvailability';
+import { connectOura, ouraState } from '../health/oura/ouraStore';
 import { connectAppleHealth } from '../health/sync/appleHealthSyncStore';
 import { AuthFrame } from './AuthFrame';
 import { authStyles } from './authStyles';
@@ -67,8 +69,25 @@ export function WelcomeScreen({
   // Connect Apple Health follows friends where they said they use something it reads.
   const asksHealth = HEALTH_PREVIEW_ENABLED && health.setup !== null && anyDevice(health.setup);
   const watch = health.setup !== null && needsAppleHealthSync(health.setup);
+  // A ring and nothing Apple Health reads: Oura's own sign-in instead (Phase 4, development builds).
+  const ringOnly =
+    OURA_OPEN && health.setup !== null && health.setup.oura && !health.setup.iphone && !watch;
+
+  async function connectRing() {
+    setConnecting(true);
+    setHealthError(null);
+    try {
+      if (await connectOura()) onDone();
+      // Backing out of Oura's sign-in isn't a failure; anything else says so.
+      else if (ouraState().error)
+        setHealthError('Oura couldn’t be connected. You can connect it later in Health.');
+    } finally {
+      setConnecting(false);
+    }
+  }
 
   async function connectHealth() {
+    if (ringOnly) return connectRing();
     setConnecting(true);
     setHealthError(null);
     try {
@@ -101,11 +120,13 @@ export function WelcomeScreen({
   } else if (step === 'health') {
     content = (
       <AuthFrame
-        title="Connect Apple Health"
+        title={ringOnly ? 'Connect Oura' : 'Connect Apple Health'}
         subtitle={
-          watch
-            ? 'Bring in your watch’s sleep, heart and activity. Progresso only reads them -- it never writes to Apple Health -- and keeps them where only you see them.'
-            : 'See your steps and how you walk. They’re read from Apple Health on this iPhone and never stored.'
+          ringOnly
+            ? 'Bring in your ring’s sleep, readiness and heart. You’ll sign in to Oura and choose what to share; Progresso only reads it and keeps it where only you see it.'
+            : watch
+              ? 'Bring in your watch’s sleep, heart and activity. Progresso only reads them -- it never writes to Apple Health -- and keeps them where only you see them.'
+              : 'See your steps and how you walk. They’re read from Apple Health on this iPhone and never stored.'
         }
       >
         <View testID="welcome-health" />
@@ -116,7 +137,7 @@ export function WelcomeScreen({
         ) : null}
         <PrimaryButton
           testID="welcome-health-connect"
-          label="Connect Apple Health"
+          label={ringOnly ? 'Connect Oura' : 'Connect Apple Health'}
           onPress={() => void connectHealth()}
           loading={connecting}
           accentColor={accent.accent}

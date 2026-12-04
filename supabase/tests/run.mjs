@@ -9366,8 +9366,51 @@ async function main() {
     const purged = (await admin.query('select public.purge_health_sync_runs() as n')).rows[0].n;
     record('Sync history older than 90 days is purged', purged === 1);
 
+    // Oura's own user id (Phase 4, 20270108100000): one Oura account reaches one person.
+    await admin.query(
+      "update public.health_connections set provider_user_id = 'oura-user-1' where user_id = $1 and provider = 'oura'",
+      [owner],
+    );
+    const ouraConnection = (
+      await admin.query(
+        "select id from public.health_connections where user_id = $1 and provider = 'oura'",
+        [owner],
+      )
+    ).rows[0].id;
+    await admin.query(
+      "insert into public.health_provider_tokens (connection_id, access_token_enc, refresh_token_enc) values ($1, 'v1:a:b:c', 'v1:d:e:f')",
+      [ouraConnection],
+    );
+    await expectThrows(
+      admin.query(
+        "insert into public.health_connections (user_id, provider, provider_user_id) values ($1, 'oura', 'oura-user-1')",
+        [stranger],
+      ),
+      'One Oura account is connected to one person at a time',
+      /health_connections_provider_user_id_key/,
+    );
+    await expectThrows(
+      asUser(owner, (c) =>
+        c.query("update public.health_connections set provider_user_id = 'someone-else'"),
+      ),
+      'Nobody sets which Oura account is theirs but the server',
+      /permission denied/,
+    );
+
     // Deleting: one source, then everything.
     await admin.query("select public.delete_health_data($1, 'oura')", [owner]);
+    const forgotten = (
+      await admin.query(
+        `select
+           (select provider_user_id from public.health_connections where id = $1) as oura_user,
+           (select count(*) from public.health_provider_tokens where connection_id = $1)::int as tokens`,
+        [ouraConnection],
+      )
+    ).rows[0];
+    record(
+      "Deleting Oura's history forgets its account and drops its tokens",
+      forgotten.oura_user === null && forgotten.tokens === 0,
+    );
     const after = await admin.query(
       `select
          (select count(*) from public.health_daily_metrics where user_id = $1 and source = 'oura')::int as oura,

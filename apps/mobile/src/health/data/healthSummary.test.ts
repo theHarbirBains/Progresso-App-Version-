@@ -4,6 +4,7 @@ import {
   buildHealthSummary,
   healthWindow,
   hoursAfterSixPm,
+  metricInfo,
   nightOn,
   readingFor,
   seriesOf,
@@ -224,5 +225,68 @@ describe('what someone said they use', () => {
       otherWatch: true,
     });
     expect(fromStoredDevices(['none'])).toEqual(NO_DEVICES);
+  });
+});
+
+describe('an Oura Ring’s own measures (Phase 4)', () => {
+  const ring = (metric: string, day: string, value: number): HealthDailyRow => ({
+    metric,
+    day,
+    value,
+    source: 'oura',
+    device: 'Oura Ring Gen 3',
+  });
+
+  it('shows the ring’s HRV and temperature where they’re kept -- never mixed with a watch’s', () => {
+    const both = buildHealthSummary(
+      [row('hrv_sdnn_ms', daysAgo(1), 58), ring('hrv_rmssd_ms', today, 41)],
+      [],
+      NOW,
+    );
+    expect(metricInfo('hrv', both).stored).toBe('hrv_rmssd_ms');
+    expect(readingFor('hrv', both, days.length - 1)).toMatchObject({
+      value: '41',
+      source: 'Oura Ring Gen 3',
+    });
+
+    const watchOnly = buildHealthSummary([row('hrv_sdnn_ms', today, 58)], [], NOW);
+    expect(metricInfo('hrv', watchOnly).stored).toBe('hrv_sdnn_ms');
+    expect(metricInfo('hrv', null).stored).toBe('hrv_sdnn_ms');
+  });
+
+  it('names a ring’s temperature for what it is: a difference from its baseline, signed', () => {
+    const summary = buildHealthSummary([ring('temp_deviation_c', today, -0.3)], [], NOW);
+    const info = metricInfo('temperature', summary);
+    expect(info).toMatchObject({ name: 'Temperature Deviation', sentence: 'temperature' });
+    expect(readingFor('temperature', summary, days.length - 1).value).toBe('−0.3');
+    expect(info.format(0.4)).toBe('+0.4');
+    expect(info.format(0)).toBe('0.0');
+  });
+
+  it('shows Oura’s Readiness as Oura gives it -- never compared with anything', () => {
+    const summary = buildHealthSummary(
+      Array.from({ length: 40 }, (_, n) => ring('oura_readiness', daysAgo(n), n === 0 ? 55 : 85)),
+      [],
+      NOW,
+    );
+    expect(readingFor('readiness', summary, days.length - 1)).toMatchObject({
+      value: '55',
+      change: null,
+      compared: null,
+      standing: null,
+      usual: null,
+      learning: null,
+      source: 'Oura Ring Gen 3',
+    });
+  });
+
+  it('learns the ring’s own usual for its HRV', () => {
+    const rows = Array.from({ length: 31 }, (_, n) =>
+      ring('hrv_rmssd_ms', daysAgo(n), n === 0 ? 20 : 40 + (n % 5)),
+    );
+    expect(readingFor('hrv', buildHealthSummary(rows, [], NOW), days.length - 1)).toMatchObject({
+      compared: 'usual',
+      standing: 'below',
+    });
   });
 });

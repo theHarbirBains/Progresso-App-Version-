@@ -27,6 +27,11 @@ export function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** A signal's name in the line: the ring's own where it measures it differently ("temperature"). */
+function nameOf(reading: MetricReading): string {
+  return reading.sentence ?? SENTENCE_NAME[reading.key] ?? reading.short;
+}
+
 export interface RecoveryLine {
   /** "All within your usual", "HRV below and resting heart rate above your usual". */
   line: string;
@@ -50,12 +55,12 @@ export function recoveryLine(readings: MetricReading[]): RecoveryLine | null {
     return {
       line:
         read.length === 1
-          ? capitalised(`${SENTENCE_NAME[read[0]!.key]} within your usual`)
+          ? capitalised(`${nameOf(read[0]!)} within your usual`)
           : 'All within your usual',
       note,
     };
   }
-  const parts = outside.map((r) => `${SENTENCE_NAME[r.key]} ${r.standing}`);
+  const parts = outside.map((r) => `${nameOf(r)} ${r.standing}`);
   const listed =
     parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
   return { line: capitalised(`${listed} your usual`), note };

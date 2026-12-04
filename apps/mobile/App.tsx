@@ -104,6 +104,7 @@ import { ProgressExerciseDetailScreen } from './src/screens/ProgressExerciseDeta
 import { HealthPreviewScreen } from './src/screens/HealthPreviewScreen';
 import { AppleHealthConnectScreen } from './src/screens/AppleHealthConnectScreen';
 import { AppleHealthSync } from './src/health/sync/AppleHealthSync';
+import { OuraSync } from './src/health/oura/OuraSync';
 import { ProgressOverviewScreen } from './src/screens/ProgressOverviewScreen';
 import { ResetPasswordScreen } from './src/screens/ResetPasswordScreen';
 import { SettingsAccountSecurityScreen } from './src/screens/SettingsAccountSecurityScreen';
@@ -772,6 +773,7 @@ function App() {
                           <WidgetSync />
                           <PushSync />
                           <AppleHealthSync />
+                          <OuraSync />
                         </AppThemeProvider>
                       </RemindersProvider>
                     </AchievementsProvider>

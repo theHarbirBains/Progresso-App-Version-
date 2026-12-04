@@ -34,6 +34,12 @@ const mockConnectAppleHealth = jest.fn();
 jest.mock('../health/sync/appleHealthSyncStore', () => ({
   connectAppleHealth: () => mockConnectAppleHealth(),
 }));
+const mockConnectOura = jest.fn();
+let mockOuraError: string | null = null;
+jest.mock('../health/oura/ouraStore', () => ({
+  connectOura: () => mockConnectOura(),
+  ouraState: () => ({ error: mockOuraError }),
+}));
 const mockAskForIPhoneHealth = jest.fn();
 jest.mock('../health/iphone/iphoneHealthRead', () => ({
   askForIPhoneHealth: () => mockAskForIPhoneHealth(),
@@ -52,6 +58,8 @@ let avatarUrl: string | null = null;
 beforeEach(() => {
   avatarUrl = null;
   mockHealthSetup = null;
+  mockOuraError = null;
+  mockConnectOura.mockReset();
   mockConnectAppleHealth.mockReset().mockResolvedValue(true);
   mockAskForIPhoneHealth.mockReset().mockResolvedValue(undefined);
   refetchProfile.mockReset().mockResolvedValue(true);
@@ -184,6 +192,40 @@ describe('WelcomeScreen', () => {
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('welcome-health-skip'));
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it('connects an Oura Ring through Oura’s own sign-in where a ring is all they use', async () => {
+    mockHealthSetup = { iphone: false, appleWatch: false, oura: true, otherWatch: false };
+    mockConnectOura.mockResolvedValue(true);
+    const onDone = jest.fn();
+    render(<WelcomeScreen onDone={onDone} />);
+    fireEvent.press(screen.getByTestId('welcome-photo-skip'));
+    fireEvent.press(screen.getByTestId('welcome-done'));
+
+    expect(screen.getByText(/sign in to Oura and choose what to share/)).toBeTruthy();
+    expect(screen.getByTestId('welcome-health-connect')).toHaveTextContent('Connect Oura');
+    fireEvent.press(screen.getByTestId('welcome-health-connect'));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(mockConnectOura).toHaveBeenCalled();
+    expect(mockConnectAppleHealth).not.toHaveBeenCalled();
+    expect(mockAskForIPhoneHealth).not.toHaveBeenCalled();
+  });
+
+  it('stays put, quietly, when they back out of Oura’s sign-in -- and says so when it fails', async () => {
+    mockHealthSetup = { iphone: false, appleWatch: false, oura: true, otherWatch: false };
+    mockConnectOura.mockResolvedValue(false);
+    const onDone = jest.fn();
+    render(<WelcomeScreen onDone={onDone} />);
+    fireEvent.press(screen.getByTestId('welcome-photo-skip'));
+    fireEvent.press(screen.getByTestId('welcome-done'));
+
+    fireEvent.press(screen.getByTestId('welcome-health-connect'));
+    await waitFor(() => expect(mockConnectOura).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('welcome-health-error')).toBeNull();
+    mockOuraError = 'Oura couldn’t be reached';
+    fireEvent.press(screen.getByTestId('welcome-health-connect'));
+    expect(await screen.findByTestId('welcome-health-error')).toHaveTextContent(/later in Health/);
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('opens on the good lift for a new account, then the photo', () => {

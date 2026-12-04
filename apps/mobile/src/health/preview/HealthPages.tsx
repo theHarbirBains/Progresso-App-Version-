@@ -26,6 +26,7 @@ import {
   hasData,
   hoursAfterSixPm,
   latestIndex,
+  metricInfo,
   readingFor,
   seriesOf,
   shortDay,
@@ -35,6 +36,9 @@ import { USUAL_MIN_DAYS } from '../data/baselines';
 import { insightsFor, trainingDaysOf } from '../data/insights';
 import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
 import { askForIPhoneHealth } from '../iphone/iphoneHealthRead';
+import { askToConnectOura, OuraCard } from '../oura/OuraCard';
+import { OURA_OPEN } from '../oura/ouraAvailability';
+import { ouraConnected, useOura } from '../oura/ouraStore';
 import { AppleHealthSyncCard } from '../sync/AppleHealthSyncCard';
 import { APPLE_HEALTH_SYNC_ENABLED } from '../sync/appleHealthSyncAvailability';
 import { useAppleHealthSync } from '../sync/appleHealthSyncStore';
@@ -178,7 +182,7 @@ function lastTwoWeeks(summary: HealthSummary): {
 
 /** A metric's last 7 days against the 7 before: "+4 ms", "Same", or null with too little. */
 export function weekChange(summary: HealthSummary, key: MetricKey): string | null {
-  const info = METRICS[key];
+  const info = metricInfo(key, summary);
   const { these, before } = lastTwoWeeks(summary);
   const now = averageBetween(summary, info.stored, these[0], these[1]);
   const then = averageBetween(summary, info.stored, before[0], before[1]);
@@ -197,7 +201,7 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
     return (
       <Needs
         testID="health-recovery-none"
-        title="Recovery signals come from a watch"
+        title="Recovery signals come from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
         accent={accent}
@@ -207,8 +211,13 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
   const last = summary.days.length - 1;
   const available = new Set(metricsFor(setup));
   const keys = SIGNAL_KEYS.filter(
-    (key) => available.has(key) && hasData(summary, METRICS[key].stored),
+    (key) => available.has(key) && hasData(summary, metricInfo(key, summary).stored),
   );
+  // Oura's own score, where a ring gives one: shown as Oura's, above the signals, never compared.
+  const readiness =
+    available.has('readiness') && hasData(summary, METRICS.readiness.stored)
+      ? readingFor('readiness', summary, last)
+      : null;
   const heroKeys = (['hrv', 'restingHr', 'sleep'] as MetricKey[]).filter((key) =>
     keys.includes(key),
   );
@@ -226,7 +235,7 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
                 <StatBlock
                   key={key}
                   value={weekChange(summary, key) ?? '—'}
-                  label={METRICS[key].short}
+                  label={metricInfo(key, summary).short}
                   valueColor={accent}
                 />
               ))}
@@ -249,17 +258,28 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
           </View>
         ) : null}
         <View>
+          {readiness ? (
+            <MetricRow
+              testID="health-recovery-readiness"
+              reading={readiness}
+              accent={accent}
+              divider={false}
+              onPress={() => open('metric', 'readiness')}
+            />
+          ) : null}
           {keys.map((key, i) => (
             <MetricRow
               key={key}
               testID={`health-recovery-${key}`}
               reading={readings[i]!}
               accent={accent}
-              divider={i > 0}
+              divider={i > 0 || readiness !== null}
               onPress={() => open('metric', key)}
             />
           ))}
-          <View style={[styles.trainingRow, keys.length > 0 && styles.divider]}>
+          <View
+            style={[styles.trainingRow, (keys.length > 0 || readiness !== null) && styles.divider]}
+          >
             <View style={[styles.rowIcon, { backgroundColor: withAlpha(accent, 0.12) }]}>
               <MaterialCommunityIcons name="dumbbell" size={16} color={accent} />
             </View>
@@ -498,7 +518,7 @@ export function HeartPage({ setup, summary, accent, open }: PageProps) {
     return (
       <Needs
         testID="health-heart-none"
-        title="Heart data comes from a watch"
+        title="Heart data comes from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
         accent={accent}
@@ -508,13 +528,13 @@ export function HeartPage({ setup, summary, accent, open }: PageProps) {
   const last = summary.days.length - 1;
   const available = new Set(metricsFor(setup));
   const keys = HEART_KEYS.filter(
-    (key) => available.has(key) && hasData(summary, METRICS[key].stored),
+    (key) => available.has(key) && hasData(summary, metricInfo(key, summary).stored),
   );
   if (keys.length === 0) {
     return (
       <Block accent={accent} testID="health-heart-empty">
-        <Text style={styles.title}>Nothing from your watch yet</Text>
-        <Note>Wear it through a day and a night, and it fills in as Apple Health syncs.</Note>
+        <Text style={styles.title}>Nothing from your watch or ring yet</Text>
+        <Note>Wear it through a day and a night, and it fills in as it syncs.</Note>
       </Block>
     );
   }
@@ -570,7 +590,7 @@ export function TrainingPage({ setup, summary, accent }: PageProps) {
         workouts: workouts[i]?.value ?? 0,
         sets: sets[i]?.value ?? 0,
         sleep: summary ? averageBetween(summary, 'sleep_asleep_s', from, to) : null,
-        hrv: summary ? averageBetween(summary, 'hrv_sdnn_ms', from, to) : null,
+        hrv: summary ? averageBetween(summary, metricInfo('hrv', summary).stored, from, to) : null,
       };
     });
   }, [allSetHistory, allWorkouts, summary, weightUnit]);
@@ -624,7 +644,7 @@ export function TrainingPage({ setup, summary, accent }: PageProps) {
         ))}
         <Note>
           {rows.length > 2
-            ? 'Training from Progresso, sleep and HRV from your watch, week by week from Monday.'
+            ? 'Training from Progresso, sleep and HRV from your watch or ring, week by week from Monday.'
             : 'Your training, week by week from Monday, from Progresso.'}
         </Note>
       </Block>
@@ -642,7 +662,14 @@ export function TrainingPage({ setup, summary, accent }: PageProps) {
 
 // --- Devices -------------------------------------------------------------------------------
 
-/** Oura, connected directly, is on its way (Phase 4): listed, Coming Soon, nothing to tap. */
+/**
+ * Oura, connected directly (Phase 4): the real card in development builds (OURA_OPEN), else listed
+ * Coming Soon, nothing to tap.
+ */
+function OuraDevice({ accent }: { accent: string }) {
+  return OURA_OPEN ? <OuraCard accent={accent} /> : <OuraSoon accent={accent} />;
+}
+
 function OuraSoon({ accent }: { accent: string }) {
   return (
     <AppCard testID="health-device-oura">
@@ -682,7 +709,7 @@ export function DevicesPage({ setup, accent, open, connectAppleHealth }: PagePro
             />
           </View>
         </AppCard>
-        <OuraSoon accent={accent} />
+        <OuraDevice accent={accent} />
       </>
     );
   }
@@ -729,7 +756,7 @@ export function DevicesPage({ setup, accent, open, connectAppleHealth }: PagePro
         </View>
       </Block>
 
-      <OuraSoon accent={accent} />
+      <OuraDevice accent={accent} />
     </>
   );
 }
@@ -768,8 +795,12 @@ export function SetupPage({
   const [error, setError] = useState<string | null>(null);
   const sync = useAppleHealthSync();
   const syncConnected = sync.connection !== null && sync.connection.status !== 'disconnected';
+  const oura = useOura();
   const picked = DEVICE_ORDER.filter((key) => chosen[key]);
   const final = none ? NO_DEVICES : chosen;
+  // What comes through Apple Health: a watch's sync, or an iPhone's own reading.
+  const viaApple = final.iphone || needsAppleHealthSync(final);
+  const ouraHere = OURA_OPEN && final.oura;
 
   const finish = async () => {
     setSaving(true);
@@ -826,11 +857,15 @@ export function SetupPage({
       {step === 'connect' ? (
         <>
           <View style={styles.setupIntro}>
-            <Text style={styles.setupTitle}>Connect Apple Health</Text>
+            <Text style={styles.setupTitle}>
+              {viaApple ? 'Connect Apple Health' : 'Connect Oura'}
+            </Text>
             <Text style={styles.secondary}>
               {needsAppleHealthSync(final)
                 ? 'Your watch’s data reaches Progresso through Apple Health. It’s read only, never written.'
-                : 'Your iPhone’s steps and walking are read from Apple Health on this phone, never stored.'}
+                : viaApple
+                  ? 'Your iPhone’s steps and walking are read from Apple Health on this phone, never stored.'
+                  : 'Your ring’s data reaches Progresso from Oura, once you sign in there. It’s read only, never written.'}
             </Text>
           </View>
           {picked.map((device) => (
@@ -847,7 +882,7 @@ export function SetupPage({
               </View>
             </AppCard>
           ))}
-          {(needsAppleHealthSync(final) ? syncConnected : asked) ? (
+          {!viaApple ? null : (needsAppleHealthSync(final) ? syncConnected : asked) ? (
             <View testID="health-setup-connected" style={styles.connectedRow}>
               <StatusPill state="connected" accent={accent} />
             </View>
@@ -866,6 +901,21 @@ export function SetupPage({
               onPress={() => void allowIPhone()}
             />
           )}
+          {ouraHere ? (
+            ouraConnected(oura) ? (
+              <View testID="health-setup-oura-connected" style={styles.connectedRow}>
+                <StatusPill state="connected" accent={accent} />
+              </View>
+            ) : (
+              <SecondaryButton
+                testID="health-setup-oura-connect"
+                label="Connect Oura"
+                icon="link"
+                loading={oura.phase === 'connecting'}
+                onPress={() => askToConnectOura()}
+              />
+            )
+          ) : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <PrimaryButton
             testID="health-setup-next"
@@ -995,7 +1045,7 @@ export function MetricPage({ summary, accent, metric: key }: PageProps & { metri
       </Block>
     );
   }
-  const info = METRICS[key];
+  const info = metricInfo(key, summary);
   const last = summary.days.length - 1;
   const reading = readingFor(key, summary, last);
   const series = seriesOf(summary, info.stored);
@@ -1003,7 +1053,9 @@ export function MetricPage({ summary, accent, metric: key }: PageProps & { metri
   const unit = info.unit ? ` ${info.unit}` : '';
   const usual = reading.usual;
   let lines: string[] = [];
-  if (usual) {
+  if (info.providerScore) {
+    lines = ['Oura’s own score, as Oura gives it'];
+  } else if (usual) {
     lines = [
       `Your usual: ${info.format(usual.low)}–${info.format(usual.high)}${unit} · from the 30 days before`,
     ];
@@ -1011,16 +1063,25 @@ export function MetricPage({ summary, accent, metric: key }: PageProps & { metri
     lines = ['Against the reading before'];
   } else if (reading.learning !== null) {
     const before = at >= 0 ? averageBefore(series, at) : null;
+    // A temperature deviation is itself a difference around 0: said as one, never a percentage.
+    const difference = at >= 0 && before !== null ? series[at]! - before : null;
+    const asDifference = info.stored === 'temp_deviation_c';
     const percent =
-      at >= 0 && before ? Math.round(((series[at]! - before) / Math.abs(before)) * 100) : null;
+      !asDifference && at >= 0 && before
+        ? Math.round(((series[at]! - before) / Math.abs(before)) * 100)
+        : null;
+    const against =
+      asDifference && difference !== null
+        ? info.format(Math.abs(difference)) === info.format(0)
+          ? 'In line with the 7 days before'
+          : `${info.formatChange(difference)} against the 7 days before`
+        : percent === null
+          ? null
+          : Math.abs(percent) < 2
+            ? 'In line with the 7 days before'
+            : `${Math.abs(percent)}% ${percent > 0 ? 'above' : 'below'} the 7 days before`;
     lines = [
-      ...(percent === null
-        ? []
-        : [
-            Math.abs(percent) < 2
-              ? 'In line with the 7 days before'
-              : `${Math.abs(percent)}% ${percent > 0 ? 'above' : 'below'} the 7 days before`,
-          ]),
+      ...(against === null ? [] : [against]),
       `Learning your usual · ${reading.learning} of ${USUAL_MIN_DAYS} days`,
     ];
   }

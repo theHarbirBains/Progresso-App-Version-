@@ -1393,9 +1393,11 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     await settle();
 
     fireEvent.press(screen.getByTestId('onboarding-step-push-notifications-skip'));
-    // Do you use a fitness tracker? (Health, development builds only): Oura is Coming Soon.
+    // Do you use a fitness tracker? (Health, development builds only): an Oura Ring can be picked
+    // there (Phase 4), never Coming Soon.
     await screen.findByTestId('onboarding-step-health-devices');
-    expect(screen.getByTestId('health-setup-oura-coming-soon')).toBeTruthy();
+    expect(screen.queryByTestId('health-setup-oura-coming-soon')).toBeNull();
+    expect(screen.getByTestId('health-setup-oura')).toBeEnabled();
     fireEvent.press(screen.getByTestId('health-setup-iphone'));
     fireEvent.press(screen.getByTestId('onboarding-continue'));
     await screen.findByTestId('onboarding-step-apple-health');

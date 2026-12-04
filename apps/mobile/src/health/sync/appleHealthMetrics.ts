@@ -172,6 +172,7 @@ export function formatHealthValue(metric: string, value: number): string {
     case 'hr_recovery_bpm':
       return `${whole(value)} bpm`;
     case 'hrv_sdnn_ms':
+    case 'hrv_rmssd_ms':
       return `${whole(value)} ms`;
     case 'respiratory_rate':
       return `${value.toFixed(1)} /min`;
@@ -179,6 +180,10 @@ export function formatHealthValue(metric: string, value: number): string {
       return `${Math.round(value)}%`;
     case 'wrist_temp_c':
       return `${value.toFixed(1)} °C`;
+    case 'temp_deviation_c':
+      return `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(1)} °C`;
+    case 'oura_readiness':
+      return whole(value);
     case 'vo2max':
       return value.toFixed(1);
     case 'sleep_asleep_s':

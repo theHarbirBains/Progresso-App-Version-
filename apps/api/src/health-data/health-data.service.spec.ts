@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { HealthDataService } from './health-data.service';
+import type { OuraConnections } from './oura/oura-connections';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 
@@ -41,11 +42,13 @@ function setup(options: {
   const config = {
     get: (key: string) => (key === 'HEALTH_DATA_ENABLED' ? (options.enabled ?? true) : undefined),
   } as unknown as ConfigService;
+  const forget = jest.fn(async () => undefined);
   const service = new HealthDataService(
     { getClient: () => ({ rpc, from }) } as unknown as SupabaseService,
     config as never,
+    { forget } as unknown as OuraConnections,
   );
-  return { service, calls, tableCalls };
+  return { service, calls, tableCalls, forget };
 }
 
 const saved: Result = { data: [{ run_id: 'run-1', rows_upserted: 2 }], error: null };
@@ -226,5 +229,51 @@ describe('HealthDataService', () => {
     const { service, calls } = setup({ rpc: { delete_health_data: { data: 3, error: null } } });
     await service.deleteHealthData(ME, { source: 'oura' });
     expect(calls[0]?.args).toEqual({ p_user: ME, p_provider: 'oura' });
+  });
+
+  it('withdraws Oura’s access before deleting Oura’s history, or all of it -- never for Apple’s alone', async () => {
+    const { service, forget } = setup({ rpc: { delete_health_data: { data: 1, error: null } } });
+    await service.deleteHealthData(ME, { source: 'oura' });
+    await service.deleteHealthData(ME, {});
+    expect(forget).toHaveBeenCalledTimes(2);
+    expect(forget).toHaveBeenCalledWith(ME);
+    await service.deleteHealthData(ME, { source: 'apple_health' });
+    expect(forget).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves what Oura sent through the same checks, as Oura’s', async () => {
+    const { service, calls } = setup({ rpc: { import_health_data: saved } });
+    const result = await service.importOura(ME, 'webhook', {
+      values: [
+        { day: '2026-12-03', metric: 'hrv_rmssd_ms', value: 48, sourceRef: 'n1' },
+        { day: '2026-12-03', metric: 'hrv_sdnn_ms', value: 48, sourceRef: 'n1' },
+      ],
+      cleared: [],
+      sleep: [],
+      clearedSleep: [],
+      devices: null,
+      granted: null,
+    });
+    const args = calls.find((c) => c.fn === 'import_health_data')?.args as Record<string, unknown>;
+    expect(args).toMatchObject({ p_provider: 'oura', p_trigger: 'webhook' });
+    expect((args.p_metrics as { metric: string }[]).map((m) => m.metric)).toEqual(['hrv_rmssd_ms']);
+    // Apple Watch's HRV never comes from Oura.
+    expect(result.refused).toEqual([
+      { kind: 'value', index: 1, reason: 'hrv_sdnn_ms never comes from oura' },
+    ]);
+  });
+
+  it('saves nothing from Oura until health data is switched on', async () => {
+    const { service } = setup({ enabled: false });
+    await expect(
+      service.importOura(ME, 'webhook', {
+        values: [],
+        cleared: [],
+        sleep: [],
+        clearedSleep: [],
+        devices: null,
+        granted: null,
+      }),
+    ).rejects.toMatchObject({ status: HttpStatus.SERVICE_UNAVAILABLE });
   });
 });

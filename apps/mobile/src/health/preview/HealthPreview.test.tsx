@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { CLIENT_PROGRESS_SECTIONS, ownProgressSections } from '../../progress/progressSections';
 import { HealthPreviewScreen } from '../../screens/HealthPreviewScreen';
 import { buildHealthSummary, healthWindow, type HealthSummary } from '../data/healthSummary';
@@ -17,6 +17,7 @@ import { periodColumns, sectionsFor } from './HealthPages';
 import { NO_DEVICES, setupNames, type DeviceSetup, type MetricKey } from './healthCatalog';
 import type { HealthPage } from './healthPreview';
 import { RECOVERY_NOTE } from '../data/recovery';
+import { connectOura, type OuraState } from '../oura/ouraStore';
 
 jest.mock('../../lib/supabase', () => ({ supabase: {} }));
 jest.mock('../data/useHealthSetup', () => ({ useHealthSetup: jest.fn() }));
@@ -26,6 +27,21 @@ jest.mock('../sync/appleHealthSyncStore', () => ({
   syncAppleHealth: jest.fn(),
   disconnectAppleHealthSync: jest.fn(),
   connectedHere: jest.fn(() => true),
+}));
+// Oura (Phase 4): Coming Soon unless a test opens it, as a development build does.
+let mockOuraOpen = false;
+jest.mock('../oura/ouraAvailability', () => ({
+  get OURA_OPEN() {
+    return mockOuraOpen;
+  },
+}));
+let mockOura: OuraState;
+jest.mock('../oura/ouraStore', () => ({
+  useOura: () => mockOura,
+  ouraConnected: (s: OuraState) => s.connection !== null && s.connection.status !== 'disconnected',
+  connectOura: jest.fn().mockResolvedValue(true),
+  syncOura: jest.fn(),
+  disconnectOura: jest.fn(),
 }));
 jest.mock('../iphone/iphoneHealthRead', () => ({
   ...jest.requireActual('../iphone/iphoneHealthRead'),
@@ -164,7 +180,51 @@ function renderPage(page: HealthPage, metric?: MetricKey) {
   return navigation;
 }
 
-beforeEach(() => jest.clearAllMocks());
+const OURA_NONE: OuraState = {
+  connection: null,
+  loaded: true,
+  phase: 'idle',
+  lastSyncAt: null,
+  error: null,
+  latest: [],
+};
+
+const OURA_CONNECTED: OuraState = {
+  ...OURA_NONE,
+  connection: {
+    status: 'connected',
+    devices: ['Oura Ring Gen 3'],
+    granted: ['daily_activity', 'daily_readiness', 'daily_spo2', 'sleep'],
+    lastSyncedAt: new Date(NOW.getTime() - 10 * 60_000).toISOString(),
+    lastError: null,
+  },
+  latest: [{ metric: 'oura_readiness', day: today, value: 84 }],
+};
+
+/** Six weeks of an Oura Ring's own figures: its HRV (RMSSD), temperature and its score. */
+function ringSummary(): HealthSummary {
+  const ring = (metric: string, day: string, value: number): HealthDailyRow => ({
+    metric,
+    day,
+    value,
+    source: 'oura',
+    device: 'Oura Ring Gen 3',
+  });
+  const rows: HealthDailyRow[] = [];
+  for (let n = 0; n <= 40; n += 1) {
+    rows.push(ring('hrv_rmssd_ms', daysAgo(n), n === 0 ? 30 : 44));
+    rows.push(ring('resting_hr_bpm', daysAgo(n), 52));
+    rows.push(ring('temp_deviation_c', daysAgo(n), n === 0 ? 0.6 : 0));
+    rows.push(ring('oura_readiness', daysAgo(n), n === 0 ? 61 : 80));
+  }
+  return buildHealthSummary(rows, [], NOW);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockOuraOpen = false;
+  mockOura = OURA_NONE;
+});
 
 describe('where Health shows', () => {
   it('in development builds while it’s being finished, on iPhone, never on a trainer’s view', () => {
@@ -428,6 +488,94 @@ describe('Health’s pages', () => {
     expect(screen.getByTestId('health-page-error')).toHaveTextContent(/Offline/);
     fireEvent.press(screen.getByText('Try Again'));
     expect(retry).toHaveBeenCalled();
+  });
+});
+
+describe('an Oura Ring (Phase 4, development builds)', () => {
+  const ringOnly = { ...NO_DEVICES, oura: true };
+
+  beforeEach(() => {
+    mockOuraOpen = true;
+  });
+
+  it('asks to connect Oura where a ring is all they use', () => {
+    given({ setup: ringOnly, sync: { ...CONNECTED, connection: null } });
+    renderOverview();
+
+    expect(screen.getByTestId('health-connect')).toHaveTextContent(/your ring’s data/);
+    expect(screen.queryByTestId('health-connect-button')).toBeNull();
+    expect(screen.getByTestId('health-connect-oura')).toBeTruthy();
+  });
+
+  it('shows the ring’s own HRV and temperature, against its own usual', () => {
+    mockOura = OURA_CONNECTED;
+    given({ setup: ringOnly, summary: ringSummary(), sync: { ...CONNECTED, connection: null } });
+    renderPage('heart');
+
+    expect(screen.getByTestId('health-heart-hrv')).toHaveTextContent(/30/);
+    expect(screen.getByTestId('health-heart-hrv')).toHaveTextContent(/Below usual/);
+    expect(screen.getByTestId('health-heart-temperature')).toHaveTextContent(/Temperature/);
+    expect(screen.getByTestId('health-heart-temperature')).toHaveTextContent(/\+0\.6/);
+  });
+
+  it('shows Oura’s Readiness as Oura’s own, never compared, above the signals', () => {
+    mockOura = OURA_CONNECTED;
+    given({ setup: ringOnly, summary: ringSummary(), sync: { ...CONNECTED, connection: null } });
+    renderPage('recovery');
+
+    const readiness = screen.getByTestId('health-recovery-readiness');
+    expect(readiness).toHaveTextContent(/Oura Readiness/);
+    expect(readiness).toHaveTextContent(/61/);
+    expect(readiness).not.toHaveTextContent(/usual|Same|−/);
+    expect(screen.getByTestId('health-recovery-line')).toHaveTextContent(
+      'HRV below and temperature above your usual',
+    );
+  });
+
+  it('Devices: the ring’s real card -- connected, what came in, Sync Now and Disconnect', () => {
+    mockOura = OURA_CONNECTED;
+    given({ setup: ringOnly, summary: ringSummary() });
+    renderPage('devices');
+
+    expect(screen.queryByTestId('health-device-oura-coming-soon')).toBeNull();
+    expect(screen.getByTestId('oura-synced')).toHaveTextContent('Synced 10 min ago');
+    expect(screen.getByTestId('oura-devices')).toHaveTextContent('Oura Ring Gen 3');
+    expect(screen.getByTestId('oura-value-oura_readiness')).toHaveTextContent(/Oura Readiness/);
+    expect(screen.getByTestId('oura-sync-now')).toBeTruthy();
+    expect(screen.getByTestId('oura-disconnect')).toBeTruthy();
+  });
+
+  it('says what’s read before connecting, then signs in to Oura', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    given({ setup: null });
+    renderPage('setup');
+
+    fireEvent.press(screen.getByTestId('health-setup-oura'));
+    fireEvent.press(screen.getByTestId('health-setup-continue'));
+    fireEvent.press(screen.getByTestId('health-setup-oura-connect'));
+    const [title, message, buttons] = alert.mock.calls[0]!;
+    expect(title).toBe('Connect Oura');
+    expect(message).toMatch(/choose what to share/);
+    buttons!.find((b) => b.text === 'Continue')!.onPress!();
+    expect(connectOura).toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('asks to reconnect where Oura’s access was removed', () => {
+    mockOura = {
+      ...OURA_CONNECTED,
+      connection: {
+        ...OURA_CONNECTED.connection!,
+        status: 'permission_required',
+        lastError: 'Oura access was removed. Reconnect Oura to sync again.',
+      },
+    };
+    given({ setup: ringOnly });
+    renderPage('devices');
+
+    expect(screen.getByTestId('oura-error')).toHaveTextContent(/Reconnect Oura/);
+    expect(screen.getByTestId('oura-connect')).toHaveTextContent('Reconnect Oura');
+    expect(screen.getByTestId('status-permission')).toBeTruthy();
   });
 });
 
