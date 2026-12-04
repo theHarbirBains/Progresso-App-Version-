@@ -1,6 +1,6 @@
 # Oura Ring — Phase 4 proposal
 
-Status: **proposed 2026-12-04, not built.** Phase 6 (your usual, recovery, insights) was approved
+Status: **proposed 2026-12-04, decisions made the same day (§10), not built.** Phase 6 (your usual, recovery, insights) was approved
 the same day ("Approve 6, then plan Oura"). Nothing here is built until Harbir approves this plan,
 and the choices in §10 are his. Like Phases 3, 5 and 6, Oura would run in **development builds
 only**: TestFlight and the App Store keep Oura Ring as **Coming Soon** until he says otherwise.
@@ -230,6 +230,10 @@ night of 40 minutes, the same start and end time), so it tests the plumbing, not
   Coming Soon, and it's his call when.
 
 ## 10. Decisions for Harbir
+
+**Decided 2026-12-04, every recommendation:** delete the ring's history on disconnect (1);
+show Oura's Readiness as Oura's own (2); no scheduler (3); a sandbox ring for testing (4).
+Building waits for his go-ahead.
 
 1. **Disconnecting Oura:** delete the ring's history (recommended). Oura's terms allow keeping
    data only as long as strictly necessary, and a disconnected ring's history no longer serves
