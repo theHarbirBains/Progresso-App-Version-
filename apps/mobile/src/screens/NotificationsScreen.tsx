@@ -4,7 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar, nameInitial } from '../design/Avatar';
-import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
+import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
@@ -25,6 +25,11 @@ import {
 import { setAppBadge } from '../lib/pushNotifications';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { UnreadLight } from '../notifications/UnreadLight';
+import {
+  noteCentreOpened,
+  noteRemindersShown,
+  type CentreReminder,
+} from '../notifications/notificationCentreVisit';
 import { FollowButton } from '../social/FollowButton';
 import type { RootStackScreenProps } from '../navigation/types';
 import {
@@ -39,10 +44,6 @@ import { notificationsStyles as styles } from './notificationsStyles';
 import { SkeletonRows } from '../design/Skeleton';
 
 type Props = RootStackScreenProps<'Notifications'>;
-
-/** Mark All as Read's lights go out one after another, this far apart -- and all within this. */
-const CASCADE_STEP_MS = 45;
-const CASCADE_MAX_MS = 360;
 
 /** How a notification's sender is named on its avatar: their name, @username, or "Someone". */
 function actorName(item: AppNotification): string {
@@ -85,24 +86,23 @@ function unavailableMessage(item: AppNotification): string | null {
  * (GET /notifications -- the same records, in the same words, their pushes
  * come from): follow requests (Accept and Reject, then Follow Back), requests
  * accepted, new followers, workout invitations and their answers, likes
- * (grouped by workout) and comments -- unread ones with a light, read as soon
- * as they've been on screen (Harbir's call, 2026-12-03: no need to tap Mark
- * All as Read -- scrolled past, it's read), a tap marking one read and opening
- * it (or saying why it can't be: a workout deleted, an invitation expired),
- * and Mark All as Read for the ones further down. Find People's Requests tab is
- * still the full list of requests.
+ * (grouped by workout) and comments. **Opening the centre reads them all**
+ * (Harbir's call, 2026-12-04, replacing "read once it's been on screen"): the
+ * Feed bell's counter and the app icon's badge clear as it opens, and its
+ * setup reminders stop counting toward the bell once shown here
+ * (notifications/notificationCentreVisit.ts). The visit still shows what was
+ * new -- under New, each with a light that goes out as its row is seen or
+ * tapped -- and a tap opens it (or says why it can't: a workout deleted, an
+ * invitation expired). Find People's Requests tab is still the full list of
+ * requests.
  *
  * Meet Day (section 6, Harbir's pick): rows reaching the screen's edges on
  * hairlines, no cards -- For You (the insights, each with a plain glyph, no
  * circle), then New (what was unread as the page was read) and Earlier. An
  * unread row has a small light of the accent at its left and brighter words;
  * Accept / Reject and Follow Back are small buttons on the row. Lights out on
- * read: a light fades as its row is read, and Mark All as Read puts them out
- * top to bottom with one soft tick. Accepting is a success tap.
+ * read: a light fades as its row is seen. Accepting is a success tap.
  */
-/** How long after a row is seen it's read -- with any others seen meanwhile, in one request. */
-const SEEN_BATCH_MS = 300;
-
 export function NotificationsScreen({ navigation }: Props) {
   const { user, session } = useAuth();
   const userId = user?.id ?? '';
@@ -117,12 +117,9 @@ export function NotificationsScreen({ navigation }: Props) {
   const [activity, setActivity] = useState<AppNotification[]>([]);
   // What was unread as the activity was read: New, until it's read again.
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
-  // How long each light waits before going out (Mark All's cascade).
-  const [lightDelays, setLightDelays] = useState<Record<string, number>>({});
   // Followed back from here this visit: their row keeps the button, now Requested or Following.
   const [followedBack, setFollowedBack] = useState<Set<string>>(new Set());
   const reduceMotion = useReduceMotionPreference();
-  const [unread, setUnread] = useState(0);
   const [activityLoading, setActivityLoading] = useState(true);
   const [activityError, setActivityError] = useState<string | null>(null);
   const accent = useAppTheme().accent.accent;
@@ -158,15 +155,19 @@ export function NotificationsScreen({ navigation }: Props) {
       const read = await listNotifications(accessToken);
       setActivity(read.notifications);
       setFreshIds(new Set(read.notifications.filter((item) => !item.read).map((item) => item.id)));
-      setLightDelays({});
-      setUnread(read.unread);
-      void setAppBadge(read.unread);
+      // Opened, everything's read: the bell and the icon's badge clear now, and Feed waits for
+      // this before counting again. Their lights stay on for this visit, going out as each is seen.
+      const readAll =
+        read.unread > 0 ? markNotificationsRead(accessToken) : Promise.resolve({ unread: 0 });
+      noteCentreOpened(userId, readAll);
+      void setAppBadge(0);
+      readAll.then((result) => setAppBadge(result.unread)).catch(() => {});
     } catch (err) {
       setActivityError(err instanceof Error ? err.message : 'Failed to load activity');
     } finally {
       setActivityLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, userId]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
@@ -176,26 +177,7 @@ export function NotificationsScreen({ navigation }: Props) {
     return unsubscribe;
   }, [navigation, loadInsights, loadActivity]);
 
-  // Unread rows seen on screen, read together a moment later (one request for a screenful).
-  const seenRef = useRef<Set<string>>(new Set());
-  const seenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const noteSeen = useCallback((id: string) => {
-    seenRef.current.add(id);
-    if (seenTimer.current) return;
-    seenTimer.current = setTimeout(() => {
-      seenTimer.current = null;
-      const ids = [...seenRef.current];
-      seenRef.current.clear();
-      markReadRef.current(ids);
-    }, SEEN_BATCH_MS);
-  }, []);
-  useEffect(
-    () => () => {
-      if (seenTimer.current) clearTimeout(seenTimer.current);
-    },
-    [],
-  );
-  // Rows are read only while the page is the one showing.
+  // Lights go out only while the page is the one showing.
   const [focused, setFocused] = useState(true);
   useEffect(() => {
     const offFocus = navigation.addListener('focus', () => setFocused(true));
@@ -206,55 +188,36 @@ export function NotificationsScreen({ navigation }: Props) {
     };
   }, [navigation]);
 
-  /** Marks these read on screen at once, then on the server; the badge follows. */
-  function markRead(ids: string[]) {
-    if (!accessToken || ids.length === 0) return;
-    // Only what's still unread: a row seen and tapped at once is read once.
-    const unreadIds = new Set(activity.filter((item) => !item.read).map((item) => item.id));
-    ids = ids.filter((id) => unreadIds.has(id));
-    if (ids.length === 0) return;
+  // The reminders shown here stop counting toward the bell (notificationCentreVisit.ts) -- those
+  // shown now, once the page knows which.
+  useEffect(() => {
+    if (!userId || !focused || insightsLoading || themeLoading || insightsError) return;
+    const shown: CentreReminder[] = [];
+    if (activeWorkoutSplitId === null) shown.push('no-split');
+    if (nutritionGoalsMissing) shown.push('no-nutrition-goals');
+    void noteRemindersShown(userId, shown);
+  }, [
+    userId,
+    focused,
+    insightsLoading,
+    themeLoading,
+    insightsError,
+    activeWorkoutSplitId,
+    nutritionGoalsMissing,
+  ]);
+
+  /** A row seen or tapped: its light goes out (it was read as the page opened). */
+  const lightOut = useCallback((id: string) => {
     setActivity((prev) =>
-      prev.map((item) => (ids.includes(item.id) ? { ...item, read: true } : item)),
+      prev.some((item) => item.id === id && !item.read)
+        ? prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+        : prev,
     );
-    setUnread((count) => Math.max(0, count - ids.length));
-    markNotificationsRead(accessToken, ids)
-      .then((result) => {
-        setUnread(result.unread);
-        void setAppBadge(result.unread);
-      })
-      .catch(() => {});
-  }
-
-  const markReadRef = useRef(markRead);
-  markReadRef.current = markRead;
-
-  function markAllRead() {
-    if (!accessToken) return;
-    // Lights out, top to bottom, with one soft tick.
-    const lit = [
-      ...activity.filter((item) => freshIds.has(item.id)),
-      ...activity.filter((item) => !freshIds.has(item.id)),
-    ].filter((item) => !item.read);
-    setLightDelays(
-      Object.fromEntries(
-        lit.map((item, index) => [item.id, Math.min(index * CASCADE_STEP_MS, CASCADE_MAX_MS)]),
-      ),
-    );
-    haptic('selection');
-    setActivity((prev) => prev.map((item) => ({ ...item, read: true })));
-    setUnread(0);
-    void setAppBadge(0);
-    markNotificationsRead(accessToken)
-      .then((result) => {
-        setUnread(result.unread);
-        void setAppBadge(result.unread);
-      })
-      .catch(() => {});
-  }
+  }, []);
 
   /** A tap: read, then what it's about -- or why that's gone. */
   function openNotification(item: AppNotification) {
-    if (!item.read) markRead([item.id]);
+    if (!item.read) lightOut(item.id);
     const gone = unavailableMessage(item);
     if (gone) {
       Alert.alert('Not available', gone);
@@ -296,7 +259,6 @@ export function NotificationsScreen({ navigation }: Props) {
           entry.id === item.id ? { ...entry, followStatus: 'accepted', read: true } : entry,
         ),
       );
-      if (!item.read) markRead([item.id]);
     } catch (err) {
       setActivityError(err instanceof Error ? err.message : 'Failed to accept request');
     } finally {
@@ -327,10 +289,9 @@ export function NotificationsScreen({ navigation }: Props) {
     setPending((p) => ({ ...p, [followId]: true }));
     try {
       await respondToFollowRequest(accessToken, followId, 'reject');
-      // Declined: gone from the list (and from the unread count), folding away.
+      // Declined: gone from the list, folding away.
       foldSmoothly(reduceMotion);
       setActivity((prev) => prev.filter((entry) => entry.id !== item.id));
-      if (!item.read) setUnread((count) => Math.max(0, count - 1));
     } catch (err) {
       setActivityError(err instanceof Error ? err.message : 'Failed to reject request');
       setPending((p) => ({ ...p, [followId]: false }));
@@ -353,10 +314,6 @@ export function NotificationsScreen({ navigation }: Props) {
   // page is read again -- so rows never jump between the two as they're read.
   const fresh = activity.filter((item) => freshIds.has(item.id));
   const earlier = activity.filter((item) => !freshIds.has(item.id));
-  const markAllAction =
-    unread > 0
-      ? { label: 'Mark All as Read', onPress: markAllRead, testID: 'notifications-mark-all-read' }
-      : undefined;
 
   function insightRow(
     testID: string,
@@ -432,7 +389,7 @@ export function NotificationsScreen({ navigation }: Props) {
       (item.followingBack !== 'accepted' || followedBack.has(item.id)) &&
       item.actor !== null;
     return (
-      <ReadWhenSeen key={item.id} unread={!item.read && focused} onSeen={() => noteSeen(item.id)}>
+      <LightOutWhenSeen key={item.id} lit={!item.read && focused} onSeen={() => lightOut(item.id)}>
         <Pressable
           testID={`notifications-activity-${item.id}`}
           onPress={() => openNotification(item)}
@@ -447,7 +404,6 @@ export function NotificationsScreen({ navigation }: Props) {
         >
           <UnreadLight
             lit={!item.read}
-            delay={lightDelays[item.id] ?? 0}
             color={accent}
             style={styles.light}
             testID={`notifications-activity-${item.id}-unread`}
@@ -514,7 +470,7 @@ export function NotificationsScreen({ navigation }: Props) {
             ) : null}
           </View>
         </Pressable>
-      </ReadWhenSeen>
+      </LightOutWhenSeen>
     );
   }
 
@@ -575,16 +531,13 @@ export function NotificationsScreen({ navigation }: Props) {
             <>
               {fresh.length > 0 ? (
                 <View testID="notifications-new">
-                  <Heading title="New" action={markAllAction} />
+                  <Heading title="New" />
                   {fresh.map(activityRow)}
                 </View>
               ) : null}
               {earlier.length > 0 ? (
                 <View testID="notifications-earlier">
-                  <Heading
-                    title={fresh.length > 0 ? 'Earlier' : 'Activity'}
-                    action={fresh.length > 0 ? undefined : markAllAction}
-                  />
+                  <Heading title={fresh.length > 0 ? 'Earlier' : 'Activity'} />
                   {earlier.map(activityRow)}
                 </View>
               ) : null}
@@ -597,24 +550,24 @@ export function NotificationsScreen({ navigation }: Props) {
 }
 
 /**
- * An unread notification row, read once it's been on screen: at least 60% of it inside the page's
- * viewport at one look (useInView, every 400ms) -- never before it's been measured there, so a row
- * below the fold stays unread until it's scrolled to.
+ * A notification row new this visit, its light going out once it's been on screen: at least 60% of
+ * it inside the page's viewport at one look (useInView, every 400ms) -- never before it's been
+ * measured there, so a row below the fold stays lit until it's scrolled to.
  */
-function ReadWhenSeen({
-  unread,
+function LightOutWhenSeen({
+  lit,
   onSeen,
   children,
 }: {
-  unread: boolean;
+  lit: boolean;
   onSeen: () => void;
   children: ReactNode;
 }) {
   const ref = useRef<HostInstance>(null);
-  const seen = useInView(ref, unread, 0.6, false);
+  const seen = useInView(ref, lit, 0.6, false);
   useEffect(() => {
-    if (unread && seen) onSeen();
-  }, [unread, seen, onSeen]);
+    if (lit && seen) onSeen();
+  }, [lit, seen, onSeen]);
   return (
     <View ref={ref} collapsable={false}>
       {children}
@@ -622,22 +575,13 @@ function ReadWhenSeen({
   );
 }
 
-/** A list's quiet heading, with an action at its right. */
-function Heading({
-  title,
-  action,
-}: {
-  title: string;
-  action?: { label: string; onPress: () => void; testID: string };
-}) {
+/** A list's quiet heading. */
+function Heading({ title }: { title: string }) {
   return (
     <View style={styles.heading}>
       <Text accessibilityRole="header" style={styles.headingText}>
         {title}
       </Text>
-      {action ? (
-        <TextButton testID={action.testID} label={action.label} onPress={action.onPress} />
-      ) : null}
     </View>
   );
 }

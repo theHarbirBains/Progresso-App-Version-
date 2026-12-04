@@ -33,6 +33,12 @@ import { fetchMyOpenLiveSessions, type TrainerOpenSession } from '../trainer/cli
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { WorkspaceSwitcher } from '../workspace/WorkspaceSwitcher';
 import { isStale } from '../lib/focusFreshness';
+import {
+  afterCentreRead,
+  centreOpenedSince,
+  seenReminders,
+  type CentreReminder,
+} from '../notifications/notificationCentreVisit';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useMembership } from '../membership/useMembership';
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
@@ -197,13 +203,16 @@ export function FeedScreen({ navigation }: Props) {
   const [friendsLoadingMore, setFriendsLoadingMore] = useState(false);
   const [friendsError, setFriendsError] = useState<string | null>(null);
 
-  // The header bell's badge -- the same count of things NotificationsScreen
-  // itself would show right now: their unread notifications plus its two
-  // setup reminders (no active split, no nutrition goals saved -- see that
-  // screen's own comment). Not folded into the friends-feed error/loading
-  // state above: a failure here is silently a missing badge, never a
-  // reason to block the whole screen with an error.
+  // The header bell's badge -- what's new in NotificationsScreen since it was
+  // last opened: their unread notifications (opening it reads them all) plus
+  // its two setup reminders (no active split, no nutrition goals saved) until
+  // they've been shown there (notifications/notificationCentreVisit.ts --
+  // Harbir's call, 2026-12-04: the counter goes once the centre's opened). Not
+  // folded into the friends-feed error/loading state above: a failure here is
+  // silently a missing badge, never a reason to block the whole screen.
   const [pendingRequestCount, setPendingRequestCount] = useState(0);
+  // The reminders the centre has shown already; null until known, so none flashes up meanwhile.
+  const [remindersSeen, setRemindersSeen] = useState<Set<CentreReminder> | null>(null);
   // Log Food is offered only with Nutrition in the membership, as everywhere else in the app.
   const { nutrition: hasNutrition } = useMembership();
   const [nutritionGoalsMissing, setNutritionGoalsMissing] = useState(false);
@@ -288,6 +297,9 @@ export function FeedScreen({ navigation }: Props) {
   const loadNotificationBadgeCount = useCallback(async () => {
     if (!accessToken || !userId) return;
     try {
+      setRemindersSeen(await seenReminders(userId));
+      // A visit to the centre reads everything in it: never count while that's still going.
+      await afterCentreRead(userId);
       const [notifications, goals] = await Promise.all([
         fetchUnreadNotificationCount(accessToken),
         fetchNutritionGoals(userId),
@@ -486,7 +498,13 @@ export function FeedScreen({ navigation }: Props) {
       // happened a few seconds ago is the whole point of switching tabs quickly.
       void load();
       if (isStale(lastFriendsLoadAtRef.current)) void loadFriends();
-      if (isStale(lastBadgeLoadAtRef.current)) void loadNotificationBadgeCount();
+      // Back from the Notification Centre (one hop, and it clears the counter): no wait.
+      if (centreOpenedSince(userId, lastBadgeLoadAtRef.current)) {
+        setPendingRequestCount(0);
+        void loadNotificationBadgeCount();
+      } else if (isStale(lastBadgeLoadAtRef.current)) {
+        void loadNotificationBadgeCount();
+      }
       if (isStale(lastNextWorkoutLoadAtRef.current)) {
         void loadNextWorkoutRef.current();
         // A trainer may have set their split since (trainer/clientSplit.ts): if it moved, the
@@ -498,7 +516,7 @@ export function FeedScreen({ navigation }: Props) {
       handNextWorkoutToWidgetRef.current();
     });
     return unsubscribe;
-  }, [navigation, load, loadFriends, loadNotificationBadgeCount]);
+  }, [navigation, load, loadFriends, loadNotificationBadgeCount, userId]);
 
   async function handleLoadMore() {
     if (!userId || loadingMore || !hasMore) return;
@@ -628,14 +646,18 @@ export function FeedScreen({ navigation }: Props) {
   const blockingError = displayItems.length === 0 ? (error ?? friendsError) : null;
   const hasMoreOfEither = hasMore || friendsHasMore;
   const loadingMoreEither = loadingMore || friendsLoadingMore;
-  // Matches NotificationsScreen's own total exactly: requests plus its two
-  // setup reminders. Stale-muscle-group insights are deliberately not
+  // What's new in NotificationsScreen: unread notifications plus its two setup
+  // reminders, each until it's been shown there. Stale-muscle-group insights are deliberately not
   // counted here -- computing those needs the user's whole exercise
   // history, real weight to add to every Feed focus just for a badge
   // number, whereas activeWorkoutSplitId is already free (useProgressTheme)
   // and nutrition goals is one lightweight row fetch.
+  const reminderCounts = (reminder: CentreReminder, showing: boolean) =>
+    showing && remindersSeen !== null && !remindersSeen.has(reminder) ? 1 : 0;
   const notificationBadgeCount =
-    pendingRequestCount + (activeWorkoutSplitId === null ? 1 : 0) + (nutritionGoalsMissing ? 1 : 0);
+    pendingRequestCount +
+    reminderCounts('no-split', activeWorkoutSplitId === null) +
+    reminderCounts('no-nutrition-goals', nutritionGoalsMissing);
 
   function retryAll() {
     void load();

@@ -32,6 +32,12 @@ import { widgetShown } from '../testUtils/widgetShown';
 import { homeWidgets } from '../widgets/homeWidgets';
 import { endWorkoutActivities, showWorkoutActivity } from '../widgets/workoutActivity';
 import { greetingFor } from '../feed/greeting';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  forgetCentreVisits,
+  noteCentreOpened,
+  noteRemindersShown,
+} from '../notifications/notificationCentreVisit';
 import { FeedScreen } from './FeedScreen';
 import { SideMenuContext } from '../design/SideMenu';
 import { fetchMyProfile } from '../profile/profileQueries';
@@ -489,6 +495,76 @@ describe('FeedScreen', () => {
     renderScreen();
 
     expect(await screen.findByTestId('feed-notifications-badge')).toHaveTextContent('3');
+  });
+
+  // Harbir's call, 2026-12-04: the counter goes once the Notification Centre has been opened.
+  describe('once the Notification Centre has been opened', () => {
+    beforeEach(() => forgetCentreVisits());
+    afterEach(async () => {
+      forgetCentreVisits();
+      await AsyncStorage.removeItem('@progresso/notificationCentre/user-1');
+    });
+
+    it('reads the counter again straight away on coming back -- it read them all', async () => {
+      mockUnreadCount.mockResolvedValue({ unread: 2 });
+      renderScreen();
+      expect(await screen.findByTestId('feed-notifications-badge')).toHaveTextContent('2');
+
+      // Opened and read, well inside the counter's staleness window.
+      let readAll: (value: { unread: number }) => void = () => undefined;
+      noteCentreOpened('user-1', new Promise((resolve) => (readAll = resolve)));
+      const asked = mockUnreadCount.mock.calls.length;
+      const calls = navigation.addListener.mock.calls;
+      const [, focusCallback] = calls[calls.length - 1];
+      await act(async () => {
+        focusCallback();
+      });
+
+      // Gone at once, and read again only once the centre's read has landed.
+      expect(screen.queryByTestId('feed-notifications-badge')).toBeNull();
+      expect(mockUnreadCount.mock.calls.length).toBe(asked);
+      mockUnreadCount.mockResolvedValue({ unread: 0 });
+      await act(async () => {
+        readAll({ unread: 0 });
+      });
+      await waitFor(() => expect(mockUnreadCount.mock.calls.length).toBeGreaterThan(asked));
+      expect(screen.queryByTestId('feed-notifications-badge')).toBeNull();
+    });
+
+    it('stops counting a setup reminder the centre has shown, but not one it hasn’t', async () => {
+      await noteRemindersShown('user-1', ['no-split']);
+      mockFetchMyProfile.mockResolvedValue({
+        id: 'user-1',
+        email: 'a@example.com',
+        role: 'user',
+        displayName: 'Harbir Bains',
+        username: null,
+        weightUnit: 'kg',
+        workoutAccentColor: null,
+        nutritionAccentColor: null,
+        avatarUrl: null,
+        activeWorkoutSplitId: null,
+      });
+      mockFetchNutritionGoals.mockResolvedValue({
+        calories: null,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+      });
+      renderScreen();
+
+      // The split reminder's been seen; the nutrition one hasn't.
+      expect(await screen.findByTestId('feed-notifications-badge')).toHaveTextContent('1');
+    });
+
+    it('counts a new notification that comes in afterwards', async () => {
+      noteCentreOpened('user-1', Promise.resolve({ unread: 0 }));
+      await noteRemindersShown('user-1', []);
+      mockUnreadCount.mockResolvedValue({ unread: 1 });
+      renderScreen();
+
+      expect(await screen.findByTestId('feed-notifications-badge')).toHaveTextContent('1');
+    });
   });
 
   it('has no menu button: the side menu went (its pages are in the tabs)', async () => {

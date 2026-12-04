@@ -13,6 +13,12 @@ import {
 import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';
+import { setAppBadge } from '../lib/pushNotifications';
+import {
+  centreOpenedSince,
+  forgetCentreVisits,
+  seenReminders,
+} from '../notifications/notificationCentreVisit';
 import { NotificationsScreen } from './NotificationsScreen';
 import { fetchMyProfile } from '../profile/profileQueries';
 
@@ -162,6 +168,8 @@ beforeEach(() => {
   mockFetchAllExerciseHistory.mockReset().mockResolvedValue([]);
   mockGoBack.mockClear();
   mockNavigate.mockClear();
+  (setAppBadge as jest.Mock).mockClear();
+  forgetCentreVisits();
 });
 
 describe('NotificationsScreen -- empty state', () => {
@@ -282,7 +290,7 @@ describe('NotificationsScreen -- activity', () => {
       fireEvent.press(target);
     });
     expect(mockRespondToFollowRequest).toHaveBeenCalledWith('token-123', 'follow-1', 'accept');
-    expect(mockMarkRead).toHaveBeenCalledWith('token-123', ['n-request']);
+    expect(screen.queryByTestId('notifications-activity-n-request-unread')).toBeNull();
 
     await act(async () => {
       fireEvent.press(screen.getByTestId('notifications-activity-n-request-follow'));
@@ -315,7 +323,29 @@ describe('NotificationsScreen -- activity', () => {
     expect(screen.queryByTestId('notifications-activity-n-request')).toBeNull();
   });
 
-  it('reads every unread one once it has been on screen -- together, in one request, no tap needed', async () => {
+  // Harbir's call, 2026-12-04: the counter goes once the centre's been opened.
+  it('reads every one as it opens -- the badge clears -- with no Mark All as Read', async () => {
+    mockListNotifications.mockResolvedValue(listed([janeRequest, bobAccepted]));
+    renderScreen();
+    await screen.findByTestId('notifications-activity-n-request');
+
+    await waitFor(() => expect(mockMarkRead).toHaveBeenCalledWith('token-123'));
+    expect(mockMarkRead).toHaveBeenCalledTimes(1);
+    expect(setAppBadge).toHaveBeenCalledWith(0);
+    expect(centreOpenedSince('user-1', null)).toBe(true);
+    expect(screen.queryByTestId('notifications-mark-all-read')).toBeNull();
+  });
+
+  it('asks the server nothing when nothing is unread', async () => {
+    mockListNotifications.mockResolvedValue(listed([bobAccepted]));
+    renderScreen();
+    await screen.findByTestId('notifications-activity-n-accepted');
+
+    expect(mockMarkRead).not.toHaveBeenCalled();
+    expect(setAppBadge).toHaveBeenCalledWith(0);
+  });
+
+  it('shows what was new with its light, going out once its row has been on screen', async () => {
     // On screen: each row's look at the page finds it there.
     const seen = jest.spyOn(inView, 'useInView').mockReturnValue(true);
     const another = note({ id: 'n-like', type: 'workout_like', workoutId: 'w1' });
@@ -324,12 +354,10 @@ describe('NotificationsScreen -- activity', () => {
     await screen.findByTestId('notifications-activity-n-request');
 
     await waitFor(() =>
-      expect(mockMarkRead).toHaveBeenCalledWith('token-123', ['n-request', 'n-like']),
-    );
-    expect(mockMarkRead).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
       expect(screen.queryByTestId('notifications-activity-n-request-unread')).toBeNull(),
     );
+    // Read once, all together, as it opened -- seeing a row asks nothing more of the server.
+    expect(mockMarkRead).toHaveBeenCalledTimes(1);
     // Still under New until the page is read again, so nothing jumps.
     expect(
       within(screen.getByTestId('notifications-new')).getByTestId('notifications-activity-n-like'),
@@ -337,7 +365,7 @@ describe('NotificationsScreen -- activity', () => {
     seen.mockRestore();
   });
 
-  it('leaves a row unread until it has been on screen', async () => {
+  it('keeps a new row’s light on until it has been on screen', async () => {
     // Below the fold: never measured on screen.
     const seen = jest.spyOn(inView, 'useInView').mockReturnValue(false);
     mockListNotifications.mockResolvedValue(listed([janeRequest]));
@@ -347,24 +375,24 @@ describe('NotificationsScreen -- activity', () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
     });
 
-    expect(mockMarkRead).not.toHaveBeenCalled();
     expect(screen.getByTestId('notifications-activity-n-request-unread')).toBeTruthy();
-    // Read only once it's been seen -- never assumed seen before it's measured.
+    // Out only once it's been seen -- never assumed seen before it's measured.
     expect(seen).toHaveBeenCalledWith(expect.anything(), true, 0.6, false);
     seen.mockRestore();
   });
 
-  it('marks every one read with Mark All as Read, shown only while some are unread', async () => {
-    mockListNotifications.mockResolvedValue(listed([janeRequest, bobAccepted]));
+  it('notes the setup reminders it shows, so the bell stops counting them', async () => {
+    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, activeWorkoutSplitId: null });
+    mockFetchNutritionGoals.mockResolvedValue(noGoals);
     renderScreen();
+    await screen.findByTestId('notifications-insight-no-nutrition-goals');
 
-    const target = await screen.findByTestId('notifications-mark-all-read');
-    await act(async () => {
-      fireEvent.press(target);
-    });
-    expect(mockMarkRead).toHaveBeenCalledWith('token-123');
-    expect(screen.queryByTestId('notifications-activity-n-request-unread')).toBeNull();
-    expect(screen.queryByTestId('notifications-mark-all-read')).toBeNull();
+    await waitFor(async () =>
+      expect([...(await seenReminders('user-1'))].sort()).toEqual([
+        'no-nutrition-goals',
+        'no-split',
+      ]),
+    );
   });
 
   it('puts what was unread under New and the rest under Earlier', async () => {
@@ -386,26 +414,6 @@ describe('NotificationsScreen -- activity', () => {
     const earlier = await screen.findByTestId('notifications-earlier');
     expect(within(earlier).getByText('Activity')).toBeTruthy();
     expect(screen.queryByTestId('notifications-new')).toBeNull();
-  });
-
-  it('puts the lights out with one soft tick, the rows staying where they are', async () => {
-    const Haptics = jest.requireMock<{ selectionAsync: jest.Mock }>('expo-haptics');
-    mockListNotifications.mockResolvedValue(listed([janeRequest, bobAccepted]));
-    renderScreen();
-    const target = await screen.findByTestId('notifications-mark-all-read');
-    Haptics.selectionAsync.mockClear();
-
-    await act(async () => {
-      fireEvent.press(target);
-    });
-
-    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('notifications-activity-n-request-unread')).toBeNull();
-    expect(
-      within(screen.getByTestId('notifications-new')).getByTestId(
-        'notifications-activity-n-request',
-      ),
-    ).toBeTruthy();
   });
 
   it('feels a success as a request is accepted, then offers Follow Back', async () => {
@@ -486,7 +494,7 @@ describe('NotificationsScreen -- opening one', () => {
     actorCount: 3,
   });
 
-  it('opens a comment at the workout’s comments, a like at the workout, and marks each read', async () => {
+  it('opens a comment at the workout’s comments, a like at the workout, its light going out', async () => {
     mockListNotifications.mockResolvedValue(listed([comment, like]));
     renderScreen();
 
@@ -498,7 +506,7 @@ describe('NotificationsScreen -- opening one', () => {
       workoutId: 'w9',
       focusComments: true,
     });
-    expect(mockMarkRead).toHaveBeenCalledWith('token-123', ['n-comment']);
+    expect(screen.queryByTestId('notifications-activity-n-comment-unread')).toBeNull();
     fireEvent.press(screen.getByTestId('notifications-activity-n-like'));
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutDetail', {
       workoutId: 'w9',
