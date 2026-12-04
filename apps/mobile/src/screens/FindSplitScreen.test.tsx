@@ -3,6 +3,8 @@ import { useAuth } from '../auth/AuthProvider';
 import { updateMyProfile } from '../lib/api';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { fetchMyProfile } from '../profile/profileQueries';
+import { activateProgram } from '../programs/programActivation';
+import { ProgramFigure } from '../programs/ProgramFigure';
 import { materializeWorkoutSplitPreset } from '../workouts/workoutSplitQueries';
 import { FindSplitScreen } from './FindSplitScreen';
 
@@ -20,6 +22,10 @@ jest.mock('../profile/profileQueries', () => ({
 
 jest.mock('../workouts/workoutSplitQueries', () => ({
   materializeWorkoutSplitPreset: jest.fn(),
+}));
+
+jest.mock('../programs/programActivation', () => ({
+  activateProgram: jest.fn(),
 }));
 
 const mockUpdateMyProfile = updateMyProfile as jest.Mock;
@@ -116,17 +122,23 @@ describe('Find My Split', () => {
       await waitFor(() => expect(screen.getByTestId('find-split-next')).toBeEnabled());
       fireEvent.press(screen.getByTestId('find-split-next'));
     }
-    expect(await screen.findByTestId('find-split-best-name')).toHaveTextContent('Upper / Lower');
+    expect(await screen.findByTestId('find-split-name')).toHaveTextContent('Upper / Lower');
   });
 
-  it('recommends the ready-made split for their days, with what also fits, and saves the answers', async () => {
+  it('shows the ready-made split for their days, each day with what it trains, and saves the answers', async () => {
     await renderScreen();
     await answerAll();
 
-    expect(screen.getByTestId('find-split-best')).toHaveTextContent(
-      /Best Match.*Upper \/ Lower.*Upper · Lower.*Ready-made split · add your own exercises.*Fits your 4 days a week.*Use This Split/,
+    expect(screen.getByTestId('find-split-name')).toHaveTextContent('Upper / Lower');
+    // No exercises are written for a ready-made split: they're added once it's theirs.
+    expect(screen.getByTestId('find-split-week')).toHaveTextContent(
+      'Add your own exercises to each day once it’s yours.',
     );
-    expect(screen.getByTestId('find-split-also')).toHaveTextContent(/Also Fits.*Full Body/);
+    expect(screen.getByTestId('find-split-day-0')).toHaveTextContent(/Upper.*Chest/);
+    expect(screen.getByTestId('find-split-day-1')).toHaveTextContent(/Lower.*Quads/);
+    // Simply the one split: nothing else to choose between.
+    expect(screen.queryByText('Also Fits')).toBeNull();
+    expect(screen.queryByText('Full Body')).toBeNull();
     await waitFor(() =>
       expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', {
         workoutFrequencyDays: 4,
@@ -140,7 +152,7 @@ describe('Find My Split', () => {
   it('makes a ready-made split theirs and active, and opens it', async () => {
     await renderScreen();
     await answerAll();
-    fireEvent.press(screen.getByTestId('find-split-best-use'));
+    fireEvent.press(screen.getByTestId('find-split-use'));
 
     await waitFor(() =>
       expect(navigation.replace).toHaveBeenCalledWith('WorkoutSplitView', { splitId: 'split-new' }),
@@ -154,7 +166,7 @@ describe('Find My Split', () => {
     });
   });
 
-  it('puts a written program first where one fits, opening it on its own page', async () => {
+  it('shows a written program that fits: every exercise with its sets, reps and alternatives', async () => {
     await renderScreen({ ...baseProfile, gender: 'male' });
     fireEvent.press(await screen.findByTestId('find-split-frequency-3'));
     expect(await screen.findByText('What are your fitness goals?')).toBeTruthy();
@@ -163,13 +175,45 @@ describe('Find My Split', () => {
     fireEvent.press(await screen.findByTestId('find-split-training-comfort-plans_and_progresses'));
     fireEvent.press(await screen.findByTestId('find-split-equipment-full_gym'));
 
-    expect(await screen.findByTestId('find-split-best')).toHaveTextContent(
-      /Push \/ Pull \/ Legs.*3-Day program · exercises included.*See Program/,
+    expect(await screen.findByTestId('find-split-name')).toHaveTextContent('Push / Pull / Legs');
+    expect(screen.getByTestId('find-split-week')).toHaveTextContent('3 days a week');
+    expect(screen.getByTestId('find-split-day-0')).toHaveTextContent(/^Push/);
+    expect(screen.getByTestId('find-split-day-1')).toHaveTextContent(/^Pull/);
+    expect(screen.getByTestId('find-split-day-2')).toHaveTextContent(/^Legs/);
+    // The program's own exercises, as written: the Push day's second is the Pec Deck.
+    expect(screen.getByTestId('find-split-day-0-exercise-1')).toHaveTextContent(
+      /Pec Deck.*3 sets · 8–12 reps.*Alternatives: .+/,
     );
-    fireEvent.press(screen.getByTestId('find-split-best-use'));
-    expect(navigation.navigate).toHaveBeenCalledWith('ProgramDetail', {
-      programId: 'push-pull-legs',
-      variationId: '3-day',
+    // No figures on it.
+    expect(screen.UNSAFE_queryAllByType(ProgramFigure)).toHaveLength(0);
+  });
+
+  it('makes a written program their split and active, then says so', async () => {
+    jest.mocked(activateProgram).mockResolvedValue({ id: 'split-ppl', name: 'Push / Pull / Legs' });
+    await renderScreen({ ...baseProfile, gender: 'male', repRangeMin: 8, repRangeMax: 12 });
+    fireEvent.press(await screen.findByTestId('find-split-frequency-3'));
+    expect(await screen.findByText('What are your fitness goals?')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('find-split-goals-build_muscle'));
+    fireEvent.press(screen.getByTestId('find-split-next'));
+    fireEvent.press(await screen.findByTestId('find-split-training-comfort-plans_and_progresses'));
+    fireEvent.press(await screen.findByTestId('find-split-equipment-full_gym'));
+    fireEvent.press(await screen.findByTestId('find-split-use'));
+
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledWith('ProgramAdded', {
+        programId: 'push-pull-legs',
+        variationId: '3-day',
+        splitId: 'split-ppl',
+      }),
+    );
+    expect(activateProgram).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ id: 'push-pull-legs' }),
+      expect.objectContaining({ id: '3-day' }),
+      expect.objectContaining({ repRange: { min: 8, max: 12 } }),
+    );
+    expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', {
+      activeWorkoutSplitId: 'split-ppl',
     });
   });
 
@@ -191,7 +235,7 @@ describe('Find My Split', () => {
     await renderScreen();
     await answerAll();
 
-    expect(screen.getByTestId('find-split-best-name')).toHaveTextContent('Upper / Lower');
+    expect(screen.getByTestId('find-split-name')).toHaveTextContent('Upper / Lower');
     expect(await screen.findByTestId('find-split-save-error')).toHaveTextContent('Offline');
     fireEvent.press(screen.getByTestId('find-split-save-retry'));
     await waitFor(() => expect(mockUpdateMyProfile).toHaveBeenCalledTimes(2));

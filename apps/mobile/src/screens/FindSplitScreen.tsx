@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
-import { ListRow } from '../design/ListRow';
 import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
@@ -25,11 +23,18 @@ import { onboardingStyles } from '../onboarding/onboardingStyles';
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
 import { useProfile } from '../profile/ProfileProvider';
 import type { HomeEquipment } from '../programs/homeEquipment';
+import { useProgramHost } from '../programs/programHost';
 import { preferencesFrom } from '../programs/programPreferences';
-import { EQUIPMENT_ACCESS_OPTIONS } from '../programs/programs';
+import {
+  EQUIPMENT_ACCESS_OPTIONS,
+  exerciseInfo,
+  prescription,
+  weekText,
+} from '../programs/programs';
 import type { EquipmentAccess } from '../programs/programTypes';
 import { findSplits, type SplitSuggestion } from '../programs/splitFinder';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
 import { materializeWorkoutSplitPreset } from '../workouts/workoutSplitQueries';
 import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
@@ -88,34 +93,101 @@ function answered(question: Question, answers: Answers): boolean {
   return answers.equipmentAccess !== null;
 }
 
-/** A suggestion's name, what kind it is, its days and why, as the results show it. */
-function described(suggestion: SplitSuggestion) {
-  if (suggestion.kind === 'program') {
-    const { program, variation, reasons } = suggestion.recommendation;
-    return {
-      key: `program-${program.id}-${variation.id}`,
-      name: program.name,
-      kind: `${variation.schedule} program · exercises included`,
-      days: variation.days.map((day) => day.name).join(' · '),
-      why: reasons.join(' · '),
-    };
-  }
-  const { preset, reason } = suggestion;
-  return {
-    key: `preset-${preset.id}`,
-    name: preset.name,
-    kind: 'Ready-made split · add your own exercises',
-    days: preset.days.map((day) => day.name).join(' · '),
-    why: reason,
-  };
+/** An exercise's name, from the built-in catalogue. */
+function exerciseName(slug: string): string {
+  return exerciseInfo(slug)?.name ?? slug;
+}
+
+/**
+ * The split suggested, plainly (Harbir's call, 2026-12-04 -- no figures, nothing else): its name
+ * and how its week runs, then each day with its exercises -- each its sets and reps and its
+ * alternatives. A ready-made split has no exercises written, so its days show what they train.
+ */
+function SuggestedSplit({ suggestion, accent }: { suggestion: SplitSuggestion; accent: string }) {
+  const program = suggestion.kind === 'program' ? suggestion.recommendation : null;
+  const name = program
+    ? program.program.name
+    : suggestion.kind === 'preset'
+      ? suggestion.preset.name
+      : '';
+  const week = program
+    ? (weekText(program.variation) ?? `${program.variation.daysPerWeek} days a week`)
+    : 'Add your own exercises to each day once it’s yours.';
+  return (
+    <>
+      <View style={local.head}>
+        <Text style={[local.overline, { color: accent }]}>Your Split</Text>
+        <Text testID="find-split-name" accessibilityRole="header" style={local.name}>
+          {name}
+        </Text>
+        <Text testID="find-split-week" style={local.week}>
+          {week}
+        </Text>
+      </View>
+      {program
+        ? program.variation.days.map((day, d) => (
+            <Part
+              key={`${day.name}-${d}`}
+              title={day.name}
+              first={d === 0}
+              testID={`find-split-day-${d}`}
+            >
+              {day.exercises.map((exercise, i) => {
+                const alternatives = (exercise.alternatives ?? []).map(exerciseName);
+                const sets = prescription(exercise);
+                return (
+                  <View
+                    key={`${exercise.slug}-${i}`}
+                    testID={`find-split-day-${d}-exercise-${i}`}
+                    style={[local.exercise, i > 0 && local.divided]}
+                    accessible
+                    accessibilityLabel={[
+                      exerciseName(exercise.slug),
+                      sets,
+                      alternatives.length > 0 ? `Alternatives: ${alternatives.join(', ')}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join('. ')}
+                  >
+                    <Text style={local.exerciseName}>{exerciseName(exercise.slug)}</Text>
+                    <Text style={local.sets}>{sets}</Text>
+                    {alternatives.length > 0 ? (
+                      <Text style={local.alternatives}>
+                        <Text style={local.alternativesLabel}>Alternatives: </Text>
+                        {alternatives.join(', ')}
+                      </Text>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </Part>
+          ))
+        : suggestion.kind === 'preset'
+          ? suggestion.preset.days.map((day, d) => (
+              <Part
+                key={`${day.name}-${d}`}
+                title={day.name}
+                first={d === 0}
+                testID={`find-split-day-${d}`}
+              >
+                <Text style={local.sets}>
+                  {day.muscleGroups.map((group) => SPLIT_MUSCLE_GROUP_LABELS[group]).join(' · ')}
+                </Text>
+              </Part>
+            ))
+          : null}
+    </>
+  );
 }
 
 /**
  * Find My Split (Harbir's call, 2026-12-04): four of onboarding's questions -- days a week, goals,
  * how confident they are, where they train -- each starting on their saved answer, then the split
  * to use: a written program that fits, else the ready-made split for their days
- * (programs/splitFinder.ts). The answers are saved to their Workout Preferences, as onboarding's
- * are. A program opens on its own page to be used; a ready-made split is made theirs and active.
+ * (programs/splitFinder.ts), shown plainly with Use This Split. The answers are saved to their
+ * Workout Preferences, as onboarding's are. Using a program makes it their split and active, as
+ * the program's own Use Program does (Program Added follows); a ready-made split is made theirs
+ * and active, and opens.
  */
 export function FindSplitScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -146,7 +218,8 @@ export function FindSplitScreen({ navigation }: Props) {
   );
   const [saveError, setSaveError] = useState<string | null>(null);
   const [useError, setUseError] = useState<string | null>(null);
-  const [busyPresetId, setBusyPresetId] = useState<string | null>(null);
+  const [using, setUsing] = useState(false);
+  const host = useProgramHost();
 
   const onResults = index >= QUESTIONS.length;
   const question = QUESTIONS[Math.min(index, QUESTIONS.length - 1)]!;
@@ -218,103 +291,44 @@ export function FindSplitScreen({ navigation }: Props) {
     else setIndex(index - 1);
   }
 
-  async function makePresetSplit(suggestion: Extract<SplitSuggestion, { kind: 'preset' }>) {
-    if (!userId || busyPresetId) return;
+  /** Use This Split: made theirs and their active split, then on to it. */
+  async function applySuggestion(suggestion: SplitSuggestion) {
+    if (!userId || using) return;
     setUseError(null);
-    setBusyPresetId(suggestion.preset.id);
+    setUsing(true);
     try {
-      const made = await materializeWorkoutSplitPreset(userId, suggestion.preset);
-      await updateProfile({ activeWorkoutSplitId: made.id });
-      navigation.replace('WorkoutSplitView', { splitId: made.id });
+      if (suggestion.kind === 'program') {
+        const { program, variation } = suggestion.recommendation;
+        const splitId = await host.use({ programId: program.id, variationId: variation.id });
+        navigation.replace('ProgramAdded', {
+          programId: program.id,
+          variationId: variation.id,
+          splitId,
+        });
+      } else {
+        const made = await materializeWorkoutSplitPreset(userId, suggestion.preset);
+        await updateProfile({ activeWorkoutSplitId: made.id });
+        navigation.replace('WorkoutSplitView', { splitId: made.id });
+      }
     } catch (err) {
       setUseError(err instanceof Error ? err.message : 'That split couldn’t be made.');
-      setBusyPresetId(null);
-    }
-  }
-
-  function choose(suggestion: SplitSuggestion) {
-    if (suggestion.kind === 'program') {
-      const { program, variation } = suggestion.recommendation;
-      navigation.navigate('ProgramDetail', { programId: program.id, variationId: variation.id });
-    } else {
-      void makePresetSplit(suggestion);
+      setUsing(false);
     }
   }
 
   const header = <AppHeader title="Find My Split" onBack={back} />;
 
   if (onResults) {
-    const [top, ...rest] = suggestions;
-    const best = top ? described(top) : null;
+    const top = suggestions[0] ?? null;
     return (
       <Screen testID="find-split-results" contentContainerStyle={local.content} header={header}>
-        {best && top ? (
-          <AppCard hero testID="find-split-best">
-            <View style={local.best}>
-              <Text style={[local.overline, { color: theme.accent }]}>Best Match</Text>
-              <Text testID="find-split-best-name" accessibilityRole="header" style={local.bestName}>
-                {best.name}
-              </Text>
-              <Text style={local.bestDays}>{best.days}</Text>
-              <Text style={local.bestKind}>{best.kind}</Text>
-              {best.why ? (
-                <Text testID="find-split-best-why" style={local.bestWhy}>
-                  {best.why}
-                </Text>
-              ) : null}
-              <View style={local.bestAction}>
-                <PrimaryButton
-                  testID="find-split-best-use"
-                  label={top.kind === 'program' ? 'See Program' : 'Use This Split'}
-                  loading={top.kind === 'preset' && busyPresetId === top.preset.id}
-                  disabled={busyPresetId !== null}
-                  onPress={() => choose(top)}
-                  accentColor={theme.accent}
-                  onAccentColor={theme.onAccent}
-                />
-              </View>
-            </View>
-          </AppCard>
+        {top ? (
+          <SuggestedSplit suggestion={top} accent={theme.accent} />
         ) : (
           <Text testID="find-split-none" style={local.none}>
             Nothing to suggest yet. Answer again, or browse every split.
           </Text>
         )}
-
-        {rest.length > 0 ? (
-          <Part title="Also Fits" testID="find-split-also">
-            {rest.map((suggestion, i) => {
-              const shown = described(suggestion);
-              const busy = suggestion.kind === 'preset' && busyPresetId === suggestion.preset.id;
-              return (
-                <ListRow
-                  key={shown.key}
-                  testID={`find-split-also-${shown.key}`}
-                  divider={i > 0}
-                  title={shown.name}
-                  subtitle={shown.kind}
-                  detail={shown.why}
-                  disabled={busyPresetId !== null}
-                  trailing={
-                    suggestion.kind === 'preset' ? (
-                      busy ? (
-                        <ActivityIndicator color={theme.accent} />
-                      ) : (
-                        <Text style={[local.use, { color: theme.accent }]}>Use</Text>
-                      )
-                    ) : undefined
-                  }
-                  accessibilityLabel={
-                    suggestion.kind === 'preset'
-                      ? `Use ${shown.name}, ${shown.kind}`
-                      : `${shown.name}, ${shown.kind}`
-                  }
-                  onPress={() => choose(suggestion)}
-                />
-              );
-            })}
-          </Part>
-        ) : null}
 
         {useError ? (
           <Text testID="find-split-use-error" style={local.error}>
@@ -335,12 +349,17 @@ export function FindSplitScreen({ navigation }: Props) {
         ) : null}
 
         <View style={local.footer}>
+          {top ? (
+            <PrimaryButton
+              testID="find-split-use"
+              label="Use This Split"
+              loading={using}
+              onPress={() => void applySuggestion(top)}
+              accentColor={theme.accent}
+              onAccentColor={theme.onAccent}
+            />
+          ) : null}
           <TextButton testID="find-split-again" label="Answer Again" onPress={() => setIndex(0)} />
-          <TextButton
-            testID="find-split-browse"
-            label="Browse All Splits"
-            onPress={() => navigation.navigate('BrowseSplits')}
-          />
         </View>
       </Screen>
     );
@@ -445,37 +464,49 @@ const local = StyleSheet.create({
   next: {
     paddingTop: spacing.lg,
   },
-  best: {
-    gap: spacing.xs,
+  // The split's name and how its week runs, over its days.
+  head: {
+    gap: 2,
   },
   overline: {
     ...typeScale.footnote,
   },
-  bestName: {
+  name: {
     ...typeScale.title2,
     color: colors.textPrimary,
   },
-  bestDays: {
+  week: {
     ...typeScale.subhead,
     color: colors.textSecondary,
   },
-  bestKind: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
+  // An exercise of a day: its name, its sets and reps, its alternatives.
+  exercise: {
+    gap: 2,
+    paddingVertical: spacing.sm,
   },
-  bestWhy: {
+  divided: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+  },
+  exerciseName: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
+  },
+  sets: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  alternatives: {
     ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  bestAction: {
-    paddingTop: spacing.md,
+  alternativesLabel: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   none: {
     ...typeScale.subhead,
     color: colors.textSecondary,
-  },
-  use: {
-    ...typeScale.callout,
   },
   error: {
     ...typeScale.footnote,
@@ -486,7 +517,6 @@ const local = StyleSheet.create({
     alignItems: 'flex-start',
   },
   footer: {
-    alignItems: 'center',
     gap: spacing.xs,
     paddingTop: spacing.md,
   },
