@@ -236,15 +236,18 @@ describe('ShareWorkoutScreen -- the templates', () => {
     await settle();
   });
 
-  it('offers his four templates and Top Sets side by side, a dot each, the one in view filled', async () => {
+  it('offers Top Sets at the front, then his four templates, a dot each, the one in view filled', async () => {
     renderShare();
     await screen.findByTestId('share-story-spotlight');
-    for (const id of ['spotlight', 'band', 'stack', 'footer', 'top-sets']) {
+    for (const id of ['top-sets', 'spotlight', 'band', 'stack', 'footer']) {
       expect(screen.getByTestId(`share-template-${id}`)).toBeTruthy();
     }
-    expect(screen.getByTestId('share-template-spotlight').props.accessibilityLabel).toBe(
-      'Spotlight template, 1 of 5',
+    expect(screen.getByTestId('share-template-top-sets').props.accessibilityLabel).toBe(
+      'Top Sets template, 1 of 5',
     );
+    expect(screen.getByTestId('share-template-top-sets').props.accessibilityState).toEqual({
+      selected: true,
+    });
     const dot = (i: number) =>
       StyleSheet.flatten(
         screen.getByTestId(`share-template-dot-${i}`, { includeHiddenElements: true }).props.style,
@@ -429,7 +432,7 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
     expect(mockCaptureRef).toHaveBeenCalled();
     await waitFor(async () =>
       expect(await stored('@progresso/shareLook/user-1')).toEqual({
-        template: 'spotlight',
+        template: 'top-sets',
         background: 'clear',
       }),
     );
@@ -446,12 +449,12 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
         screen.getByTestId('share-template-dot-4', { includeHiddenElements: true }).props.style,
       ).backgroundColor,
     ).toBe('#F5F0E8');
-    expect(screen.getByTestId('share-template-top-sets').props.accessibilityState).toEqual({
+    expect(screen.getByTestId('share-template-footer').props.accessibilityState).toEqual({
       selected: true,
     });
     await waitFor(async () =>
       expect(await stored('@progresso/shareLook/user-1')).toEqual({
-        template: 'top-sets',
+        template: 'footer',
         background: 'theme',
       }),
     );
@@ -459,9 +462,9 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
 
     // The next card opens on it.
     renderShare();
-    await screen.findByTestId('share-story-top-sets');
+    await screen.findByTestId('share-story-footer');
     await waitFor(() =>
-      expect(screen.getByTestId('share-template-top-sets').props.accessibilityState).toEqual({
+      expect(screen.getByTestId('share-template-footer').props.accessibilityState).toEqual({
         selected: true,
       }),
     );

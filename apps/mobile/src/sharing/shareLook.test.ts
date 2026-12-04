@@ -8,9 +8,9 @@ beforeEach(async () => {
 describe('the share look kept on the phone', () => {
   it('starts on Spotlight over the theme photo, and keeps a choice per person', async () => {
     expect(await readShareLook('user-1')).toEqual(DEFAULT_SHARE_LOOK);
-    expect(DEFAULT_SHARE_LOOK).toEqual({ template: 'spotlight', background: 'theme' });
-    await writeShareLook('user-1', { template: 'top-sets', background: 'clear' });
-    expect(await readShareLook('user-1')).toEqual({ template: 'top-sets', background: 'clear' });
+    expect(DEFAULT_SHARE_LOOK).toEqual({ template: 'top-sets', background: 'theme' });
+    await writeShareLook('user-1', { template: 'band', background: 'clear' });
+    expect(await readShareLook('user-1')).toEqual({ template: 'band', background: 'clear' });
     expect(await readShareLook('user-2')).toEqual(DEFAULT_SHARE_LOOK);
   });
 

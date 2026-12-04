@@ -7,16 +7,17 @@ import type { ShareCardData } from './shareCardData';
  * The share card's templates (Harbir's redesign, 2026-12-03, after his four references): the
  * workout's figures laid four ways over its background -- one headline in the middle (Spotlight),
  * a row along the foot beside the brand (Band), a column up the left (Stack), the brand centred
- * over a row of four (Footer) -- and a fifth of its own, every exercise's top set (Top Sets).
+ * over a row of four (Footer) -- and a fifth of its own, every exercise's top set (Top Sets), which
+ * comes first (Harbir's call, 2026-12-03: the card with the top sets on it at the front).
  */
 export type ShareTemplateId = 'spotlight' | 'band' | 'stack' | 'footer' | 'top-sets';
 
 export const SHARE_TEMPLATES: readonly { id: ShareTemplateId; name: string }[] = [
+  { id: 'top-sets', name: 'Top Sets' },
   { id: 'spotlight', name: 'Spotlight' },
   { id: 'band', name: 'Band' },
   { id: 'stack', name: 'Stack' },
   { id: 'footer', name: 'Footer' },
-  { id: 'top-sets', name: 'Top Sets' },
 ];
 
 export function isShareTemplateId(value: unknown): value is ShareTemplateId {

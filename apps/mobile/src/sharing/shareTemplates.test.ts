@@ -24,13 +24,13 @@ const data = (overrides: Partial<ShareCardData> = {}): ShareCardData => ({
 });
 
 describe('share templates', () => {
-  it('are his four references and Top Sets, in that order', () => {
+  it('are Top Sets at the front, then his four references, in that order', () => {
     expect(SHARE_TEMPLATES.map((t) => t.name)).toEqual([
+      'Top Sets',
       'Spotlight',
       'Band',
       'Stack',
       'Footer',
-      'Top Sets',
     ]);
     expect(isShareTemplateId('band')).toBe(true);
     expect(isShareTemplateId('poster')).toBe(false);

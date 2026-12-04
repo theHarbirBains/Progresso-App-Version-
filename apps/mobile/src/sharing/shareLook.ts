@@ -14,7 +14,8 @@ export interface ShareLook {
   background: ShareBackgroundKind;
 }
 
-export const DEFAULT_SHARE_LOOK: ShareLook = { template: 'spotlight', background: 'theme' };
+/** Top Sets, the card at the front (Harbir's call, 2026-12-03), on the theme's photo. */
+export const DEFAULT_SHARE_LOOK: ShareLook = { template: 'top-sets', background: 'theme' };
 
 const storageKey = (userId: string) => `@progresso/shareLook/${userId}`;
 
