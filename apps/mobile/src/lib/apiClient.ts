@@ -1,3 +1,4 @@
+import { tokenAfterRefusal, tokenToSend } from './apiAuth';
 import { recordApiRequestOutcome } from './sentry';
 
 // The one place every backend API module's calls funnel through -- auth
@@ -49,6 +50,17 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const RETRY_DELAY_MS = 1_000;
 // A timed-out POST or PATCH may still complete on the server, so repeating it could apply it twice.
 const RETRY_SAFE_METHODS = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
+
+/** What the backend answered with when it said no: its message, and the HTTP status. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
 
 /**
  * Thrown when a request is aborted for taking longer than its timeout --
@@ -105,11 +117,28 @@ async function requestOnce<T>(
 
   if (!response.ok) {
     recordApiRequestOutcome(path, method, Date.now() - startedAt, 'http_error');
-    throw new Error(extractErrorMessage(body));
+    throw new ApiError(extractErrorMessage(body), response.status);
   }
 
   recordApiRequestOutcome(path, method, Date.now() - startedAt, 'ok');
   return body as T;
+}
+
+/** One request, with the one retry a timeout gets (below). */
+async function requestWithRetry<T>(
+  path: string,
+  accessToken: string,
+  init: RequestInit | undefined,
+  timeoutMs: number,
+): Promise<T> {
+  try {
+    return await requestOnce<T>(path, accessToken, init, timeoutMs);
+  } catch (err) {
+    if (!(err instanceof RequestTimeoutError)) throw err;
+    if (!RETRY_SAFE_METHODS.has((init?.method ?? 'GET').toUpperCase())) throw err;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    return requestOnce<T>(path, accessToken, init, timeoutMs);
+  }
 }
 
 /**
@@ -123,6 +152,11 @@ async function requestOnce<T>(
  * usually lands on one that's now warm. A second timeout, a timed-out POST or
  * PATCH, or any other error propagates as-is, for the caller's own existing
  * error handling/Retry affordance.
+ *
+ * The sign-in token is kept current (apiAuth.ts): one about to expire is swapped for the
+ * session's own before it's sent, and a request the API refuses as unauthorised (401) is sent
+ * once more with a refreshed token -- the API refuses before doing anything, so any method is safe
+ * to repeat then.
  */
 export async function request<T>(
   path: string,
@@ -131,12 +165,13 @@ export async function request<T>(
   options?: { timeoutMs?: number },
 ): Promise<T> {
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const token = await tokenToSend(accessToken);
   try {
-    return await requestOnce<T>(path, accessToken, init, timeoutMs);
+    return await requestWithRetry<T>(path, token, init, timeoutMs);
   } catch (err) {
-    if (!(err instanceof RequestTimeoutError)) throw err;
-    if (!RETRY_SAFE_METHODS.has((init?.method ?? 'GET').toUpperCase())) throw err;
-    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-    return requestOnce<T>(path, accessToken, init, timeoutMs);
+    if (!(err instanceof ApiError) || err.status !== 401) throw err;
+    const refreshed = await tokenAfterRefusal(token);
+    if (!refreshed) throw err;
+    return requestWithRetry<T>(path, refreshed, init, timeoutMs);
   }
 }

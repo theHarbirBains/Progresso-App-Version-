@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import {
@@ -88,6 +88,14 @@ export function usePersonProfile({
     const unsubscribe = navigation.addListener('focus', () => void load());
     return unsubscribe;
   }, [navigation, load]);
+
+  // A read that failed is tried again by itself once the sign-in token changes (refreshed after
+  // the app comes back to the front) -- the page doesn't wait to be left and opened again.
+  const failed = useRef(false);
+  failed.current = error !== null;
+  useEffect(() => {
+    if (failed.current) void load();
+  }, [load]);
 
   /** Pull to refresh: the profile read again. */
   async function refresh() {

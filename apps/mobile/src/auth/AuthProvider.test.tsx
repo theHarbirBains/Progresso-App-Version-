@@ -1,5 +1,6 @@
 import { AppState, Text, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { tokenAfterRefusal, tokenToSend } from '../lib/apiAuth';
 import { supabase } from '../lib/supabase';
 import { AuthProvider, useAuth } from './AuthProvider';
 
@@ -27,6 +28,7 @@ jest.mock('../lib/supabase', () => ({
       resetPasswordForEmail: jest.fn(),
       updateUser: jest.fn(),
       getSession: jest.fn().mockResolvedValue({ data: { session: null } }),
+      refreshSession: jest.fn(),
       onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
       startAutoRefresh: jest.fn().mockResolvedValue(undefined),
       stopAutoRefresh: jest.fn().mockResolvedValue(undefined),
@@ -120,5 +122,63 @@ describe('AuthProvider -- token refresh while backgrounded', () => {
 
     expect(remove).toHaveBeenCalled();
     addEventListenerSpy.mockRestore();
+  });
+});
+
+describe('AuthProvider -- the token API calls send', () => {
+  const mockGetSession = supabase.auth.getSession as jest.Mock;
+  const mockRefreshSession = supabase.auth.refreshSession as jest.Mock;
+  const session = (token: string) => ({ data: { session: { access_token: token } } });
+  /** A JWT-shaped token that expired a minute ago. */
+  const expired = `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 }))}.sig`;
+
+  let appState: jest.SpyInstance;
+  beforeEach(() => {
+    appState = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockReturnValue({ remove: jest.fn() } as unknown as ReturnType<
+        typeof AppState.addEventListener
+      >);
+  });
+
+  afterEach(() => {
+    appState.mockRestore();
+    mockGetSession.mockReset().mockResolvedValue({ data: { session: null } });
+    mockRefreshSession.mockReset();
+  });
+
+  it('is the session’s own, refreshed, in place of one that has expired', async () => {
+    render(<AuthProvider>{null}</AuthProvider>);
+    mockGetSession.mockResolvedValue(session('current-token'));
+    await act(async () => {
+      expect(await tokenToSend(expired)).toBe('current-token');
+    });
+  });
+
+  it('after a refusal, is the session’s own if it has moved on, else a refreshed one', async () => {
+    render(<AuthProvider>{null}</AuthProvider>);
+    mockGetSession.mockResolvedValue(session('moved-on'));
+    await act(async () => {
+      expect(await tokenAfterRefusal('stale')).toBe('moved-on');
+    });
+    expect(mockRefreshSession).not.toHaveBeenCalled();
+
+    mockGetSession.mockResolvedValue(session('stale'));
+    mockRefreshSession.mockResolvedValue(session('refreshed'));
+    await act(async () => {
+      expect(await tokenAfterRefusal('stale')).toBe('refreshed');
+    });
+  });
+
+  it('is none once signed out, or once the provider is gone', async () => {
+    const { unmount } = render(<AuthProvider>{null}</AuthProvider>);
+    await act(async () => {
+      expect(await tokenAfterRefusal('stale')).toBeNull();
+    });
+    unmount();
+    mockGetSession.mockResolvedValue(session('current-token'));
+    await act(async () => {
+      expect(await tokenToSend(expired)).toBe(expired);
+    });
   });
 });

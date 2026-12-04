@@ -9,6 +9,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
+import { setTokenSource } from '../lib/apiAuth';
 import { supabase } from '../lib/supabase';
 import { forgetThisDevice } from '../lib/pushNotifications';
 import { clearSentryUser, setSentryUser } from '../lib/sentry';
@@ -109,11 +110,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     });
 
+    // Where the API client gets a current token when the one a screen hands it has expired or is
+    // refused (lib/apiAuth.ts): the session's own, which getSession() refreshes first if needed.
+    setTokenSource({
+      current: async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
+      refreshed: async (stale) => {
+        const { data } = await supabase.auth.getSession();
+        const now = data.session?.access_token ?? null;
+        if (!now || now !== stale) return now;
+        const { data: next } = await supabase.auth.refreshSession();
+        return next.session?.access_token ?? null;
+      },
+    });
+
     return () => {
       mounted = false;
       subscription.unsubscribe();
       urlSubscription.remove();
       appStateSubscription.remove();
+      setTokenSource(null);
     };
   }, []);
 

@@ -282,6 +282,57 @@ describe('PersonProfileScreen', () => {
     expect(getPersonProfile).toHaveBeenCalledTimes(1);
   });
 
+  /** A page that comes into view once, as a real one does -- not again as its listener changes. */
+  function inViewOnce() {
+    let shown = false;
+    return {
+      ...navigation,
+      addListener: jest.fn((event: string, cb: () => void) => {
+        if (event === 'focus' && !shown) {
+          shown = true;
+          cb();
+        }
+        return jest.fn();
+      }),
+    };
+  }
+
+  it('tries again by itself once the sign-in token is refreshed, after a refused read', async () => {
+    (getPersonProfile as jest.Mock)
+      .mockRejectedValueOnce(new Error('Invalid or expired token'))
+      .mockResolvedValue(profile({ followStatus: 'accepted' }));
+    const page = inViewOnce();
+    const { rerender } = render(<PersonProfileScreen navigation={page} route={route} />);
+    expect(await screen.findByTestId('person-profile-error')).toHaveTextContent(
+      /Invalid or expired token/,
+    );
+
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { id: 'me' },
+      session: { access_token: 'token-2' },
+    });
+    rerender(<PersonProfileScreen navigation={page} route={route} />);
+    expect(await screen.findByTestId('person-profile-name')).toBeTruthy();
+    expect(getPersonProfile).toHaveBeenLastCalledWith('token-2', 'sam');
+    expect(screen.queryByTestId('person-profile-error')).toBeNull();
+  });
+
+  it("doesn't read again on a new token when the last read was fine", async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile({ followStatus: 'accepted' }));
+    const page = inViewOnce();
+    const { rerender } = render(<PersonProfileScreen navigation={page} route={route} />);
+    await screen.findByTestId('person-profile-name');
+    (getPersonProfile as jest.Mock).mockClear();
+
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { id: 'me' },
+      session: { access_token: 'token-2' },
+    });
+    rerender(<PersonProfileScreen navigation={page} route={route} />);
+    await act(async () => {});
+    expect(getPersonProfile).not.toHaveBeenCalled();
+  });
+
   it('offers someone you follow a live workout together, and nobody else', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(profile({ followStatus: 'accepted' }));
     renderScreen();
