@@ -1,11 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { MontageFrame } from '../lib/api';
+import type { Size } from '../profile/montage/montageFrame';
 import { fetchOwnMontage, type OwnMontageItem } from '../profile/montage/montageQueries';
 import {
   dropPickedPhoto,
   keepPickedPhoto,
   montagePhoto,
   NO_SHARE_PHOTO,
+  readPhotoSize,
   readSharePhotoSetting,
   resolveSharePhoto,
   writeSharePhotoSetting,
@@ -19,8 +22,9 @@ import {
  * person's last choice read from the phone as the page opens (sharePhoto.ts), their profile
  * picture and montage photos to choose from (the montage read straight from Supabase, as the
  * Montage page reads it -- once as the page opens if a montage photo is the one chosen, else when
- * the chooser opens), and a photo picked from the phone, whole. Every change is kept on the phone
- * at once.
+ * the chooser opens), and a photo picked from the phone, whole -- and where it sits in the card, as
+ * adjusted (`adjust`; a photo whose size isn't kept has it read from the photo, so it can be).
+ * Every change is kept on the phone at once.
  */
 export function useSharePhoto(userId: string, avatarUrl: string | null) {
   const [setting, setSetting] = useState<SharePhotoSetting | null>(null);
@@ -28,6 +32,8 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
   const [montageStatus, setMontageStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  // The sizes read from photos whose size isn't kept, by their key.
+  const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(new Map());
   const montageRead = useRef<Promise<void> | null>(null);
 
   const loadMontage = useCallback(() => {
@@ -67,9 +73,33 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
   );
 
   const choice = setting?.choice ?? null;
-  const photo = useMemo(
+  const frame = setting?.frame ?? null;
+  const resolved = useMemo(
     () => resolveSharePhoto(choice, avatarUrl, montage),
     [choice, avatarUrl, montage],
+  );
+  // Its size, read from the photo where it isn't kept -- once a photo.
+  const sizeKnown = !resolved || resolved.size !== null || sizes.has(resolved.key);
+  useEffect(() => {
+    if (!resolved || sizeKnown) return;
+    let live = true;
+    const { key } = resolved;
+    void readPhotoSize(resolved).then((size) => {
+      if (live && size) setSizes((previous) => new Map(previous).set(key, size));
+    });
+    return () => {
+      live = false;
+    };
+  }, [resolved, sizeKnown]);
+  // As the card draws it: framed as adjusted, else as it comes.
+  const photo = useMemo<SharePhoto | null>(
+    () =>
+      resolved && {
+        ...resolved,
+        size: resolved.size ?? sizes.get(resolved.key) ?? null,
+        frame: frame ?? resolved.frame,
+      },
+    [resolved, sizes, frame],
   );
   // The montage photo chosen, before the montage is read: it may well still be there.
   const resolving =
@@ -93,7 +123,8 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
     if (previous?.kind === 'library' && !(next.kind === 'library' && next.uri === previous.uri)) {
       dropPickedPhoto(previous.uri);
     }
-    update({ choice: next });
+    // A new photo starts from its own framing.
+    update({ choice: next, frame: null });
   }
 
   return {
@@ -135,6 +166,11 @@ export function useSharePhoto(userId: string, avatarUrl: string | null) {
       } finally {
         setPicking(false);
       }
+    },
+    /** Where the photo sits in the card, as adjusted -- null for its own framing again. */
+    adjust(next: MontageFrame | null) {
+      if (!setting?.choice) return;
+      update({ choice: setting.choice, frame: next });
     },
     /** Forgets the photo: a photo picked from the phone deleted too. */
     remove() {

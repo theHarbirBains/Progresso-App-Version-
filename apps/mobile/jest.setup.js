@@ -241,6 +241,20 @@ jest.mock('expo-image', () => {
   return { Image };
 });
 
+// React Native's Image.getSize asks the native image loader for a promise; jest-expo's stand-in
+// for that loader answers an old-style callback instead, which throws. Every photo here measures
+// 320x240, answered the way React Native answers (a promise, or the callback when one is given).
+{
+  const { Image } = require('react-native');
+  Image.getSize = jest.fn((uri, success) => {
+    if (typeof success === 'function') {
+      process.nextTick(() => success(320, 240));
+      return undefined;
+    }
+    return Promise.resolve({ width: 320, height: 240 });
+  });
+}
+
 // expo-widgets (the home-screen widgets and the Lock Screen workout card) talks to an iOS widget
 // extension that doesn't exist in Jest. createWidget/createLiveActivity hand back stand-ins whose
 // methods are jest.fn()s, and keep the layout they were given -- already a string, since the

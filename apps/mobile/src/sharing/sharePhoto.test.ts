@@ -171,12 +171,29 @@ describe('what the card shows', () => {
 describe('keeping the choice on the phone', () => {
   it('reads nothing kept as no photo, and keeps a choice per person', async () => {
     expect(await readSharePhotoSetting('user-1')).toEqual(NO_SHARE_PHOTO);
-    await writeSharePhotoSetting('user-1', { choice: { kind: 'avatar' } });
-    expect(await readSharePhotoSetting('user-1')).toEqual({ choice: { kind: 'avatar' } });
+    await writeSharePhotoSetting('user-1', { choice: { kind: 'avatar' }, frame: null });
+    expect(await readSharePhotoSetting('user-1')).toEqual({
+      choice: { kind: 'avatar' },
+      frame: null,
+    });
     expect(await readSharePhotoSetting('user-2')).toEqual(NO_SHARE_PHOTO);
     // Removing it forgets it.
     await writeSharePhotoSetting('user-1', NO_SHARE_PHOTO);
     expect(await AsyncStorage.getItem('@progresso/sharePhoto/user-1')).toBeNull();
+  });
+
+  it('keeps where the photo sits in the card, and never a framing that makes no sense', async () => {
+    const frame = { x: 0.4, y: 0.3, zoom: 1.5 };
+    await writeSharePhotoSetting('user-1', { choice: { kind: 'avatar' }, frame });
+    expect(await readSharePhotoSetting('user-1')).toEqual({ choice: { kind: 'avatar' }, frame });
+    await AsyncStorage.setItem(
+      '@progresso/sharePhoto/user-1',
+      JSON.stringify({ choice: { kind: 'avatar' }, frame: { x: 2, y: 0.3, zoom: 9 } }),
+    );
+    expect(await readSharePhotoSetting('user-1')).toEqual({
+      choice: { kind: 'avatar' },
+      frame: null,
+    });
   });
 
   it('treats anything it can’t read as no photo', async () => {
@@ -197,6 +214,7 @@ describe('keeping the choice on the phone', () => {
     );
     expect(await readSharePhotoSetting('user-1')).toEqual({
       choice: { kind: 'montage', id: 'gym' },
+      frame: null,
     });
   });
 

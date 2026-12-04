@@ -481,10 +481,55 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
       uri: AVATAR,
     });
     // Under the switch: the photo, and a way to change it.
-    expect(screen.getByTestId('share-background-photo-row')).toHaveTextContent(
-      'Profile PictureChange Photo',
+    expect(screen.getByTestId('share-background-photo-row')).toHaveTextContent('Change');
+    expect(screen.getByTestId('share-background-photo-row').props.accessibilityLabel).toBe(
+      'Profile Picture. Change photo',
     );
-    expect(await stored('@progresso/sharePhoto/user-1')).toEqual({ choice: { kind: 'avatar' } });
+    expect(await stored('@progresso/sharePhoto/user-1')).toEqual({
+      choice: { kind: 'avatar' },
+      frame: null,
+    });
+  });
+
+  it('adjusts where the photo sits in the card, and keeps it for next time', async () => {
+    withAvatar();
+    await AsyncStorage.setItem(
+      '@progresso/shareLook/user-1',
+      JSON.stringify({ template: 'top-sets', background: 'photo' }),
+    );
+    await AsyncStorage.setItem(
+      '@progresso/sharePhoto/user-1',
+      JSON.stringify({ choice: { kind: 'avatar' } }),
+    );
+    renderShare();
+    await screen.findByTestId('share-story-top-sets');
+    // Its size is read from the photo (320x240 in tests): then it can be framed.
+    await waitFor(() =>
+      expect(screen.getByTestId('share-background-adjust').props.accessibilityState).toEqual({
+        disabled: false,
+      }),
+    );
+    const before = StyleSheet.flatten(
+      screen.getAllByTestId('share-story-backdrop')[0]!.props.style,
+    );
+    fireEvent.press(screen.getByTestId('share-background-adjust'));
+
+    // The card in view over the photo, ringed in its frame.
+    const stage = await screen.findByTestId('share-photo-framer-stage');
+    fireEvent(stage, 'layout', { nativeEvent: { layout: { width: 300, height: 600 } } });
+    expect(await screen.findByTestId('share-photo-framer-card')).toBeTruthy();
+    fireEvent(stage, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    fireEvent.press(screen.getByTestId('share-photo-framer-done'));
+
+    await waitFor(async () =>
+      expect(await stored('@progresso/sharePhoto/user-1')).toMatchObject({
+        choice: { kind: 'avatar' },
+        frame: { zoom: 1.25 },
+      }),
+    );
+    // The card draws it zoomed in.
+    const after = StyleSheet.flatten(screen.getAllByTestId('share-story-backdrop')[0]!.props.style);
+    expect(after.width).toBeGreaterThan(before.width as number);
   });
 
   it('frames a montage photo as its owner framed it -- never offering its videos', async () => {

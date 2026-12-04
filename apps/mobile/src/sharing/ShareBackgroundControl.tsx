@@ -33,7 +33,8 @@ function PhotoCircle({ photo, size }: { photo: SharePhoto; size: number }) {
 /**
  * Share Workout's background (Harbir's redesign, 2026-12-03): what the card sits on -- Theme Photo
  * (the theme's own, darkened so the words read: the default), Your Photo, or See-Through (nothing,
- * to lay over their own story). With Your Photo, the photo chosen and Change Photo under it; with
+ * to lay over their own story). With Your Photo, the photo chosen with Adjust (where it sits in the
+ * card -- SharePhotoFramer, once its size is known) and Change Photo under it; with
  * none chosen yet, the chooser opens -- the profile picture and the montage's photos as circles
  * (the one chosen ringed in the accent), Choose From Photos, and Remove Photo once there's one,
  * with a line that the photo stays on the phone.
@@ -44,12 +45,15 @@ export function ShareBackgroundControl({
   state,
   accentColor,
   onAccentColor,
+  onAdjust,
   disabled = false,
   testID = 'share-background',
 }: {
   background: ShareBackgroundKind;
   onChange: (background: ShareBackgroundKind) => void;
   state: SharePhotoState;
+  /** Opens Adjust Photo, for where the photo sits in the card. */
+  onAdjust: () => void;
   accentColor: string;
   onAccentColor: string;
   disabled?: boolean;
@@ -89,16 +93,7 @@ export function ShareBackgroundControl({
         sliding
       />
       {background === 'photo' ? (
-        <TouchableOpacity
-          testID={`${testID}-photo-row`}
-          style={styles.photoRow}
-          onPress={openChooser}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={
-            state.photo ? `${state.photo.label}. Change photo` : 'Choose your photo'
-          }
-        >
+        <View style={styles.photoRow}>
           {state.picking ? (
             <View style={[styles.circle, styles.thumbWaiting]}>
               <ActivityIndicator color={accentColor} />
@@ -117,10 +112,44 @@ export function ShareBackgroundControl({
                 ? state.photo.label
                 : 'No photo chosen'}
           </Text>
-          <Text style={[styles.change, { color: accentColor }]}>
-            {state.photo ? 'Change Photo' : 'Choose Photo'}
-          </Text>
-        </TouchableOpacity>
+          {/* Where it sits in the card, once its size is known (a photo can't be framed without). */}
+          {state.photo && !state.picking ? (
+            <TouchableOpacity
+              testID={`${testID}-adjust`}
+              style={styles.rowAction}
+              onPress={onAdjust}
+              disabled={busy || !state.photo.size}
+              accessibilityRole="button"
+              accessibilityLabel="Adjust photo"
+              accessibilityHint="Move and zoom it in the card"
+              accessibilityState={{ disabled: busy || !state.photo.size }}
+            >
+              <Text
+                style={[
+                  styles.change,
+                  { color: accentColor },
+                  !state.photo.size && styles.actionWaiting,
+                ]}
+              >
+                Adjust
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity
+            testID={`${testID}-photo-row`}
+            style={styles.rowAction}
+            onPress={openChooser}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel={
+              state.photo ? `${state.photo.label}. Change photo` : 'Choose your photo'
+            }
+          >
+            <Text style={[styles.change, { color: accentColor }]}>
+              {state.photo ? 'Change' : 'Choose Photo'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       ) : null}
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} testID={`${testID}-sheet`}>
@@ -235,6 +264,15 @@ const styles = StyleSheet.create({
   change: {
     ...typeScale.callout,
     fontFamily: fonts.semibold,
+  },
+  // Adjust and Change, side by side at the line's end, each a full 44pt target.
+  rowAction: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  // Adjust while the photo's size is still being read.
+  actionWaiting: {
+    opacity: 0.4,
   },
   circle: {
     overflow: 'hidden',

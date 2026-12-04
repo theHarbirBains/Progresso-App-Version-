@@ -1,11 +1,5 @@
-import { useRef, useState } from 'react';
-import {
-  PanResponder,
-  StyleSheet,
-  View,
-  type AccessibilityActionEvent,
-  type NativeTouchEvent,
-} from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
@@ -14,10 +8,8 @@ import { colors, radii, spacing, typeScale } from '../design/theme';
 import type { MontageFrame } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import {
-  automaticFrame,
   framedRect,
   leanFor,
-  movedFrame,
   photoSize,
   PICTURE_BOX_ASPECT,
   type Size,
@@ -25,6 +17,7 @@ import {
 import { photoSource } from '../profile/montage/montageMedia';
 import { saveMontageFrame } from '../profile/montage/montageQueries';
 import { MontagePanel } from '../profile/montage/ProfileMontage';
+import { useFramingGesture } from '../profile/montage/useFramingGesture';
 import { Screen } from '../design/Screen';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -34,24 +27,6 @@ type Props = RootStackScreenProps<'ProfileMontageFrame'>;
 const BOX_SHARE = 0.72;
 /** How tall the stage is for the box: room to see the rest of the photo around it. */
 const STAGE_FOR_BOX = 1.7;
-/** How far one accessibility action moves a photo (pt) or zooms it. */
-const MOVE_STEP = 24;
-const ZOOM_STEP = 1.25;
-
-type Touches = readonly NativeTouchEvent[];
-
-function midpoint(touches: Touches): { x: number; y: number } {
-  const x = touches.reduce((sum, touch) => sum + touch.pageX, 0) / touches.length;
-  const y = touches.reduce((sum, touch) => sum + touch.pageY, 0) / touches.length;
-  return { x, y };
-}
-
-function spread(touches: Touches): number {
-  if (touches.length < 2) return 0;
-  const [a, b] = touches;
-  return Math.hypot(a!.pageX - b!.pageX, a!.pageY - b!.pageY);
-}
-
 /**
  * Adjust Photo (from Montage, a photo's row): one of your montage's photos in its panel, drawn
  * large, the rest of the photo faint around it. Drag to move it, pinch to zoom; what's inside the
@@ -77,82 +52,7 @@ export function ProfileMontageFrameScreen({ navigation, route }: Props) {
   const lean = leanFor(box.height);
   const rect = photo && stageWidth > 0 ? framedRect(box, photo, frame) : null;
 
-  // The gesture under way: where it started, and its fingers then.
-  const latest = useRef({ box, photo, frame });
-  latest.current = { box, photo, frame };
-  const gesture = useRef<{
-    start: MontageFrame;
-    fingers: number;
-    from: { x: number; y: number };
-    spread: number;
-  } | null>(null);
-
-  function begin(touches: Touches) {
-    const { box: now, photo: size, frame: current } = latest.current;
-    if (!size || touches.length === 0) return;
-    gesture.current = {
-      start: current ?? automaticFrame(now, size),
-      fingers: touches.length,
-      from: midpoint(touches),
-      spread: spread(touches),
-    };
-  }
-
-  function move(touches: Touches) {
-    const { box: now, photo: size } = latest.current;
-    const started = gesture.current;
-    if (!size || !started || touches.length === 0) return;
-    // A finger more or less starts again from where the photo is.
-    if (touches.length !== started.fingers) {
-      begin(touches);
-      return;
-    }
-    const at = midpoint(touches);
-    const scale = started.spread > 0 ? spread(touches) / started.spread : 1;
-    setFrame(
-      movedFrame(now, size, started.start, at.x - started.from.x, at.y - started.from.y, scale),
-    );
-  }
-
-  const responder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (event) => begin(event.nativeEvent.touches),
-      onPanResponderMove: (event) => move(event.nativeEvent.touches),
-      onPanResponderRelease: () => {
-        gesture.current = null;
-      },
-      onPanResponderTerminate: () => {
-        gesture.current = null;
-      },
-    }),
-  ).current;
-
-  function step(dx: number, dy: number, scale = 1) {
-    if (!photo) return;
-    setFrame((current) =>
-      movedFrame(box, photo, current ?? automaticFrame(box, photo), dx, dy, scale),
-    );
-  }
-
-  function onAccessibilityAction(event: AccessibilityActionEvent) {
-    switch (event.nativeEvent.actionName) {
-      case 'increment':
-        return step(0, 0, ZOOM_STEP);
-      case 'decrement':
-        return step(0, 0, 1 / ZOOM_STEP);
-      case 'moveLeft':
-        return step(-MOVE_STEP, 0);
-      case 'moveRight':
-        return step(MOVE_STEP, 0);
-      case 'moveUp':
-        return step(0, -MOVE_STEP);
-      case 'moveDown':
-        return step(0, MOVE_STEP);
-    }
-  }
+  const framing = useFramingGesture(box, photo, frame, setFrame);
 
   async function save() {
     setSaving(true);
@@ -199,16 +99,9 @@ export function ProfileMontageFrameScreen({ navigation, route }: Props) {
             accessibilityRole="adjustable"
             accessibilityLabel="Your photo in its frame"
             accessibilityValue={{ text: `Zoom ${(frame?.zoom ?? 1).toFixed(1)} times` }}
-            accessibilityActions={[
-              { name: 'increment', label: 'Zoom in' },
-              { name: 'decrement', label: 'Zoom out' },
-              { name: 'moveLeft', label: 'Move left' },
-              { name: 'moveRight', label: 'Move right' },
-              { name: 'moveUp', label: 'Move up' },
-              { name: 'moveDown', label: 'Move down' },
-            ]}
-            onAccessibilityAction={onAccessibilityAction}
-            {...responder.panHandlers}
+            accessibilityActions={framing.accessibilityActions}
+            onAccessibilityAction={framing.onAccessibilityAction}
+            {...framing.panHandlers}
           >
             {rect ? (
               <>

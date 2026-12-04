@@ -33,6 +33,7 @@ import {
   type StoryBackground,
 } from '../sharing/ShareCard';
 import { ShareBackgroundControl } from '../sharing/ShareBackgroundControl';
+import { SharePhotoFramer } from '../sharing/SharePhotoFramer';
 import { fetchShareCardData, type ShareCardData } from '../sharing/shareCardData';
 import {
   DEFAULT_SHARE_LOOK,
@@ -122,6 +123,8 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
   const [unloadable, setUnloadable] = useState<ReadonlySet<string>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Adjust Photo: where Your Photo sits in the card.
+  const [adjusting, setAdjusting] = useState(false);
 
   // Read the look kept on the phone as the page opens.
   useEffect(() => {
@@ -420,6 +423,7 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
             background={look.background}
             onChange={(next) => changeLook({ background: next })}
             state={sharePhoto}
+            onAdjust={() => setAdjusting(true)}
             accentColor={theme.accent}
             onAccentColor={theme.onAccent}
             disabled={busy !== null}
@@ -457,6 +461,31 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
           ) : null}
         </View>
       </Screen>
+      {sharePhoto.photo?.size && cardData ? (
+        <SharePhotoFramer
+          visible={adjusting}
+          photo={sharePhoto.photo}
+          // The card in view, over the photo as it's being framed.
+          renderStory={(photo) => (
+            <ShareStory
+              template={SHARE_TEMPLATES[index]!.id}
+              data={cardData}
+              weightUnit={weightUnit}
+              background={{ kind: 'photo', key: photo.key, photo }}
+              accent={theme.accent}
+              onAccent={theme.onAccent}
+              testID="share-photo-framer-card"
+            />
+          )}
+          accentColor={theme.accent}
+          onAccentColor={theme.onAccent}
+          onDone={(frame) => {
+            sharePhoto.adjust(frame);
+            setAdjusting(false);
+          }}
+          onClose={() => setAdjusting(false)}
+        />
+      ) : null}
       {moment}
     </View>
   );
