@@ -500,24 +500,24 @@ describe('PeopleService', () => {
         method: 'eq',
         args: ['visibility', 'public'],
       });
-      // Followers see what their followers can: no trainer-logged workouts in the counts.
-      expect(client.calls).toContainEqual({
+      // A trainer's logging for them counts like any other workout, for followers too.
+      expect(client.calls).not.toContainEqual({
         table: 'workouts',
         method: 'is',
         args: ['logged_by', null],
       });
       expect(client.rpc).toHaveBeenCalledWith('person_profile_totals', {
         p_owner: SAM,
-        p_include_trainer_logged: false,
+        p_include_trainer_logged: true,
       });
       expect(client.rpc).toHaveBeenCalledWith('person_exercise_bests', {
         p_owner: SAM,
-        p_include_trainer_logged: false,
+        p_include_trainer_logged: true,
       });
-      // In their own time zone (none saved: UTC), never a trainer's logging for them.
+      // In their own time zone (none saved: UTC).
       expect(client.rpc).toHaveBeenCalledWith('person_training_figures', {
         p_owner: SAM,
-        p_include_trainer_logged: false,
+        p_include_trainer_logged: true,
         p_zone: 'UTC',
       });
       // Their achievements as of now, before they're read.
@@ -811,11 +811,11 @@ describe('PeopleService', () => {
         mostReps: null,
         longest: null,
       });
-      // Only the workouts their followers can see.
+      // Every workout of theirs, a trainer's logging for them included.
       expect(client.rpc).toHaveBeenCalledWith('person_exercise_history', {
         p_owner: SAM,
         p_exercise: EX,
-        p_include_trainer_logged: false,
+        p_include_trainer_logged: true,
         p_limit: 100,
       });
     });
@@ -900,7 +900,7 @@ describe('PeopleService', () => {
   });
 
   describe('getWorkouts', () => {
-    it("pages someone you follow's workouts, leaving out a trainer's logging", async () => {
+    it("pages someone you follow's workouts, a trainer's logging for them included", async () => {
       const client = createMockClient();
       queueRelationship(client, [
         { id: 'f1', follower_id: ME, followee_id: SAM, status: 'accepted' },
@@ -910,7 +910,7 @@ describe('PeopleService', () => {
 
       await service.getWorkouts(ME, SAM, 2);
 
-      expect(getPersonWorkouts).toHaveBeenCalledWith(SAM, 2, { includeTrainerLogged: false });
+      expect(getPersonWorkouts).toHaveBeenCalledWith(SAM, 2);
     });
 
     it("refuses someone you don't follow", async () => {

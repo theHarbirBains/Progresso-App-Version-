@@ -130,7 +130,7 @@ describe('WorkoutSocialService', () => {
       });
     });
 
-    it("reaches a public profile's workout without a follow -- never a trainer's logging", async () => {
+    it("reaches a public profile's workout without a follow -- a trainer's logging too", async () => {
       const { client, service } = setup();
       client.queue('workouts', { data: workout(), error: null });
       queueFollowing(client, 'pending', 'public');
@@ -142,9 +142,11 @@ describe('WorkoutSocialService', () => {
         args: [{ workout_id: W, user_id: ME }],
       });
 
+      // A workout their trainer logged for them is theirs like any other (Harbir's call).
       client.queue('workouts', { data: workout({ logged_by: 'coach' }), error: null });
       queueFollowing(client, 'pending', 'public');
-      await expect(service.like(ME, W)).rejects.toBeInstanceOf(NotFoundException);
+      client.queue('workout_likes', { data: null, error: null });
+      await expect(service.like(ME, W)).resolves.not.toThrow();
     });
 
     it('sends no second push for a workout already liked', async () => {
@@ -168,11 +170,11 @@ describe('WorkoutSocialService', () => {
       expect(push.record).not.toHaveBeenCalled();
     });
 
-    it("can't reach a workout a trainer logged, or one of someone you don't follow", async () => {
+    it("can't reach a workout of someone you don't follow, whoever logged it", async () => {
       const { client, service } = setup();
-      client.queue('workouts', { data: workout({ logged_by: 'coach' }), error: null });
-      queueFollowing(client);
       client.queue('workouts', { data: workout(), error: null });
+      queueFollowing(client, 'pending');
+      client.queue('workouts', { data: workout({ logged_by: 'coach' }), error: null });
       queueFollowing(client, 'pending');
 
       await expect(service.like(ME, W)).rejects.toBeInstanceOf(NotFoundException);
@@ -271,7 +273,12 @@ describe('WorkoutSocialService', () => {
     it('counts likes and comments on the workouts you can see', async () => {
       const { client, service } = setup();
       client.queue('workouts', {
-        data: [workout(), workout({ id: 'hidden', user_id: 'stranger' })],
+        data: [
+          workout(),
+          // A trainer's logging for someone you follow counts like any other.
+          workout({ id: 'coached', logged_by: 'coach' }),
+          workout({ id: 'hidden', user_id: 'stranger' }),
+        ],
         error: null,
       });
       client.queue('follows', { data: [{ followee_id: SAM }], error: null });
@@ -285,9 +292,12 @@ describe('WorkoutSocialService', () => {
       });
       client.queue('workout_comments', { data: [{ workout_id: W, user_id: SAM }], error: null });
 
-      const summary = await service.summarize(ME, [W, 'hidden']);
+      const summary = await service.summarize(ME, [W, 'coached', 'hidden']);
 
-      expect(summary).toEqual({ [W]: { likeCount: 2, commentCount: 1, likedByMe: true } });
+      expect(summary).toEqual({
+        [W]: { likeCount: 2, commentCount: 1, likedByMe: true },
+        coached: { likeCount: 0, commentCount: 0, likedByMe: false },
+      });
     });
   });
 });

@@ -29,6 +29,11 @@ const TOP_SETS = 100;
 const LAST_DAYS = 30;
 /** How many mutual friends a profile lists (the count is all of them). */
 const MUTUALS = 50;
+/**
+ * A workout a trainer logged for someone is theirs like any other, for everyone who can see their
+ * activity (Harbir's call, 2026-12-03). The database functions still take the switch.
+ */
+const INCLUDE_TRAINER_LOGGED = true;
 /** The private bucket a montage's photos and videos are in (20261205100000_profile_montage.sql). */
 const MONTAGE_BUCKET = 'profile-montage';
 /** How long a montage's links work: the profile is read again each time it opens. */
@@ -239,8 +244,8 @@ export interface PersonProfile {
 /**
  * Other people's profiles: who they are, who follows them, and -- for someone the viewer follows
  * (accepted), or the viewer themselves -- their workouts, stats, and every exercise's best set,
- * top sets and records, from the workouts their followers can see (finished, not deleted, not
- * logged by a trainer -- their own count those too). Finding
+ * top sets and records, from their finished, undeleted workouts -- a trainer's logging for them
+ * included, which is theirs like any other (Harbir's call, 2026-12-03). Finding
  * friends from contacts lives here too. Everyone blocked either way is left out, and a person
  * who blocked the viewer can't be opened at all.
  */
@@ -300,12 +305,10 @@ export class PeopleService {
     // Their rank and achievements as of now, whether or not their own app has asked lately.
     if (showsRank || visible) await this.awardAchievements(personId, aboutRow?.time_zone ?? null);
     const [stats, training, trophies, exercises, achievements, rank, montage] = await Promise.all([
-      visible ? this.workoutStats(personId, relationship.isSelf) : null,
-      visible
-        ? this.trainingFigures(personId, relationship.isSelf, aboutRow?.time_zone ?? null)
-        : null,
+      visible ? this.workoutStats(personId) : null,
+      visible ? this.trainingFigures(personId, aboutRow?.time_zone ?? null) : null,
       visible ? this.trophies(personId) : null,
-      visible ? this.exerciseBests(personId, relationship.isSelf) : null,
+      visible ? this.exerciseBests(personId) : null,
       visible ? this.earnedAchievements(personId) : null,
       showsRank ? this.rankOf(personId) : null,
       visible ? this.montage(personId) : null,
@@ -407,9 +410,7 @@ export class PeopleService {
     if (!canSeeActivity(relationship)) {
       throw new ForbiddenException('Follow them to see their workouts');
     }
-    return this.feedService.getPersonWorkouts(personId, page, {
-      includeTrainerLogged: relationship.isSelf,
-    });
+    return this.feedService.getPersonWorkouts(personId, page);
   }
 
   /**
@@ -429,7 +430,7 @@ export class PeopleService {
     const args = {
       p_owner: personId,
       p_exercise: exerciseId,
-      p_include_trainer_logged: relationship.isSelf,
+      p_include_trainer_logged: INCLUDE_TRAINER_LOGGED,
     };
     const [history, records] = await Promise.all([
       client.rpc('person_exercise_history', { ...args, p_limit: TOP_SETS }),
@@ -642,7 +643,6 @@ export class PeopleService {
    */
   private async trainingFigures(
     personId: string,
-    includeTrainerLogged: boolean,
     timeZone: string | null,
   ): Promise<ProfileTraining | null> {
     try {
@@ -650,7 +650,7 @@ export class PeopleService {
         .getClient()
         .rpc('person_training_figures', {
           p_owner: personId,
-          p_include_trainer_logged: includeTrainerLogged,
+          p_include_trainer_logged: INCLUDE_TRAINER_LOGGED,
           p_zone: timeZone ?? 'UTC',
         });
       if (error) throw new Error(error.message);
@@ -686,10 +686,7 @@ export class PeopleService {
     }
   }
 
-  private async workoutStats(
-    personId: string,
-    includeTrainerLogged: boolean,
-  ): Promise<ProfileStats> {
+  private async workoutStats(personId: string): Promise<ProfileStats> {
     const client = this.supabaseService.getClient();
     const since = new Date(Date.now() - LAST_DAYS * 24 * 60 * 60 * 1000).toISOString();
     const count = (recent: boolean) => {
@@ -699,7 +696,6 @@ export class PeopleService {
         .eq('user_id', personId)
         .not('completed_at', 'is', null)
         .is('deleted_at', null);
-      if (!includeTrainerLogged) query = query.is('logged_by', null);
       if (recent) query = query.gte('performed_at', since);
       return query;
     };
@@ -708,7 +704,7 @@ export class PeopleService {
       count(true),
       client.rpc('person_profile_totals', {
         p_owner: personId,
-        p_include_trainer_logged: includeTrainerLogged,
+        p_include_trainer_logged: INCLUDE_TRAINER_LOGGED,
       }),
     ]);
     if (all.error || recent.error || totals.error) {
@@ -850,13 +846,10 @@ export class PeopleService {
   }
 
   /** Every exercise they've done, with its best set, the most-done first. */
-  private async exerciseBests(
-    personId: string,
-    includeTrainerLogged: boolean,
-  ): Promise<ExerciseBest[]> {
+  private async exerciseBests(personId: string): Promise<ExerciseBest[]> {
     const { data, error } = await this.supabaseService.getClient().rpc('person_exercise_bests', {
       p_owner: personId,
-      p_include_trainer_logged: includeTrainerLogged,
+      p_include_trainer_logged: INCLUDE_TRAINER_LOGGED,
     });
     if (error) throw new InternalServerErrorException('Failed to load lifts');
     const rows = (data ?? []) as {

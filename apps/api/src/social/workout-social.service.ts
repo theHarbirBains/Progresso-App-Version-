@@ -26,7 +26,6 @@ interface WorkoutRow {
   performed_at: string;
   completed_at: string | null;
   deleted_at: string | null;
-  logged_by: string | null;
   strength_ended_at?: string | null;
   group_id?: string | null;
 }
@@ -132,8 +131,7 @@ export interface SocialSummary {
 /**
  * A finished workout's likes and comments, and the workout itself for someone else to read. A
  * workout can be seen -- and liked and commented on -- by its owner, and by the people whose
- * follow they accepted, unless a trainer logged it (that isn't something the owner chose to
- * share). Anything from someone blocked either way is left out; a workout that can't be seen
+ * follow they accepted, a trainer's logging for them included (Harbir's call, 2026-12-03). Anything from someone blocked either way is left out; a workout that can't be seen
  * reads as not found, so nothing about it leaks. A like or a comment is pushed to the owner
  * (when they want it), never for their own.
  */
@@ -410,7 +408,7 @@ export class WorkoutSocialService {
     const [workouts, followeeIds, blocks] = await Promise.all([
       client
         .from('workouts')
-        .select('id, user_id, completed_at, deleted_at, logged_by')
+        .select('id, user_id, completed_at, deleted_at')
         .in('id', ids),
       this.followsService.listAcceptedFolloweeIds(viewerId),
       loadBlocks(client, viewerId),
@@ -422,9 +420,7 @@ export class WorkoutSocialService {
       .filter(
         (row) =>
           row.user_id === viewerId ||
-          (following.has(row.user_id) &&
-            row.logged_by === null &&
-            !isBlockedEitherWay(blocks, row.user_id)),
+          (following.has(row.user_id) && !isBlockedEitherWay(blocks, row.user_id)),
       )
       .map((row) => row.id);
     if (visible.length === 0) return {};
@@ -550,7 +546,7 @@ export class WorkoutSocialService {
     const { data, error } = await client
       .from('workouts')
       .select(
-        'id, user_id, name, performed_at, completed_at, deleted_at, logged_by, strength_ended_at, group_id',
+        'id, user_id, name, performed_at, completed_at, deleted_at, strength_ended_at, group_id',
       )
       .eq('id', workoutId)
       .maybeSingle();
@@ -561,7 +557,6 @@ export class WorkoutSocialService {
     }
     if (workout.user_id === viewerId) return workout;
     const relationship = await relationshipWith(client, viewerId, workout.user_id);
-    if (workout.logged_by !== null) throw new NotFoundException('Workout not found');
     if (canSeeActivity(relationship)) return workout;
     if (groupmates && workout.group_id && (await this.trainedIn(viewerId, workout.group_id))) {
       return workout;

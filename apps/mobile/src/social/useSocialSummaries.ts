@@ -7,7 +7,7 @@ import { recallShown, rememberShown } from '../lib/lastShown';
  * Likes and comments for the workouts a page shows (Feed, a profile), read each time that list
  * of workouts changes -- they change elsewhere (someone else likes or comments), so they're
  * never cached. A like shows at once and is undone if it doesn't save. A workout missing from
- * the result is one the server won't share likes for (a trainer's logging, say): no bar.
+ * the result is one the server won't share likes for (someone no longer followed, say): no bar.
  * With `rememberAs` (Feed), a reopened page starts from the counts it last showed
  * (lib/lastShown.ts) while they're read again, so its bars are there with its cards.
  */

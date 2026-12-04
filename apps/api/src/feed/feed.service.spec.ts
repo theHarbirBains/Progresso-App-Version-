@@ -625,7 +625,7 @@ describe('FeedService', () => {
       });
     });
 
-    it('leaves workouts a trainer logged for a client out of the friends feed', async () => {
+    it('shows workouts a trainer logged for a client like any other', async () => {
       const client = createMockClient();
       client.queue('follows', { data: [{ followee_id: 'user-2' }], error: null });
       client.queue('workouts', { data: [], error: null });
@@ -635,7 +635,8 @@ describe('FeedService', () => {
 
       const workoutsIndex = client.from.mock.calls.findIndex(([table]) => table === 'workouts');
       const workoutsBuilder = client.from.mock.results[workoutsIndex]?.value;
-      expect(workoutsBuilder.is).toHaveBeenCalledWith('logged_by', null);
+      expect(workoutsBuilder.is).not.toHaveBeenCalledWith('logged_by', expect.anything());
+      expect(workoutsBuilder.is).toHaveBeenCalledWith('deleted_at', null);
     });
 
     it('flags hasMore when a full page of workouts comes back', async () => {

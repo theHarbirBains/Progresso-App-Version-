@@ -8278,12 +8278,12 @@ async function main() {
         )
       ).rows[0].id;
     // A finished workout at `at`, its sets [exercise, weight, reps, mark].
-    const workout = async (owner, at, sets, { deleted = false } = {}) => {
+    const workout = async (owner, at, sets, { deleted = false, loggedBy = null } = {}) => {
       const w = (
         await admin.query(
-          `insert into public.workouts (user_id, name, performed_at, completed_at, deleted_at)
-           values ($1, 'LB', $2, $2, $3) returning id`,
-          [owner, at, deleted ? at : null],
+          `insert into public.workouts (user_id, name, performed_at, completed_at, deleted_at, logged_by)
+           values ($1, 'LB', $2, $2, $3, $4) returning id`,
+          [owner, at, deleted ? at : null, loggedBy],
         )
       ).rows[0].id;
       for (const [index, [exerciseId, weight, reps, mark]] of sets.entries()) {
@@ -8375,6 +8375,15 @@ async function main() {
         ap[quiet].shows_rank === false &&
         ap[friend].shows_rank === true,
       JSON.stringify(ap),
+    );
+    // A trainer's logging for someone is theirs like any other (20270103100000).
+    await workout(friend, thisMonth, [[fChest, 70, 6]], { loggedBy: quiet });
+    const coachedWorkouts = await board('workouts', true);
+    const coachedSets = await board('sets', true);
+    record(
+      "A trainer's logging for someone counts on their board like their own",
+      coachedWorkouts[friend].value === 2 && coachedSets[friend].value === 3,
+      JSON.stringify({ coachedWorkouts, coachedSets }),
     );
     await expectThrows(
       asUser(viewer, (c) =>
