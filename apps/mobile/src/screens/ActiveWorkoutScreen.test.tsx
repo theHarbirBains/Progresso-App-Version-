@@ -3165,8 +3165,8 @@ describe('ActiveWorkoutScreen -- a guided workout (a planned day)', () => {
 
     expect(await screen.findByTestId('active-workout-up-next-name')).toHaveTextContent('Squat');
     expect(screen.getByTestId('exercise-card-we1')).toBeTruthy();
-    // The plan sets the order: nothing to drag.
-    expect(screen.queryByTestId('exercise-card-we1-grip')).toBeNull();
+    // It drags like any live exercise (Harbir's call, 2026-12-03).
+    expect(screen.getByTestId('exercise-card-we1-grip')).toBeTruthy();
     expect(fetchDayPlan).toHaveBeenCalledWith('day1');
     // The rest of the plan is a tap away, not laid out.
     expect(screen.queryByTestId('active-workout-up-next-other-p3')).toBeNull();
@@ -3202,6 +3202,44 @@ describe('ActiveWorkoutScreen -- a guided workout (a planned day)', () => {
     expect(await screen.findByTestId('exercise-card-we1')).toBeTruthy();
     expect(fold).toHaveBeenCalledTimes(2);
     fold.mockRestore();
+  });
+
+  it('reorders a folded exercise too: held, every exercise is its row; moved, it saves', async () => {
+    mockCreateSet.mockResolvedValue({
+      id: 's-squat-1',
+      setIndex: 1,
+      weightKg: null,
+      reps: null,
+      completedAt: null,
+    });
+    renderGuided();
+    fireEvent.press(await screen.findByTestId('active-workout-up-next-start'));
+    expect(await screen.findByTestId('exercise-card-we2')).toBeTruthy();
+
+    // The bench press, done and folded, held by its name: everything shrinks to its row.
+    const held = createGestureController('active-workout-done-we1-hold');
+    held.begin({ absoluteY: 100 });
+    held.activate({ absoluteY: 100 });
+    await act(async () => {});
+    expect(screen.queryByTestId('exercise-card-we2-menu')).toBeNull();
+    held.end({ absoluteY: 100 });
+    await act(async () => {});
+    // Let go where it was: open again, nothing saved.
+    expect(await screen.findByTestId('exercise-card-we2-menu')).toBeTruthy();
+    expect(mockReorderExercises).not.toHaveBeenCalled();
+
+    // Moved below the squat being done (VoiceOver's way), it saves.
+    fireEvent(screen.getByTestId('active-workout-done-we1-grip'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'moveDown' },
+    });
+    await waitFor(() =>
+      expect(mockReorderExercises).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'we2', orderIndex: 1 }),
+        expect.objectContaining({ id: 'we1', orderIndex: 2 }),
+      ]),
+    );
+    // Folded below the one being done now: still a tap from open.
+    expect(await screen.findByTestId('active-workout-later-we1')).toBeTruthy();
   });
 
   it("adds the next set by itself once a set is filled in, up to the plan's sets", async () => {

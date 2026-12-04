@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
@@ -7,8 +8,11 @@ import { SectionHeader } from '../design/SectionHeader';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import { MUSCLE_GROUP_LABELS } from '../exercises/muscleGroups';
+import { liveWorkoutStyles } from '../screens/liveWorkoutStyles';
 import { withAlpha } from '../theme/accentColor';
+import { DragHold } from './DragHold';
 import type { PlannedExercise } from './splitPlanQueries';
+import type { DragHandle } from './useDragReorder';
 import type { WorkoutExerciseWithSets } from './workoutQueries';
 
 // The guided workout's own pieces (guidedWorkout.ts): the exercises not being done, folded to a
@@ -16,37 +20,70 @@ import type { WorkoutExerciseWithSets } from './workoutQueries';
 
 const setsText = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`;
 
-/** The exercises not being done right now, a slim row each; tapping one opens it again. */
-export function FoldedExercises({
-  exercises,
+/**
+ * An exercise not being done right now, folded to a slim section on a hairline -- its name and
+ * how many sets are done -- tapped, it opens again. Held (its name or its grip), it picks up to
+ * drag like any live exercise (Harbir's call, 2026-12-03: a split day's workout reorders too).
+ */
+export function FoldedExerciseRow({
+  exercise,
   onOpen,
+  reorder,
+  accentColor,
   testID,
 }: {
-  exercises: WorkoutExerciseWithSets[];
+  exercise: WorkoutExerciseWithSets;
   onOpen: (exerciseId: string) => void;
+  reorder?: DragHandle;
+  accentColor: string;
   testID: string;
 }) {
-  if (exercises.length === 0) return null;
+  const done = new Set(
+    exercise.sets.filter((set) => set.completedAt !== null).map((set) => set.setIndex),
+  ).size;
+  const status = done > 0 ? `${setsText(done)} done` : 'Not started';
   return (
-    <AppCard testID={testID}>
-      {exercises.map((exercise, index) => {
-        const done = new Set(
-          exercise.sets.filter((set) => set.completedAt !== null).map((set) => set.setIndex),
-        ).size;
-        return (
-          <ListRow
-            key={exercise.id}
-            testID={`${testID}-${exercise.id}`}
-            divider={index > 0}
-            title={exercise.exerciseName}
-            subtitle={done > 0 ? `${setsText(done)} done` : 'Not started'}
-            chevron
-            onPress={() => onOpen(exercise.id)}
-            accessibilityLabel={`${exercise.exerciseName}, ${done > 0 ? `${setsText(done)} done` : 'not started'}, open`}
-          />
-        );
-      })}
-    </AppCard>
+    <View
+      style={[
+        styles.folded,
+        reorder?.dragged ? [liveWorkoutStyles.cardDragged, { borderColor: accentColor }] : null,
+      ]}
+    >
+      <DragHold hold={reorder?.hold} testID={testID}>
+        <TouchableOpacity
+          testID={testID}
+          style={styles.foldedTitle}
+          onPress={() => onOpen(exercise.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${exercise.exerciseName}, ${status.toLowerCase()}, open`}
+        >
+          <Text style={styles.foldedName} numberOfLines={1}>
+            {exercise.exerciseName}
+          </Text>
+          <Text style={styles.foldedStatus}>{status}</Text>
+        </TouchableOpacity>
+      </DragHold>
+      <Feather name="chevron-right" size={18} color={colors.textMuted} />
+      {reorder ? (
+        <DragHold hold={reorder.hold} testID={`${testID}-grip`}>
+          <View
+            testID={`${testID}-grip`}
+            style={liveWorkoutStyles.exerciseGrip}
+            accessible
+            accessibilityLabel={`Move ${exercise.exerciseName}`}
+            accessibilityHint="Hold and drag to move it"
+            accessibilityActions={reorder.accessibilityActions}
+            onAccessibilityAction={reorder.onAccessibilityAction}
+          >
+            <Feather
+              name="menu"
+              size={18}
+              color={reorder.dragged ? accentColor : colors.textMuted}
+            />
+          </View>
+        </DragHold>
+      ) : null}
+    </View>
   );
 }
 
@@ -143,6 +180,30 @@ export function PlanDone({ testID }: { testID: string }) {
 }
 
 const styles = StyleSheet.create({
+  // As a live exercise's section, folded to its name: a hairline over it, a 44pt target.
+  folded: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  foldedTitle: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  foldedName: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
+  },
+  foldedStatus: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
   planDone: {
     ...typeScale.secondary,
     color: colors.textSecondary,

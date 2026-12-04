@@ -31,7 +31,7 @@ import { ExerciseCard } from '../workouts/ExerciseCard';
 import { ExercisePickerModal } from '../workouts/ExercisePickerModal';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
 import { useWarmupHint } from '../workouts/WarmupHint';
-import { FoldedExercises, PlanDone, UpNextCard } from '../workouts/GuidedWorkoutParts';
+import { FoldedExerciseRow, PlanDone, UpNextCard } from '../workouts/GuidedWorkoutParts';
 import { isGuided, plannedSetsFor, remainingPlan } from '../workouts/guidedWorkout';
 import { fetchDayPlan, type PlannedExercise } from '../workouts/splitPlanQueries';
 import { LiveProgressionSheets, useLiveProgression } from '../workouts/useLiveProgression';
@@ -577,16 +577,17 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   const handleReorderRef = useRef(handleReorder);
   handleReorderRef.current = handleReorder;
 
-  // Drag to reorder: the exercises shown, in order -- never a guided split day's, whose plan sets
-  // the order. Held, every card shrinks to its row; the page stops scrolling while one's dragged.
+  // Drag to reorder: the exercises shown, in order -- a guided split day's too (Harbir's call,
+  // 2026-12-03), its folded ones with the one being done. Held, every card shrinks to its row; the
+  // page stops scrolling while one's dragged.
   const dragKeys = useMemo(() => {
-    if (!workout || guidedPlan) return [];
+    if (!workout) return [];
     const tabs = workoutMuscleTabs(workout.exercises);
     const tab = muscleTab !== 'all' && tabs.includes(muscleTab) ? muscleTab : 'all';
     return workout.exercises
       .filter((exercise) => tab === 'all' || exercise.muscleGroup === tab)
       .map((exercise) => exercise.id);
-  }, [workout, guidedPlan, muscleTab]);
+  }, [workout, muscleTab]);
   const drag = useDragReorder(dragKeys, (ordered) => void handleReorderRef.current(ordered));
 
   // Weight/reps change handlers come from useSetInputDrafts, already stable (functional
@@ -753,10 +754,10 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     ? (focused?.id ?? null)
     : (shownExercises[0]?.exercise.id ?? null);
   const totalSets = computeTotalSets(workout.exercises);
-  // One exercise's card -- every exercise in the usual live workout, each draggable to reorder; the
-  // one being done in a guided one (no moving it there: the plan sets the order).
+  // One exercise's card, draggable to reorder -- every exercise in the usual live workout; the one
+  // being done in a guided one.
   const exerciseCard = (exercise: WorkoutExerciseWithSets) => {
-    const dragItem = guidedPlan ? null : drag.item(exercise.id);
+    const dragItem = drag.item(exercise.id);
     return (
       <DragRow key={exercise.id} item={dragItem}>
         <ExerciseCard
@@ -820,15 +821,24 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
       </DragRow>
     );
   };
-  // Guided: the exercises done before and after the one being done, and what's left of the plan
-  // -- on a muscle tab, just that muscle's (the one being done shows only when it's that muscle's;
-  // a tap on another opens it).
-  const before = focused
-    ? workout.exercises.filter((ex) => ex.orderIndex < focused.orderIndex && onTab(ex))
-    : [];
-  const after = focused
-    ? workout.exercises.filter((ex) => ex.orderIndex > focused.orderIndex && onTab(ex))
-    : [];
+  // Guided: the exercises before and after the one being done, folded to a row each, and what's
+  // left of the plan -- on a muscle tab, just that muscle's (the one being done shows only when
+  // it's that muscle's; a tap on another opens it). One list, so any of them drags.
+  const folded = (exercise: WorkoutExerciseWithSets) => {
+    const dragItem = drag.item(exercise.id);
+    const done = focused ? exercise.orderIndex < focused.orderIndex : true;
+    return (
+      <DragRow key={exercise.id} item={dragItem}>
+        <FoldedExerciseRow
+          testID={`active-workout-${done ? 'done' : 'later'}-${exercise.id}`}
+          exercise={exercise}
+          onOpen={(id) => void openExercise(id)}
+          reorder={dragHandle(dragItem)}
+          accentColor={theme.accent}
+        />
+      </DragRow>
+    );
+  };
   const remaining = guidedPlan ? remainingPlan(guidedPlan, workout.exercises) : [];
   const remainingOnTab = remaining.filter(onTab);
   return (
@@ -942,19 +952,15 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
 
                 {guidedPlan ? (
                   <>
-                    <FoldedExercises
-                      testID="active-workout-done"
-                      exercises={before}
-                      onOpen={(id) => void openExercise(id)}
-                    />
-                    {focused && onTab(focused) ? (
-                      <TutorialTarget id="live.exercise">{exerciseCard(focused)}</TutorialTarget>
-                    ) : null}
-                    <FoldedExercises
-                      testID="active-workout-later"
-                      exercises={after}
-                      onOpen={(id) => void openExercise(id)}
-                    />
+                    {shownExercises.map(({ exercise }) =>
+                      exercise.id === focused?.id ? (
+                        <TutorialTarget key={exercise.id} id="live.exercise">
+                          {exerciseCard(exercise)}
+                        </TutorialTarget>
+                      ) : (
+                        folded(exercise)
+                      ),
+                    )}
                     {remainingOnTab.length > 0 ? (
                       <UpNextCard
                         testID="active-workout-up-next"
