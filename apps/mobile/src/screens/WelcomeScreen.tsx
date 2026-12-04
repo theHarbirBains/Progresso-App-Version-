@@ -1,8 +1,13 @@
+import { Feather } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar } from '../design/Avatar';
 import { CrossFade } from '../design/CrossFade';
+import { EmptyState } from '../design/EmptyState';
+import { ErrorState } from '../design/ErrorState';
+import { SkeletonRows } from '../design/Skeleton';
+import { TextInput } from '../design/TextInput';
 import { RingDraw } from '../design/RingDraw';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { Text } from '../design/Text';
@@ -14,6 +19,8 @@ import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useAvatarPhoto } from '../profile/useAvatarPhoto';
 import { GoodLift } from '../onboarding/GoodLift';
 import { ContactSuggestions } from '../social/ContactSuggestions';
+import { PeopleList } from '../social/PeopleList';
+import { usePeopleSearch } from '../social/usePeopleSearch';
 import { useAppTheme } from '../theme/appThemeContext';
 import { AuthFrame } from './AuthFrame';
 import { authStyles } from './authStyles';
@@ -22,8 +29,10 @@ type Step = 'photo' | 'friends';
 
 /**
  * A new account's welcome, right after onboarding's answers are saved (App.tsx shows it in place
- * of the app, onboarding/welcomeStage.ts): a profile photo, then the people in their contacts
- * already on Progresso, to follow -- each skippable. It first reads the profile, daily targets and
+ * of the app, onboarding/welcomeStage.ts): a profile photo, then **Find your friends** -- a search
+ * for anyone on Progresso by name or username, and with nothing typed the people in their contacts
+ * already on Progresso (Harbir's call, 2026-12-03: contacts and search), each to follow -- each
+ * step skippable. It first reads the profile, daily targets and
  * training history again, so the app opens on everything onboarding just saved -- a trainer's
  * history claimed with their code among it (it moved after the account's first, empty read).
  */
@@ -35,7 +44,7 @@ export function WelcomeScreen({
   /** Open on the good lift (onboarding/GoodLift.tsx) -- a new account, just made (App.tsx). */
   goodLift?: boolean;
 }) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const { profile, refetch: refetchProfile } = useProfile();
   const { refetch: refetchGoals } = useNutritionGoals();
   const { refetch: refetchAllTimeStats } = useAllTimeStats();
@@ -43,6 +52,8 @@ export function WelcomeScreen({
   const avatar = useAvatarPhoto(user?.id);
   const [step, setStep] = useState<Step>('photo');
   const [lifted, setLifted] = useState(!goodLift);
+  const [typed, setTyped] = useState('');
+  const people = usePeopleSearch(session?.access_token, typed);
 
   useEffect(() => {
     void refetchProfile();
@@ -61,11 +72,44 @@ export function WelcomeScreen({
     content = (
       <AuthFrame
         title="Find your friends"
-        subtitle="See who from your contacts is already on Progresso, and follow them. Their workouts show in your Friends feed."
+        subtitle="Search for them by name or username, or see who from your contacts is already here. Their workouts show in your Friends feed."
       >
         <View testID="welcome-friends" style={styles.friends}>
+          <TextInput
+            testID="welcome-friends-search"
+            placeholder="Search by name or username"
+            value={typed}
+            onChangeText={setTyped}
+            autoCapitalize="none"
+            returnKeyType="search"
+            leftAccessory={<Feather name="search" size={16} color={colors.textMuted} />}
+            accessibilityLabel="Search for people by name or username"
+          />
           {/* Their profiles open from Find People, once in the app. */}
-          <ContactSuggestions onOpen={() => undefined} />
+          {!typed.trim() ? (
+            <ContactSuggestions onOpen={() => undefined} />
+          ) : people.error ? (
+            <ErrorState
+              testID="welcome-friends-search-error"
+              message={people.error}
+              onRetry={() => void people.retry()}
+            />
+          ) : people.loading || people.query !== typed.trim() ? (
+            <SkeletonRows testID="welcome-friends-search-loading" count={3} />
+          ) : people.results.length === 0 ? (
+            <EmptyState
+              testID="welcome-friends-search-empty"
+              title="No one found"
+              description="Check the spelling, or try their username."
+            />
+          ) : (
+            <PeopleList
+              people={people.results}
+              selfId={user?.id ?? ''}
+              onOpen={() => undefined}
+              testIDPrefix="welcome-friends-result"
+            />
+          )}
         </View>
         <PrimaryButton
           testID="welcome-done"

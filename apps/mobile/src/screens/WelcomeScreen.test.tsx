@@ -1,5 +1,5 @@
 import { GOOD_LIFT_HOLD_MS, GOOD_LIFT_STAGGER_MS } from '../onboarding/GoodLift';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { useProfile } from '../profile/ProfileProvider';
@@ -18,6 +18,13 @@ const mockInvalidateExerciseCache = jest.fn();
 jest.mock('../exercises/exerciseQueries', () => ({
   invalidateExerciseCache: (userId: string) => mockInvalidateExerciseCache(userId),
 }));
+const mockSearchUsers = jest.fn();
+const mockSendFollowRequest = jest.fn();
+jest.mock('../lib/api', () => ({
+  ...jest.requireActual('../lib/api'),
+  searchUsers: (...args: unknown[]) => mockSearchUsers(...args),
+  sendFollowRequest: (...args: unknown[]) => mockSendFollowRequest(...args),
+}));
 // The contacts part has its own tests (FindPeopleScreen's Suggested).
 jest.mock('../social/ContactSuggestions', () => {
   const { Text } = jest.requireActual('react-native');
@@ -34,7 +41,11 @@ beforeEach(() => {
   refetchProfile.mockReset().mockResolvedValue(true);
   refetchGoals.mockReset().mockResolvedValue(true);
   choosePhoto.mockReset().mockResolvedValue(undefined);
-  jest.mocked(useAuth).mockReturnValue({ user: { id: 'user-1' } } as never);
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ user: { id: 'user-1' }, session: { access_token: 'token-1' } } as never);
+  mockSearchUsers.mockReset().mockResolvedValue([]);
+  mockSendFollowRequest.mockReset().mockResolvedValue({ status: 'pending' });
   jest.mocked(useProfile).mockImplementation(
     () =>
       ({
@@ -97,6 +108,35 @@ describe('WelcomeScreen', () => {
     expect(screen.getByTestId('contact-suggestions')).toBeTruthy();
     fireEvent.press(screen.getByTestId('welcome-done'));
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('finds friends by name or username too, each to follow -- the contacts again once cleared', async () => {
+    mockSearchUsers.mockResolvedValue([
+      {
+        user: { id: 'user-2', username: 'sam', displayName: 'Sam Lee', avatarUrl: null },
+        status: 'none',
+      },
+    ]);
+    render(<WelcomeScreen onDone={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('welcome-photo-skip'));
+
+    fireEvent.changeText(screen.getByTestId('welcome-friends-search'), 'sam');
+    expect(screen.queryByTestId('contact-suggestions')).toBeNull();
+    expect(await screen.findByTestId('welcome-friends-result-user-2')).toHaveTextContent(/Sam Lee/);
+    expect(mockSearchUsers).toHaveBeenCalledWith('token-1', 'sam');
+
+    fireEvent.press(screen.getByTestId('welcome-friends-result-user-2-follow'));
+    await waitFor(() => expect(mockSendFollowRequest).toHaveBeenCalledWith('token-1', 'user-2'));
+
+    // No one by that name: it says so.
+    mockSearchUsers.mockResolvedValue([]);
+    fireEvent.changeText(screen.getByTestId('welcome-friends-search'), 'zzz');
+    expect(await screen.findByTestId('welcome-friends-search-empty')).toHaveTextContent(
+      /No one found/,
+    );
+
+    fireEvent.changeText(screen.getByTestId('welcome-friends-search'), '');
+    expect(screen.getByTestId('contact-suggestions')).toBeTruthy();
   });
 
   it('opens on the good lift for a new account, then the photo', () => {
