@@ -1,11 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  RefreshControl,
-  ScrollView,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Animated, RefreshControl, ScrollView, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';

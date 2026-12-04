@@ -582,7 +582,9 @@ describe('ProfileScreen profile picture', () => {
     renderProfile();
 
     await waitFor(() =>
-      expect(screen.getByTestId('person-profile-photo-zoom').findByType(Image).props.source).toEqual({
+      expect(
+        screen.getByTestId('person-profile-photo-zoom').findByType(Image).props.source,
+      ).toEqual({
         uri: AVATAR,
       }),
     );
