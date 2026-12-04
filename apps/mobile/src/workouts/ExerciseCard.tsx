@@ -129,9 +129,9 @@ interface Props {
   /** Its PR: the best top set ever, within the person's rep range (progression.ts's allTimeBest). */
   allTimeBest?: AllTimeBest | null;
   /** What to aim for today, from the last session (workouts/progression.ts), under Last Time. */
-  /** On a set of Last Time's that reached the top of the range: what to do today ("Hit 10! Go up to 77.5 lb today."), by its setNumber. */
+  /** On Last Time's top set, once it went past the range: what to do today ("Hit 13! Go up in weight today."), by its setNumber. */
   lastTimeFlags?: Record<number, string> | null;
-  /** Said once today's own top set reaches the top of the range, under today's sets. */
+  /** Said once today's own top set goes past the range, under today's sets. */
   sessionCue?: string | null;
   /** Today's sets that are records as they're logged (progression.ts's liveRecordMarks), by set id. */
   recordMarks?: Record<string, RecordMark> | null;
@@ -253,8 +253,8 @@ function UndoLine({
 //   (`reorder`, useDragReorder);
 // - its PR, the best top set ever (the best set within the rep range, with its date, or
 //   "Today" in the accent once today's beats it), as one line;
-// - Last time's date, with View History, and -- when a set of last time's reached the top of the
-//   range -- what to do about it today ("Hit 10! Go up in weight today."), as one line;
+// - Last time's date, with View History, and -- when last time's top set went past the range --
+//   what to do about it today ("Hit 13! Go up in weight today."), as one line;
 // - today's sets to log, as rows that never move: each with last time's matching set faint
 //   beside it (Harbir's pick: inside each set, the Last Time carousel gone), a tap copying it in,
 //   and its three lights -- each swiped left to remove it, Undo waiting where it was for a moment
@@ -333,7 +333,7 @@ function ExerciseCardComponent({
       : [];
   const lastDate =
     previousSession?.dateDisplay ?? (lastTime ? formatShortDate(lastTime.performedAt) : null);
-  // What to do today, from the first of last time's sets that reached the top of the range.
+  // What to do today, once last time's top set went past the range.
   const cue = lastTimeFlags ? (Object.values(lastTimeFlags)[0] ?? null) : null;
   // A tap on last time's set copies it into today's -- typed in, as if by hand.
   const copyLast = (setId: string, values: LastTimeValue['values']) => {

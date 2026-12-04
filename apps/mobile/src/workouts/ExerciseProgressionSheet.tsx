@@ -34,7 +34,7 @@ interface Props {
 /**
  * An exercise's own rep range, opened from its card in the live workout. Its own range wins over
  * the person's for this exercise only; with "My Range" it follows theirs. There's no weight step:
- * the suggestion once the top set reaches the top of the range says to go up, never by how much
+ * the suggestion once the top set goes past the top of the range says to go up, never by how much
  * -- and saving clears a step saved before. Nothing here changes a set, a record or a weight.
  */
 export function ExerciseProgressionSheet({
@@ -77,8 +77,8 @@ export function ExerciseProgressionSheet({
       <View style={styles.content}>
         <Text style={styles.title}>{exerciseName}</Text>
         <Text style={styles.help}>
-          The rep range this exercise is judged against. When its top set reaches the top, it&apos;s
-          time to go heavier.
+          The rep range this exercise is judged against. When its top set goes past the top,
+          it&apos;s time to go heavier.
         </Text>
         <SegmentedControl
           testID="exercise-progression-source"

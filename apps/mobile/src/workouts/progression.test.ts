@@ -57,9 +57,9 @@ describe('the starting range and guidance', () => {
 });
 
 describe('the top set', () => {
-  it('is the heaviest completed set, the first one if several tie', () => {
-    const sets = lifts([50, 12], [55, 9], [55, 8]);
-    expect(topSetOf(sets, 'weight_reps', 'bilateral')?.reps).toBe(9);
+  it('is the heaviest completed set, with the most reps at that weight', () => {
+    expect(topSetOf(lifts([50, 12], [55, 9], [55, 8]), 'weight_reps', 'bilateral')?.reps).toBe(9);
+    expect(topSetOf(lifts([55, 8], [55, 9]), 'weight_reps', 'bilateral')?.reps).toBe(9);
   });
 
   it('ignores sets not completed', () => {
@@ -77,11 +77,64 @@ describe('the top set', () => {
   });
 });
 
-describe("next time, on last time's sets", () => {
-  it('says to go up on each set that reached the top of the range, or beyond -- never by how much', () => {
+// Harbir's rule, 2026-12-04: only ever go up once the top set goes past the rep range.
+describe("next time, on last time's top set", () => {
+  it('says to go up once the top set went past the range -- never by how much', () => {
+    expect(lastTimeFlags({ ...weighted, lastSessionSets: lifts([50, 13], [50, 11]) })).toEqual({
+      1: 'Hit 13! Go up in weight today.',
+    });
+  });
+
+  it('says nothing for a top set that only reached the top of the range', () => {
+    expect(lastTimeFlags({ ...weighted, lastSessionSets: lifts([50, 12], [50, 12]) })).toEqual(
+      {},
+    );
+  });
+
+  it('says nothing about any set but the top set -- a lighter one past the range, or a warm-up', () => {
+    // 50 x 12, only at the top, is the top set; 45 x 14 went past the range but isn't it.
     expect(
       lastTimeFlags({ ...weighted, lastSessionSets: lifts([50, 12], [50, 10], [45, 14]) }),
-    ).toEqual({ 1: 'Hit 12! Go up in weight today.', 3: 'Hit 14! Go up in weight today.' });
+    ).toEqual({});
+    expect(
+      lastTimeFlags({
+        ...weighted,
+        lastSessionSets: [
+          set({ weightKg: 20 * LB, reps: 15, isWarmup: true }),
+          ...lifts([50, 11]),
+          set({ weightKg: 35 * LB, reps: 16, isDrop: true }),
+        ],
+      }),
+    ).toEqual({});
+  });
+
+  it('takes the heaviest set as the top set, past the range even beside sets within it', () => {
+    expect(
+      lastTimeFlags({ ...weighted, lastSessionSets: lifts([100, 13], [100, 11], [100, 10]) }),
+    ).toEqual({ 1: 'Hit 13! Go up in weight today.' });
+    expect(lastTimeFlags({ ...weighted, lastSessionSets: lifts([100, 10], [110, 13]) })).toEqual({
+      2: 'Hit 13! Go up in weight today.',
+    });
+    // At the heaviest weight, the most reps.
+    expect(lastTimeFlags({ ...weighted, lastSessionSets: lifts([100, 12], [100, 13]) })).toEqual({
+      2: 'Hit 13! Go up in weight today.',
+    });
+    // Past the range at a lighter weight than the heaviest: not the top set.
+    expect(lastTimeFlags({ ...weighted, lastSessionSets: lifts([110, 9], [100, 13]) })).toEqual(
+      {},
+    );
+  });
+
+  it('needs both sides of a unilateral exercise past the range', () => {
+    const unilateral = { ...weighted, movementType: 'unilateral' as const };
+    const sides = (left: number, right: number) => [
+      set({ side: 'left', weightKg: 20, reps: left }),
+      set({ side: 'right', weightKg: 20, reps: right }),
+    ];
+    expect(lastTimeFlags({ ...unilateral, lastSessionSets: sides(14, 12) })).toEqual({});
+    expect(lastTimeFlags({ ...unilateral, lastSessionSets: sides(14, 13) })).toEqual({
+      1: 'Hit 13! Go up in weight today.',
+    });
   });
 
   it('says nothing about a set short of the top -- there is no increment to recommend yet', () => {
@@ -92,15 +145,17 @@ describe("next time, on last time's sets", () => {
     expect(
       lastTimeFlags({
         ...weighted,
-        lastSessionSets: [set({ weightKg: 50 * LB, reps: 12, completedAt: null })],
+        lastSessionSets: [set({ weightKg: 50 * LB, reps: 13, completedAt: null })],
       }),
     ).toEqual({});
   });
 
-  it('follows the range: 5-10 makes 10 the top', () => {
-    expect(
-      lastTimeFlags({ ...weighted, range: { min: 5, max: 10 }, lastSessionSets: lifts([50, 10]) }),
-    ).toEqual({ 1: 'Hit 10! Go up in weight today.' });
+  it('follows the range: 5-10 makes 11 past it', () => {
+    const range = { min: 5, max: 10 };
+    expect(lastTimeFlags({ ...weighted, range, lastSessionSets: lifts([50, 10]) })).toEqual({});
+    expect(lastTimeFlags({ ...weighted, range, lastSessionSets: lifts([50, 11]) })).toEqual({
+      1: 'Hit 11! Go up in weight today.',
+    });
   });
 
   it('names no weight in either unit', () => {
@@ -108,9 +163,9 @@ describe("next time, on last time's sets", () => {
       lastTimeFlags({
         ...weighted,
         unit: 'kg',
-        lastSessionSets: [set({ weightKg: 100, reps: 12 })],
+        lastSessionSets: [set({ weightKg: 100, reps: 13 })],
       }),
-    ).toEqual({ 1: 'Hit 12! Go up in weight today.' });
+    ).toEqual({ 1: 'Hit 13! Go up in weight today.' });
   });
 
   it('says to make a bodyweight exercise harder: the weighted version, or a rep more', () => {
@@ -119,12 +174,13 @@ describe("next time, on last time's sets", () => {
       lastTimeFlags({
         ...base,
         weightedVariant: 'Weighted Pull-Up',
-        lastSessionSets: [set({ reps: 12 })],
+        lastSessionSets: [set({ reps: 13 })],
       }),
-    ).toEqual({ 1: 'Hit 12! Try Weighted Pull-Up today.' });
+    ).toEqual({ 1: 'Hit 13! Try Weighted Pull-Up today.' });
     expect(lastTimeFlags({ ...base, lastSessionSets: [set({ reps: 13 })] })).toEqual({
       1: 'Hit 13! Go for 14 today.',
     });
+    expect(lastTimeFlags({ ...base, lastSessionSets: [set({ reps: 12 })] })).toEqual({});
   });
 
   it('says nothing for a timed exercise, which has no range', () => {
@@ -139,16 +195,34 @@ describe("next time, on last time's sets", () => {
 });
 
 describe('in the workout itself', () => {
-  it('says so once the top set reaches the top of the range', () => {
+  it('says so once the top set goes past the range -- never only at its top', () => {
     expect(thisSessionCue({ ...weighted, sets: lifts([50, 10], [50, 12]) })).toBeNull();
-    expect(thisSessionCue({ ...weighted, sets: lifts([55, 12], [50, 12]) })).toBe(
-      'Top of your range. Increase the weight next time.',
+    expect(thisSessionCue({ ...weighted, sets: lifts([55, 12], [50, 12]) })).toBeNull();
+    expect(thisSessionCue({ ...weighted, sets: lifts([55, 13], [50, 14]) })).toBe(
+      'Past your rep range. Go up in weight next time.',
     );
+    expect(thisSessionCue({ ...weighted, sets: lifts([100, 10], [110, 13]) })).toBe(
+      'Past your rep range. Go up in weight next time.',
+    );
+  });
+
+  it('judges only the top set: not a lighter set past the range, a warm-up or a drop', () => {
+    expect(thisSessionCue({ ...weighted, sets: lifts([55, 10], [45, 15]) })).toBeNull();
+    expect(
+      thisSessionCue({
+        ...weighted,
+        sets: [
+          set({ weightKg: 20 * LB, reps: 15, isWarmup: true }),
+          ...lifts([50, 11]),
+          set({ weightKg: 35 * LB, reps: 16, isDrop: true }),
+        ],
+      }),
+    ).toBeNull();
   });
 
   it('only counts completed sets', () => {
     expect(
-      thisSessionCue({ ...weighted, sets: [set({ weightKg: 30, reps: 12, completedAt: null })] }),
+      thisSessionCue({ ...weighted, sets: [set({ weightKg: 30, reps: 13, completedAt: null })] }),
     ).toBeNull();
   });
 
@@ -158,12 +232,15 @@ describe('in the workout itself', () => {
         ...weighted,
         measurementType: 'bodyweight',
         weightedVariant: 'Weighted Pull-Up',
-        sets: [set({ reps: 12 })],
+        sets: [set({ reps: 13 })],
       }),
-    ).toBe('Top of your range. Next time, add reps or try Weighted Pull-Up.');
+    ).toBe('Past your rep range. Next time, add reps or try Weighted Pull-Up.');
     expect(
       thisSessionCue({ ...weighted, measurementType: 'bodyweight', sets: [set({ reps: 13 })] }),
-    ).toBe('Top of your range. Next time, go for more reps.');
+    ).toBe('Past your rep range. Next time, go for more reps.');
+    expect(
+      thisSessionCue({ ...weighted, measurementType: 'bodyweight', sets: [set({ reps: 12 })] }),
+    ).toBeNull();
   });
 
   it('notices a new time on a timed exercise', () => {
@@ -289,11 +366,11 @@ describe('progressionForExercise', () => {
     exerciseName: 'Bench Press',
     movementType: 'bilateral' as const,
     measurementType: 'weight_reps' as const,
-    sets: lifts([50, 12]),
+    sets: lifts([50, 13]),
   };
   const base = {
     exercise,
-    lastSessionSets: lifts([50, 12]),
+    lastSessionSets: lifts([50, 13]),
     settings: { range: { min: 8, max: 12 }, enabled: true, unit: 'lb' as const },
     repPRs: [
       {
@@ -324,10 +401,9 @@ describe('progressionForExercise', () => {
         durationSeconds: null,
         achievedAt: '2026-09-02T10:00:00.000Z',
       },
-      lastTimeFlags: { 1: 'Hit 12! Go up in weight today.' },
-      sessionCue: 'Top of your range. Increase the weight next time.',
-      // Today's set is the first at its rep count: a record as it's logged.
-      // 50 x 12 beats the best at 12, but only a true 1RM is a PR.
+      lastTimeFlags: { 1: 'Hit 13! Go up in weight today.' },
+      sessionCue: 'Past your rep range. Go up in weight next time.',
+      // 50 x 13, out of the range, doesn't beat the best top set kept (55 x 10, in it).
       recordMarks: {},
     });
   });
@@ -360,7 +436,7 @@ describe('exercise-specific ranges and steps', () => {
     expect(effectiveRepRange({ min: 8, max: 12 }, null)).toEqual({ min: 8, max: 12 });
   });
 
-  it("judges against the exercise's own range, top included, in the live workout", () => {
+  it("judges against the exercise's own range in the live workout", () => {
     const result = progressionForExercise({
       exercise: {
         exerciseId: 'ex-1',
@@ -374,7 +450,7 @@ describe('exercise-specific ranges and steps', () => {
           id: 's1',
           setIndex: 1,
           weightKg: 140,
-          reps: 5,
+          reps: 6,
           completedAt: '2026-01-01T00:00:00Z',
         } as SetRecord,
       ],
@@ -385,7 +461,8 @@ describe('exercise-specific ranges and steps', () => {
       // A step saved before steps went is ignored.
       override: { range: { min: 3, max: 5 }, incrementKg: 5 },
     });
-    expect(result.lastTimeFlags).toEqual({ 1: 'Hit 5! Go up in weight today.' });
+    // 6 is past 3-5, though short of the person's own 8-12.
+    expect(result.lastTimeFlags).toEqual({ 1: 'Hit 6! Go up in weight today.' });
   });
 });
 

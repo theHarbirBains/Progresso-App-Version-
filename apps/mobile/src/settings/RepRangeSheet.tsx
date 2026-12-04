@@ -37,7 +37,7 @@ export function RepRangeSheet({
     <BottomSheet visible={draft !== null} onClose={onClose} testID="rep-range-sheet">
       <Text style={[settingsStyles.rowTitle, { color: colors.textPrimary }]}>Rep Range</Text>
       <Text style={styles.help}>
-        When an exercise&apos;s top set reaches the top of your range, it&apos;s time to go heavier.
+        When an exercise&apos;s top set goes past the top of your range, it&apos;s time to go heavier.
       </Text>
       {draft ? (
         <View style={styles.wheels}>

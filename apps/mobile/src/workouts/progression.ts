@@ -10,12 +10,17 @@ import type { SetRecord } from './workoutQueries';
 //
 // Everyone has their own rep range (Settings > Workout Preferences), and any exercise can have
 // its own instead (exerciseSettingsQueries.ts): an exercise's own range wins over theirs.
-// - Next time an exercise is done, each of last session's sets that reached the top of the
-//   range, or beyond, says to go up -- by the exercise's own step when it has one (5 lb
-//   dumbbells, 2.5 kg plates), otherwise 5 lb or 2.5 kg -- or, for a bodyweight exercise, to
-//   make it harder (more reps, the weighted version). Short of the top, nothing is said: there's
-//   no increment to recommend yet. A timed exercise has no range, so it's never told.
-// - In the workout itself, once today's top set reaches the top, it says so.
+// **Only ever go up once the top set goes past the range** (Harbir's rule, 2026-12-04): the
+// session's heaviest working set (at that weight, the most reps; for a unilateral exercise both
+// sides') with more reps than the top of the range. Reaching the top isn't past it, and no other
+// set counts: not a lighter one, a warm-up or a drop. Here the top set is the heaviest, not the
+// top-set rule's (topLoggedSet, the heaviest within the range first) -- his call, the same day:
+// 110 x 13 after 100 x 10 says to go up.
+// - Next time an exercise is done, last session's top set, once past the range, says to go up
+//   (never by how much) -- or, for a bodyweight exercise, to make it harder (more reps, the
+//   weighted version). Otherwise nothing is said. A timed exercise has no range, so it's never
+//   told.
+// - In the workout itself, once today's top set goes past the range, it says so.
 // Falling short is never called a bad set, and the app never suggests going lighter.
 //
 // Not a PR, a Top Set or a 1RM: those keep their own definitions and records.
@@ -50,40 +55,80 @@ interface TopSet {
 }
 
 /**
+ * The set progression judges: the heaviest working set, and at that weight the most reps (the
+ * first logged on a tie); the most reps at bodyweight, the longest when timed. Warm-ups, drops
+ * and sets not done never count. Null when nothing was logged.
+ */
+function heaviestSet(sets: SetRecord[], type: MeasurementType): SetRecord | null {
+  if (type !== 'weight_reps') return bestLoggedSet(sets, type);
+  let best: SetRecord | null = null;
+  for (const set of loggedSets(sets, type)) {
+    const weight = set.weightKg ?? 0;
+    const bestWeight = best?.weightKg ?? 0;
+    if (
+      !best ||
+      weight > bestWeight ||
+      (weight === bestWeight && (set.reps ?? 0) > (best.reps ?? 0))
+    ) {
+      best = set;
+    }
+  }
+  return best;
+}
+
+/**
+ * The session's top set (heaviestSet), or for a unilateral exercise each side's. Null when
+ * nothing was logged (or only one side was).
+ */
+function topSetsOf(
+  sets: SetRecord[],
+  type: MeasurementType,
+  movementType: MovementType,
+): SetRecord[] | null {
+  if (movementType !== 'unilateral') {
+    const top = heaviestSet(sets, type);
+    return top ? [top] : null;
+  }
+  const left = heaviestSet(
+    sets.filter((set) => set.side === 'left'),
+    type,
+  );
+  const right = heaviestSet(
+    sets.filter((set) => set.side === 'right'),
+    type,
+  );
+  return left && right ? [left, right] : null;
+}
+
+/**
  * The top set, or for a unilateral exercise each side's top set taken together: the heavier of
- * the two weights, and the lower of the two reps or times, so the top is only reached once both
- * sides reach it. Null when nothing was logged (or only one side was).
+ * the two weights, and the lower of the two reps or times, so the range is only passed once both
+ * sides pass it. Null when nothing was logged (or only one side was).
  */
 export function topSetOf(
   sets: SetRecord[],
   type: MeasurementType,
   movementType: MovementType,
 ): TopSet | null {
-  if (movementType !== 'unilateral') {
-    const top = bestLoggedSet(sets, type);
-    return top
-      ? { weightKg: top.weightKg, reps: top.reps, durationSeconds: top.durationSeconds ?? null }
-      : null;
-  }
-  const left = bestLoggedSet(
-    sets.filter((set) => set.side === 'left'),
-    type,
-  );
-  const right = bestLoggedSet(
-    sets.filter((set) => set.side === 'right'),
-    type,
-  );
-  if (!left || !right) return null;
-  const lower = (a: number | null | undefined, b: number | null | undefined) =>
-    a == null || b == null ? null : Math.min(a, b);
+  const tops = topSetsOf(sets, type, movementType);
+  return tops ? bothSides(tops) : null;
+}
+
+function bothSides(tops: SetRecord[]): TopSet {
+  const lowest = (values: (number | null | undefined)[]) =>
+    values.some((value) => value == null) ? null : Math.min(...(values as number[]));
   return {
-    weightKg:
-      left.weightKg == null || right.weightKg == null
-        ? null
-        : Math.max(left.weightKg, right.weightKg),
-    reps: lower(left.reps, right.reps),
-    durationSeconds: lower(left.durationSeconds, right.durationSeconds),
+    weightKg: tops.some((set) => set.weightKg == null)
+      ? null
+      : Math.max(...tops.map((set) => set.weightKg as number)),
+    reps: lowest(tops.map((set) => set.reps)),
+    durationSeconds: lowest(tops.map((set) => set.durationSeconds)),
   };
+}
+
+/** Whether a top set went past the range -- more reps than its top: the one time to go up. */
+function pastTheRange(top: TopSet, range: RepRange): boolean {
+  return top.reps != null && top.reps > range.max;
 }
 
 interface CueInput {
@@ -96,32 +141,35 @@ interface CueInput {
 }
 
 /**
- * Next time, on last session's sets: each set that reached the top of the range, or beyond,
- * gets one short line to go up -- "Hit 10! Go up in weight today." (never a weight to go to: how
- * much heavier is the person's to choose) -- or, for a bodyweight exercise, to make it harder. Keyed by the set's place in that session (1 for its first set),
- * as Last Time's Sets numbers them. A set short of the top gets nothing, and a timed exercise,
- * which has no range, gets nothing.
+ * Next time, on last session's top set, once it went past the range: one short line to go up --
+ * "Hit 13! Go up in weight today." (never a weight to go to: how much heavier is the person's to
+ * choose) -- or, for a bodyweight exercise, to make it harder. Keyed by the top set's place in
+ * that session (1 for its first set; a unilateral exercise's first side), as Last Time's Sets
+ * numbers them. Nothing otherwise -- a top set within the range, or at its top, any other set,
+ * and a timed exercise, which has no range.
  */
 export function lastTimeFlags(
-  input: Omit<CueInput, 'movementType'> & { lastSessionSets: SetRecord[] },
+  input: CueInput & { lastSessionSets: SetRecord[] },
 ): Record<number, string> {
-  const { measurementType, range, weightedVariant } = input;
-  const flags: Record<number, string> = {};
-  if (measurementType === 'timed') return flags;
-  input.lastSessionSets.forEach((set, index) => {
-    if (set.completedAt === null || set.reps == null || set.reps < range.max) return;
-    if (measurementType === 'bodyweight') {
-      flags[index + 1] = weightedVariant
-        ? `Hit ${set.reps}! Try ${weightedVariant} today.`
-        : `Hit ${set.reps}! Go for ${set.reps + 1} today.`;
-    } else if (set.weightKg != null) {
-      flags[index + 1] = `Hit ${set.reps}! Go up in weight today.`;
-    }
-  });
-  return flags;
+  const { measurementType, movementType, range, weightedVariant, lastSessionSets } = input;
+  if (measurementType === 'timed') return {};
+  const tops = topSetsOf(lastSessionSets, measurementType, movementType);
+  if (!tops) return {};
+  const top = bothSides(tops);
+  if (!pastTheRange(top, range) || top.reps == null) return {};
+  if (measurementType === 'weight_reps' && top.weightKg == null) return {};
+  const place = Math.min(...tops.map((set) => lastSessionSets.indexOf(set))) + 1;
+  if (measurementType === 'bodyweight') {
+    return {
+      [place]: weightedVariant
+        ? `Hit ${top.reps}! Try ${weightedVariant} today.`
+        : `Hit ${top.reps}! Go for ${top.reps + 1} today.`,
+    };
+  }
+  return { [place]: `Hit ${top.reps}! Go up in weight today.` };
 }
 
-/** Said in the workout itself once today's top set reaches the top of the range (or beats last time). */
+/** Said in the workout itself once today's top set goes past the range (or beats last time's time). */
 export function thisSessionCue(
   input: Omit<CueInput, 'unit'> & {
     sets: SetRecord[];
@@ -129,7 +177,7 @@ export function thisSessionCue(
   },
 ): string | null {
   const { measurementType, movementType, range, weightedVariant } = input;
-  const top = topSetOf(loggedSets(input.sets, measurementType), measurementType, movementType);
+  const top = topSetOf(input.sets, measurementType, movementType);
   if (!top) return null;
 
   if (measurementType === 'timed') {
@@ -140,13 +188,13 @@ export function thisSessionCue(
     return top.durationSeconds > last.durationSeconds ? 'A new time: longer than last time.' : null;
   }
 
-  if (top.reps == null || top.reps < range.max) return null;
+  if (!pastTheRange(top, range)) return null;
   if (measurementType === 'bodyweight') {
     return weightedVariant
-      ? `Top of your range. Next time, add reps or try ${weightedVariant}.`
-      : 'Top of your range. Next time, go for more reps.';
+      ? `Past your rep range. Next time, add reps or try ${weightedVariant}.`
+      : 'Past your rep range. Next time, go for more reps.';
   }
-  return 'Top of your range. Increase the weight next time.';
+  return 'Past your rep range. Go up in weight next time.';
 }
 
 /** An exercise's all-time best set, as the live workout shows it. */
@@ -342,8 +390,8 @@ export interface ProgressionSettings {
 
 /**
  * Everything the live workout's exercise card shows about progression: the all-time best (shown
- * even with suggestions off: it's a record, not a suggestion), the messages on last session's
- * sets that reached the top of the range, and what today's own sets already show.
+ * even with suggestions off: it's a record, not a suggestion), the message on last session's top
+ * set once it went past the range, and what today's own sets already show.
  */
 export function progressionForExercise(input: {
   exercise: {
@@ -420,6 +468,7 @@ export function progressionForExercise(input: {
       settings.enabled && lastSessionSets
         ? lastTimeFlags({
             measurementType,
+            movementType: exercise.movementType,
             range,
             weightedVariant,
             unit: settings.unit,

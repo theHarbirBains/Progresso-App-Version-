@@ -271,7 +271,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     ...typeScale.footnote,
     fontFamily: typeScale.label.fontFamily,
   },
-  // A set of last time's that reached the top of the range: one line on what to do today.
+  // Last time's top set, past the range: one line on what to do today.
   cueLine: {
     flexDirection: 'row',
     alignItems: 'center',

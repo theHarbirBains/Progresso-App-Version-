@@ -2578,18 +2578,32 @@ describe('Progressive overload', () => {
     mockFetchMyProfile.mockResolvedValue(profile);
   });
 
-  it('says to go up, on the set of last time that reached the top of the range', async () => {
+  // Harbir's rule, 2026-12-04: only ever go up once the top set goes past the rep range.
+  it("says to go up once last time's top set went past the range", async () => {
     mockFetchPreviousPerformance.mockResolvedValue(
       lastSession([
-        { weightKg: 100, reps: 12 },
+        { weightKg: 100, reps: 13 },
         { weightKg: 100, reps: 10 },
       ]),
     );
     renderScreen();
 
     expect(await screen.findByTestId('exercise-card-we1-progression-cue')).toHaveTextContent(
-      /Hit 12! Go up in weight today\./,
+      /Hit 13! Go up in weight today\./,
     );
+  });
+
+  it("says nothing when last time's top set only reached the top of the range", async () => {
+    mockFetchPreviousPerformance.mockResolvedValue(
+      lastSession([
+        { weightKg: 100, reps: 12 },
+        { weightKg: 80, reps: 15 },
+      ]),
+    );
+    renderScreen();
+
+    await screen.findByTestId('exercise-card-we1-previous-session');
+    expect(screen.queryByTestId('exercise-card-we1-progression-cue')).toBeNull();
   });
 
   it('says nothing under or on last time short of the top of the range', async () => {
@@ -2609,17 +2623,17 @@ describe('Progressive overload', () => {
       repRangeMin: 5,
       repRangeMax: 10,
     });
-    mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 140, reps: 10 }]));
+    mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 140, reps: 11 }]));
     renderScreen();
 
     expect(await screen.findByTestId('exercise-card-we1-progression-cue')).toHaveTextContent(
-      /Hit 10! Go up in weight today\./,
+      /Hit 11! Go up in weight today\./,
     );
   });
 
   it('says nothing when Progression Tips is off', async () => {
     mockFetchMyProfile.mockResolvedValue({ ...profile, progressionCuesEnabled: false });
-    mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 100, reps: 12 }]));
+    mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 100, reps: 13 }]));
     renderScreen();
 
     await screen.findByTestId('exercise-card-we1-previous-session');
@@ -2690,20 +2704,19 @@ describe('Progressive overload', () => {
     expect(screen.queryByTestId('exercise-card-we1-set-s1-record')).toBeNull();
   });
 
-  it("says so in the workout once today's top set reaches the top", async () => {
+  it("says so in the workout once today's top set goes past the range", async () => {
     renderScreen();
     await screen.findByTestId('exercise-card-we1');
     expect(screen.queryByTestId('exercise-card-we1-session-cue')).toBeNull();
 
     fireEvent.changeText(screen.getByTestId('exercise-card-we1-set-s2-weight'), '110');
-    fireEvent.changeText(screen.getByTestId('exercise-card-we1-set-s2-reps'), '12');
-
+    fireEvent.changeText(screen.getByTestId('exercise-card-we1-set-s2-reps'), '13');
     expect(await screen.findByTestId('exercise-card-we1-session-cue')).toHaveTextContent(
-      /Top of your range\. Increase the weight next time\./,
+      /Past your rep range\. Go up in weight next time\./,
     );
   });
 
-  it('offers the weighted version on a bodyweight set that reached the top', async () => {
+  it('offers the weighted version on a bodyweight set past the range', async () => {
     mockFetchExercises.mockResolvedValue([
       {
         id: 'ex-weighted',
@@ -2728,12 +2741,12 @@ describe('Progressive overload', () => {
         },
       ],
     });
-    mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: null, reps: 12 }]));
+    mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: null, reps: 13 }]));
     renderScreen();
 
     await waitFor(() =>
       expect(screen.getByTestId('exercise-card-we1-progression-cue')).toHaveTextContent(
-        /Hit 12! Try Weighted Pull-Up today\./,
+        /Hit 13! Try Weighted Pull-Up today\./,
       ),
     );
   });

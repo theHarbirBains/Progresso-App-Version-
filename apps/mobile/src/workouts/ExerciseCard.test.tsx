@@ -741,7 +741,7 @@ describe('ExerciseCard progression', () => {
       { setNumber: 2, weightDisplay: '45', unit: 'lb' as const, reps: 10, side: null },
     ],
   };
-  const flags = { 1: 'Hit 12! Go up to 55 lb today.' };
+  const flags = { 1: 'Hit 13! Go up in weight today.' };
 
   it('shows the all-time best with its date', () => {
     render(
@@ -762,25 +762,22 @@ describe('ExerciseCard progression', () => {
     expect(screen.getByTestId('exercise-card-best')).toHaveTextContent(/^PR60 lb × 9Sep 2, 2026$/);
   });
 
-  it('says to go up, once, when a set of last time reached the top', () => {
+  it("says to go up, once, when last time's top set went past the range", () => {
     render(<ExerciseCard {...baseProps} previousSession={lastSession} lastTimeFlags={flags} />);
 
     const cue = screen.getByTestId('exercise-card-progression-cue');
-    expect(cue).toHaveTextContent(/Hit 12! Go up to 55 lb today\./);
-    expect(cue.props.accessibilityLabel).toBe('Hit 12! Go up to 55 lb today.');
+    expect(cue).toHaveTextContent(/Hit 13! Go up in weight today\./);
+    expect(cue.props.accessibilityLabel).toBe('Hit 13! Go up in weight today.');
     expect(screen.queryByTestId('exercise-card-cue')).toBeNull();
   });
 
-  it("says when today's top set reaches the top of the range", () => {
+  it("says when today's top set goes past the range", () => {
     render(
-      <ExerciseCard
-        {...baseProps}
-        sessionCue="Top of your range. Increase the weight next time."
-      />,
+      <ExerciseCard {...baseProps} sessionCue="Past your rep range. Go up in weight next time." />,
     );
 
     expect(screen.getByTestId('exercise-card-session-cue')).toHaveTextContent(
-      /Top of your range\. Increase the weight next time\./,
+      /Past your rep range\. Go up in weight next time\./,
     );
   });
 
@@ -817,7 +814,7 @@ describe('ExerciseCard progression', () => {
     const props = { ...baseProps, previousSession: lastSession, lastTimeFlags: flags };
     expect(arePropsEqual(props, { ...props, lastTimeFlags: { ...flags } })).toBe(true);
     expect(
-      arePropsEqual(props, { ...props, lastTimeFlags: { 1: 'Hit 12! Go up to 60 lb today.' } }),
+      arePropsEqual(props, { ...props, lastTimeFlags: { 1: 'Hit 14! Go up in weight today.' } }),
     ).toBe(false);
     expect(arePropsEqual(props, { ...props, lastTimeFlags: {} })).toBe(false);
     const best = {

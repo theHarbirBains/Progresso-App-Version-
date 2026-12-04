@@ -20,7 +20,7 @@ type Props = RootStackScreenProps<'ProgramGuidance'>;
 const IN_PROGRESSO: Record<GuidanceTopic, string[]> = {
   progression: [
     "Each exercise has a rep range: yours from Settings > Workout Preferences, or the exercise's own.",
-    'When a set reaches the top of it, the next time you do that exercise its Last Time says to go up in weight. Progresso never says by how much, and never changes a weight for you.',
+    'When your top set, the heaviest, goes past the top of it, the next time you do that exercise its Last Time says to go up in weight. Progresso never says by how much, and never changes a weight for you.',
     'Every rep record, true 1RM and top set is kept, so each step up shows in Progress.',
   ],
   recovery: [
