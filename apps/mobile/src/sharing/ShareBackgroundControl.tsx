@@ -7,6 +7,8 @@ import { ListRow } from '../design/ListRow';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { SHARE_BACKDROPS, type ShareBackdropId } from './shareBackdrops';
+import { ShareDesign } from './ShareCard';
 import { photoRect, type SharePhoto } from './sharePhoto';
 import type { ShareBackgroundKind } from './shareLook';
 import type { SharePhotoState } from './useSharePhoto';
@@ -31,9 +33,66 @@ function PhotoCircle({ photo, size }: { photo: SharePhoto; size: number }) {
 }
 
 /**
- * Share Workout's background (Harbir's redesign, 2026-12-03): what the card sits on -- Theme Photo
- * (the theme's own, darkened so the words read: the default), Your Photo, or See-Through (nothing,
- * to lay over their own story). With Your Photo, the photo chosen with Adjust (where it sits in the
+ * The six backgrounds side by side (shareBackdrops.ts), each a small tile of itself -- the one
+ * chosen ringed in the accent with a tick.
+ */
+function BackdropTiles({
+  chosen,
+  onChoose,
+  accentColor,
+  onAccentColor,
+  disabled,
+  testID,
+}: {
+  chosen: ShareBackdropId;
+  onChoose: (id: ShareBackdropId) => void;
+  accentColor: string;
+  onAccentColor: string;
+  disabled: boolean;
+  testID: string;
+}) {
+  return (
+    <View testID={testID} style={styles.tiles} accessibilityRole="radiogroup">
+      {SHARE_BACKDROPS.map((backdrop) => {
+        const selected = backdrop.id === chosen;
+        return (
+          <TouchableOpacity
+            key={backdrop.id}
+            testID={`${testID}-${backdrop.id}`}
+            style={[styles.tile, selected && { borderColor: accentColor }]}
+            onPress={() => onChoose(backdrop.id)}
+            disabled={disabled}
+            accessibilityRole="radio"
+            accessibilityLabel={backdrop.name}
+            accessibilityState={{ selected, disabled }}
+          >
+            {backdrop.kind === 'photo' ? (
+              <Image
+                source={backdrop.photo}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                accessibilityIgnoresInvertColors
+              />
+            ) : (
+              <ShareDesign design={backdrop.id} accent={accentColor} />
+            )}
+            {selected ? (
+              <View style={[styles.tileTick, { backgroundColor: accentColor }]}>
+                <Feather name="check" size={10} color={onAccentColor} />
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Share Workout's background (Harbir's redesign, 2026-12-03): what the card sits on -- one of its
+ * six Backgrounds (four theme photos and two plain designs, darkened so the words read: the
+ * default, the theme's own photo where it's one of them), Your Photo, or See-Through (nothing,
+ * to lay over their own story). With Background, the six as tiles under it. With Your Photo, the photo chosen with Adjust (where it sits in the
  * card -- SharePhotoFramer, once its size is known) and Change Photo under it; with
  * none chosen yet, the chooser opens -- the profile picture and the montage's photos as circles
  * (the one chosen ringed in the accent), Choose From Photos, and Remove Photo once there's one,
@@ -43,6 +102,8 @@ export function ShareBackgroundControl({
   background,
   onChange,
   state,
+  backdrop,
+  onBackdrop,
   accentColor,
   onAccentColor,
   onAdjust,
@@ -52,6 +113,9 @@ export function ShareBackgroundControl({
   background: ShareBackgroundKind;
   onChange: (background: ShareBackgroundKind) => void;
   state: SharePhotoState;
+  /** The background chosen (or the default one), and choosing another. */
+  backdrop: ShareBackdropId;
+  onBackdrop: (backdrop: ShareBackdropId) => void;
   /** Opens Adjust Photo, for where the photo sits in the card. */
   onAdjust: () => void;
   accentColor: string;
@@ -80,7 +144,7 @@ export function ShareBackgroundControl({
       <SegmentedControl
         testID={testID}
         options={[
-          { value: 'theme', label: 'Theme Photo' },
+          { value: 'theme', label: 'Background' },
           { value: 'photo', label: 'Your Photo' },
           { value: 'clear', label: 'See-Through' },
         ]}
@@ -92,6 +156,16 @@ export function ShareBackgroundControl({
         stretch
         sliding
       />
+      {background === 'theme' ? (
+        <BackdropTiles
+          testID={`${testID}-backdrops`}
+          chosen={backdrop}
+          onChoose={onBackdrop}
+          accentColor={accentColor}
+          onAccentColor={onAccentColor}
+          disabled={disabled}
+        />
+      ) : null}
       {background === 'photo' ? (
         <View style={styles.photoRow}>
           {state.picking ? (
@@ -241,6 +315,31 @@ export function ShareBackgroundControl({
 }
 
 const styles = StyleSheet.create({
+  // The six backgrounds, sharing the line's width: square tiles, the chosen one's edge in the accent.
+  tiles: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  tile: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: radii.sm,
+    borderCurve: 'continuous',
+    borderWidth: 2,
+    borderColor: colors.hairlineStrong,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceRaised,
+  },
+  tileTick: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 16,
+    height: 16,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // Your Photo's line: the photo, its name, and Change Photo.
   photoRow: {
     flexDirection: 'row',

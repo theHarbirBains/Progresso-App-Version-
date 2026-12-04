@@ -33,6 +33,7 @@ import {
   type StoryBackground,
 } from '../sharing/ShareCard';
 import { ShareBackgroundControl } from '../sharing/ShareBackgroundControl';
+import { backdropById, defaultBackdrop } from '../sharing/shareBackdrops';
 import { SharePhotoFramer } from '../sharing/SharePhotoFramer';
 import { fetchShareCardData, type ShareCardData } from '../sharing/shareCardData';
 import {
@@ -152,22 +153,29 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
     [userId],
   );
 
-  // What the stories sit on. Your Photo without a photo that can be drawn is the theme's own.
+  // What the stories sit on. Your Photo without a photo that can be drawn is the background chosen
+  // -- with none chosen, the theme's own photo where it's one of the six.
   const photoFailed =
     look.background === 'photo' &&
     sharePhoto.photo !== null &&
     unloadable.has(sharePhoto.photo.key);
+  const backdropId = look.backdrop ?? defaultBackdrop(appTheme);
   const background = useMemo<StoryBackground>(() => {
     if (look.background === 'clear') return { kind: 'clear', key: 'clear' };
     if (look.background === 'photo' && sharePhoto.photo && !photoFailed) {
       return { kind: 'photo', key: sharePhoto.photo.key, photo: sharePhoto.photo };
     }
-    return { kind: 'theme', key: `theme:${appTheme.id}`, source: appTheme.photo };
-  }, [look.background, sharePhoto.photo, photoFailed, appTheme]);
+    const backdrop = backdropById(backdropId);
+    return backdrop.kind === 'photo'
+      ? { kind: 'theme', key: `backdrop:${backdrop.id}`, source: backdrop.photo }
+      : { kind: 'design', key: `design:${backdrop.id}`, design: backdrop.id };
+  }, [look.background, sharePhoto.photo, photoFailed, backdropId]);
 
-  // Drawn -- or never to be (the card is then captured on the app's plain ground).
+  // Drawn -- or never to be (the card is then captured on the app's plain ground). A design is
+  // drawn with the card.
   const backgroundReady =
     background.kind === 'clear' ||
+    background.kind === 'design' ||
     drawn[index] === background.key ||
     unloadable.has(background.key);
   const waiting = !backgroundReady || sharePhoto.picking || sharePhoto.resolving;
@@ -423,6 +431,8 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
             background={look.background}
             onChange={(next) => changeLook({ background: next })}
             state={sharePhoto}
+            backdrop={backdropId}
+            onBackdrop={(next) => changeLook({ backdrop: next })}
             onAdjust={() => setAdjusting(true)}
             accentColor={theme.accent}
             onAccentColor={theme.onAccent}
@@ -434,7 +444,7 @@ export function ShareWorkoutScreen({ route, navigation }: Props) {
             </Text>
           ) : photoFailed ? (
             <Text testID="share-photo-failed" style={styles.actionNote}>
-              {"Your photo couldn't be loaded, so the card sits on your theme's photo."}
+              {"Your photo couldn't be loaded, so the card sits on its background."}
             </Text>
           ) : null}
           <PrimaryButton

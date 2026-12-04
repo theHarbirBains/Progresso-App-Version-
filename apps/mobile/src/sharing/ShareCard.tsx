@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import type { ComponentProps, Ref } from 'react';
 import { StyleSheet, View, type TextStyle, type ViewInstance } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { PROGRESSO_MARK } from '../design/brandMark';
 import { Text } from '../design/Text';
 import { colors, fonts } from '../design/theme';
 import { formatWeightKg } from '../lib/units';
 import { withAlpha } from '../theme/accentColor';
 import { formatSetValues } from '../workouts/setValues';
+import type { ShareDesignId } from './shareBackdrops';
 import type { ShareCardData, ShareTopSet } from './shareCardData';
 import { framedRect } from '../profile/montage/montageFrame';
 import type { SharePhoto } from './sharePhoto';
@@ -21,9 +22,13 @@ import { STORY_CANVAS, STORY_CLEAR } from './storyLayout';
 
 export { STORY_CANVAS, STORY_CAPTURE, STORY_CLEAR } from './storyLayout';
 
-/** What the story sits on: the theme's photo, the person's own, or nothing (see-through). */
+/**
+ * What the story sits on: one of its backgrounds -- a theme photo, or a plain design worked from
+ * the accent -- the person's own photo, or nothing (see-through).
+ */
 export type StoryBackground =
   | { kind: 'theme'; key: string; source: number }
+  | { kind: 'design'; key: string; design: ShareDesignId }
   | { kind: 'photo'; key: string; photo: SharePhoto }
   | { kind: 'clear'; key: 'clear' };
 
@@ -73,21 +78,62 @@ function Scrim({ template }: { template: ShareTemplateId }) {
 }
 
 /**
- * The photo under the card, covering it: the theme's own, or the person's -- a montage photo
- * framed as they framed it, any other from its middle. Nothing for a see-through card.
+ * A plain background worked from the accent, filling its box (a story, or a tile choosing it):
+ * Midnight -- the app's dark ground with a glow of the accent at the top, as the widgets wear it;
+ * Accent Gradient -- the accent at the top deepening into the dark.
+ */
+export function ShareDesign({ design, accent }: { design: ShareDesignId; accent: string }) {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+      <Defs>
+        {design === 'midnight' ? (
+          <RadialGradient id="design" cx="50%" cy="0%" rx="90%" ry="60%" fx="50%" fy="0%">
+            <Stop offset="0" stopColor={accent} stopOpacity={0.42} />
+            <Stop offset="1" stopColor={accent} stopOpacity={0} />
+          </RadialGradient>
+        ) : (
+          <LinearGradient id="design" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={accent} stopOpacity={0.95} />
+            <Stop offset="0.55" stopColor={accent} stopOpacity={0.35} />
+            <Stop offset="1" stopColor={accent} stopOpacity={0} />
+          </LinearGradient>
+        )}
+      </Defs>
+      <Rect width="100%" height="100%" fill={colors.background} />
+      <Rect width="100%" height="100%" fill="url(#design)" />
+    </Svg>
+  );
+}
+
+/**
+ * What's under the card, covering it: a background -- a theme photo or a plain design -- or the
+ * person's photo, a montage photo framed as they framed it, any other from its middle (or as they
+ * adjusted it). Nothing for a see-through card.
  */
 function Backdrop({
   background,
   template,
+  accent,
   onLoad,
   onError,
 }: {
   background: StoryBackground;
   template: ShareTemplateId;
+  accent: string;
   onLoad?: (key: string) => void;
   onError?: (key: string) => void;
 }) {
   if (background.kind === 'clear') return null;
+  if (background.kind === 'design') {
+    return (
+      <>
+        <View testID="share-story-design" style={StyleSheet.absoluteFill}>
+          <ShareDesign design={background.design} accent={accent} />
+        </View>
+        <Scrim template={template} />
+      </>
+    );
+  }
   const source = background.kind === 'theme' ? background.source : background.photo.source;
   const photo = background.kind === 'photo' ? background.photo : null;
   const rect =
@@ -360,6 +406,7 @@ export function ShareStory({
       <Backdrop
         background={background}
         template={template}
+        accent={accent}
         onLoad={onBackgroundLoad}
         onError={onBackgroundError}
       />

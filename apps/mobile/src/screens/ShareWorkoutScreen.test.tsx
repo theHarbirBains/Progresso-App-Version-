@@ -402,6 +402,13 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
     expect(screen.getByTestId('share-background-theme').props.accessibilityState).toMatchObject({
       selected: true,
     });
+    // The six backgrounds under it, the theme's own photo (Forest) chosen.
+    for (const id of ['golden-hour', 'forest', 'alpine', 'coast', 'midnight', 'accent']) {
+      expect(screen.getByTestId(`share-background-backdrops-${id}`)).toBeTruthy();
+    }
+    expect(
+      screen.getByTestId('share-background-backdrops-forest').props.accessibilityState,
+    ).toMatchObject({ selected: true });
 
     fireEvent.press(screen.getByTestId('share-workout-share'));
     expect(mockCaptureRef).not.toHaveBeenCalled();
@@ -413,6 +420,34 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
     expect(mockCaptureRef).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ width: 1080, height: 1920, format: 'png' }),
+    );
+  });
+
+  it('sits on another of the six backgrounds when chosen -- a design drawn with the card -- and remembers it', async () => {
+    renderShare();
+    await screen.findByTestId('share-story-spotlight');
+    fireEvent.press(screen.getByTestId('share-background-backdrops-alpine'));
+    expect(screen.getAllByTestId('share-story-backdrop')[0]!.props.source).toBe(
+      themeById('alpine').photo,
+    );
+
+    // A plain design: nothing to load, so it shares at once.
+    fireEvent.press(screen.getByTestId('share-background-backdrops-midnight'));
+    expect(screen.queryAllByTestId('share-story-backdrop')).toHaveLength(0);
+    expect(screen.getAllByTestId('share-story-design')).toHaveLength(5);
+    expect(
+      screen.getByTestId('share-background-backdrops-midnight').props.accessibilityState,
+    ).toMatchObject({ selected: true });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('share-workout-share'));
+    });
+    expect(mockCaptureRef).toHaveBeenCalled();
+    await waitFor(async () =>
+      expect(await stored('@progresso/shareLook/user-1')).toEqual({
+        template: 'top-sets',
+        background: 'theme',
+        backdrop: 'midnight',
+      }),
     );
   });
 
@@ -434,6 +469,7 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
       expect(await stored('@progresso/shareLook/user-1')).toEqual({
         template: 'top-sets',
         background: 'clear',
+        backdrop: null,
       }),
     );
   });
@@ -456,6 +492,7 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
       expect(await stored('@progresso/shareLook/user-1')).toEqual({
         template: 'footer',
         background: 'theme',
+        backdrop: null,
       }),
     );
     view.unmount();
@@ -625,7 +662,7 @@ describe('ShareWorkoutScreen -- what the card sits on', () => {
     drawBackdrops('error');
 
     expect(screen.getByTestId('share-photo-failed')).toHaveTextContent(
-      "Your photo couldn't be loaded, so the card sits on your theme's photo.",
+      "Your photo couldn't be loaded, so the card sits on its background.",
     );
     expect(screen.getAllByTestId('share-story-backdrop')[0]!.props.source).toBe(
       themeById('forest').photo,
