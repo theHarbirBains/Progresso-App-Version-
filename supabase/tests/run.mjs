@@ -8385,6 +8385,25 @@ async function main() {
       coachedWorkouts[friend].value === 2 && coachedSets[friend].value === 3,
       JSON.stringify({ coachedWorkouts, coachedSets }),
     );
+    // This month's start is worked out once a board, never once a workout (20270105100000): each
+    // time zone lookup reads every zone Postgres knows, so a board of real training never loaded.
+    const zoneCalls = async () => {
+      await admin.query('select pg_stat_force_next_flush()');
+      const res = await admin.query(
+        "select coalesce(sum(calls), 0)::int as calls from pg_stat_user_functions where schemaname = 'public' and funcname = 'achievement_zone'",
+      );
+      return res.rows[0].calls;
+    };
+    await admin.query("set track_functions = 'all'");
+    const callsBefore = await zoneCalls();
+    await board('volume', true);
+    const callsDuring = (await zoneCalls()) - callsBefore;
+    await admin.query('reset track_functions');
+    record(
+      "This month's start is worked out once a board, not once a workout",
+      callsDuring === 1,
+      `achievement_zone called ${callsDuring} times`,
+    );
     await expectThrows(
       asUser(viewer, (c) =>
         c.query('select * from public.leaderboard_figures($1, $2, $3, false, $4, null)', [
@@ -8408,8 +8427,8 @@ async function main() {
       [climber, stranger],
     );
     const peak = async (user) =>
-      (await admin.query('select peak_ap from public.rank_peaks where user_id = $1', [user])).rows[0]
-        ?.peak_ap ?? null;
+      (await admin.query('select peak_ap from public.rank_peaks where user_id = $1', [user]))
+        .rows[0]?.peak_ap ?? null;
     const award = (achievement, level, ap) =>
       admin.query(
         'insert into public.achievement_awards (user_id, achievement_id, level, ap) values ($1, $2, $3, $4)',
