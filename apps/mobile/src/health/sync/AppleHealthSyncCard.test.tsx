@@ -27,7 +27,8 @@ jest.mock('../../lib/supabase', () => {
             ? [
                 {
                   metric: 'resting_hr_bpm',
-                  day: new Date().toISOString().slice(0, 10),
+                  // Today on the phone's own calendar, as the card reads it (not UTC's).
+                  day: jest.requireActual('./sleepNights').localDayKey(new Date()),
                   value: '52',
                 },
                 { metric: 'sleep_asleep_s', day: '2026-11-20', value: '27000' },
