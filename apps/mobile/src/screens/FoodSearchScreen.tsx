@@ -12,7 +12,12 @@ import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors } from '../design/theme';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
-import { searchFoods, type FoodSearchResponse, type FoodSearchResult } from '../lib/api';
+import {
+  getFoodByBarcode,
+  searchFoods,
+  type FoodSearchResponse,
+  type FoodSearchResult,
+} from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { goToSection } from '../navigation/sectionNavigation';
 import { FoodFacts } from '../nutrition/FoodFacts';
@@ -31,6 +36,7 @@ import {
   rememberSearch,
   SEARCH_TYPING_PAUSE_MS,
 } from '../nutrition/foodSearchMemory';
+import { typedBarcode } from '../nutrition/typedBarcode';
 
 type Props = RootStackScreenProps<'FoodSearch'>;
 
@@ -64,6 +70,9 @@ type Props = RootStackScreenProps<'FoodSearch'>;
 // on from a search ("chick" to "chicken") narrows what's on screen to the
 // foods that still match while the new answer is on its way.
 // Nothing found offers the other ways in: AI Food Search and Quick Macro Entry.
+// A barcode typed in (nutrition/typedBarcode.ts) is looked up as Scan Barcode looks one up (GET
+// /foods/barcode/:barcode), its product the one result; one nobody has offers Enter Manually,
+// as the scanner does, so the next lookup of that code finds the person's own entry.
 export function FoodSearchScreen({ navigation, route }: Props) {
   const { session } = useAuth();
   const accessToken = session?.access_token;
@@ -129,13 +138,30 @@ export function FoodSearchScreen({ navigation, route }: Props) {
       setFindingMore(false);
       return;
     }
+    const barcode = typedBarcode(search);
     setLoading(true);
-    setFindingMore(true);
+    setFindingMore(!barcode);
     // Meanwhile: the quick answer from before, or what's on screen narrowed to the new words.
     if (remembered?.quick) {
       show(remembered.quick);
     } else {
       setResults((shown) => narrowResults(shown, shownForRef.current, search));
+    }
+
+    if (barcode) {
+      try {
+        const product = await getFoodByBarcode(accessToken, barcode);
+        const response: FoodSearchResponse = { foods: product ? [product] : [], hasMore: false };
+        rememberSearch(search, { full: response });
+        if (isLatest()) show(response);
+      } catch (err) {
+        if (isLatest()) {
+          setError(err instanceof Error ? err.message : 'Failed to look up the barcode');
+        }
+      } finally {
+        if (isLatest()) setLoading(false);
+      }
+      return;
     }
 
     let fullShown = false;
@@ -261,6 +287,7 @@ export function FoodSearchScreen({ navigation, route }: Props) {
     );
   }
 
+  const searchedBarcode = typedBarcode(search);
   return (
     <Screen
       scrollTestID="food-search-scroll"
@@ -308,6 +335,26 @@ export function FoodSearchScreen({ navigation, route }: Props) {
               testID="food-search-empty-initial"
               title="Search for a food to see its nutrition info"
             />
+          </View>
+        ) : results.length === 0 && shownFor === search && !loading && searchedBarcode ? (
+          <View testID="food-search-empty-results" style={styles.gutter}>
+            <EmptyState
+              title={`No product found for barcode ${searchedBarcode}`}
+              description="You can add it yourself: enter its details once and log it straight away."
+            />
+            <View style={styles.noResultsActions}>
+              <SecondaryButton
+                testID="food-search-enter-barcode"
+                label="Enter Manually"
+                onPress={() =>
+                  navigation.navigate('FoodLibrary', {
+                    openCreate: true,
+                    barcode: searchedBarcode,
+                    day: route.params?.day,
+                  })
+                }
+              />
+            </View>
           </View>
         ) : results.length === 0 && shownFor === search && !loading ? (
           <View testID="food-search-empty-results" style={styles.gutter}>

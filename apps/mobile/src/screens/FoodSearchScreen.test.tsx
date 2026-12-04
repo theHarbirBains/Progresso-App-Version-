@@ -8,7 +8,7 @@ import { PrimaryButton } from '../design/Button';
 import { fonts } from '../design/theme';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { useAuth } from '../auth/AuthProvider';
-import { searchFoods } from '../lib/api';
+import { getFoodByBarcode, searchFoods } from '../lib/api';
 import { fetchTodaysFoodLogs, logFood } from '../nutrition/foodLogQueries';
 import { FoodLogProvider } from '../nutrition/FoodLogProvider';
 import { forgetSearches } from '../nutrition/foodSearchMemory';
@@ -22,6 +22,7 @@ jest.mock('../auth/AuthProvider', () => ({
 
 jest.mock('../lib/api', () => ({
   searchFoods: jest.fn(),
+  getFoodByBarcode: jest.fn(),
 }));
 
 jest.mock('../profile/profileQueries', () => ({
@@ -51,6 +52,7 @@ function TestProviders({ children }: PropsWithChildren) {
 const mockUseAuth = useAuth as jest.Mock;
 const mockFetchMyProfile = fetchMyProfile as jest.Mock;
 const mockSearchFoods = searchFoods as jest.Mock;
+const mockGetFoodByBarcode = getFoodByBarcode as jest.Mock;
 const mockLogFood = logFood as jest.Mock;
 const mockFetchTodaysFoodLogs = fetchTodaysFoodLogs as jest.Mock;
 
@@ -136,6 +138,7 @@ beforeEach(() => {
   });
   mockFetchMyProfile.mockReset().mockResolvedValue(baseProfile);
   mockSearchFoods.mockReset().mockResolvedValue({ foods: [chickenBreast], hasMore: false });
+  mockGetFoodByBarcode.mockReset().mockResolvedValue(null);
   mockLogFood.mockReset();
   mockFetchTodaysFoodLogs.mockReset().mockResolvedValue([]);
   mockGoBack.mockClear();
@@ -221,6 +224,37 @@ describe('FoodSearchScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('AiFoodSearch', { day: undefined });
     fireEvent.press(screen.getByTestId('food-search-enter-own'));
     expect(mockNavigate).toHaveBeenCalledWith('QuickFoodEntry', { day: undefined });
+  });
+
+  it('looks a barcode typed as printed up as Scan Barcode does, its product the one result', async () => {
+    mockGetFoodByBarcode.mockResolvedValue(oreoOriginal);
+    render(<FoodSearchScreen navigation={navigation} route={route} />, { wrapper: TestProviders });
+
+    await typeSearch('0 66721 01612 3');
+
+    expect(mockGetFoodByBarcode).toHaveBeenCalledWith('token-123', '066721016123');
+    expect(mockSearchFoods).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('food-search-result-food-2')).toHaveTextContent(
+      /Oreo Original/,
+    );
+    expect(screen.queryByTestId('food-search-finding-more')).toBeNull();
+  });
+
+  it('offers Enter Manually, carrying the barcode, when no product has it', async () => {
+    render(<FoodSearchScreen navigation={navigation} route={route} />, { wrapper: TestProviders });
+
+    await typeSearch('811620024129');
+
+    expect(await screen.findByTestId('food-search-empty-results')).toHaveTextContent(
+      /No product found for barcode 811620024129/,
+    );
+    expect(screen.queryByTestId('food-search-try-ai')).toBeNull();
+    fireEvent.press(screen.getByTestId('food-search-enter-barcode'));
+    expect(mockNavigate).toHaveBeenCalledWith('FoodLibrary', {
+      openCreate: true,
+      barcode: '811620024129',
+      day: undefined,
+    });
   });
 
   it('shows an error state with a working retry', async () => {
