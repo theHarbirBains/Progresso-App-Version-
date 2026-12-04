@@ -14,6 +14,7 @@ import { useProgramHost } from '../programs/programHost';
 import { programById, splitNameFor, variationById } from '../programs/programs';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramAdded'>;
 
@@ -51,6 +52,7 @@ export function ProgramAddedScreen({ navigation, route }: Props) {
 
   return (
     <Screen
+      contentContainerStyle={splitStyles.page}
       testID="program-added"
       header={<AppHeader title="" onBack={() => navigation.goBack()} />}
     >

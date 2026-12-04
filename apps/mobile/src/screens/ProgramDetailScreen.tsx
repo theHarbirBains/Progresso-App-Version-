@@ -44,6 +44,7 @@ import { sameSwaps, useProgramSwaps } from '../programs/programSwaps';
 import type { WorkoutProgram } from '../programs/programTypes';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramDetail'>;
 type Tab = 'overview' | 'schedule' | 'workouts' | 'guidance';
@@ -67,7 +68,10 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
   const program = programById(route.params.programId);
   if (!program) {
     return (
-      <Screen header={<AppHeader title="Program" onBack={() => navigation.goBack()} />}>
+      <Screen
+        contentContainerStyle={splitStyles.page}
+        header={<AppHeader title="Program" onBack={() => navigation.goBack()} />}
+      >
         <EmptyState
           testID="program-detail-missing"
           title="This program isn't here"
@@ -172,6 +176,7 @@ function ProgramDetail({ program, navigation, route }: Props & { program: Workou
 
   return (
     <Screen
+      contentContainerStyle={splitStyles.page}
       testID="program-detail"
       header={<AppHeader title={program.name} onBack={() => navigation.goBack()} />}
     >
@@ -264,7 +269,8 @@ function ProgramDetail({ program, navigation, route }: Props & { program: Workou
             keyboardDismissMode="on-drag"
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.targets}
+            style={splitStyles.bleed}
+            contentContainerStyle={[splitStyles.bleedContent, styles.targets]}
           >
             {variation.days.map((target, i) => (
               <AppCard key={`${target.name}-${i}`} style={styles.target}>

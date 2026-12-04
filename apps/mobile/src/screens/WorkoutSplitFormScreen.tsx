@@ -38,7 +38,7 @@ import { DragGrip } from '../workouts/DragGrip';
 import { DragRow } from '../workouts/DragRow';
 import { useDragReorder } from '../workouts/useDragReorder';
 import { liveWorkoutStyles } from './liveWorkoutStyles';
-import { workoutSplitStyles as styles } from './workoutSplitStyles';
+import { SPLITS_GUTTER, workoutSplitStyles as styles } from './workoutSplitStyles';
 import { setClientActiveSplit } from '../trainer/clientSplit';
 
 type Props = RootStackScreenProps<'WorkoutSplitForm'>;
@@ -614,6 +614,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
 const local = StyleSheet.create({
   content: {
     gap: spacing.md,
+    paddingHorizontal: SPLITS_GUTTER,
   },
   steps: {
     flexDirection: 'row',

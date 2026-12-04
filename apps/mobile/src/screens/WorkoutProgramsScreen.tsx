@@ -3,6 +3,7 @@ import { Screen } from '../design/Screen';
 import type { RootStackScreenProps } from '../navigation/types';
 import { ProgramBrowser } from '../programs/ProgramBrowser';
 import { useProgramHost } from '../programs/programHost';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'WorkoutPrograms'>;
 
@@ -17,6 +18,7 @@ export function WorkoutProgramsScreen({ navigation }: Props) {
 
   return (
     <Screen
+      contentContainerStyle={splitStyles.page}
       testID="workout-programs"
       header={
         <AppHeader

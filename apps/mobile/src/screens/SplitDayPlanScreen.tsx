@@ -10,6 +10,7 @@ import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
 import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '../design/theme';
+import { SPLITS_GUTTER } from './workoutSplitStyles';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { MUSCLE_GROUP_LABELS } from '../exercises/muscleGroups';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -393,6 +394,7 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   content: {
     gap: widgetGap,
+    paddingHorizontal: SPLITS_GUTTER,
   },
   heroTitle: {
     ...typeScale.title1,

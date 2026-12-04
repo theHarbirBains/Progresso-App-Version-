@@ -11,6 +11,7 @@ import { CheckLine } from '../programs/ProgramParts';
 import { GUIDANCE_TOPICS, programById } from '../programs/programs';
 import type { GuidanceTopic } from '../programs/programTypes';
 import { useAppTheme } from '../theme/appThemeContext';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramGuidance'>;
 
@@ -46,6 +47,7 @@ export function ProgramGuidanceScreen({ navigation, route }: Props) {
 
   return (
     <Screen
+      contentContainerStyle={splitStyles.page}
       testID="program-guidance"
       header={<AppHeader title={topic.title} onBack={() => navigation.goBack()} />}
     >

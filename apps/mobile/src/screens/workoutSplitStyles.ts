@@ -3,10 +3,31 @@ import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '..
 
 // Shared by the three split screens -- the list (WorkoutSplitsScreen), the
 // read-only view (WorkoutSplitViewScreen) and the form (WorkoutSplitForm-
-// Screen). The frame (safe area, header, scroll, horizontal padding) is the
-// shared `Screen`; a split's days and muscle groups are plain rows and text on
-// the screen, so this file only holds what those rows need.
+// Screen). The frame (safe area, header, scroll) is the shared `Screen`; a
+// split's days and muscle groups are plain rows and text on the screen, so this
+// file only holds what those rows need.
+
+/**
+ * The split and program pages' side margin (Harbir's call, 2026-12-04 -- edge to edge, their
+ * widgets and text sat too close to the screen's sides): the app's 16pt gutter. Every page under
+ * Workout Splits -- the splits, a split, a day's plan, the split form and the program pages --
+ * keeps its content this far in; a sideways scroller there runs to the edges (`bleed`).
+ */
+export const SPLITS_GUTTER = spacing.lg;
+
 export const workoutSplitStyles = StyleSheet.create({
+  // A page's content, in the gutter (the program pages, which have no other content style).
+  page: {
+    paddingHorizontal: SPLITS_GUTTER,
+  },
+  // A sideways scroller on one of these pages: out to the screen's edges, its content starting
+  // in the gutter.
+  bleed: {
+    marginHorizontal: -SPLITS_GUTTER,
+  },
+  bleedContent: {
+    paddingHorizontal: SPLITS_GUTTER,
+  },
   errorText: {
     ...typeScale.callout,
     color: colors.destructive,
@@ -17,6 +38,7 @@ export const workoutSplitStyles = StyleSheet.create({
   // "Create Workout Split" button beneath the last one.
   listContent: {
     gap: widgetGap,
+    paddingHorizontal: SPLITS_GUTTER,
   },
   // A heading after a widget: more room above it than between widgets, so each part of the page
   // (the active split, the rest, finding one) reads as its own.

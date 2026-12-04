@@ -16,6 +16,7 @@ import {
   variationsOn,
 } from '../programs/programs';
 import { useAppTheme } from '../theme/appThemeContext';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramVariations'>;
 
@@ -29,7 +30,10 @@ export function ProgramVariationsScreen({ navigation, route }: Props) {
 
   if (!program) {
     return (
-      <Screen header={<AppHeader title="Program Variations" onBack={() => navigation.goBack()} />}>
+      <Screen
+        contentContainerStyle={splitStyles.page}
+        header={<AppHeader title="Program Variations" onBack={() => navigation.goBack()} />}
+      >
         <EmptyState testID="program-variations-missing" title="This program isn't here" />
       </Screen>
     );
@@ -40,6 +44,7 @@ export function ProgramVariationsScreen({ navigation, route }: Props) {
 
   return (
     <Screen
+      contentContainerStyle={splitStyles.page}
       testID="program-variations"
       header={<AppHeader title="Program Variations" onBack={() => navigation.goBack()} />}
     >

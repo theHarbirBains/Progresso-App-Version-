@@ -14,6 +14,7 @@ import { musclesText, programById, variationById } from '../programs/programs';
 import type { WorkoutProgram } from '../programs/programTypes';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramDay'>;
 
@@ -30,7 +31,10 @@ export function ProgramDayScreen({ navigation, route }: Props) {
 
 function MissingDay({ onBack }: { onBack: () => void }) {
   return (
-    <Screen header={<AppHeader title="Workout" onBack={onBack} />}>
+    <Screen
+      contentContainerStyle={splitStyles.page}
+      header={<AppHeader title="Workout" onBack={onBack} />}
+    >
       <EmptyState
         testID="program-day-missing"
         title="This workout isn't here"
@@ -54,6 +58,7 @@ function ProgramDay({ program, navigation, route }: Props & { program: WorkoutPr
 
   return (
     <Screen
+      contentContainerStyle={splitStyles.page}
       testID="program-day"
       header={<AppHeader title={program.name} onBack={() => navigation.goBack()} />}
     >

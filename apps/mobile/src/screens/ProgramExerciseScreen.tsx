@@ -24,6 +24,7 @@ import { slotOptions } from '../programs/programSwaps';
 import type { ProgramExercise } from '../programs/programTypes';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramExercise'>;
 type Tab = 'instructions' | 'alternatives' | 'tips';
@@ -52,7 +53,10 @@ export function ProgramExerciseScreen({ navigation, route }: Props) {
 
   if (!info) {
     return (
-      <Screen header={<AppHeader title="Exercise" onBack={() => navigation.goBack()} />}>
+      <Screen
+        contentContainerStyle={splitStyles.page}
+        header={<AppHeader title="Exercise" onBack={() => navigation.goBack()} />}
+      >
         <EmptyState
           testID="program-exercise-missing"
           title="This exercise isn't here"
@@ -73,6 +77,7 @@ export function ProgramExerciseScreen({ navigation, route }: Props) {
 
   return (
     <Screen
+      contentContainerStyle={splitStyles.page}
       testID="program-exercise"
       header={<AppHeader title={info.name} onBack={() => navigation.goBack()} />}
     >
