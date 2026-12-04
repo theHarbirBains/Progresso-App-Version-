@@ -14,7 +14,16 @@ const BAND = 0.45;
  * just set it, then gone. Lay it over the row (it fills its parent, under its touches); under
  * Reduce Motion there's none -- the mark and the haptic still say it.
  */
-export function RecordSweep({ color, testID }: { color: string; testID?: string }) {
+export function RecordSweep({
+  color,
+  delay = 0,
+  testID,
+}: {
+  color: string;
+  /** How long it waits before crossing, in ms -- for a row that's still arriving. */
+  delay?: number;
+  testID?: string;
+}) {
   const reduceMotion = useReduceMotionPreference();
   const [width, setWidth] = useState(0);
   const [over, setOver] = useState(false);
@@ -25,6 +34,7 @@ export function RecordSweep({ color, testID }: { color: string; testID?: string 
     const sweep = Animated.timing(x, {
       toValue: 1,
       duration: SWEEP_MS,
+      delay,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
@@ -32,7 +42,7 @@ export function RecordSweep({ color, testID }: { color: string; testID?: string 
       if (finished) setOver(true);
     });
     return () => sweep.stop();
-  }, [width, reduceMotion, x]);
+  }, [width, reduceMotion, x, delay]);
 
   if (reduceMotion || over) return null;
   const band = width * BAND;

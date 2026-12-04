@@ -1,26 +1,46 @@
+import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, View } from 'react-native';
-import { CascadeIn } from '../design/CascadeIn';
+import { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import { Part } from '../design/Part';
-import { RecordMark } from '../design/RecordMark';
 import { RecordSweep } from '../design/RecordSweep';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
-import { formatWeightKg } from '../lib/units';
+import { colors, radii, rankPalettes, spacing, typeScale } from '../design/theme';
+import { formatWeight, formatWeightKg } from '../lib/units';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
-import { heaviestTrophy, trophiesInOrder, trophyTitle, type TrophyLift } from './trophyLifts';
+import {
+  podiumOrder,
+  podiumPlaces,
+  trophyTitle,
+  trophyTotal,
+  type TrophyLift,
+  type TrophyPlace,
+} from './trophyLifts';
 
-/** A plaque's least height, so the plaques stand level on the ledge. */
-const PLAQUE_HEIGHT = 148;
+/** Each place's step: first the tallest, as on a podium. */
+const STEP_HEIGHT: Record<TrophyPlace, number> = { 1: 96, 2: 70, 3: 52 };
+/** Gold, silver and bronze -- the ranks' own colours (theme's rankPalettes). */
+const MEDAL: Record<TrophyPlace, { primary: string; deep: string }> = {
+  1: rankPalettes.gold,
+  2: rankPalettes.silver,
+  3: rankPalettes.bronze,
+};
+const PLACE_WORD: Record<TrophyPlace, string> = { 1: 'first', 2: 'second', 3: 'third' };
+/** When each step starts rising: third, then second, then first. */
+const RISE_DELAY_MS: Record<TrophyPlace, number> = { 1: 240, 2: 120, 3: 0 };
+/** The first step's light waits until it has landed. */
+const SWEEP_AFTER_MS = RISE_DELAY_MS[1] + 420;
 
 /**
- * The trophy case (Harbir's call, 2026-12-03 -- the trophy shelf): the 1RMs someone typed in Edit
- * Profile, never filled in from what's logged -- a plaque for each of squat, bench and deadlift
- * they filled in, in a meet's order, standing on one lit ledge. Only the lifts they gave are there:
- * one plaque fills the case as if it only ever had room for one, and with none there's no case.
- * Each plaque: the 1RM mark, the weight in mono, the unit and the lift; the heaviest is edged in
- * the accent and catches one sweep of it. They pop in one after another as the profile opens;
- * under Reduce Motion they're simply there.
+ * The trophy case (Harbir's call, 2026-12-03): the 1RMs someone typed in Edit Profile, never
+ * filled in from what's logged, on a podium (his ask -- "a podium for each PR"): a step for each
+ * of squat, bench and deadlift they filled in, the heaviest on the tallest step in the middle,
+ * then second on its left and third on its right, in gold, silver and bronze. On each step, the
+ * lift and its weight; on its face, its place. With all three, their total under the floor, as a
+ * meet's. Only the lifts they gave are there -- one stands alone -- and with none there's no case.
+ * As the profile opens the steps rise out of the floor, third to first, and the first catches one
+ * sweep of light; under Reduce Motion they're simply there.
  */
 export function TrophyCase({
   lifts,
@@ -33,140 +53,195 @@ export function TrophyCase({
   accent: string;
   testID: string;
 }) {
-  const shown = trophiesInOrder(lifts);
-  if (shown.length === 0) return null;
-  const heaviest = heaviestTrophy(shown);
+  const placed = podiumPlaces(lifts);
+  if (placed.length === 0) return null;
+  const total = trophyTotal(lifts, weightUnit);
   return (
     <Part testID={testID} title="Trophy Case">
-      <View style={styles.case}>
-        {/* The light over the shelf. */}
+      <View style={styles.stage}>
+        {/* A light over the podium. */}
         <LinearGradient
           pointerEvents="none"
-          colors={[withAlpha(colors.chalk, 0.06), 'transparent']}
+          colors={[withAlpha(accent, 0.1), 'transparent']}
+          locations={[0, 0.7]}
           style={StyleSheet.absoluteFill}
         />
-        <View style={styles.row}>
-          {shown.map((lift, index) => (
-            <Plaque
+        <View style={styles.podium}>
+          {podiumOrder(placed).map(({ lift, place }) => (
+            <PodiumStep
               key={lift.lift}
               testID={`${testID}-${lift.lift}`}
               lift={lift}
-              index={index}
-              compact={shown.length === 3}
-              heaviest={lift.lift === heaviest}
+              place={place}
+              alone={placed.length === 1}
               weightUnit={weightUnit}
-              accent={accent}
             />
           ))}
         </View>
-        <View style={styles.ledge} />
+        <View style={styles.floor} />
         <LinearGradient
           pointerEvents="none"
           colors={['rgba(0, 0, 0, 0.35)', 'transparent']}
-          style={styles.ledgeShadow}
+          style={styles.floorShadow}
         />
       </View>
+      {total !== null ? (
+        <View
+          testID={`${testID}-total`}
+          style={styles.total}
+          accessible
+          accessibilityLabel={`Total ${formatWeight(total)} ${weightUnit}`}
+        >
+          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalFigure}>{formatWeight(total)}</Text>
+          <Text style={styles.unit}>{weightUnit}</Text>
+        </View>
+      ) : null}
     </Part>
   );
 }
 
-function Plaque({
+function PodiumStep({
   lift,
-  index,
-  compact,
-  heaviest,
+  place,
+  alone,
   weightUnit,
-  accent,
   testID,
 }: {
   lift: TrophyLift;
-  index: number;
-  /** Three to a shelf: the figure a size down, so a four-digit lift still fits. */
-  compact: boolean;
-  heaviest: boolean;
+  place: TrophyPlace;
+  /** The only lift typed: its step stands alone in the middle, not across the whole case. */
+  alone: boolean;
   weightUnit: 'kg' | 'lb';
-  accent: string;
   testID: string;
 }) {
+  const reduceMotion = useReduceMotionPreference();
+  const rise = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      rise.setValue(1);
+      return undefined;
+    }
+    // Critically damped: up out of the floor and settled, no bounce.
+    const up = Animated.spring(rise, {
+      toValue: 1,
+      delay: RISE_DELAY_MS[place],
+      stiffness: 190,
+      damping: 28,
+      mass: 1,
+      useNativeDriver: true,
+    });
+    up.start();
+    return () => up.stop();
+    // Once, as it first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const first = place === 1;
+  const medal = MEDAL[place];
+  const height = STEP_HEIGHT[place];
   const weight = formatWeightKg(lift.weightKg, weightUnit);
   const title = trophyTitle(lift.lift);
   return (
-    <CascadeIn index={index} style={styles.slot}>
-      <View
-        testID={testID}
-        style={[styles.plaque, heaviest && { borderColor: withAlpha(accent, 0.7) }]}
-        accessible
-        accessibilityLabel={`${title}: one rep max ${weight} ${weightUnit}${
-          heaviest ? ', the heaviest' : ''
-        }`}
+    <View
+      testID={testID}
+      style={[styles.column, alone && styles.alone]}
+      accessible
+      accessibilityLabel={`${title}, ${PLACE_WORD[place]} place: one rep max ${weight} ${weightUnit}`}
+    >
+      {/* What stands on the step: the lift and its weight, there once the step is. */}
+      <Animated.View
+        style={[
+          styles.standing,
+          {
+            opacity: rise.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] }),
+            transform: [
+              { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
+            ],
+          },
+        ]}
       >
-        {/* Light catching the plaque's top. */}
-        <LinearGradient
-          pointerEvents="none"
-          colors={[withAlpha(colors.chalk, 0.08), 'transparent']}
-          locations={[0, 0.55]}
-          style={StyleSheet.absoluteFill}
-        />
-        <RecordMark kind="1RM" color={accent} />
-        <View style={styles.figureBlock}>
-          <Text
-            testID={`${testID}-weight`}
-            style={compact ? styles.figureCompact : styles.figure}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {weight}
-          </Text>
-          <Text style={styles.unit}>{weightUnit}</Text>
-        </View>
-        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
+        {first ? <Feather name="award" size={18} color={medal.primary} /> : null}
+        <Text style={styles.lift} numberOfLines={1} adjustsFontSizeToFit>
           {title}
         </Text>
-        {heaviest ? <RecordSweep color={accent} testID={`${testID}-sweep`} /> : null}
+        <Text
+          testID={`${testID}-weight`}
+          style={first ? styles.figureFirst : styles.figure}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {weight}
+        </Text>
+        <Text style={styles.unit}>{weightUnit}</Text>
+      </Animated.View>
+      {/* The step rises out of the floor: the well clips it until it's up. */}
+      <View style={[styles.well, { height }]}>
+        <Animated.View
+          style={[
+            styles.step,
+            {
+              borderColor: withAlpha(medal.primary, 0.35),
+              borderTopColor: medal.primary,
+              transform: [
+                { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) },
+              ],
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[withAlpha(medal.primary, 0.26), withAlpha(medal.deep, 0.12)]}
+            style={StyleSheet.absoluteFill}
+          />
+          <Text style={[first ? styles.placeFirst : styles.place, { color: medal.primary }]}>
+            {place}
+          </Text>
+          {first ? (
+            <RecordSweep color={medal.primary} delay={SWEEP_AFTER_MS} testID={`${testID}-sweep`} />
+          ) : null}
+        </Animated.View>
       </View>
-    </CascadeIn>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  case: {
-    paddingTop: spacing.md,
+  stage: {
+    paddingTop: spacing.lg,
     paddingHorizontal: spacing.xs,
   },
-  // Every plaque as tall as the tallest, so they stand level on the ledge.
-  row: {
+  // Every step stands on the floor, so the tallest stands highest.
+  podium: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 3,
   },
-  slot: {
+  column: {
     flex: 1,
   },
-  // Rounded on top and standing flat on the ledge, as a plaque does.
-  plaque: {
-    flexGrow: 1,
-    minHeight: PLAQUE_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.hairlineStrong,
-    borderTopLeftRadius: radii.md,
-    borderTopRightRadius: radii.md,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
-    overflow: 'hidden',
+  alone: {
+    flex: 0,
+    width: '48%',
   },
-  figureBlock: {
+  standing: {
     alignItems: 'center',
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
   },
-  figure: {
+  lift: {
+    ...typeScale.label,
+    color: colors.textSecondaryBright,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    marginTop: spacing.xs,
+  },
+  figureFirst: {
     ...typeScale.figureHero,
     color: colors.textPrimary,
   },
-  figureCompact: {
+  figure: {
     ...typeScale.figureL,
     color: colors.textPrimary,
   },
@@ -174,22 +249,53 @@ const styles = StyleSheet.create({
     ...typeScale.figureS,
     color: colors.textSecondary,
   },
-  title: {
-    ...typeScale.headline,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    alignSelf: 'stretch',
+  well: {
+    overflow: 'hidden',
   },
-  ledge: {
-    height: 4,
+  // Square on the floor, rounded a little on top, its top edge in its medal's colour.
+  step: {
+    flex: 1,
+    alignItems: 'center',
+    paddingTop: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
+    borderTopWidth: 3,
+    borderTopLeftRadius: radii.sm,
+    borderTopRightRadius: radii.sm,
+    overflow: 'hidden',
+  },
+  placeFirst: {
+    ...typeScale.figureHero,
+  },
+  place: {
+    ...typeScale.figureL,
+  },
+  floor: {
+    height: 3,
     marginHorizontal: -spacing.xs,
     borderRadius: 2,
     backgroundColor: colors.surfaceRaised,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.hairlineStrong,
   },
-  ledgeShadow: {
+  floorShadow: {
     height: spacing.md,
     marginHorizontal: -spacing.xs,
+  },
+  total: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  totalLabel: {
+    ...typeScale.label,
+    color: colors.textSecondary,
+    marginRight: spacing.xs,
+  },
+  totalFigure: {
+    ...typeScale.figureM,
+    color: colors.textPrimary,
   },
 });

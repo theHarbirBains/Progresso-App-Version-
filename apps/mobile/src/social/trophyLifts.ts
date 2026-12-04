@@ -1,5 +1,5 @@
 import type { TrophyLift, TrophyLiftKey } from '../lib/api';
-import { fromKg, roundWeight, toKg } from '../lib/units';
+import { formatWeightKg, fromKg, roundWeight, toKg } from '../lib/units';
 
 // The trophy case (Harbir's call, 2026-12-03): the one-rep maxes someone types in Edit Profile --
 // never filled in from what's logged -- shown on their profile under the montage (or under
@@ -30,13 +30,33 @@ export function trophiesInOrder(lifts: readonly TrophyLift[]): TrophyLift[] {
   });
 }
 
-/** The heaviest of them (the first in a meet's order on a tie), or null with none. */
-export function heaviestTrophy(lifts: readonly TrophyLift[]): TrophyLiftKey | null {
-  let heaviest: TrophyLift | null = null;
-  for (const lift of trophiesInOrder(lifts)) {
-    if (!heaviest || lift.weightKg > heaviest.weightKg) heaviest = lift;
-  }
-  return heaviest?.lift ?? null;
+/** A lift's place on the podium: first is the heaviest. */
+export type TrophyPlace = 1 | 2 | 3;
+
+/** The lifts placed by weight -- the heaviest first, a tie to the first in a meet's order. */
+export function podiumPlaces(
+  lifts: readonly TrophyLift[],
+): { lift: TrophyLift; place: TrophyPlace }[] {
+  return trophiesInOrder(lifts)
+    .map((lift, order) => ({ lift, order }))
+    .sort((a, b) => b.lift.weightKg - a.lift.weightKg || a.order - b.order)
+    .map(({ lift }, index) => ({ lift, place: (index + 1) as TrophyPlace }));
+}
+
+/** Where each stands, left to right, as on a podium: second, first, third. */
+export function podiumOrder<T extends { place: TrophyPlace }>(placed: readonly T[]): T[] {
+  return ([2, 1, 3] as const).flatMap((place) => placed.filter((entry) => entry.place === place));
+}
+
+/**
+ * The three added up in the person's unit, as a meet's total -- each as it's shown, so the total
+ * is the sum of the figures on the podium -- or null unless all three are typed.
+ */
+export function trophyTotal(lifts: readonly TrophyLift[], unit: 'kg' | 'lb'): number | null {
+  const shown = trophiesInOrder(lifts);
+  if (shown.length < TROPHY_LIFTS.length) return null;
+  const figures = shown.map((lift) => Number(formatWeightKg(lift.weightKg, unit)));
+  return roundWeight(figures.reduce((sum, figure) => sum + figure, 0));
 }
 
 /**

@@ -916,7 +916,7 @@ describe('the trophy case', () => {
     },
   ];
 
-  it("shows the 1RMs they typed under their montage, in a meet's order, the heaviest lit", async () => {
+  it('shows the 1RMs they typed under their montage, on a podium, the heaviest first', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
       profile({
         montage,
@@ -936,12 +936,14 @@ describe('the trophy case', () => {
     expect(page.indexOf('person-profile-montage')).toBeLessThan(
       page.indexOf('person-profile-trophy-case'),
     );
-    expect(page).toMatch(/trophy-case-squat .*trophy-case-bench .*trophy-case-deadlift /);
-    expect(screen.getByTestId('person-profile-trophy-case-squat')).toHaveTextContent(/180.*Squat/);
+    // Second, first, third, as on a podium -- and their total.
+    expect(page).toMatch(/trophy-case-squat .*trophy-case-deadlift .*trophy-case-bench /);
+    expect(screen.getByTestId('person-profile-trophy-case-squat')).toHaveTextContent(/Squat.*180/);
     expect(screen.getByTestId('person-profile-trophy-case-deadlift-sweep')).toBeTruthy();
     expect(screen.getByTestId('person-profile-trophy-case-deadlift').props.accessibilityLabel).toBe(
-      'Deadlift: one rep max 230 kg, the heaviest',
+      'Deadlift, first place: one rep max 230 kg',
     );
+    expect(screen.getByTestId('person-profile-trophy-case-total')).toHaveTextContent(/550.*kg/);
     // Typed, never worked out from what's logged -- and no longer on the PRs tab.
     expect(getPersonExercise).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('person-profile-tab-prs'));
