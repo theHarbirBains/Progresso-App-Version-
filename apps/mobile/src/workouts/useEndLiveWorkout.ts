@@ -12,11 +12,16 @@ import {
  * Finishing and cancelling the live workout (ActiveWorkoutScreen). Both ask first, as a group's
  * and a trainer's session do: a tap meant for something else never ends the workout. Nothing about
  * cardio -- it's added whenever the person likes.
+ *
+ * A trainer running a client's workout passes `endVia`: it's finished and discarded through the
+ * trainer API (link-checked and recorded), and it was never announced as the trainer's own, so
+ * there's nothing of theirs to forget.
  */
 export function useEndLiveWorkout({
   workout,
   userId,
   activeWorkoutSplitId,
+  endVia,
   readyToFinish,
   setError,
   onFinished,
@@ -25,6 +30,11 @@ export function useEndLiveWorkout({
   workout: WorkoutDetail | null;
   userId: string;
   activeWorkoutSplitId: string | null;
+  /** A client's workout, run by their trainer: how it's finished and discarded. */
+  endVia?: {
+    complete: (workoutId: string) => Promise<unknown>;
+    cancel: (workoutId: string) => Promise<unknown>;
+  };
   /** Timers stopped, sets left empty asked about, and everything on the screen saved (useSetAutosave). */
   readyToFinish: () => Promise<boolean>;
   setError: (message: string | null) => void;
@@ -74,8 +84,12 @@ export function useEndLiveWorkout({
         );
         return;
       }
-      await completeWorkout(workout.id);
-      forgetLiveWorkout(userId, workout.id, activeWorkoutSplitId);
+      if (endVia) {
+        await endVia.complete(workout.id);
+      } else {
+        await completeWorkout(workout.id);
+        forgetLiveWorkout(userId, workout.id, activeWorkoutSplitId);
+      }
       onFinished(workout.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to complete workout');
@@ -91,8 +105,12 @@ export function useEndLiveWorkout({
       // Soft-delete only -- never sets completed_at, so this workout never
       // enters history, never advances split progression, and never
       // affects PR/1RM data. See cancelWorkout's own comment.
-      await cancelWorkout(workout.id);
-      forgetLiveWorkout(userId, workout.id, activeWorkoutSplitId);
+      if (endVia) {
+        await endVia.cancel(workout.id);
+      } else {
+        await cancelWorkout(workout.id);
+        forgetLiveWorkout(userId, workout.id, activeWorkoutSplitId);
+      }
       onCancelled();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to cancel workout');

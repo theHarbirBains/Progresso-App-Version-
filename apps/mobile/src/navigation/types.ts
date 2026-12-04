@@ -73,7 +73,8 @@ export type RootStackParamList = {
   EditWorkout: { workoutId: string; clientId?: string; clientName?: string };
   /** `justFinished`: opened as the workout was finished -- a new PR in it is cheered. */
   ShareWorkout: { workoutId: string; justFinished?: boolean };
-  NewWorkout: undefined;
+  /** `client`: a trainer starting a live workout for their client -- that client's split. */
+  NewWorkout: { client?: { id: string; name: string } } | undefined;
   /**
    * `planned`: just started from a split day's plan, so its blank sets start from last time.
    * `planError`: not all of the plan could be added; said on arrival.
@@ -103,13 +104,18 @@ export type RootStackParamList = {
   /** Working out as a group: pick who is training, the workout, then start. */
   /** Working out as a group; `invite`, a friend to have chosen already (from their profile). */
   GroupStart: { invite?: string } | undefined;
-  /** A live session a trainer runs for a client, finished by the trainer. */
-  /** startedAt is when the session began, so its stats count from then. */
+  /**
+   * A live workout a trainer runs for a client -- the live workout itself, on the client's data --
+   * finished by the trainer. `planned` and `planError` as ActiveWorkout's. `startedAt` is no longer
+   * read (the workout's own start is); kept so older links still open.
+   */
   TrainerLiveWorkout: {
     workoutId: string;
     clientId: string;
     clientName?: string;
     startedAt?: string;
+    planned?: boolean;
+    planError?: string;
   };
   /** The one-time code a trainer gets for a client they track before that client has an account. */
   TrainerClaimCode: { code: string; clientId: string; clientName?: string };

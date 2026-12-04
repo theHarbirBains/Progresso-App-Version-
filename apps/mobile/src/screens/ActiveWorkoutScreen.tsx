@@ -22,7 +22,11 @@ import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { foldSmoothly } from '../design/smoothLayout';
 import { LivePageTabs } from '../workouts/LivePageTabs';
 import { measurementTypeOf } from '../exercises/movementTypes';
-import type { RootStackScreenProps } from '../navigation/types';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList, RootStackScreenProps } from '../navigation/types';
+import { cancelLiveWorkout, finishLiveWorkout, resolveClientExercise } from '../lib/api';
+import type { LiveClient } from '../trainer/clientLiveWorkout';
+import { firstName } from '../workouts/groupWorkoutHistory';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { AddExerciseButton } from '../workouts/AddExerciseButton';
@@ -123,10 +127,50 @@ type Props = RootStackScreenProps<'ActiveWorkout'>;
 // direct-to-Supabase workoutQueries functions; nothing here talks to a new
 // endpoint.
 export function ActiveWorkoutScreen({ route, navigation }: Props) {
-  const { workoutId, planned } = route.params;
+  return <LiveWorkoutView {...route.params} navigation={navigation} />;
+}
+
+interface LiveWorkoutViewProps {
+  workoutId: string;
+  planned?: boolean;
+  planError?: string;
+  /**
+   * A trainer running their client's live workout (TrainerLiveWorkoutScreen): the same page, on the
+   * client's data. Null for the person's own.
+   */
+  client?: LiveClient | null;
+  navigation: Pick<
+    NativeStackNavigationProp<RootStackParamList>,
+    'navigate' | 'replace' | 'reset' | 'goBack'
+  >;
+}
+
+/**
+ * The live workout itself -- the person's own (ActiveWorkoutScreen), or, with `client`, the one a
+ * trainer runs for their client (Harbir's call, 2026-12-04: "the same as what it would be like for
+ * the user themselves"). For a client everything about the workout is theirs -- Last Time, their
+ * previous exercises and cardio, their rep range, exceptions and records (changed on their own
+ * settings) -- and only what's the phone's stays the trainer's: the exercise library (a pick is the
+ * client's own copy -- resolveClientExercise -- so the client can read it), tips on or off, the
+ * tutorials. The differences: the bar names the client and has Back (the session stays open);
+ * Finish and Cancel go through the trainer API (recorded), then back to where it was started --
+ * no Share page; nothing is announced as the trainer's own (Feed, Lock Screen, widgets -- Feed
+ * lists the session as their client's).
+ */
+export function LiveWorkoutView({
+  workoutId,
+  planned,
+  planError: planErrorParam,
+  client = null,
+  navigation,
+}: LiveWorkoutViewProps) {
   const footerInset = useLiveFooterInset();
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const userId = user?.id ?? '';
+  const accessToken = session?.access_token;
+  const clientId = client?.id ?? null;
+  // Whose workout it is: their history, records and settings are the ones read.
+  const personId = clientId ?? userId;
   const { theme, weightUnit, themeLoading, activeWorkoutSplitId } = useProgressTheme();
   const { refetch: refetchAllTimeStats } = useAllTimeStats();
 
@@ -143,10 +187,16 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   // Progressive overload: the person's rep range, each exercise's own, their records and the
   // suggestions (workouts/useLiveProgression.tsx, shared with a group session's own tab).
-  const progression = useLiveProgression({ userId, weightUnit, onError: setError });
+  const progression = useLiveProgression({
+    userId,
+    clientId,
+    accessToken,
+    weightUnit,
+    onError: setError,
+  });
   // Starting a planned day says here if not all of its plan made it into the workout. Kept apart
   // from `error`, which loading clears.
-  const planError = route.params.planError ?? null;
+  const planError = planErrorParam ?? null;
   const [pickerOpen, setPickerOpen] = useState(false);
   // The cardio sheet: open on an activity to change, or on none to add one -- from scratch, or
   // from a recent one's figures (the Cardio page's Do It Again).
@@ -156,7 +206,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   } | null>(null);
   // The last time each activity was done, offered first when cardio is added and shown on the
   // Cardio page as Last Time -- read once as it opens.
-  const recentCardio = useRecentCardio(workoutId);
+  const recentCardio = useRecentCardio(workoutId, clientId ?? undefined);
   // The page in view -- Lifting or Cardio -- with the first live workout's swipe hint.
   const reduceMotion = useReduceMotionPreference();
   const loaded = workout !== null && !loading;
@@ -164,7 +214,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     useLivePager({ ready: loaded, reduceMotion });
   // Add Exercise's previous exercises: read as the workout opens, with its split day's muscles.
   const previousExercises = usePreviousExercises(
-    userId,
+    personId,
     workout ? (workout.workoutSplitDayId ?? null) : undefined,
   );
   const [customExerciseOpen, setCustomExerciseOpen] = useState(false);
@@ -216,9 +266,23 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     workout,
     userId,
     activeWorkoutSplitId,
+    // A client's: through the trainer API, which checks the link and records it.
+    endVia:
+      clientId && accessToken
+        ? {
+            complete: (id) => finishLiveWorkout(accessToken, clientId, id),
+            cancel: (id) => cancelLiveWorkout(accessToken, clientId, id),
+          }
+        : undefined,
     readyToFinish: () => autosave.readyToFinish(),
     setError,
     onFinished: (finishedId) => {
+      // A client's workout: back to where it was started (their page, Sessions or Feed), where
+      // it's now one of their workouts.
+      if (clientId) {
+        navigation.goBack();
+        return;
+      }
       // The only thing that changes what AllTimeStatsProvider's cache holds
       // -- refreshes it now so Profile/Progress already have this workout's
       // stats and PRs the moment they're next visited, instead of a stale
@@ -235,7 +299,8 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         ],
       });
     },
-    onCancelled: () => navigation.reset({ index: 0, routes: [{ name: 'Feed' }] }),
+    onCancelled: () =>
+      clientId ? navigation.goBack() : navigation.reset({ index: 0, routes: [{ name: 'Feed' }] }),
   });
   // A timed set's timer carries on across a remount or an app close (workouts/setTimers.ts).
   const timersWorkoutId = workout?.id;
@@ -267,9 +332,9 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
   const [previousPerformance, setPreviousPerformance] = useState<PreviousPerformance>({});
 
   async function loadPreviousPerformance(exerciseId: string) {
-    if (!userId) return null;
+    if (!personId) return null;
     try {
-      const previous = await fetchPreviousPerformance(userId, exerciseId, workoutId);
+      const previous = await fetchPreviousPerformance(personId, exerciseId, workoutId);
       if (previous && previous.sets.length > 0) {
         setPreviousPerformance((prev) => ({ ...prev, [exerciseId]: previous }));
         return previous;
@@ -297,12 +362,14 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         // Only an open workout is tracked live. A link to one that has since been finished
         // opens its detail instead, where it can't be cancelled or changed by accident.
         if (detail.completedAt) {
-          navigation.replace('WorkoutDetail', { workoutId });
+          // A client's finished workout is on their page, which is where Back goes.
+          if (clientId) navigation.goBack();
+          else navigation.replace('WorkoutDetail', { workoutId });
           return;
         }
         setWorkout(detail);
-        // On Feed, the Lock Screen and the Next Workout widget while it's going.
-        announceLiveWorkout(userId, detail);
+        // On Feed, the Lock Screen and the Next Workout widget while it's going -- your own only.
+        if (!clientId) announceLiveWorkout(userId, detail);
 
         // A planned day started guided: one exercise at a time, the rest of its plan in Up Next.
         if (detail.workoutSplitDayId && (await isGuided(workoutId))) {
@@ -331,7 +398,7 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
         // see previousPerformance's own comment. A failure for one
         // exercise's history never blocks the others or the workout load.
         const previous = await fetchPreviousPerformances(
-          userId,
+          personId,
           detail.exercises.map((ex) => ex.exerciseId),
           workoutId,
         );
@@ -349,7 +416,17 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     };
     // setSetInputs is useSetInputDrafts' own useState setter and navigation is the screen's own
     // (both stable for the life of the screen); listed for the linter, not because they change.
-  }, [workoutId, planned, themeLoading, weightUnit, userId, setSetInputs, navigation]);
+  }, [
+    workoutId,
+    planned,
+    themeLoading,
+    weightUnit,
+    userId,
+    personId,
+    clientId,
+    setSetInputs,
+    navigation,
+  ]);
 
   async function handleAddSet(exercise: WorkoutExerciseWithSets) {
     setError(null);
@@ -650,15 +727,23 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
     [dismissWarmupHint, updateWorkout],
   );
 
-  async function handleSelectExercise(exercise: ExerciseRow) {
+  async function handleSelectExercise(picked: ExerciseRow) {
     if (!workout) return;
     setPickerOpen(false);
     setError(null);
     // Guided: moving on from the exercise being done, whatever's untouched is set aside.
     if (focused) await setAsideUntouched(focused);
-    // Last Time loads while the exercise and its first set are created; the set starts empty.
-    if (!(exercise.id in previousPerformance)) void loadPreviousPerformance(exercise.id);
     try {
+      // A client's workout uses the client's own copy of an exercise of yours (made if needed), so
+      // they can read it; theirs and built-ins are used as they are.
+      let exercise = picked;
+      if (clientId) {
+        if (!accessToken) throw new Error('You are signed out');
+        const resolved = await resolveClientExercise(accessToken, clientId, picked.id);
+        exercise = { ...picked, id: resolved.exerciseId };
+      }
+      // Last Time loads while the exercise and its first set are created; the set starts empty.
+      if (!(exercise.id in previousPerformance)) void loadPreviousPerformance(exercise.id);
       const nextOrderIndex = await fetchNextExerciseOrderIndex(workout.id);
       const workoutExerciseId = await addExerciseToWorkout(workout.id, exercise.id, nextOrderIndex);
 
@@ -783,8 +868,10 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
           )}
           // Last time's sets, each beside today's matching set.
           lastTime={previousPerformance[exercise.exerciseId] ?? null}
-          // Exercise progress charts weights; a bodyweight or timed exercise has none to show.
+          // Exercise progress charts weights; a bodyweight or timed exercise has none to show --
+          // and the chart is your own, so a client's workout has none.
           onViewHistory={
+            !clientId &&
             previousPerformance[exercise.exerciseId] &&
             measurementTypeOf(exercise) === 'weight_reps'
               ? () =>
@@ -856,10 +943,12 @@ export function ActiveWorkoutScreen({ route, navigation }: Props) {
             <TutorialTarget id="live.bar">
               <LiveWorkoutBar
                 testID="active-workout-header"
-                name={workout.name}
+                // A client's says whose it is, with Back: the session stays open to come back to.
+                name={client ? `${firstName(client.name)} · ${workout.name}` : workout.name}
                 performedAt={workout.performedAt}
                 active={!workout.completedAt}
                 totalSets={totalSets}
+                onBack={client ? () => navigation.goBack() : undefined}
               />
             </TutorialTarget>
             {/* The workout's two pages -- the tabs say it swipes, and go to either. */}

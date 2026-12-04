@@ -13,7 +13,13 @@ import { colors, fonts } from '../design/theme';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { AllTimeStatsProvider } from '../progress/AllTimeStatsProvider';
 import { fetchAllCompletedWorkouts } from '../progress/progressStatsQueries';
-import { createExercise } from '../lib/api';
+import {
+  cancelLiveWorkout,
+  createExercise,
+  finishLiveWorkout,
+  getClientRepRanges,
+  resolveClientExercise,
+} from '../lib/api';
 import { fetchAllExercises } from '../exercises/exerciseQueries';
 import { addCardio, deleteCardio, fetchRecentCardio, updateCardio } from '../cardio/cardioQueries';
 import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';
@@ -47,7 +53,7 @@ import { forgetShown } from '../lib/lastShown';
 import { homeWidgets } from '../widgets/homeWidgets';
 import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
 import { endWorkoutActivities } from '../widgets/workoutActivity';
-import { ActiveWorkoutScreen } from './ActiveWorkoutScreen';
+import { ActiveWorkoutScreen, LiveWorkoutView } from './ActiveWorkoutScreen';
 import { fetchMyProfile } from '../profile/profileQueries';
 import { DEFAULT_WORKOUT_COLOR } from '../theme/accentColor';
 
@@ -79,6 +85,13 @@ jest.mock('../lib/api', () => ({
   createExercise: jest.fn(),
   updateExercise: jest.fn(),
   createEquipmentProfile: jest.fn(),
+  // A trainer running their client's workout (LiveWorkoutView's `client`).
+  getClientRepRanges: jest.fn(),
+  setClientRepRange: jest.fn(),
+  setClientExerciseRange: jest.fn(),
+  resolveClientExercise: jest.fn(),
+  finishLiveWorkout: jest.fn(),
+  cancelLiveWorkout: jest.fn(),
 }));
 
 jest.mock('../widgets/nextWorkoutRefresh', () => ({ refreshNextWorkout: jest.fn() }));
@@ -3406,5 +3419,127 @@ describe('ActiveWorkoutScreen -- previous exercises in Add Exercise', () => {
     expect(screen.getByTestId('exercise-picker-previous-list')).toHaveTextContent(
       /^Chest.*Triceps.*Back/,
     );
+  });
+});
+
+// Harbir's call, 2026-12-04: a trainer runs their client's live workout on the very same page,
+// on the client's data -- with a few differences for a client.
+describe('a trainer running their client’s live workout', () => {
+  const client = { id: 'client-1', name: 'Pat Jones' };
+
+  function renderClientWorkout() {
+    render(<LiveWorkoutView workoutId="w1" client={client} navigation={navigation} />, {
+      wrapper: TestProviders,
+    });
+  }
+
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({ user: { id: 'trainer-1' }, session: { access_token: 'tok' } });
+    (getClientRepRanges as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({ range: null, exceptions: [] });
+    (resolveClientExercise as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({ exerciseId: 'client-ex2' });
+    (finishLiveWorkout as jest.Mock).mockReset().mockResolvedValue({ ok: true });
+    (cancelLiveWorkout as jest.Mock).mockReset().mockResolvedValue({ ok: true });
+  });
+
+  it('is the live workout itself, named for the client, with Back to step out', async () => {
+    renderClientWorkout();
+    await screen.findByTestId('exercise-card-we1');
+
+    expect(screen.getByTestId('active-workout-header')).toHaveTextContent(/Pat · Push Day/);
+    expect(screen.getByTestId('active-workout-pages')).toBeTruthy();
+    expect(screen.getByTestId('complete-workout')).toHaveTextContent('Finish Workout');
+    fireEvent.press(screen.getByTestId('active-workout-header-back'));
+    expect(mockGoBack).toHaveBeenCalled();
+  });
+
+  it('reads the client’s Last Time, never the trainer’s, and is never the trainer’s own on Feed', async () => {
+    forgetShown();
+    renderClientWorkout();
+    await screen.findByTestId('exercise-card-we1');
+
+    await waitFor(() =>
+      expect(mockFetchPreviousPerformance).toHaveBeenCalledWith('client-1', 'ex1', 'w1'),
+    );
+    expect(mockFetchPreviousPerformance).not.toHaveBeenCalledWith(
+      'trainer-1',
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(recallLiveWorkout('trainer-1')).toBeUndefined();
+  });
+
+  it('says to go up by the client’s own rep range', async () => {
+    (getClientRepRanges as jest.Mock).mockResolvedValue({
+      range: { min: 5, max: 10 },
+      exceptions: [],
+    });
+    mockFetchPreviousPerformance.mockResolvedValue({
+      performedAt: '2025-12-20T00:00:00Z',
+      sets: [
+        { id: 'p1', setIndex: 1, weightKg: 140, reps: 11, completedAt: '2025-12-20T00:05:00Z' },
+      ],
+    });
+    renderClientWorkout();
+
+    expect(await screen.findByTestId('exercise-card-we1-progression-cue')).toHaveTextContent(
+      /Hit 11! Go up in weight today\./,
+    );
+    expect(getClientRepRanges).toHaveBeenCalledWith('tok', 'client-1');
+  });
+
+  it('adds an exercise picked from the trainer’s library as the client’s own copy', async () => {
+    mockFetchExercises.mockResolvedValue([
+      {
+        id: 'ex2',
+        name: 'Cable Fly',
+        muscleGroup: 'chest',
+        isActive: true,
+        createdBy: 'trainer-1',
+      },
+    ]);
+    renderClientWorkout();
+    await screen.findByTestId('exercise-card-we1');
+
+    fireEvent.press(screen.getByTestId('active-workout-add-exercise'));
+    fireEvent.press(await screen.findByTestId('exercise-item-ex2'));
+
+    await waitFor(() =>
+      expect(mockAddExerciseToWorkout).toHaveBeenCalledWith('w1', 'client-ex2', 2),
+    );
+    expect(resolveClientExercise).toHaveBeenCalledWith('tok', 'client-1', 'ex2');
+  });
+
+  it('finishes through the trainer API, then goes back -- no Share page', async () => {
+    savedWithAFinishedSet();
+    renderClientWorkout();
+    await screen.findByTestId('exercise-card-we-done');
+
+    const alert = removeEmptySetsOnFinish();
+    fireEvent.press(screen.getByTestId('complete-workout'));
+
+    await waitFor(() => expect(finishLiveWorkout).toHaveBeenCalledWith('tok', 'client-1', 'w1'));
+    expect(mockCompleteWorkout).not.toHaveBeenCalled();
+    expect(mockGoBack).toHaveBeenCalled();
+    expect(mockReset).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('cancels through the trainer API, then goes back', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      buttons?.find((b) => b.text === 'Cancel Workout')?.onPress?.();
+    });
+    renderClientWorkout();
+    await screen.findByTestId('exercise-card-we1');
+
+    fireEvent.press(screen.getByTestId('cancel-workout'));
+
+    await waitFor(() => expect(cancelLiveWorkout).toHaveBeenCalledWith('tok', 'client-1', 'w1'));
+    expect(mockCancelWorkout).not.toHaveBeenCalled();
+    expect(mockGoBack).toHaveBeenCalled();
+    alert.mockRestore();
   });
 });

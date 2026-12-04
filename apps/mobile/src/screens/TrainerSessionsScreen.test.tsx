@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { listTrainerClients, startLiveWorkout } from '../lib/api';
+import { listTrainerClients } from '../lib/api';
 import { forgetShown } from '../lib/lastShown';
 import { fetchMyOpenLiveSessions } from '../trainer/clientQueries';
 import { TrainerSessionsScreen } from './TrainerSessionsScreen';
@@ -12,7 +12,6 @@ jest.mock('../auth/AuthProvider', () => ({
 
 jest.mock('../lib/api', () => ({
   listTrainerClients: jest.fn(),
-  startLiveWorkout: jest.fn(),
 }));
 
 jest.mock('../trainer/clientQueries', () => ({
@@ -25,7 +24,6 @@ jest.mock('../progress/useProgressTheme', () => ({
 
 const mockUseAuth = useAuth as jest.Mock;
 const mockListTrainerClients = listTrainerClients as jest.Mock;
-const mockStartLiveWorkout = startLiveWorkout as jest.Mock;
 const mockFetchOpen = fetchMyOpenLiveSessions as jest.Mock;
 
 const mockNavigate = jest.fn();
@@ -70,7 +68,6 @@ beforeEach(() => {
     user: { id: 'trainer-1' },
   });
   mockListTrainerClients.mockReset();
-  mockStartLiveWorkout.mockReset();
   mockFetchOpen.mockReset();
   mockNavigate.mockClear();
 });
@@ -86,7 +83,6 @@ describe('TrainerSessionsScreen', () => {
       workoutId: 'live-1',
       clientId: 'client-2',
       clientName: 'Ana',
-      startedAt: '2026-10-17T09:30:00.000Z',
     });
   });
 
@@ -125,27 +121,19 @@ describe('TrainerSessionsScreen', () => {
     );
   });
 
-  it('asks before starting a live session, then opens it', async () => {
+  // Harbir's call, 2026-12-04: the trainer link is the client's say-so -- nobody is asked.
+  it('starts their workout without asking: Start Workout on their split', async () => {
     mockFetchOpen.mockResolvedValue([]);
     mockListTrainerClients.mockResolvedValue([sam]);
-    mockStartLiveWorkout.mockResolvedValue({ workoutId: 'new-live' });
     const alert = jest.spyOn(Alert, 'alert');
     renderScreen();
 
     fireEvent.press(await screen.findByTestId('trainer-sessions-start-client-1'));
-    expect(mockStartLiveWorkout).not.toHaveBeenCalled();
 
-    const buttons = alert.mock.calls[0][2] ?? [];
-    await act(async () => {
-      buttons.find((button) => button.text === 'Start')?.onPress?.();
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith('NewWorkout', {
+      client: { id: 'client-1', name: 'Sam' },
     });
-    await waitFor(() =>
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'TrainerLiveWorkout',
-        expect.objectContaining({ workoutId: 'new-live', clientId: 'client-1', clientName: 'Sam' }),
-      ),
-    );
-    expect(mockStartLiveWorkout).toHaveBeenCalledWith('token-123', 'client-1', 'Live session');
     alert.mockRestore();
   });
 

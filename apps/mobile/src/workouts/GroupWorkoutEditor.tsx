@@ -75,8 +75,8 @@ interface Props {
   /** Filled in with the editor's Finish step, for the screen's Finish button to call first. */
   finishRef?: MutableRefObject<LiveWorkoutFinish | null>;
   /**
-   * Turns a picked exercise into the one this workout should use. A trainer's live session
-   * needs the client's copy of the trainer's own exercises. Groups do not pass it.
+   * Turns a picked exercise into the one this workout should use. Groups do not pass it (a
+   * trainer's live session, which did, is now the live workout itself -- LiveWorkoutView).
    */
   resolveExerciseId?: (exerciseId: string) => Promise<string>;
   /** When the group started: the stats strip counts the workout from here, as Active Workout does. */
@@ -90,15 +90,14 @@ interface Props {
   /**
    * Warm-ups and drop sets, as in Active Workout: a set's number tapped marks it a warm-up, and
    * Drop Set adds a drop under the last set filled in -- on any person's tab, for that person's
-   * sets. A group workout offers them; a trainer's live session doesn't yet.
+   * sets. A group workout offers them.
    */
   warmupsAndDrops?: boolean;
   /**
    * Laid out like the solo live workout (Meet Day, Harbir's pick for a group): no stats card or
    * rep-range row -- the screen's LiveWorkoutBar shows the clock and sets, and the rep range is
    * in each exercise's menu -- and the people as photo tabs the screen pins over the exercises
-   * (`PeopleTabs`, with `selectedPerson` and `onSelectPerson`). A trainer's live session keeps
-   * the stats card for now.
+   * (`PeopleTabs`, with `selectedPerson` and `onSelectPerson`).
    */
   slim?: boolean;
   /** The person shown, when the screen holds the tabs (`slim`). */

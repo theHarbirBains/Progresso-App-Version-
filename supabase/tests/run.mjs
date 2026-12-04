@@ -3690,6 +3690,93 @@ async function main() {
     JSON.stringify(clientSeesAudit.rows),
   );
 
+  // A trainer logs their client's cardio (20270110100000_trainer_logs_client_cardio.sql): the live
+  // workout a trainer runs for a client is the live workout itself, Cardio page and all. Added,
+  // changed and removed under their RLS -- always the client's row -- and each recorded; nobody
+  // else can, nor a trainer without the entitlement, and the client's own cardio records nothing.
+  {
+    const cardioWorkout = (
+      await admin.query(
+        "insert into public.workouts (user_id, name, performed_at, completed_at) values ($1, 'Run with my trainer', now() - interval '1 hour', now()) returning id",
+        [C],
+      )
+    ).rows[0].id;
+    const insertCardio = (client, activity, seconds) =>
+      client.query(
+        'insert into public.workout_cardio (workout_id, activity, duration_seconds, distance_m) values ($1, $2, $3, 3000) returning id, user_id',
+        [cardioWorkout, activity, seconds],
+      );
+    const added = (await asUserCommitted(T, (client) => insertCardio(client, 'treadmill', 1200)))
+      .rows[0];
+    record(
+      "An active trainer can add cardio to their client's workout, and it is the client's",
+      added.user_id === C,
+    );
+    const afterAdd = await asUser(C, (client) => actionsFor(client, added.id));
+    record(
+      "A trainer adding a client's cardio is recorded as cardio.added, with its figures",
+      afterAdd.rows.length === 1 &&
+        afterAdd.rows[0].action === 'cardio.added' &&
+        afterAdd.rows[0].trainer_id === T &&
+        afterAdd.rows[0].target_table === 'workout_cardio' &&
+        afterAdd.rows[0].details.workout_id === cardioWorkout &&
+        Number(afterAdd.rows[0].details.values.duration_seconds) === 1200 &&
+        afterAdd.rows[0].details.values.activity === 'treadmill',
+      JSON.stringify(afterAdd.rows),
+    );
+
+    const edited = await asUserCommitted(T, (client) =>
+      client.query('update public.workout_cardio set duration_seconds = 1500 where id = $1', [
+        added.id,
+      ]),
+    );
+    const afterEdit = await asUser(C, (client) => actionsFor(client, added.id));
+    const editRecord = afterEdit.rows[1];
+    record(
+      "A trainer changing a client's cardio is recorded as cardio.edited, with only what changed",
+      edited.rowCount === 1 &&
+        afterEdit.rows.length === 2 &&
+        editRecord.action === 'cardio.edited' &&
+        Number(editRecord.details.changes.duration_seconds.from) === 1200 &&
+        Number(editRecord.details.changes.duration_seconds.to) === 1500 &&
+        !('distance_m' in editRecord.details.changes),
+      JSON.stringify(afterEdit.rows),
+    );
+
+    await expectThrows(
+      asUser(CO, (client) => insertCardio(client, 'walking', 600)),
+      "Someone who isn't their trainer can't add a client's cardio",
+      /row-level security/,
+    );
+    await expectThrows(
+      asUser(TN, (client) => insertCardio(client, 'walking', 600)),
+      "A trainer without the entitlement can't add a client's cardio",
+      /row-level security/,
+    );
+    const strangerRemoves = await asUser(CO, (client) =>
+      client.query('delete from public.workout_cardio where id = $1', [added.id]),
+    );
+    record("Someone who isn't their trainer can't remove a client's cardio", strangerRemoves.rowCount === 0);
+
+    const removed = await asUserCommitted(T, (client) =>
+      client.query('delete from public.workout_cardio where id = $1', [added.id]),
+    );
+    const afterRemove = await asUser(C, (client) => actionsFor(client, added.id));
+    const removeRecord = afterRemove.rows[afterRemove.rows.length - 1];
+    record(
+      "A trainer removing a client's cardio is recorded as cardio.removed, with what it was",
+      removed.rowCount === 1 &&
+        removeRecord.action === 'cardio.removed' &&
+        Number(removeRecord.details.values.duration_seconds) === 1500,
+      JSON.stringify(afterRemove.rows),
+    );
+
+    const clientsOwn = (await asUserCommitted(C, (client) => insertCardio(client, 'walking', 900)))
+      .rows[0];
+    const clientsOwnRecords = await asUser(C, (client) => actionsFor(client, clientsOwn.id));
+    record("A client's own cardio records no trainer action", clientsOwnRecords.rows.length === 0);
+  }
+
   // Lapsed entitlement stops access, and restoring it brings access back.
   await admin.query(
     "update public.subscriptions set current_period_ends_at = now() - interval '1 day' where user_id = $1",

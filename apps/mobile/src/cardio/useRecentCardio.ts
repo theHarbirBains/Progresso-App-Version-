@@ -7,11 +7,15 @@ import { fetchRecentCardio, type CardioHistoryEntry } from './cardioQueries';
  * so Add Cardio offers those first and the live workout's Cardio page can show Last Time. Read
  * once as the page using it opens (by the time + Add is tapped, it's in); the finished workouts
  * it comes from don't change meanwhile. None until then, or if the read fails: the activities
- * just show in their usual order, with no Last Time.
+ * just show in their usual order, with no Last Time. `personId`: whose -- a trainer's client's in
+ * their live workout; the signed-in person's otherwise.
  */
-export function useRecentCardio(excludeWorkoutId?: string): CardioHistoryEntry[] {
+export function useRecentCardio(
+  excludeWorkoutId?: string,
+  personId?: string,
+): CardioHistoryEntry[] {
   const { user } = useAuth();
-  const userId = user?.id;
+  const userId = personId ?? user?.id;
   const [recent, setRecent] = useState<CardioHistoryEntry[]>([]);
   useEffect(() => {
     if (!userId) return;

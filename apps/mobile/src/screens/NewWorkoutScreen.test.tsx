@@ -5,7 +5,9 @@ import { isGuided } from '../workouts/guidedWorkout';
 import { useAuth } from '../auth/AuthProvider';
 import { Card } from '../design/Card';
 import { ProfileProvider } from '../profile/ProfileProvider';
-import { createWorkout } from '../workouts/workoutQueries';
+import { createWorkout, setWorkoutSplitDay } from '../workouts/workoutQueries';
+import { startLiveWorkout } from '../lib/api';
+import { fetchClientSplit } from '../trainer/clientSplit';
 import {
   fetchLastWorkoutSplitDayId,
   fetchWorkoutSplitDetail,
@@ -19,6 +21,13 @@ jest.mock('../auth/AuthProvider', () => ({
 
 jest.mock('../lib/api', () => ({
   updateMyProfile: jest.fn(),
+  // A trainer starting their client's workout opens the session through the trainer API.
+  startLiveWorkout: jest.fn(),
+}));
+
+// A client's split, as their trainer reads it.
+jest.mock('../trainer/clientSplit', () => ({
+  fetchClientSplit: jest.fn(),
 }));
 
 jest.mock('../profile/profileQueries', () => ({
@@ -32,6 +41,7 @@ jest.mock('../workouts/splitPlanQueries', () => ({
 
 jest.mock('../workouts/workoutQueries', () => ({
   createWorkout: jest.fn(),
+  setWorkoutSplitDay: jest.fn(),
 }));
 
 jest.mock('../workouts/workoutSplitQueries', () => ({
@@ -470,5 +480,118 @@ describe('NewWorkoutScreen background refresh on focus', () => {
     });
 
     await waitFor(() => expect(fetchDayPlan).toHaveBeenCalledTimes(2));
+  });
+});
+
+// Harbir's call, 2026-12-04: a trainer starts their client's live workout from the same page, on
+// the client's split -- never asking the client.
+describe('for a trainer’s client', () => {
+  const clientRoute = { params: { client: { id: 'client-1', name: 'Pat Jones' } } } as never;
+
+  function renderForClient() {
+    return render(<NewWorkoutScreen navigation={navigation} route={clientRoute} />, {
+      wrapper: ProfileProvider,
+    });
+  }
+
+  beforeEach(() => {
+    (fetchClientSplit as jest.Mock).mockReset().mockResolvedValue({
+      detail: splitDetail,
+      plans: new Map(),
+      next: { day: splitDetail.days[1], previousDayName: null },
+    });
+    (startLiveWorkout as jest.Mock).mockReset().mockResolvedValue({ workoutId: 'live-1' });
+    (setWorkoutSplitDay as jest.Mock).mockReset().mockImplementation(async (_id, day) => day);
+    (fetchDayPlan as jest.Mock).mockResolvedValue([]);
+  });
+
+  it('shows the client’s split, never yours, and nothing that is only yours', async () => {
+    renderForClient();
+
+    expect(await screen.findByTestId('start-workout-day-name')).toHaveTextContent('Full Body');
+    expect(fetchClientSplit).toHaveBeenCalledWith('client-1');
+    expect(mockFetchWorkoutSplitDetail).not.toHaveBeenCalled();
+    expect(screen.getByTestId('start-workout-header')).toHaveTextContent(
+      /Choose Pat’s workout, then start\./,
+    );
+    expect(screen.getByTestId('start-workout-custom')).toHaveTextContent(/Not part of their split/);
+    expect(screen.queryByTestId('start-workout-group')).toBeNull();
+    expect(screen.queryByTestId('new-workout-choose-split')).toBeNull();
+  });
+
+  it('starts their split day as a live workout run by you, guided by its plan', async () => {
+    const plan = [{ id: 'p1', exerciseId: 'bench', targetSets: 3, movementType: 'bilateral' }];
+    (fetchDayPlan as jest.Mock).mockResolvedValue(plan);
+    renderForClient();
+    await screen.findByTestId('start-workout-day-name');
+
+    fireEvent.press(screen.getByTestId('start-workout-start'));
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('TrainerLiveWorkout', {
+        workoutId: 'live-1',
+        planned: true,
+        clientId: 'client-1',
+        clientName: 'Pat Jones',
+      }),
+    );
+    expect(startLiveWorkout).toHaveBeenCalledWith('token-123', 'client-1', 'Full Body');
+    expect(setWorkoutSplitDay).toHaveBeenCalledWith('live-1', 'day-1');
+    expect(applyPlanToWorkout).toHaveBeenCalledWith('live-1', [plan[0]], 1);
+    expect(mockCreateWorkout).not.toHaveBeenCalled();
+  });
+
+  it('starts a custom workout for a client with no split', async () => {
+    (fetchClientSplit as jest.Mock).mockResolvedValue(null);
+    renderForClient();
+
+    fireEvent.changeText(await screen.findByTestId('start-workout-custom-name'), 'Arms');
+    fireEvent.press(screen.getByTestId('start-workout-start'));
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('TrainerLiveWorkout', {
+        workoutId: 'live-1',
+        clientId: 'client-1',
+        clientName: 'Pat Jones',
+      }),
+    );
+    expect(startLiveWorkout).toHaveBeenCalledWith('token-123', 'client-1', 'Arms');
+    expect(setWorkoutSplitDay).not.toHaveBeenCalled();
+  });
+
+  it('starts it unguided when the day could not be saved on it', async () => {
+    (fetchDayPlan as jest.Mock).mockResolvedValue([
+      { id: 'p1', exerciseId: 'bench', targetSets: 3, movementType: 'bilateral' },
+    ]);
+    (setWorkoutSplitDay as jest.Mock).mockRejectedValue(new Error('offline'));
+    (applyPlanToWorkout as jest.Mock).mockClear();
+    renderForClient();
+    await screen.findByTestId('start-workout-day-name');
+
+    fireEvent.press(screen.getByTestId('start-workout-start'));
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('TrainerLiveWorkout', {
+        workoutId: 'live-1',
+        clientId: 'client-1',
+        clientName: 'Pat Jones',
+      }),
+    );
+    expect(applyPlanToWorkout).not.toHaveBeenCalled();
+  });
+
+  it('says why when their workout can’t be started', async () => {
+    (startLiveWorkout as jest.Mock).mockRejectedValue(
+      new Error('This client already has a live workout. Finish or cancel it first.'),
+    );
+    renderForClient();
+    await screen.findByTestId('start-workout-day-name');
+
+    fireEvent.press(screen.getByTestId('start-workout-start'));
+
+    expect(await screen.findByTestId('start-workout-error')).toHaveTextContent(
+      /already has a live workout/,
+    );
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

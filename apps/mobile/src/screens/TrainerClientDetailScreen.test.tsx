@@ -12,7 +12,6 @@ jest.mock('../lib/api', () => ({
   endTrainerClient: jest.fn(),
   listTrainerClients: jest.fn(),
   regenerateTrainerClaimCode: jest.fn(),
-  startLiveWorkout: jest.fn(),
 }));
 
 jest.mock('../trainer/clientQueries', () => ({
@@ -293,21 +292,37 @@ describe('TrainerClientDetailScreen', () => {
     expect(mockRegenerate).toHaveBeenCalledWith('token-123', 'client-1');
   });
 
-  it('starts a live session for an active client, and opens it', async () => {
-    const { startLiveWorkout } = jest.requireMock('../lib/api') as { startLiveWorkout: jest.Mock };
-    startLiveWorkout.mockResolvedValue({ workoutId: 'live-1' });
+  // Harbir's call, 2026-12-04: on the page, never asking the client -- the link is their say-so.
+  it('starts their live workout from the page: Start Workout on their split', async () => {
     renderDetail();
 
-    fireEvent.press(await screen.findByTestId('trainer-client-manage'));
-    fireEvent.press(await screen.findByTestId('trainer-client-start-live'));
+    fireEvent.press(await screen.findByTestId('trainer-client-start-workout'));
+    expect(mockNavigate).toHaveBeenCalledWith('NewWorkout', {
+      client: { id: 'client-1', name: 'Sam' },
+    });
+    // Not behind the menu any more.
+    fireEvent.press(screen.getByTestId('trainer-client-manage'));
+    expect(screen.queryByTestId('trainer-client-start-live')).toBeNull();
+  });
 
-    await waitFor(() =>
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'TrainerLiveWorkout',
-        expect.objectContaining({ workoutId: 'live-1', clientId: 'client-1', clientName: 'Sam' }),
-      ),
-    );
-    expect(startLiveWorkout).toHaveBeenCalledWith('token-123', 'client-1', 'Live session');
+  it('picks the live workout going back up, in place of Start', async () => {
+    const { fetchOpenLiveSession } = jest.requireMock('../trainer/clientQueries') as {
+      fetchOpenLiveSession: jest.Mock;
+    };
+    fetchOpenLiveSession.mockResolvedValueOnce({
+      id: 'live-1',
+      name: 'Push',
+      startedAt: '2026-12-04T09:00:00Z',
+    });
+    renderDetail();
+
+    fireEvent.press(await screen.findByTestId('trainer-client-resume-live'));
+    expect(screen.queryByTestId('trainer-client-start-workout')).toBeNull();
+    expect(mockNavigate).toHaveBeenCalledWith('TrainerLiveWorkout', {
+      workoutId: 'live-1',
+      clientId: 'client-1',
+      clientName: 'Sam',
+    });
   });
 
   it('says so when the client is no longer linked, and shows none of their data', async () => {

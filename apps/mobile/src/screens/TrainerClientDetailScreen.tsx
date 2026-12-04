@@ -24,7 +24,6 @@ import {
   endTrainerClient,
   listTrainerClients,
   regenerateTrainerClaimCode,
-  startLiveWorkout,
   type TrainerClient,
 } from '../lib/api';
 import { formatWeightKg, toKg } from '../lib/units';
@@ -87,11 +86,12 @@ function feetAndInchesText(heightCm: number): string {
 }
 
 /**
- * One client, as a profile for their trainer: an identity card with the logging action,
- * then Workouts (the same Feed cards the client sees, with their top-set carousels) and
- * Records. Edit Details, Start Live Session, Get Claim Code and End Trainer Link sit
- * behind the menu, so the page itself stays about the person. The data comes under the
- * trainer RLS policies, so a lapsed subscription or ended link shows nothing.
+ * One client, as a profile for their trainer: an identity card with Start Workout (their live
+ * workout, run on your phone -- Resume while one's going) and Log Past Workout, then Workouts (the
+ * same Feed cards the client sees, with their top-set carousels) and Records. Rep Ranges, Edit
+ * Details, Get Claim Code and End Trainer Link sit behind the menu, so the page itself stays about
+ * the person. The data comes under the trainer RLS policies, so a lapsed subscription or ended link
+ * shows nothing.
  */
 export function TrainerClientDetailScreen({ navigation, route }: Props) {
   const { clientId, clientName } = route.params;
@@ -194,22 +194,6 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
       Alert.alert('Could not load more', err instanceof Error ? err.message : 'Try again');
     } finally {
       setLoadingMore(false);
-    }
-  }
-
-  async function startLive() {
-    if (!accessToken) return;
-    try {
-      const startedAt = new Date().toISOString();
-      const { workoutId } = await startLiveWorkout(accessToken, clientId, 'Live session');
-      navigation.navigate('TrainerLiveWorkout', {
-        workoutId,
-        clientId,
-        clientName: client?.displayName ?? clientName,
-        startedAt,
-      });
-    } catch (err) {
-      Alert.alert('Could not start the session', err instanceof Error ? err.message : 'Try again');
     }
   }
 
@@ -363,30 +347,43 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                 },
               ]}
             />
-            <PrimaryButton
-              testID="trainer-client-log-workout"
-              label="Log Workout"
-              disabled={!canLog}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-              onPress={() =>
-                navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
-              }
-            />
-            {client.status === 'active' && liveSession ? (
-              <SecondaryButton
+            {/* Their live workout, run on your phone: Start opens Start Workout on their split --
+                no asking them, your link is their say-so (Harbir's call, 2026-12-04) -- or Resume
+                the one going. */}
+            {canLog && liveSession ? (
+              <PrimaryButton
                 testID="trainer-client-resume-live"
-                label="Resume Live Session"
+                label="Resume Workout"
+                accentColor={theme.accent}
+                onAccentColor={theme.onAccent}
                 onPress={() =>
                   navigation.navigate('TrainerLiveWorkout', {
                     workoutId: liveSession.id,
                     clientId,
-                    clientName: client.displayName ?? clientName,
-                    startedAt: liveSession.startedAt,
+                    clientName: title,
                   })
                 }
               />
-            ) : null}
+            ) : (
+              <PrimaryButton
+                testID="trainer-client-start-workout"
+                label="Start Workout"
+                disabled={!canLog}
+                accentColor={theme.accent}
+                onAccentColor={theme.onAccent}
+                onPress={() =>
+                  navigation.navigate('NewWorkout', { client: { id: clientId, name: title } })
+                }
+              />
+            )}
+            <SecondaryButton
+              testID="trainer-client-log-workout"
+              label="Log Past Workout"
+              disabled={!canLog}
+              onPress={() =>
+                navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
+              }
+            />
           </View>
 
           <UnderlineTabs<Tab>
@@ -589,23 +586,11 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
         <Text accessibilityRole="header" style={settingsStyles.sheetTitle}>
           Manage
         </Text>
-        {client && client.status === 'active' && !liveSession ? (
-          <ListRow
-            testID="trainer-client-start-live"
-            title="Start Live Session"
-            subtitle="Log their workout as it happens"
-            onPress={() => {
-              setManageOpen(false);
-              void startLive();
-            }}
-          />
-        ) : null}
         {client && client.status === 'active' ? (
           <ListRow
             testID="trainer-client-rep-ranges"
             title="Rep Ranges"
             subtitle="Their range, and exercises outside it"
-            divider={!liveSession}
             onPress={() => {
               setManageOpen(false);
               navigation.navigate('TrainerClientRepRanges', { clientId, clientName: title });

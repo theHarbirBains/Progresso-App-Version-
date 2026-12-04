@@ -9,6 +9,7 @@ import { useProfile } from '../profile/ProfileProvider';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { RepRangeSheet } from '../settings/RepRangeSheet';
+import { useClientProgression } from '../trainer/useClientProgression';
 import {
   fetchExerciseSettings,
   saveExerciseSetting,
@@ -68,21 +69,36 @@ export interface LiveProgression {
  * shared all-time stats) and their exercise library (to suggest the weighted version of a
  * bodyweight or timed exercise). Active Workout and a group session's own tab both use it.
  * Nothing breaks without any of it.
+ *
+ * With a `clientId` (a trainer running their client's live workout) the range, exceptions and
+ * records are the client's (trainer/useClientProgression.ts) -- changed on the client's own
+ * settings -- while the library and whether tips show at all stay the trainer's: it's their phone.
  */
 export function useLiveProgression({
   userId,
+  clientId = null,
+  accessToken,
   weightUnit,
   onError,
 }: {
   userId: string;
+  /** The client whose workout a trainer is running; null for the person's own. */
+  clientId?: string | null;
+  /** The trainer's, for the client's ranges through the trainer API. */
+  accessToken?: string;
   weightUnit: 'kg' | 'lb';
   /** Says what went wrong saving the person's own range. */
   onError: (message: string) => void;
 }): LiveProgression {
-  const { repPRs, exerciseRecords } = useAllTimeStats();
+  const own = useAllTimeStats();
   const { profile, updateProfile } = useProfile();
+  const client = useClientProgression(clientId, accessToken);
+  const { repPRs, exerciseRecords } = clientId ? client.data : own;
+  const range = clientId
+    ? (client.data.range ?? { min: 8, max: 12 })
+    : { min: profile?.repRangeMin ?? 8, max: profile?.repRangeMax ?? 12 };
   const settings: ProgressionSettings = {
-    range: { min: profile?.repRangeMin ?? 8, max: profile?.repRangeMax ?? 12 },
+    range,
     enabled: profile?.progressionCuesEnabled ?? true,
     unit: weightUnit,
   };
@@ -102,11 +118,12 @@ export function useLiveProgression({
     };
   }, [userId]);
 
-  const [exerciseSettings, setExerciseSettings] = useState<Map<string, ExerciseProgressionSetting>>(
+  const [ownSettings, setExerciseSettings] = useState<Map<string, ExerciseProgressionSetting>>(
     new Map(),
   );
+  const exerciseSettings = clientId ? client.data.exceptions : ownSettings;
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || clientId) return;
     let cancelled = false;
     fetchExerciseSettings(userId)
       .then((loaded) => {
@@ -116,7 +133,7 @@ export function useLiveProgression({
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, clientId]);
 
   const [editingExercise, setEditingExercise] = useState<EditingExercise | null>(null);
   const [rangeSaving, setRangeSaving] = useState(false);
@@ -131,6 +148,11 @@ export function useLiveProgression({
     setRangeError(null);
     setRangeSaving(true);
     try {
+      if (clientId) {
+        await client.saveException(editingExercise.exerciseId, setting);
+        setEditingExercise(null);
+        return;
+      }
       const saved = await saveExerciseSetting(userId, editingExercise.exerciseId, setting);
       setExerciseSettings((prev) => {
         const next = new Map(prev);
@@ -149,7 +171,8 @@ export function useLiveProgression({
   async function saveRepRange(range: RepRange) {
     setRepRangeDraft(null);
     try {
-      await updateProfile({ repRangeMin: range.min, repRangeMax: range.max });
+      if (clientId) await client.saveRange(range);
+      else await updateProfile({ repRangeMin: range.min, repRangeMax: range.max });
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed to save your rep range');
     }

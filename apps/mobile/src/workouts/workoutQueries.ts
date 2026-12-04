@@ -473,6 +473,23 @@ export async function updateWorkout(
 }
 
 /**
+ * Tags an open workout with a day of a split, resolving the day as saved: the database keeps only
+ * a day of the workout's owner's own splits (trg_check_workout_split_day_owner), so anything else
+ * comes back null. A trainer starting a client's split day uses it, under their RLS.
+ */
+export async function setWorkoutSplitDay(workoutId: string, dayId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('workouts')
+    .update({ workout_split_day_id: dayId })
+    .eq('id', workoutId)
+    .is('deleted_at', null)
+    .select('workout_split_day_id')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as { workout_split_day_id: string | null } | null)?.workout_split_day_id ?? null;
+}
+
+/**
  * Finishes an open workout. Idempotent: the update only applies while the
  * workout is still open and not cancelled, so a second Finish (a double tap,
  * or the same workout finished on another device) never re-stamps the

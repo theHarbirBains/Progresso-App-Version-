@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
@@ -8,7 +8,7 @@ import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
-import { listTrainerClients, startLiveWorkout } from '../lib/api';
+import { listTrainerClients } from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
@@ -43,10 +43,10 @@ function startedLabel(iso: string): string {
 
 /**
  * The Trainer Workspace's Sessions tab: the live sessions you're running now, to pick
- * back up, then every client with the two ways to log for them -- Start a live session
- * as they train (or Resume theirs), or Log a workout they've already done. Starting asks
- * first, since it opens a session on the client's account; and only one session runs
- * at a time, so Start waits while another is open.
+ * back up, then every client with the two ways to log for them -- Start their live workout
+ * as they train (or Resume theirs), or Log a workout they've already done. Start opens Start
+ * Workout on their split, never asking them -- the link is their say-so (Harbir's call,
+ * 2026-12-04); and only one session runs at a time, so Start waits while another is open.
  */
 export function TrainerSessionsScreen({ navigation }: Props) {
   const { session, user } = useAuth();
@@ -61,7 +61,6 @@ export function TrainerSessionsScreen({ navigation }: Props) {
     () => recallShown<SessionsData>(userId, 'trainer.sessions') ?? null,
   );
   const [error, setError] = useState<string | null>(null);
-  const [startingFor, setStartingFor] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!accessToken || !userId) return;
@@ -101,38 +100,12 @@ export function TrainerSessionsScreen({ navigation }: Props) {
       workoutId: open.workoutId,
       clientId: open.clientId,
       clientName: open.clientName,
-      startedAt: open.startedAt,
     });
   }
 
-  function confirmStart(client: ActivityClient) {
-    Alert.alert(
-      `Start a live session with ${client.name}?`,
-      'You log their sets as they train, then finish the session.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Start', onPress: () => void start(client) },
-      ],
-    );
-  }
-
-  async function start(client: ActivityClient) {
-    if (!accessToken || startingFor) return;
-    setStartingFor(client.clientId);
-    try {
-      const startedAt = new Date().toISOString();
-      const { workoutId } = await startLiveWorkout(accessToken, client.clientId, 'Live session');
-      navigation.navigate('TrainerLiveWorkout', {
-        workoutId,
-        clientId: client.clientId,
-        clientName: client.name,
-        startedAt,
-      });
-    } catch (err) {
-      Alert.alert('Could not start the session', err instanceof Error ? err.message : 'Try again');
-    } finally {
-      setStartingFor(null);
-    }
+  // Their Start Workout page: the day of their split to start, or a custom workout.
+  function start(client: ActivityClient) {
+    navigation.navigate('NewWorkout', { client: { id: client.clientId, name: client.name } });
   }
 
   return (
@@ -195,8 +168,8 @@ export function TrainerSessionsScreen({ navigation }: Props) {
               <SettingsNote>
                 <Text testID="trainer-sessions-clients-note" style={styles.note}>
                   {running
-                    ? `You run one live session at a time. Finish ${running.clientName}’s to start another, or log a past workout for anyone.`
-                    : 'Start a live session as they train, or log a workout they’ve already done.'}
+                    ? `You run one live workout at a time. Finish ${running.clientName}’s to start another, or log a past workout for anyone.`
+                    : 'Start their workout as they train, or log one they’ve already done.'}
                 </Text>
               </SettingsNote>
               {data.clients.map((client, index) => {
@@ -224,11 +197,10 @@ export function TrainerSessionsScreen({ navigation }: Props) {
                           testID={`trainer-sessions-start-${client.clientId}`}
                           label={open ? 'Resume' : 'Start'}
                           size="sm"
-                          loading={startingFor === client.clientId}
-                          disabled={startingFor !== null || (running !== undefined && !open)}
+                          disabled={running !== undefined && !open}
                           accentColor={theme.accent}
                           onAccentColor={theme.onAccent}
-                          onPress={() => (open ? resume(open) : confirmStart(client))}
+                          onPress={() => (open ? resume(open) : start(client))}
                         />
                       </View>
                     }

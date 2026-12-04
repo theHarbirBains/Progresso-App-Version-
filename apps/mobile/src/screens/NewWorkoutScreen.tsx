@@ -25,6 +25,9 @@ import { useProgressTheme } from '../progress/useProgressTheme';
 import { computeNextWorkout, musclesLabel, type NextWorkoutPlan } from '../workouts/nextWorkout';
 import type { WorkoutSummary } from '../workouts/workoutQueries';
 import { startPlannedWorkout } from '../workouts/startPlannedWorkout';
+import { startClientWorkout } from '../trainer/clientLiveWorkout';
+import { fetchClientSplit } from '../trainer/clientSplit';
+import { firstName } from '../workouts/groupWorkoutHistory';
 import {
   fetchLastWorkoutSplitDayId,
   fetchWorkoutSplitDetail,
@@ -99,9 +102,20 @@ function DayRow({
 // pinned below, breathing Feed's faint glow. Nothing starts until Start is tapped. With no split,
 // the card is a Custom Workout -- a split is never needed to train -- and Choose Your Workout
 // Split is a row below it. Where they trained isn't asked here (Harbir's call, 2026-12-02).
-export function NewWorkoutScreen({ navigation }: Props) {
-  const { user } = useAuth();
+//
+// A trainer starting a live workout for a client (`client`) gets the same page for that client:
+// their split's days, the next one up, and a Custom Workout, each with the client's last time --
+// then Start opens the live workout on the client's data (TrainerLiveWorkout). The client isn't
+// asked: an active trainer link is their say-so (Harbir's call, 2026-12-04). Their split is set on
+// their own page, and Train With Friends is for the trainer's own workouts, so neither is offered.
+export function NewWorkoutScreen({ navigation, route }: Props) {
+  const { user, session } = useAuth();
   const userId = user?.id ?? '';
+  const accessToken = session?.access_token;
+  const client = route.params?.client ?? null;
+  const clientId = client?.id ?? null;
+  // Whose workout it is: yours, or the client's.
+  const personId = clientId ?? userId;
   const { theme, activeWorkoutSplitId, themeLoading, weightUnit } = useProgressTheme();
   const reduceMotion = useReduceMotionPreference();
 
@@ -140,6 +154,10 @@ export function NewWorkoutScreen({ navigation }: Props) {
       if (!hasLoadedOnce.current) setLoading(true);
       setSplitError(null);
       setShown((count) => count + 1);
+      if (clientId) {
+        await loadClientSplit(clientId);
+        return;
+      }
       if (!activeWorkoutSplitId) {
         setHasActiveSplitId(false);
         setLoading(false);
@@ -169,12 +187,32 @@ export function NewWorkoutScreen({ navigation }: Props) {
         }
       }
     }
+    // A client's active split, read fresh (they or their trainer can change it): its days and
+    // their next one.
+    async function loadClientSplit(id: string) {
+      try {
+        const split = await fetchClientSplit(id);
+        if (cancelled) return;
+        setHasActiveSplitId(split !== null);
+        setActiveSplit(split?.detail ?? null);
+        setNextPlan(split?.next ?? null);
+      } catch (err) {
+        if (!cancelled) {
+          setSplitError(err instanceof Error ? err.message : 'Failed to load their split');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          hasLoadedOnce.current = true;
+        }
+      }
+    }
     const unsubscribe = navigation.addListener('focus', load);
     return () => {
       cancelled = true;
       unsubscribe();
     };
-  }, [userId, activeWorkoutSplitId, navigation]);
+  }, [userId, clientId, activeWorkoutSplitId, navigation]);
 
   const orderedDays = activeSplit
     ? [...activeSplit.days].sort((a, b) => a.orderIndex - b.orderIndex)
@@ -183,7 +221,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
   const chosenId = choice ?? nextPlan?.day.id ?? orderedDays[0]?.id ?? CUSTOM;
   const chosenDay = orderedDays.find((day) => day.id === chosenId) ?? null;
   // The chosen day's plan, with last time's sets. A failed read shows nothing: starting reads it again.
-  const preview = useWorkoutPreview(userId || null, chosenDay?.id ?? null, shown, weightUnit);
+  const preview = useWorkoutPreview(personId || null, chosenDay?.id ?? null, shown, weightUnit);
 
   function choose(value: string) {
     if (value === chosenId) return;
@@ -201,6 +239,13 @@ export function NewWorkoutScreen({ navigation }: Props) {
       setConflict(null);
       setStarting(true);
       try {
+        if (client) {
+          if (!accessToken) throw new Error('You are signed out');
+          // The client's live workout, run on your phone (trainer/clientLiveWorkout.ts).
+          const params = await startClientWorkout(accessToken, client, name, dayId);
+          navigation.replace('TrainerLiveWorkout', params);
+          return;
+        }
         // A planned day's exercises go into the workout as it starts (startPlannedWorkout).
         const result = await startPlannedWorkout(userId, name, dayId);
         if (result.type === 'conflict') {
@@ -214,7 +259,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
         setStarting(false);
       }
     },
-    [userId, starting, navigation],
+    [userId, starting, navigation, client, accessToken],
   );
 
   const trimmedCustomName = customName.trim();
@@ -225,7 +270,13 @@ export function NewWorkoutScreen({ navigation }: Props) {
   const header = (
     <AppHeader
       title="Start Workout"
-      subtitle={waiting ? undefined : 'Choose your workout, then start.'}
+      subtitle={
+        waiting
+          ? undefined
+          : client
+            ? `Choose ${firstName(client.name)}’s workout, then start.`
+            : 'Choose your workout, then start.'
+      }
       testID="start-workout-header"
     />
   );
@@ -324,7 +375,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
             <>
               <Text style={styles.heroDetail}>
                 {hasActiveSplitId
-                  ? 'Not part of your split. Name it and start.'
+                  ? `Not part of ${client ? 'their' : 'your'} split. Name it and start.`
                   : 'Name it and start.'}
               </Text>
               <View style={styles.customName}>
@@ -349,13 +400,13 @@ export function NewWorkoutScreen({ navigation }: Props) {
             testID="start-workout-custom"
             icon="plus"
             title="Custom Workout"
-            subtitle="Not part of your split. Name it and start."
+            subtitle={`Not part of ${client ? 'their' : 'your'} split. Name it and start.`}
             onPress={() => choose(CUSTOM)}
             chevron={false}
             trailing={
               chosenDay ? undefined : <Feather name="check" size={20} color={theme.accent} />
             }
-            accessibilityLabel={`Custom Workout, not part of your split${
+            accessibilityLabel={`Custom Workout, not part of ${client ? 'their' : 'your'} split${
               chosenDay ? '' : ', chosen'
             }`}
           />
@@ -382,7 +433,7 @@ export function NewWorkoutScreen({ navigation }: Props) {
           </View>
         ) : null}
 
-        {!hasActiveSplitId ? (
+        {!hasActiveSplitId && !client ? (
           <Section title="Your Split" testID="new-workout-no-split">
             <ListRow
               testID="new-workout-choose-split"
@@ -395,17 +446,19 @@ export function NewWorkoutScreen({ navigation }: Props) {
           </Section>
         ) : null}
 
-        <Section title="Other Ways to Train">
-          <ListRow
-            testID="start-workout-group"
-            icon="users"
-            title="Train With Friends"
-            subtitle="Pick who's training, then your workout"
-            chevron
-            onPress={() => navigation.navigate('GroupStart')}
-            accessibilityLabel="Train With Friends, pick who's training, then your workout"
-          />
-        </Section>
+        {client ? null : (
+          <Section title="Other Ways to Train">
+            <ListRow
+              testID="start-workout-group"
+              icon="users"
+              title="Train With Friends"
+              subtitle="Pick who's training, then your workout"
+              chevron
+              onPress={() => navigation.navigate('GroupStart')}
+              accessibilityLabel="Train With Friends, pick who's training, then your workout"
+            />
+          </Section>
+        )}
       </ScrollView>
 
       {/* One way to start: the day chosen, or a Custom Workout once it's named -- breathing
