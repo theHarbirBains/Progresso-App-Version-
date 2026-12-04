@@ -1,4 +1,10 @@
-import { OpenFoodFactsProvider, pickMicronutrients } from './open-food-facts.provider';
+import { FoodProviderUnavailable } from '../food-provider.interface';
+import {
+  OpenFoodFactsProvider,
+  pickMicronutrients,
+  PRODUCT_READS_PER_MINUTE,
+  SEARCHES_PER_MINUTE,
+} from './open-food-facts.provider';
 
 function mockFetchOnce(body: unknown, ok = true, status = 200) {
   (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -341,6 +347,22 @@ describe('OpenFoodFactsProvider', () => {
       expect(result).toEqual({ foods: [], hasMore: false });
     });
 
+    it(`searches at most ${SEARCHES_PER_MINUTE} times a minute, under Open Food Facts' 10 -- past that, none`, async () => {
+      (global.fetch as jest.Mock).mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ products: [], count: 0 }),
+        }),
+      );
+      for (let i = 0; i < SEARCHES_PER_MINUTE; i++) await provider.searchFoods(`q${i}`, 0, 10);
+
+      const result = await provider.searchFoods('one more', 0, 10);
+
+      expect(result).toEqual({ foods: [], hasMore: false });
+      expect(global.fetch).toHaveBeenCalledTimes(SEARCHES_PER_MINUTE);
+    });
+
     it('degrades to an empty result when the network call itself throws', async () => {
       (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('network down'));
 
@@ -402,14 +424,77 @@ describe('OpenFoodFactsProvider', () => {
       expect(result).toBeNull();
     });
 
-    it('returns null on a provider request failure (after the automatic retry also fails)', async () => {
+    it('returns null for an unknown product answered with a 404', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: () => Promise.resolve({ status: 0, status_verbose: 'product not found' }),
+      });
+
+      expect(await provider.getFoodByBarcode('0628504157391')).toBeNull();
+    });
+
+    it('says it could not ask -- never "not found" -- when the request fails, after the retry', async () => {
       (global.fetch as jest.Mock)
         .mockResolvedValueOnce({ ok: false, status: 500 })
         .mockResolvedValueOnce({ ok: false, status: 500 });
 
-      const result = await provider.getFoodByBarcode('123');
+      await expect(provider.getFoodByBarcode('123')).rejects.toBeInstanceOf(
+        FoodProviderUnavailable,
+      );
+    });
 
-      expect(result).toBeNull();
+    it('says it could not ask when the answer is a page, not its JSON', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+      });
+
+      await expect(provider.getFoodByBarcode('123')).rejects.toBeInstanceOf(
+        FoodProviderUnavailable,
+      );
+    });
+
+    it('leaves Open Food Facts alone for as long as a refusal (429) asks', async () => {
+      jest.useFakeTimers();
+      try {
+        (global.fetch as jest.Mock).mockResolvedValueOnce({
+          ok: false,
+          status: 429,
+          headers: { get: (name: string) => (name === 'retry-after' ? '60' : null) },
+        });
+        await expect(provider.getFoodByBarcode('123')).rejects.toBeInstanceOf(
+          FoodProviderUnavailable,
+        );
+
+        // Not asked again within the minute it asked for.
+        await expect(provider.getFoodByBarcode('123')).rejects.toBeInstanceOf(
+          FoodProviderUnavailable,
+        );
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+
+        jest.advanceTimersByTime(60_000);
+        mockFetchOnce({ status: 0 });
+        expect(await provider.getFoodByBarcode('123')).toBeNull();
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it(`asks at most ${PRODUCT_READS_PER_MINUTE} times a minute, under Open Food Facts' 15`, async () => {
+      (global.fetch as jest.Mock).mockImplementation(() =>
+        Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ status: 0 }) }),
+      );
+      for (let i = 0; i < PRODUCT_READS_PER_MINUTE; i++) {
+        expect(await provider.getFoodByBarcode(`${i}`)).toBeNull();
+      }
+
+      await expect(provider.getFoodByBarcode('one-more')).rejects.toBeInstanceOf(
+        FoodProviderUnavailable,
+      );
+      expect(global.fetch).toHaveBeenCalledTimes(PRODUCT_READS_PER_MINUTE);
     });
   });
 

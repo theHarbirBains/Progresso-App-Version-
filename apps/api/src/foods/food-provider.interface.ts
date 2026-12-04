@@ -51,8 +51,15 @@ export interface FoodProvider {
 
   getFood(providerFoodId: string): Promise<NormalizedFood | null>;
 
-  /** Backs the Scan Barcode flow -- see FoodsService.getByBarcode / GET /foods/barcode/:barcode. */
+  /**
+   * Backs the Scan Barcode flow -- see FoodsService.getByBarcode / GET /foods/barcode/:barcode.
+   * Null when the provider has no such product; rejects with FoodProviderUnavailable when it
+   * couldn't be asked (refused, down, or over its limit), which is never "not found".
+   */
   getFoodByBarcode(barcode: string): Promise<NormalizedFood | null>;
 }
+
+/** The provider couldn't be asked just now: refused, down, or over its request limit. */
+export class FoodProviderUnavailable extends Error {}
 
 export const FOOD_PROVIDER = Symbol('FOOD_PROVIDER');

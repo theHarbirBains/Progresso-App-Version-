@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { FoodProvider, FoodSearchResult, NormalizedFood } from '../food-provider.interface';
+import {
+  FoodProviderUnavailable,
+  type FoodProvider,
+  type FoodSearchResult,
+  type NormalizedFood,
+} from '../food-provider.interface';
 import { OPEN_FOOD_FACTS_MICRONUTRIENTS } from '../micronutrient-fields.generated';
+import { RequestBudget } from './request-budget';
 
 // Canada-scoped subdomain (rather than world.openfoodfacts.org) so search
 // ranking favours products actually tagged/sold in Canada -- Progresso's
@@ -17,6 +23,14 @@ const REQUEST_TIMEOUT_MS = 8000;
 // foods.serving_label's own limit.
 const MAX_SERVING_LABEL_LENGTH = 80;
 const RETRY_DELAY_MS = 400;
+// Open Food Facts' published limits (openfoodfacts.github.io/openfoodfacts-server/api, December
+// 2026): 15 product reads and 10 searches a minute for each IP address, past which it refuses
+// (429) and may ban the address. Every user's lookups come from this server, so it keeps under
+// them itself, with room to spare: over budget, Open Food Facts isn't asked at all.
+export const PRODUCT_READS_PER_MINUTE = 12;
+export const SEARCHES_PER_MINUTE = 8;
+// How long to leave it alone after a refusal that doesn't say (it says 60 s).
+const DEFAULT_RETRY_AFTER_MS = 60_000;
 // A label's energy in kilojoules, as kilocalories (the thermochemical calorie labels use).
 const KJ_PER_KCAL = 4.184;
 
@@ -167,6 +181,8 @@ function normalizeProduct(product: OffProduct): NormalizedFood | null {
 export class OpenFoodFactsProvider implements FoodProvider {
   readonly name = 'open_food_facts';
   private readonly logger = new Logger(OpenFoodFactsProvider.name);
+  private readonly productReads = new RequestBudget(PRODUCT_READS_PER_MINUTE);
+  private readonly searches = new RequestBudget(SEARCHES_PER_MINUTE);
 
   async searchFoods(query: string, page: number, pageSize: number): Promise<FoodSearchResult> {
     // The newer /api/v2/search endpoint was found unreliable (returning a
@@ -186,8 +202,8 @@ export class OpenFoodFactsProvider implements FoodProvider {
     url.searchParams.set('page_size', String(pageSize));
     url.searchParams.set('fields', SEARCH_FIELDS);
 
-    const response = await this.request(url);
-    if (!response) return { foods: [], hasMore: false };
+    const response = await this.request(url, this.searches);
+    if (!response?.ok) return { foods: [], hasMore: false };
 
     const body = (await response.json()) as OffSearchResponse;
     const products = body.products ?? [];
@@ -206,15 +222,24 @@ export class OpenFoodFactsProvider implements FoodProvider {
 
   // OFF has no separate non-barcode product id -- the barcode/GTIN itself
   // is the canonical product id in their system, so getFood and
-  // getFoodByBarcode are the same lookup for this provider.
+  // getFoodByBarcode are the same lookup for this provider. No such product
+  // is null; Open Food Facts not answering (refused, down, over the budget,
+  // or a page that isn't its JSON) rejects with FoodProviderUnavailable.
   async getFoodByBarcode(barcode: string): Promise<NormalizedFood | null> {
     const url = new URL(`/api/v2/product/${encodeURIComponent(barcode)}.json`, BASE_URL);
     url.searchParams.set('fields', SEARCH_FIELDS);
 
-    const response = await this.request(url);
-    if (!response) return null;
+    const response = await this.request(url, this.productReads);
+    if (!response) throw new FoodProviderUnavailable('Open Food Facts could not be asked');
+    // An unknown product: a 404 on some deployments, status 0 on others.
+    if (response.status === 404) return null;
 
-    const body = (await response.json()) as OffProductResponse;
+    let body: OffProductResponse;
+    try {
+      body = (await response.json()) as OffProductResponse;
+    } catch {
+      throw new FoodProviderUnavailable('Open Food Facts answered with something other than JSON');
+    }
     if (body.status !== 1 || !body.product) return null;
 
     return normalizeProduct(body.product);
@@ -223,7 +248,10 @@ export class OpenFoodFactsProvider implements FoodProvider {
   /**
    * Returns null (rather than throwing) on any network/HTTP failure -- a
    * provider outage should degrade the caller's results, not break the
-   * whole request. Retries once, after a short delay, on a 5xx -- verified
+   * whole request -- and without asking at all when `budget` has none left.
+   * A 404 is handed back (it answers a product read: no such product). A
+   * refusal (429) leaves `budget` paused for as long as Open Food Facts
+   * asked. Retries once, after a short delay, on a 5xx -- verified
    * against the real API while building this integration: Open Food
    * Facts' search endpoint genuinely does return an intermittent 503 under
    * normal use (observed on roughly half of a burst of real queries), not
@@ -231,7 +259,11 @@ export class OpenFoodFactsProvider implements FoodProvider {
    * real-world success without masking a truly down provider (which still
    * degrades to null after the retry also fails).
    */
-  private async request(url: URL, attempt = 0): Promise<Response | null> {
+  private async request(url: URL, budget: RequestBudget, attempt = 0): Promise<Response | null> {
+    if (!budget.take()) {
+      this.logger.warn(`Open Food Facts not asked: over Progresso's own limit (${url.pathname})`);
+      return null;
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
@@ -239,15 +271,14 @@ export class OpenFoodFactsProvider implements FoodProvider {
         headers: { 'User-Agent': USER_AGENT },
         signal: controller.signal,
       });
-      if (!response.ok) {
-        if (response.status >= 500 && attempt < 1) {
-          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-          return this.request(url, attempt + 1);
-        }
-        this.logger.warn(`Open Food Facts request failed: ${response.status} ${url.pathname}`);
-        return null;
+      if (response.ok || response.status === 404) return response;
+      if (response.status === 429) budget.pause(retryAfterMs(response));
+      if (response.status >= 500 && attempt < 1) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        return this.request(url, budget, attempt + 1);
       }
-      return response;
+      this.logger.warn(`Open Food Facts request failed: ${response.status} ${url.pathname}`);
+      return null;
     } catch (err) {
       this.logger.warn(
         `Open Food Facts request errored: ${err instanceof Error ? err.message : String(err)}`,
@@ -257,4 +288,10 @@ export class OpenFoodFactsProvider implements FoodProvider {
       clearTimeout(timeout);
     }
   }
+}
+
+/** A refusal's Retry-After (whole seconds), else a minute. */
+function retryAfterMs(response: Response): number {
+  const seconds = Number(response.headers?.get('retry-after'));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_AFTER_MS;
 }

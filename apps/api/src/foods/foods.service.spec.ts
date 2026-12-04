@@ -1,10 +1,15 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import { InternalServerErrorException, ServiceUnavailableException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
-import type { FoodProvider, NormalizedFood } from './food-provider.interface';
+import {
+  FoodProviderUnavailable,
+  type FoodProvider,
+  type NormalizedFood,
+} from './food-provider.interface';
 import {
   BARCODE_REFRESH_AFTER_DAYS,
   BARCODE_REFRESH_BUDGET_MS,
   BRANDED_SEARCH_BUDGET_MS,
+  FOOD_DATABASE_UNREACHABLE,
   FoodsService,
 } from './foods.service';
 import type { UsdaBrandedProvider } from './providers/usda-branded.provider';
@@ -893,16 +898,30 @@ describe('FoodsService.getByBarcode', () => {
     expect(result).toBeNull();
   });
 
-  it('returns null (degrades gracefully) when the provider throws, rather than failing the request', async () => {
+  it('says the food database could not be reached (503) -- never "not found" -- when the provider could not be asked', async () => {
     const { supabaseService } = mockSupabaseSequence([{ data: null, error: null }]);
     const provider = mockProvider({
-      getFoodByBarcode: jest.fn().mockRejectedValue(new Error('network down')),
+      getFoodByBarcode: jest.fn().mockRejectedValue(new FoodProviderUnavailable('refused')),
     });
     const service = new FoodsService(supabaseService, provider, mockNutritionProvider());
 
-    const result = await service.getByBarcode('0000000000000', USER_ID);
+    const scan = service.getByBarcode('0811620024129', USER_ID);
 
-    expect(result).toBeNull();
+    await expect(scan).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(scan).rejects.toThrow(FOOD_DATABASE_UNREACHABLE);
+  });
+
+  it('answers with the cached product when re-reading it from the provider fails', async () => {
+    const old = new Date(Date.now() - (BARCODE_REFRESH_AFTER_DAYS + 1) * 86_400_000).toISOString();
+    const { supabaseService } = mockSupabaseSequence([
+      { data: { ...cachedExternalFoodRow, updated_at: old }, error: null },
+    ]);
+    const provider = mockProvider({
+      getFoodByBarcode: jest.fn().mockRejectedValue(new FoodProviderUnavailable('refused')),
+    });
+    const service = new FoodsService(supabaseService, provider, mockNutritionProvider());
+
+    expect(await service.getByBarcode('0066721016123', USER_ID)).toMatchObject({ id: 'food-2' });
   });
 
   it('returns null for a blank barcode without querying the database or the provider', async () => {

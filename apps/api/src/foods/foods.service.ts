@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  ServiceUnavailableException,
   Logger,
   type OnModuleInit,
 } from '@nestjs/common';
@@ -254,6 +255,9 @@ const LEADING_AMOUNT = /^\s*\d+(?:\.\d+)?\s*[a-zA-Z]{0,12}\s+/;
 // How long a scan of an older cached product waits for it to be read again before answering with
 // the cached row (see getByBarcode).
 export const BARCODE_REFRESH_BUDGET_MS = 1_000;
+/** What a scan says when no source has the product and Open Food Facts couldn't be asked. */
+export const FOOD_DATABASE_UNREACHABLE =
+  "Couldn't reach the food database just now. Try again in a minute.";
 // A cached product older than this is read from its provider again when it's scanned, so a label
 // corrected there (or a figure added) reaches the person scanning it.
 export const BARCODE_REFRESH_AFTER_DAYS = 30;
@@ -825,11 +829,12 @@ export class FoodsService implements OnModuleInit {
    * unique (provider, provider_food_id) index and the barcode index exist
    * for. A provider hit is cached via the same upsertExternalFood path
    * search() already uses, so re-scanning the same product never hits the
-   * provider twice. Returns null (never throws) both when the product
-   * genuinely doesn't exist and when the provider degrades -- barcode
-   * lookup failing is an expected, normal outcome (Open Food Facts doesn't
-   * have every product), not an exceptional one; the controller/mobile
-   * side render this as a friendly "Product not found" state either way.
+   * provider twice. Returns null when the product genuinely isn't found --
+   * an expected, normal outcome (Open Food Facts doesn't have every
+   * product), which the app shows as "Product not found". When it couldn't
+   * be looked up (Open Food Facts refused, was down or over its limit, and
+   * nothing else had it), it rejects with a 503 saying so instead, which the
+   * app shows with Try Again -- never as "not found".
    *
    * The local lookup is scoped to the caller: the shared catalog
    * (created_by is null) plus the caller's OWN custom foods. A custom food a
@@ -860,23 +865,26 @@ export class FoodsService implements OnModuleInit {
     if (!cached.needsRefresh && !usdaUnchecked) return cached.record;
 
     const refreshed = await withinBudget(
-      this.lookUpAndCacheBarcode(trimmed),
+      this.lookUpAndCacheBarcode(trimmed).catch(() => null),
       BARCODE_REFRESH_BUDGET_MS,
     );
     return refreshed ?? cached.record;
   }
 
   /**
-   * This barcode's product, cached; null when no source has it or the reads fail. Never rejects.
-   * USDA's Branded Foods (the manufacturer's label data) and the provider (Open Food Facts) are
-   * asked at once: USDA's figures where it has the product -- with the provider's photo, as USDA
-   * has none -- else the provider's.
+   * This barcode's product, cached; null when no source has it. USDA's Branded Foods (the
+   * manufacturer's label data) and the provider (Open Food Facts) are asked at once: USDA's
+   * figures where it has the product -- with the provider's photo, as USDA has none -- else the
+   * provider's. When nothing has it and the provider couldn't be asked (refused, down, or over
+   * its limit), that isn't "not found": it rejects with a 503 saying so, for Try Again.
    */
   private async lookUpAndCacheBarcode(barcode: string): Promise<FoodRecord | null> {
     const usdaEnabled = this.usdaBranded?.enabled === true;
+    let providerFailed = false;
     const [usda, provided] = await Promise.all([
       usdaEnabled ? this.usdaBranded!.getFoodByBarcode(barcode) : Promise.resolve(null),
       this.provider.getFoodByBarcode(barcode).catch((err: unknown) => {
+        providerFailed = true;
         this.logger.warn(
           `Food provider barcode lookup failed: ${err instanceof Error ? err.message : String(err)}`,
         );
@@ -885,7 +893,10 @@ export class FoodsService implements OnModuleInit {
     ]);
     if (usdaEnabled) this.rememberUsdaChecked(barcode);
     const food = usda ? { ...usda, imageUrl: provided?.imageUrl ?? null } : provided;
-    if (!food) return null;
+    if (!food) {
+      if (providerFailed) throw new ServiceUnavailableException(FOOD_DATABASE_UNREACHABLE);
+      return null;
+    }
     return this.upsertExternalFood(food);
   }
 
