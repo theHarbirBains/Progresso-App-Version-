@@ -1,8 +1,9 @@
 # Health polish — Phase 7 proposal
 
-Status: **proposed 2026-12-04, not built.** Phase 4 (the Oura Ring) was approved the same day
-("Approve phase 4"), untested like Phases 3, 5 and 6. Nothing here is built until Harbir picks
-what's in (§3) and says to build it.
+Status: **built 2026-12-04, development builds only, awaiting approval.** Phase 4 (the Oura
+Ring) was approved the same day ("Approve phase 4"), untested like Phases 3, 5 and 6. Harbir chose
+A, B, D, E, F and G (§3) and said to build them. §4 is what was built; §5 holds G's drafts for his
+approval. Next: the one end-to-end test on a development build.
 
 ## 1. What Phase 7 is
 
@@ -77,3 +78,99 @@ end-to-end test comes after Phase 7 is built (2). Building waits for his go-ahea
 2. **When the end-to-end test happens:** after Phase 7 is built (recommended), so one test covers
    everything, or before it, so the polish can include what the test finds. One development build
    either way.
+
+## 4. As built (2026-12-04)
+
+- **A. Which device:**
+  - **What changed.** A metric's page has **Shown from** wherever more than one source measured it
+    in the window (`ShownFrom`, `sourceChoice`), and the choice is saved to
+    `health_metric_preferences` (`saveHealthPreference`).
+  - **How it's used.** Health reads the choices with the rest of the data (`useHealthData`).
+    `health_daily` already followed them for the shared metrics. HRV and temperature now follow
+    them too (`metricInfo`): a choice is kept against the watch's metric, and Apple Health shows
+    the watch's measure while Oura shows the ring's.
+  - **Where the choices come from.** `health_daily`'s `other_sources` are carried into the summary.
+- **B. Naps:**
+  - **Apple Health** (`sleepNaps`): the night's own source's other sleeps that day, from 15
+    minutes to 3 hours, apart from the night, at most three a day. They're numbered
+    `nap:<day>:<n>`, so a sync clears the numbers a day no longer has without reading what's kept.
+  - **Oura:** its `sleep` and `late_nap` periods.
+  - **Where they show.** On the Sleep page under the night, from the night's own source only
+    (the ring's first on a day with no night). They're never in the night's totals: the server's
+    `refresh_health_sleep_totals` already left them out.
+- **D. The pass:**
+  - **Wording.** The Heart page's note now says changes are against your usual, and the pages a
+    ring now fills say "a watch or ring". Every new part has its loading, empty and error states
+    and VoiceOver labels.
+  - **A Phase 4 bug fixed.** Health's deeper pages read data only when Apple Health was connected,
+    so someone with just a ring saw empty pages. `HealthPreviewScreen` now counts an Oura
+    connection, and a metric's page is titled with the ring's own name ("Temperature Deviation").
+  - **Not done.** Dynamic Type and Reduce Motion weren't checked on a device; that's for the
+    end-to-end test.
+- **E. Sync history:** `SyncHistory` lists the last four syncs under Apple Health's and Oura's
+  cards on Devices, from `health_sync_runs`, read again after each sync.
+- **F. Oura's branding:**
+  - **The guidelines.** The Branding Guidelines the agreement points to
+    (`static.ouraring.com/pdfs/Oura_BrandGuidelines_v1.pdf`, v1, October 2020) cover only Oura's
+    logo and wordmark: colours, clear space, minimum size, what not to do, and partner lockups.
+  - **The agreement** (effective 2026-06-08) asks for no attribution. It allows the Oura name only
+    as those guidelines describe, and never as the name, icon or branding of the app.
+  - **Progresso complies.** It never uses Oura's logo (a generic ring icon stands in), names Oura
+    only in plain text, labels each of Oura's figures as Oura's, and says nothing implying Oura
+    endorses it. No code change was needed.
+  - **Open.** Oura's commercial-use page asks for written permission before its brand is used
+    commercially, and doesn't say whether an API integration counts. Ask Oura
+    (branduse@ouraring.com) before Oura leaves Coming Soon, alongside applying for approval beyond
+    10 people.
+- **Testing:**
+  - **Results.** App 4,900 tests, server 754, all passing.
+  - **New tests.** The device choice, naps from each source, their clearing, sync history, and
+    the ring-only pages.
+
+## 5. G: drafts for switching Health on (for approval, nothing changed)
+
+**The Privacy Policy.** In `apps/api/src/legal/privacy-policy.ts`'s `APPLE_HEALTH_KEPT`, after its
+first sentence, add:
+
+> If you use Health with just your iPhone, Progresso also reads your walking and running distance,
+> flights climbed, walking speed, walking steadiness, walking asymmetry and double support time
+> from Apple Health -- on your phone, each time Health shows them; like your steps, they never
+> leave it.
+
+In the same paragraph, change "and your sleep (when you were in bed and asleep, and its stages)"
+to "and your sleep (when you were in bed and asleep, its stages, and any naps)". The Oura
+paragraph is already written and shows only once Oura can be connected (Phase 4); the same "and
+naps" applies to its sleep list.
+
+**App Store privacy labels** (App Store Connect > App Privacy). Reading on the phone isn't
+"collected" in Apple's sense; only what Progresso keeps is.
+- **Health:** collected (Apple Health sync, Oura); linked to the user; not used for tracking;
+  purpose App Functionality only.
+- **Fitness:** collected (workouts already; now also steps, distance, active calories and exercise
+  from Apple Health and Oura); linked to the user; not used for tracking; App Functionality only.
+- **App Review:** the app's description should mention Apple Health; HealthKit data is never used
+  for advertising or shared (guideline 5.1.3), which matches the Privacy Policy.
+
+**Permission wording** (`app.config.js`'s development-build `NSHealthShareUsageDescription`).
+Checked against what's read: steps; distance, flights and the walking measures on the phone; with
+a watch, sleep (naps included), heart, breathing and activity, kept in the account. It matches.
+At release it moves into `app.json` for every build, replacing the steps-only wording, with
+background delivery (`background: true`).
+
+**The switches, in order:**
+1. Harbir approves the Privacy Policy wording above, which is then made in `privacy-policy.ts`.
+2. App Store Connect: the privacy labels above.
+3. The app:
+   - `HEALTH_TAB_OPEN`, `HEALTH_PREVIEW_ENABLED` and `APPLE_HEALTH_SYNC_ENABLED` set to `true`
+     (`OURA_OPEN` only once Oura is ready);
+   - the permission wording and background delivery moved into `app.json`.
+4. Render: `HEALTH_DATA_ENABLED=true`. This publishes the kept-data Privacy Policy and lets syncs
+   save. Do it on the day the build that syncs goes out, so the policy never describes an app
+   people can't have yet.
+5. A new production build, through TestFlight to the App Store.
+6. Oura, separately and when ready, in this order:
+   - register the Oura application;
+   - set `PUBLIC_API_URL`, `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET` and `OURA_WEBHOOK_TOKEN` on
+     Render;
+   - Oura's brand permission and its approval beyond 10 people;
+   - then `OURA_OPEN = true`.

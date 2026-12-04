@@ -112,7 +112,7 @@ describe('what Oura sends, as Progresso keeps it', () => {
     expect(values.map((v) => v.metric)).toEqual(['oura_readiness']);
   });
 
-  it('keeps the night, with its stages; naps and rejected sleeps wait', () => {
+  it('keeps the night, with its stages; naps apart; rejected and deleted sleeps not at all', () => {
     const { sleep, values } = mapOuraDocuments(
       {
         sleep: [
@@ -125,7 +125,22 @@ describe('what Oura sends, as Progresso keeps it', () => {
       },
       'Oura Ring Gen 4',
     );
-    expect(sleep).toEqual([
+    expect(sleep.map((s) => [s.sourceRef, s.isNap])).toEqual([
+      ['nap', true],
+      ['late-nap', true],
+      ['night-1', false],
+    ]);
+    expect(sleep.find((s) => s.sourceRef === 'nap')).toEqual({
+      sourceRef: 'nap',
+      startedAt: '2026-12-02T23:10:00-05:00',
+      endedAt: '2026-12-03T06:50:00-05:00',
+      inBedS: 27600,
+      asleepS: 1800,
+      awakeS: 2400,
+      isNap: true,
+      device: 'Oura Ring Gen 4',
+    });
+    expect(sleep.filter((s) => !s.isNap)).toEqual([
       {
         sourceRef: 'night-1',
         startedAt: '2026-12-02T23:10:00-05:00',

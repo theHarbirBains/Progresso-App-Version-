@@ -21,6 +21,8 @@ export interface AppleHealthImport {
     lightS?: number;
     deepS?: number;
     device?: string;
+    /** A nap: kept apart from the night, never in its totals. */
+    isNap?: boolean;
   }[];
   clearedSleep: string[];
   devices: string[];

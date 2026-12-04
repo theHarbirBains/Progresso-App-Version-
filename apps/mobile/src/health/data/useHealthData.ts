@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useOura } from '../oura/ouraStore';
 import { useAppleHealthSync } from '../sync/appleHealthSyncStore';
-import { fetchHealthDaily, fetchHealthNights } from './healthQueries';
+import { fetchHealthDaily, fetchHealthNights, fetchHealthPreferences } from './healthQueries';
 import { buildHealthSummary, healthWindow, type HealthSummary } from './healthSummary';
 
 export interface HealthData {
@@ -35,11 +35,14 @@ export function useHealthData(enabled = true, now: () => Date = () => new Date()
     try {
       const at = clock.current();
       const { from, to } = healthWindow(at);
-      const [rows, nights] = await Promise.all([
+      const [rows, nights, preferences] = await Promise.all([
         fetchHealthDaily(from, to),
         fetchHealthNights(from, to),
+        fetchHealthPreferences(),
       ]);
-      if (attempt === latest.current) setSummary(buildHealthSummary(rows, nights, at));
+      if (attempt === latest.current) {
+        setSummary(buildHealthSummary(rows, nights, at, preferences));
+      }
     } catch (err) {
       if (attempt === latest.current) {
         setError(err instanceof Error ? err.message : 'Health couldn’t be read');

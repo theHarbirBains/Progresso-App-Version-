@@ -13,9 +13,11 @@ export interface HealthDailyRow {
   value: number;
   source: string;
   device: string | null;
+  /** The other sources that measured it that day, which a person can choose instead. */
+  otherSources?: string[];
 }
 
-/** One night's sleep, naps aside. Stages are null where the source has none. */
+/** One night's sleep, or a nap. Stages are null where the source has none. */
 export interface HealthNightRow {
   day: string;
   source: string;
@@ -28,6 +30,8 @@ export interface HealthNightRow {
   remS: number | null;
   lightS: number | null;
   deepS: number | null;
+  /** A nap, kept apart from the night (Phase 7). */
+  isNap?: boolean;
 }
 
 function numberOrNull(value: unknown): number | null {
@@ -50,19 +54,44 @@ export async function fetchHealthDaily(from: string, to: string): Promise<Health
       value,
       source: String(row.source),
       device: typeof row.device === 'string' ? row.device : null,
+      otherSources: Array.isArray(row.other_sources) ? row.other_sources.map(String) : [],
     });
   }
   return rows;
 }
 
-/** Each night from `from` to `to`, by the morning it ended. */
+/**
+ * Which source they've chosen to show, by stored metric (health_metric_preferences, their own
+ * rows): for HRV and temperature, which measure -- the watch's or the ring's -- by the watch's
+ * metric's name.
+ */
+export async function fetchHealthPreferences(): Promise<Record<string, string>> {
+  const { data, error } = await supabase.from('health_metric_preferences').select('metric, source');
+  if (error) throw new Error(error.message);
+  const preferences: Record<string, string> = {};
+  for (const row of (data ?? []) as { metric: string; source: string }[]) {
+    preferences[row.metric] = row.source;
+  }
+  return preferences;
+}
+
+/** Saves which source to show for a metric (their own row, as signed in). */
+export async function saveHealthPreference(metric: string, source: string): Promise<void> {
+  const userId = (await supabase.auth.getSession()).data.session?.user.id;
+  if (!userId) throw new Error('Not signed in');
+  const { error } = await supabase
+    .from('health_metric_preferences')
+    .upsert({ user_id: userId, metric, source }, { onConflict: 'user_id,metric' });
+  if (error) throw new Error(error.message);
+}
+
+/** Each night, and each nap, from `from` to `to`, by the day it ended. */
 export async function fetchHealthNights(from: string, to: string): Promise<HealthNightRow[]> {
   const { data, error } = await supabase
     .from('health_sleep_sessions')
     .select(
-      'day, source, device, started_at, ended_at, in_bed_s, asleep_s, awake_s, rem_s, light_s, deep_s',
+      'day, source, device, started_at, ended_at, in_bed_s, asleep_s, awake_s, rem_s, light_s, deep_s, is_nap',
     )
-    .eq('is_nap', false)
     .gte('day', from)
     .lte('day', to)
     .order('day', { ascending: true });
@@ -79,6 +108,7 @@ export async function fetchHealthNights(from: string, to: string): Promise<Healt
     remS: numberOrNull(row.rem_s),
     lightS: numberOrNull(row.light_s),
     deepS: numberOrNull(row.deep_s),
+    isNap: row.is_nap === true,
   }));
 }
 

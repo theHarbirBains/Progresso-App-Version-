@@ -74,8 +74,13 @@ export interface MappedSync {
   sleep: SleepSessionDto[];
 }
 
-/** The night: Oura's "long_sleep" (over 3 hours, counting toward the day). Naps wait for later. */
+/** The night: Oura's "long_sleep" (over 3 hours, counting toward the day). */
 const NIGHT = 'long_sleep';
+/**
+ * A nap (Phase 7): a sleep the person confirmed in Oura's app -- 15 minutes to 3 hours ("sleep"),
+ * or one ending after 6 PM ("late_nap"). Kept apart from the night, never in its totals.
+ */
+const NAPS: ReadonlySet<string> = new Set(['sleep', 'late_nap']);
 
 function present(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -119,9 +124,21 @@ export function mapOuraDocuments(documents: OuraDocuments, device: string | null
     add(doc.day, 'spo2_pct', doc.spo2_percentage?.average, doc.id);
   }
 
-  // Nights only. Each is a sleep session; a day's heart and breathing figures are its longest
-  // night's (Oura can split a night in two), never two added or averaged.
+  // Each night is a sleep session; a day's heart and breathing figures are its longest night's
+  // (Oura can split a night in two), never two added or averaged, and never a nap's.
   const nights = (documents.sleep ?? []).filter((doc) => doc.type === NIGHT);
+  for (const nap of (documents.sleep ?? []).filter((doc) => NAPS.has(doc.type ?? ''))) {
+    sleep.push({
+      sourceRef: nap.id,
+      startedAt: nap.bedtime_start,
+      endedAt: nap.bedtime_end,
+      inBedS: seconds(nap.time_in_bed),
+      asleepS: seconds(nap.total_sleep_duration),
+      awakeS: seconds(nap.awake_time),
+      isNap: true,
+      ...(device ? { device } : {}),
+    });
+  }
   const longestByDay = new Map<string, OuraSleep>();
   for (const night of nights) {
     sleep.push({

@@ -278,7 +278,7 @@ export function HealthOverview({
           testID="health-set-up"
           icon="heart-pulse"
           title="Bring in your health data"
-          body="Tell Health what you use -- your iPhone, a watch, or nothing at all. Your training is already here."
+          body="Tell Health what you use -- your iPhone, a watch or ring, or nothing at all. Your training is already here."
           accent={accent}
         >
           <PrimaryButton
@@ -298,7 +298,7 @@ export function HealthOverview({
           style={({ pressed }) => [styles.addRow, pressed && styles.faded]}
         >
           <Feather name="plus-circle" size={16} color={accent} />
-          <Text style={styles.addText}>Add your iPhone or a watch</Text>
+          <Text style={styles.addText}>Add your iPhone, a watch or a ring</Text>
         </Pressable>
       ) : null}
     </Page>

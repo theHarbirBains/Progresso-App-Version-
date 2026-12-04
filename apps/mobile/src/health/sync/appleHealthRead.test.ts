@@ -79,7 +79,12 @@ describe('readAppleHealth', () => {
         device: 'Apple Watch',
       }),
     ]);
-    expect(read.clearedSleep).toEqual(['night:2026-11-25', 'night:2026-11-27']);
+    // And every day's naps by number, there being none (Phase 7).
+    expect(read.clearedSleep).toEqual([
+      'night:2026-11-25',
+      'night:2026-11-27',
+      ...['25', '26', '27'].flatMap((d) => [1, 2, 3].map((n) => `nap:2026-11-${d}:${n}`)),
+    ]);
   });
 
   it('carries on past a type that can’t be read, saying which', async () => {

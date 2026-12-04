@@ -30,8 +30,11 @@ import {
   readingFor,
   seriesOf,
   shortDay,
+  sourceChoice,
+  sourceName,
   type HealthSummary,
 } from '../data/healthSummary';
+import { saveHealthPreference } from '../data/healthQueries';
 import { USUAL_MIN_DAYS } from '../data/baselines';
 import { insightsFor, trainingDaysOf } from '../data/insights';
 import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
@@ -86,6 +89,8 @@ export interface PageProps {
   open: (page: HealthPage, metric?: MetricKey) => void;
   /** Opens Connect Apple Health (sync). */
   connectAppleHealth?: () => void;
+  /** Reads what Health keeps again (after a change made on the page). */
+  reload?: () => void;
 }
 
 /** A card's title and what's in it. */
@@ -310,7 +315,7 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
     return (
       <Needs
         testID="health-sleep-none"
-        title="Sleep comes from a watch"
+        title="Sleep comes from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
         accent={accent}
@@ -323,12 +328,13 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
     return (
       <Block accent={accent} testID="health-sleep-empty">
         <Text style={styles.title}>No nights yet</Text>
-        <Note>Wear your watch to bed and the night shows here once Apple Health syncs.</Note>
+        <Note>Wear your watch or ring to bed, and the night shows here once it syncs.</Note>
       </Block>
     );
   }
   const stages = stageColors(accent);
   const parts = stageParts(night, accent);
+  const naps = summary.naps.filter((nap) => nap.day === night.day);
   const week = summary.days.slice(-7);
   const weekNights = week.map((day) => summary.nights.find((n) => n.day === day) ?? null);
   const weekAsleep = weekNights.map((n) => (n?.asleepS != null ? n.asleepS / 3600 : null));
@@ -380,6 +386,30 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
           <SourceTag label={night.source} />
         </View>
       </AppCard>
+
+      {naps.length > 0 ? (
+        <Block title="Naps" accent={accent} testID="health-sleep-naps">
+          <View>
+            {naps.map((nap, i) => (
+              <View
+                key={nap.start.toISOString()}
+                testID={`health-sleep-nap-${i}`}
+                style={[styles.historyRow, i > 0 && styles.divider]}
+                accessible
+                accessibilityLabel={`Nap, ${clockTime(nap.start)} to ${clockTime(nap.end)}, ${hoursMinutes(nap.asleepS ?? nap.inBedS ?? 0)}`}
+              >
+                <Text style={styles.historyDay}>
+                  {clockTime(nap.start)} – {clockTime(nap.end)}
+                </Text>
+                <Text style={styles.historyValue}>
+                  {hoursMinutes(nap.asleepS ?? nap.inBedS ?? 0)}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Note>Apart from the night: never added to its sleep.</Note>
+        </Block>
+      ) : null}
 
       {parts.length > 0 ? (
         <Block title="Stages" accent={accent} testID="health-sleep-stages">
@@ -455,7 +485,7 @@ export function ActivityPage({ setup, summary, accent, open }: PageProps) {
     return (
       <Needs
         testID="health-activity-none"
-        title="Activity comes from your phone or a watch"
+        title="Activity comes from your phone, a watch or a ring"
         label="Set Up Health"
         onPress={() => open('setup')}
         accent={accent}
@@ -561,8 +591,8 @@ export function HeartPage({ setup, summary, accent, open }: PageProps) {
         </View>
       </Block>
       <Note>
-        Changes are against the 7 days before. For general fitness, not medical advice. Tap a figure
-        for what it means.
+        Each against your usual, from the 30 days before (the 7 days before while it’s learned). For
+        general fitness, not medical advice. Tap a figure for what it means.
       </Note>
     </>
   );
@@ -698,8 +728,8 @@ export function DevicesPage({ setup, accent, open, connectAppleHealth }: PagePro
           <View style={styles.block}>
             <Text style={styles.title}>You don’t need a wearable</Text>
             <Note>
-              Health starts from your training. Add your iPhone or a watch any time for steps,
-              sleep, heart and recovery.
+              Health starts from your training. Add your iPhone, a watch or a ring any time for
+              steps, sleep, heart and recovery.
             </Note>
             <PrimaryButton
               testID="health-devices-set-up"
@@ -982,7 +1012,7 @@ export function InsightsPage({ setup, summary, accent, open }: PageProps) {
     return (
       <Needs
         testID="health-insights-none"
-        title="Insights come from a watch"
+        title="Insights come from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
         accent={accent}
@@ -1036,7 +1066,70 @@ export function periodColumns(series: (number | null)[], days: number): (number 
   return weeks;
 }
 
-export function MetricPage({ summary, accent, metric: key }: PageProps & { metric: MetricKey }) {
+/**
+ * Which device a figure comes from, where more than one measured it (Phase 7): their choice,
+ * saved with their account and followed everywhere in Health. For HRV and temperature it picks
+ * which measure shows -- the watch's or the ring's -- never a mix.
+ */
+function ShownFrom({
+  metric,
+  summary,
+  accent,
+  reload,
+}: {
+  metric: MetricKey;
+  summary: HealthSummary;
+  accent: string;
+  reload?: () => void;
+}) {
+  const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const choice = sourceChoice(metric, summary);
+  if (!choice) return null;
+  const choose = async (source: string) => {
+    if (source === choice.shown || saving) return;
+    setSaving(source);
+    setError(null);
+    try {
+      await saveHealthPreference(choice.stored, source);
+      reload?.();
+    } catch {
+      setError('Your choice couldn’t be saved. Try again.');
+    } finally {
+      setSaving(null);
+    }
+  };
+  return (
+    <Block title="Shown from" accent={accent} testID="health-metric-source">
+      <SegmentedControl
+        testID="health-metric-source-choice"
+        options={choice.sources.map((source) => ({ value: source, label: sourceName(source) }))}
+        value={saving ?? choice.shown}
+        onChange={(source) => void choose(source)}
+        disabled={saving !== null}
+        accentColor={accent}
+        stretch
+      />
+      <Note>
+        {METRICS[metric].oura
+          ? 'Your watch and your ring measure this differently, so one is shown at a time, never mixed.'
+          : 'More than one of your devices measured this. Health shows the one you choose, everywhere.'}
+      </Note>
+      {error ? (
+        <Text testID="health-metric-source-error" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+    </Block>
+  );
+}
+
+export function MetricPage({
+  summary,
+  accent,
+  metric: key,
+  reload,
+}: PageProps & { metric: MetricKey }) {
   const [period, setPeriod] = useState<'7' | '30' | '90'>('30');
   if (!summary) {
     return (
@@ -1140,6 +1233,8 @@ export function MetricPage({ summary, accent, metric: key }: PageProps & { metri
           <Text style={styles.caption}>Today</Text>
         </View>
       </Block>
+
+      <ShownFrom metric={key} summary={summary} accent={accent} reload={reload} />
 
       <Block title="About" accent={accent}>
         <Text style={styles.secondaryBright}>{info.about}</Text>

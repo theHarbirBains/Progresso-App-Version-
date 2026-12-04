@@ -18,10 +18,15 @@ import { NO_DEVICES, setupNames, type DeviceSetup, type MetricKey } from './heal
 import type { HealthPage } from './healthPreview';
 import { RECOVERY_NOTE } from '../data/recovery';
 import { connectOura, type OuraState } from '../oura/ouraStore';
+import { saveHealthPreference } from '../data/healthQueries';
 
 jest.mock('../../lib/supabase', () => ({ supabase: {} }));
 jest.mock('../data/useHealthSetup', () => ({ useHealthSetup: jest.fn() }));
 jest.mock('../data/useHealthData', () => ({ useHealthData: jest.fn() }));
+jest.mock('../data/healthQueries', () => ({
+  ...jest.requireActual('../data/healthQueries'),
+  saveHealthPreference: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('../sync/appleHealthSyncStore', () => ({
   useAppleHealthSync: jest.fn(),
   syncAppleHealth: jest.fn(),
@@ -559,6 +564,68 @@ describe('an Oura Ring (Phase 4, development builds)', () => {
     buttons!.find((b) => b.text === 'Continue')!.onPress!();
     expect(connectOura).toHaveBeenCalled();
     alert.mockRestore();
+  });
+
+  it('lets them choose which device a figure comes from where both measured it (Phase 7)', async () => {
+    mockOura = OURA_CONNECTED;
+    const watchAndRing = { ...NO_DEVICES, iphone: true, appleWatch: true, oura: true };
+    const ring = ringSummary();
+    const summary = buildHealthSummary(
+      [
+        ...Object.entries(ring.values).flatMap(([metric, series]) =>
+          series.flatMap((v, i) =>
+            v
+              ? [{ metric, day: ring.days[i]!, value: v.value, source: v.source, device: v.device }]
+              : [],
+          ),
+        ),
+        row('hrv_sdnn_ms', today, 62),
+      ],
+      [],
+      NOW,
+    );
+    const { retry } = given({ setup: watchAndRing, summary });
+    const navigation = { push: jest.fn(), goBack: jest.fn(), navigate: jest.fn() };
+    render(
+      <HealthPreviewScreen
+        navigation={navigation as never}
+        route={
+          { key: 'k', name: 'HealthPreview', params: { page: 'metric', metric: 'hrv' } } as never
+        }
+      />,
+    );
+
+    expect(screen.getByTestId('health-metric-source')).toHaveTextContent(/one is shown at a time/);
+    fireEvent.press(screen.getByText('Apple Health'));
+    await waitFor(() =>
+      expect(saveHealthPreference).toHaveBeenCalledWith('hrv_sdnn_ms', 'apple_health'),
+    );
+    await waitFor(() => expect(retry).toHaveBeenCalled());
+  });
+
+  it('lists a day’s naps under its night, never in it (Phase 7)', () => {
+    mockOura = OURA_CONNECTED;
+    const start = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate(), 14, 10);
+    const summary = buildHealthSummary(
+      [row('sleep_asleep_s', today, 7 * 3600 + 30 * 60)],
+      [
+        NIGHT,
+        {
+          ...NIGHT,
+          startedAt: start.toISOString(),
+          endedAt: new Date(start.getTime() + 35 * 60_000).toISOString(),
+          inBedS: 35 * 60,
+          asleepS: 35 * 60,
+          isNap: true,
+        },
+      ],
+      NOW,
+    );
+    given({ setup: setups.watch, summary });
+    renderPage('sleep');
+
+    expect(screen.getByTestId('health-sleep-asleep')).toHaveTextContent('7h 30m');
+    expect(screen.getByTestId('health-sleep-nap-0')).toHaveTextContent(/2:10 PM.*35m/);
   });
 
   it('asks to reconnect where Oura’s access was removed', () => {

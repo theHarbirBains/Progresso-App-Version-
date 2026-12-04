@@ -161,6 +161,7 @@ export function toImport(trigger: AppleHealthTrigger, read: AppleHealthRead): Ap
       ...(night.lightS !== null ? { lightS: night.lightS } : {}),
       ...(night.deepS !== null ? { deepS: night.deepS } : {}),
       ...(night.device ? { device: night.device } : {}),
+      ...(night.isNap ? { isNap: true } : {}),
     })),
     clearedSleep: read.clearedSleep,
     devices: read.devices,

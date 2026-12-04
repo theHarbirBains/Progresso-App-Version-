@@ -17,6 +17,7 @@ import {
   type AppleHealthSyncState,
 } from './appleHealthSyncStore';
 import { localDayKey } from './sleepNights';
+import { SyncHistory } from './SyncHistory';
 
 // Apple Health as it really is -- the connection, its sync and what came in -- on Health's Devices
 // page (Phase 3, development builds only), above the prototype's sample devices.
@@ -154,6 +155,11 @@ export function AppleHealthSyncCard({
             ))
           )}
         </View>
+
+        <SyncHistory
+          provider="apple_health"
+          refreshKey={sync.lastSync?.at ?? connection.lastSyncedAt}
+        />
 
         <View style={styles.actions}>
           <SecondaryButton

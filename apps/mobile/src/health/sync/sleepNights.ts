@@ -5,7 +5,8 @@
 // same night), so a night is made from one source alone: the one with stages, else the one with
 // the most time asleep. Within that source, samples less than two hours apart are one sleep, and a
 // day's sleep is its longest that ended that day (the morning it ended, on the phone's own day).
-// Naps are left for later; a day's sleep totals never count them anyway.
+// A day's naps (Phase 7) are that same source's other sleeps that day -- 15 minutes to 3 hours,
+// never added into the night (the server's day totals leave them out too).
 
 /** Apple Health's sleep values (HKCategoryValueSleepAnalysis). */
 export const SLEEP_VALUE = {
@@ -41,7 +42,16 @@ export interface SleepNight {
   lightS: number | null;
   deepS: number | null;
   device: string | null;
+  /** A nap: "nap:YYYY-MM-DD:n", the day's n-th by when it started. */
+  isNap?: boolean;
 }
+
+/** How long a nap can be: longer is a sleep of its own, never a nap. */
+export const NAP_LONGEST_MS = 3 * 60 * 60 * 1000;
+/** How much sleep a nap needs to count (Oura's own minimum too). */
+export const NAP_SHORTEST_S = 15 * 60;
+/** The naps a day keeps -- and the most a sync clears for a day. */
+export const MAX_NAPS_A_DAY = 3;
 
 /** Samples less than this apart are one sleep (a wake in the night isn't a new one). */
 const SAME_SLEEP_GAP_MS = 2 * 60 * 60 * 1000;
@@ -151,30 +161,68 @@ function better(a: SleepNight, b: SleepNight): SleepNight {
   return a.inBedS >= b.inBedS ? a : b;
 }
 
-/** One sleep a day, the days in `days` only, oldest first. */
-export function sleepNights(samples: SleepSample[], days: ReadonlySet<string>): SleepNight[] {
+interface Chosen {
+  night: SleepNight;
+  session: Session;
+  /** Every sleep of the night's source that ended that day. */
+  sessions: Session[];
+}
+
+/** Each day's night, from the one source that's kept for it, with that source's other sleeps. */
+function chosenByDay(samples: SleepSample[], days: ReadonlySet<string>): Map<string, Chosen> {
   const bySource = new Map<string, SleepSample[]>();
   for (const sample of samples) {
     const list = bySource.get(sample.source) ?? [];
     list.push(sample);
     bySource.set(sample.source, list);
   }
-  const byDay = new Map<string, SleepNight>();
+  const byDay = new Map<string, Chosen>();
   for (const sourceSamples of bySource.values()) {
-    // Each source's longest sleep a day.
-    const longest = new Map<string, Session>();
+    // Each source's sleeps a day, its longest the night.
+    const sleeps = new Map<string, Session[]>();
     for (const session of sessionsOf(sourceSamples)) {
       if (session.end - session.start > LONGEST_SLEEP_MS) continue;
       const day = localDayKey(new Date(session.end));
-      const kept = longest.get(day);
-      if (!kept || session.end - session.start > kept.end - kept.start) longest.set(day, session);
+      sleeps.set(day, [...(sleeps.get(day) ?? []), session]);
     }
-    for (const [day, session] of longest) {
+    for (const [day, sessions] of sleeps) {
       if (!days.has(day)) continue;
+      const session = sessions.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a));
       const night = nightOf(session);
       const kept = byDay.get(day);
-      byDay.set(day, kept ? better(kept, night) : night);
+      if (!kept || better(kept.night, night) === night)
+        byDay.set(day, { night, session, sessions });
     }
   }
-  return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
+  return byDay;
+}
+
+/** One sleep a day, the days in `days` only, oldest first. */
+export function sleepNights(samples: SleepSample[], days: ReadonlySet<string>): SleepNight[] {
+  return [...chosenByDay(samples, days).values()]
+    .map((chosen) => chosen.night)
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/**
+ * Each day's naps, the days in `days` only: the night's own source's other sleeps that day, of 15
+ * minutes asleep (or in bed, where it doesn't know) to 3 hours, apart from the night -- at most
+ * three a day, numbered by when they started.
+ */
+export function sleepNaps(samples: SleepSample[], days: ReadonlySet<string>): SleepNight[] {
+  const naps: SleepNight[] = [];
+  for (const [day, chosen] of chosenByDay(samples, days)) {
+    const found = chosen.sessions
+      .filter((s) => s !== chosen.session)
+      .filter((s) => s.end - s.start <= NAP_LONGEST_MS)
+      .filter((s) => s.end <= chosen.session.start || s.start >= chosen.session.end)
+      .map((s) => nightOf(s))
+      .filter((nap) => (nap.asleepS ?? nap.inBedS) >= NAP_SHORTEST_S)
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+      .slice(0, MAX_NAPS_A_DAY);
+    found.forEach((nap, i) => {
+      naps.push({ ...nap, sourceRef: `nap:${day}:${i + 1}`, isNap: true });
+    });
+  }
+  return naps.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }

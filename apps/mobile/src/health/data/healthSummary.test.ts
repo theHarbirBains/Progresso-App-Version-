@@ -7,6 +7,7 @@ import {
   metricInfo,
   nightOn,
   readingFor,
+  sourceChoice,
   seriesOf,
   HEALTH_WINDOW_DAYS,
 } from './healthSummary';
@@ -288,5 +289,99 @@ describe('an Oura Ring’s own measures (Phase 4)', () => {
       compared: 'usual',
       standing: 'below',
     });
+  });
+});
+
+describe('which device a figure comes from (Phase 7)', () => {
+  const ring = (metric: string, day: string, value: number): HealthDailyRow => ({
+    metric,
+    day,
+    value,
+    source: 'oura',
+    device: 'Oura Ring Gen 3',
+  });
+
+  it('follows their choice of measure for HRV where both are kept, never a mix', () => {
+    const rows = [row('hrv_sdnn_ms', today, 58), ring('hrv_rmssd_ms', today, 41)];
+    expect(metricInfo('hrv', buildHealthSummary(rows, [], NOW)).stored).toBe('hrv_rmssd_ms');
+    const watch = buildHealthSummary(rows, [], NOW, { hrv_sdnn_ms: 'apple_health' });
+    expect(metricInfo('hrv', watch).stored).toBe('hrv_sdnn_ms');
+    expect(readingFor('hrv', watch, days.length - 1).value).toBe('58');
+    expect(sourceChoice('hrv', watch)).toEqual({
+      sources: ['apple_health', 'oura'],
+      shown: 'apple_health',
+      stored: 'hrv_sdnn_ms',
+    });
+  });
+
+  it('offers the other devices that measured a figure, and nothing where only one did', () => {
+    const both = buildHealthSummary(
+      [{ ...ring('resting_hr_bpm', today, 52), otherSources: ['apple_health'] }],
+      [],
+      NOW,
+    );
+    expect(sourceChoice('restingHr', both)).toEqual({
+      sources: ['apple_health', 'oura'],
+      shown: 'oura',
+      stored: 'resting_hr_bpm',
+    });
+    const one = buildHealthSummary([ring('resting_hr_bpm', today, 52)], [], NOW);
+    expect(sourceChoice('restingHr', one)).toBeNull();
+    expect(
+      sourceChoice('readiness', buildHealthSummary([ring('oura_readiness', today, 80)], [], NOW)),
+    ).toBeNull();
+  });
+});
+
+describe('naps (Phase 7)', () => {
+  const sleepRow = (
+    source: string,
+    day: string,
+    start: string,
+    end: string,
+    asleepS: number,
+    isNap: boolean,
+  ) => ({
+    day,
+    source,
+    device: source === 'oura' ? 'Oura Ring Gen 3' : 'Apple Watch',
+    startedAt: start,
+    endedAt: end,
+    inBedS: asleepS,
+    asleepS,
+    awakeS: null,
+    remS: null,
+    lightS: null,
+    deepS: null,
+    isNap,
+  });
+
+  it('keeps a day’s naps apart from its night, from the night’s own device only', () => {
+    const summary = buildHealthSummary(
+      [{ ...row('sleep_asleep_s', today, 25000), source: 'oura', device: 'Oura Ring Gen 3' }],
+      [
+        sleepRow('oura', today, '2026-12-03T23:00:00Z', '2026-12-04T07:00:00Z', 25000, false),
+        sleepRow('oura', today, '2026-12-04T19:00:00Z', '2026-12-04T19:40:00Z', 2100, true),
+        sleepRow('apple_health', today, '2026-12-04T19:05:00Z', '2026-12-04T19:35:00Z', 1800, true),
+      ],
+      NOW,
+    );
+    expect(summary.nights.map((n) => n.asleepS)).toEqual([25000]);
+    expect(summary.naps).toEqual([
+      expect.objectContaining({ day: today, source: 'Oura Ring Gen 3', asleepS: 2100 }),
+    ]);
+  });
+
+  it('lists one device’s naps on a day with no night -- the ring’s first', () => {
+    const summary = buildHealthSummary(
+      [],
+      [
+        sleepRow('apple_health', today, '2026-12-04T13:00:00Z', '2026-12-04T13:30:00Z', 1800, true),
+        sleepRow('oura', today, '2026-12-04T13:02:00Z', '2026-12-04T13:31:00Z', 1700, true),
+      ],
+      NOW,
+    );
+    expect(summary.nights).toEqual([]);
+    expect(summary.naps.map((n) => n.source)).toEqual(['Oura Ring Gen 3']);
   });
 });

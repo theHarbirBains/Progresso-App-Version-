@@ -1,4 +1,4 @@
-import { SLEEP_VALUE, sleepNights, type SleepSample } from './sleepNights';
+import { SLEEP_VALUE, sleepNaps, sleepNights, type SleepSample } from './sleepNights';
 
 // Local times, so the phone's own day is the day written.
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute);
@@ -98,5 +98,56 @@ describe('sleepNights', () => {
 
   it('only the days asked for', () => {
     expect(sleepNights(watchNight, new Set(['2026-11-27']))).toEqual([]);
+  });
+});
+
+describe('sleepNaps (Phase 7)', () => {
+  const nap = (start: Date, end: Date, source = WATCH) =>
+    sample(SLEEP_VALUE.asleepCore, start, end, source);
+
+  it('finds the night’s own source’s other sleeps that day, numbered by when they started', () => {
+    const naps = sleepNaps(
+      [...watchNight, nap(at(26, 15), at(26, 15, 40)), nap(at(26, 12), at(26, 12, 30))],
+      ALL_DAYS,
+    );
+    expect(naps.map((n) => [n.sourceRef, n.asleepS, n.isNap])).toEqual([
+      ['nap:2026-11-26:1', 1800, true],
+      ['nap:2026-11-26:2', 2400, true],
+    ]);
+    // Never in the night.
+    expect(
+      sleepNights([...watchNight, nap(at(26, 15), at(26, 15, 40))], ALL_DAYS)[0]!.asleepS,
+    ).toBe(7.5 * 3600);
+  });
+
+  it('leaves out another source’s naps, and a sleep too short or too long to be one', () => {
+    const naps = sleepNaps(
+      [
+        ...watchNight,
+        nap(at(26, 13), at(26, 13, 30), APP),
+        nap(at(26, 14), at(26, 14, 10)),
+        nap(at(26, 16), at(26, 19, 30)),
+      ],
+      ALL_DAYS,
+    );
+    expect(naps).toEqual([]);
+  });
+
+  it('keeps three a day at most', () => {
+    const naps = sleepNaps(
+      [
+        ...watchNight,
+        nap(at(26, 10), at(26, 10, 30)),
+        nap(at(26, 13), at(26, 13, 30)),
+        nap(at(26, 16), at(26, 16, 30)),
+        nap(at(26, 19), at(26, 19, 30)),
+      ],
+      ALL_DAYS,
+    );
+    expect(naps.map((n) => n.sourceRef)).toEqual([
+      'nap:2026-11-26:1',
+      'nap:2026-11-26:2',
+      'nap:2026-11-26:3',
+    ]);
   });
 });

@@ -34,6 +34,8 @@ export interface DayValue {
   value: number;
   source: string;
   device: string | null;
+  /** The other sources that measured it that day. */
+  otherSources: string[];
 }
 
 /** One night's sleep, by the morning it ended. */
@@ -51,6 +53,17 @@ export interface HealthNight {
   deepS: number | null;
 }
 
+/** A nap: apart from the night, never in its totals (Phase 7). */
+export interface HealthNap {
+  day: string;
+  /** Where it came from: "Oura Ring Gen 3". */
+  source: string;
+  start: Date;
+  end: Date;
+  asleepS: number | null;
+  inBedS: number | null;
+}
+
 export interface HealthSummary {
   /** The window's days, oldest first; the last is today. */
   days: string[];
@@ -58,6 +71,10 @@ export interface HealthSummary {
   values: Record<string, (DayValue | null)[]>;
   /** One night a day, oldest first -- only the nights there are. */
   nights: HealthNight[];
+  /** Each day's naps, from the same source as its night, earliest first. */
+  naps: HealthNap[];
+  /** Which source they've chosen to show, by stored metric (health_metric_preferences). */
+  preferences: Record<string, string>;
 }
 
 /** The window read for `now`: from 89 days ago to today, each day's key. */
@@ -77,6 +94,7 @@ export function buildHealthSummary(
   rows: HealthDailyRow[],
   nightRows: HealthNightRow[],
   now: Date,
+  preferences: Record<string, string> = {},
 ): HealthSummary {
   const { days } = healthWindow(now);
   const index = new Map(days.map((day, i) => [day, i]));
@@ -85,23 +103,41 @@ export function buildHealthSummary(
     const i = index.get(row.day);
     if (i === undefined) continue;
     const series = (values[row.metric] ??= days.map(() => null));
-    series[i] = { value: row.value, source: row.source, device: row.device };
+    series[i] = {
+      value: row.value,
+      source: row.source,
+      device: row.device,
+      otherSources: row.otherSources ?? [],
+    };
   }
 
   const chosen = values.sleep_asleep_s;
   const byDay = new Map<string, HealthNightRow[]>();
+  const napsByDay = new Map<string, HealthNightRow[]>();
   for (const night of nightRows) {
     if (!index.has(night.day)) continue;
-    byDay.set(night.day, [...(byDay.get(night.day) ?? []), night]);
+    const into = night.isNap ? napsByDay : byDay;
+    into.set(night.day, [...(into.get(night.day) ?? []), night]);
   }
   const nights: HealthNight[] = [];
+  const naps: HealthNap[] = [];
   for (const day of days) {
     const candidates = byDay.get(day);
-    if (!candidates || candidates.length === 0) continue;
+    const dayNaps = napsByDay.get(day) ?? [];
+    if (!candidates || candidates.length === 0) {
+      // No night: one source's naps -- the ring's first, as overnight figures default to.
+      const source = ['oura', 'apple_health', 'manual'].find((s) =>
+        dayNaps.some((n) => n.source === s),
+      );
+      naps.push(...napsOf(dayNaps.filter((n) => n.source === source)));
+      continue;
+    }
     const pick = chosen?.[index.get(day)!]?.source;
     const night =
       candidates.find((n) => n.source === pick) ??
       candidates.reduce((best, n) => ((n.asleepS ?? 0) > (best.asleepS ?? 0) ? n : best));
+    // The night's own source's naps: two devices' naps are never listed together.
+    naps.push(...napsOf(dayNaps.filter((n) => n.source === night.source)));
     nights.push({
       day,
       source: sourceLabel(night.source, night.device),
@@ -115,7 +151,20 @@ export function buildHealthSummary(
       deepS: night.deepS,
     });
   }
-  return { days, values, nights };
+  return { days, values, nights, naps, preferences };
+}
+
+function napsOf(rows: HealthNightRow[]): HealthNap[] {
+  return rows
+    .map((row) => ({
+      day: row.day,
+      source: sourceLabel(row.source, row.device),
+      start: new Date(row.startedAt),
+      end: new Date(row.endedAt),
+      asleepS: row.asleepS,
+      inBedS: row.inBedS,
+    }))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
 /** A stored metric's values, day by day (null where none). */
@@ -134,13 +183,57 @@ export type ResolvedMetric = MetricInfo & Pick<MetricVariant, 'sentence'>;
 /**
  * A metric as this person's data has it: an Oura Ring's own measure of it (its HRV, its
  * temperature deviation) where the ring's is what's kept, else the watch's -- one or the other for
- * the whole window, never the two mixed into one line.
+ * the whole window, never the two mixed into one line. Where both are kept, their choice decides
+ * (Phase 7: kept against the watch's metric), else the ring's, as overnight figures default to.
  */
 export function metricInfo(key: MetricKey, summary: HealthSummary | null): ResolvedMetric {
   const info = METRICS[key];
   const variant = info.oura;
   if (!variant || !summary || !hasData(summary, variant.stored)) return info;
+  if (summary.preferences[info.stored] === 'apple_health' && hasData(summary, info.stored)) {
+    return info;
+  }
   return { ...info, ...variant };
+}
+
+/** A source as Health names it when offering a choice. */
+export function sourceName(source: string): string {
+  if (source === 'oura') return 'Oura Ring';
+  if (source === 'apple_health') return 'Apple Health';
+  return 'Logged by you';
+}
+
+/**
+ * The sources a metric could be shown from, with the one shown now -- for its page's choice. Only
+ * where more than one measured it in the window; otherwise there's nothing to choose.
+ */
+export function sourceChoice(
+  key: MetricKey,
+  summary: HealthSummary,
+): { sources: string[]; shown: string; stored: string } | null {
+  const info = METRICS[key];
+  if (info.providerScore) return null;
+  const variant = info.oura;
+  if (variant) {
+    if (!hasData(summary, variant.stored) || !hasData(summary, info.stored)) return null;
+    const shown = metricInfo(key, summary).stored === variant.stored ? 'oura' : 'apple_health';
+    return { sources: ['apple_health', 'oura'], shown, stored: info.stored };
+  }
+  const sources = new Set<string>();
+  let shown: string | null = null;
+  for (const day of summary.values[info.stored] ?? []) {
+    if (!day) continue;
+    sources.add(day.source);
+    day.otherSources.forEach((source) => sources.add(source));
+    shown = day.source;
+  }
+  if (sources.size < 2 || !shown) return null;
+  const order = ['apple_health', 'oura', 'manual'];
+  return {
+    sources: [...sources].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+    shown: summary.preferences[info.stored] ?? shown,
+    stored: info.stored,
+  };
 }
 
 /** The average of what's there; null with nothing. */

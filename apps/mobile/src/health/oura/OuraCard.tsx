@@ -11,6 +11,7 @@ import { StatusPill } from '../preview/healthParts';
 import { syncedAgo } from '../sync/AppleHealthSyncCard';
 import { formatHealthValue } from '../sync/appleHealthMetrics';
 import { localDayKey } from '../sync/sleepNights';
+import { SyncHistory } from '../sync/SyncHistory';
 import {
   connectOura,
   disconnectOura,
@@ -181,6 +182,11 @@ export function OuraCard({ accent }: { accent: string }) {
             ))
           )}
         </View>
+
+        <SyncHistory
+          provider="oura"
+          refreshKey={`${oura.lastSyncAt ?? ''}|${connection!.lastSyncedAt ?? ''}|${connection!.status}`}
+        />
 
         <View style={styles.actions}>
           <SecondaryButton

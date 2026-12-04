@@ -7,7 +7,14 @@ import {
   APPLE_HEALTH_READ_TYPES,
   APPLE_HEALTH_SLEEP,
 } from './appleHealthMetrics';
-import { localDayKey, sleepNights, type SleepNight, type SleepSample } from './sleepNights';
+import {
+  localDayKey,
+  MAX_NAPS_A_DAY,
+  sleepNaps,
+  sleepNights,
+  type SleepNight,
+  type SleepSample,
+} from './sleepNights';
 
 // Reading Apple Health for Health (Phase 3 of the Health & Wearables brief), on the phone. Nothing
 // is written to Apple Health. Apple never tells an app whether reading was allowed -- someone who
@@ -183,10 +190,17 @@ export async function readAppleHealth(from: Date, now: Date): Promise<AppleHealt
       device: deviceOf(sample),
     }));
     for (const sample of sleepSamples) if (sample.device) devices.add(sample.device);
-    sleep = sleepNights(sleepSamples, new Set(days));
-    if (sleep.length > 0) {
-      const nights = new Set(sleep.map((n) => n.day));
-      for (const day of days) if (!nights.has(day)) clearedSleep.push(`night:${day}`);
+    const nights = sleepNights(sleepSamples, new Set(days));
+    const naps = sleepNaps(sleepSamples, new Set(days));
+    sleep = [...nights, ...naps];
+    if (nights.length > 0) {
+      const nightDays = new Set(nights.map((n) => n.day));
+      for (const day of days) if (!nightDays.has(day)) clearedSleep.push(`night:${day}`);
+      // A day's naps are numbered, so the ones it no longer has are cleared by number.
+      for (const day of days) {
+        const kept = naps.filter((nap) => nap.day === day).length;
+        for (let n = kept + 1; n <= MAX_NAPS_A_DAY; n += 1) clearedSleep.push(`nap:${day}:${n}`);
+      }
     }
   } catch {
     failed.push(APPLE_HEALTH_SLEEP);
