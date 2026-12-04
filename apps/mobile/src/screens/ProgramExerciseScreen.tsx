@@ -20,6 +20,7 @@ import {
   restLabel,
   variationById,
 } from '../programs/programs';
+import { slotOptions } from '../programs/programSwaps';
 import type { ProgramExercise } from '../programs/programTypes';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -45,7 +46,8 @@ export function ProgramExerciseScreen({ navigation, route }: Props) {
     program && dayIndex !== undefined && exerciseIndex !== undefined
       ? variationById(program, variationId).days[dayIndex]?.exercises[exerciseIndex]
       : undefined;
-  const alternatives = planned?.alternatives ?? [];
+  // The place's other choices: with one swapped in, the program's first choice is among them.
+  const alternatives = planned ? slotOptions(planned).filter((option) => option !== slug) : [];
   const [tab, setTab] = useState<Tab>('instructions');
 
   if (!info) {

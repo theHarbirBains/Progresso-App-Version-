@@ -397,6 +397,36 @@ export function entryChoice(
   return { programId: program.id, variationId: chosen.id };
 }
 
+/**
+ * The library as the app lists it (Harbir's call, 2026-12-04): only the titles with a variation
+ * written, each offering just its written variations, in his sections and order; a section with
+ * none written isn't listed. More appear as each program is written.
+ */
+export function readyLibrary(
+  library: readonly LibrarySection[],
+  programs: readonly WorkoutProgram[],
+): LibrarySection[] {
+  return library
+    .map((section) => ({
+      ...section,
+      entries: section.entries.flatMap((entry) => {
+        const program = programs.find((p) => p.id === entry.program);
+        const written = entry.variations.filter((id) =>
+          program?.variations.some((variation) => variation.id === id),
+        );
+        return written.length > 0 ? [{ ...entry, variations: written }] : [];
+      }),
+    }))
+    .filter((section) => section.entries.length > 0);
+}
+
+/** The days a week a library's titles offer, fewest first: its days-a-week choices. */
+export function libraryFrequencies(library: readonly LibrarySection[]): number[] {
+  return [
+    ...new Set(library.flatMap((section) => section.entries.flatMap((entry) => entryDays(entry)))),
+  ].sort((a, b) => a - b);
+}
+
 /** A library section narrowed to the entries fitting the filters. */
 export function librarySections(
   filters: ProgramFilters,

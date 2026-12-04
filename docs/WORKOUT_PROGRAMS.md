@@ -18,11 +18,12 @@ written:
   reps, rest, notes, tips and alternatives, and the program's words (description, benefits,
   guidance).
 
-**Every title shows in the library from the start**, with its days a week, and **opens once one
-of its variations has its content in**, with every day's exercises
-([`programAssembly.ts`](../apps/mobile/src/programs/programAssembly.ts)). Until then its row has
-no chevron and does nothing, and the library says each one opens once its workouts are in. A
-program's own pages only ever show its written variations: nothing empty or made up.
+**A title is listed in the library once one of its variations has its content in**, with every
+day's exercises, offering only its written days
+([`programAssembly.ts`](../apps/mobile/src/programs/programAssembly.ts), `readyLibrary` -- Harbir's
+call, 2026-12-04; before, every title was listed from the start). A program's own pages only ever
+show its written variations: nothing empty or made up. The first written is his Men's Push / Pull
+/ Legs (docs/proposals/mens-ppl).
 
 Adding or changing a program is an app update (like the ready-made split presets). Everything is
 bundled with the app, so it works before sign-up and offline.
@@ -115,7 +116,10 @@ export const PROGRAM_CONTENT = {
 };
 ```
 
-A variation's days must match its `daysPerWeek`.
+A variation's days are its `daysPerWeek`, or fewer that repeat evenly through the week: a 6-day
+Push / Pull / Legs can be its three days, run twice (`rotationFits`) -- one split either way, and its
+Schedule page says how the week runs. Each exercise's `alternatives` are swappable for it on the
+program's pages before it's used, and in the split's day plan after.
 
 ### Days and exercises
 
@@ -147,7 +151,8 @@ alternatives. Exercise names are matched to built-in slugs when it's added.
 
 - every id is well made and listed once, and every name is used once;
 - content exists only for programs and variations the catalogue has;
-- each variation's days match its days a week, and no variation is half written;
+- each variation's days are its days a week, or fewer repeating evenly into them, and no variation
+  is half written;
 - every exercise and alternative is a built-in in use;
 - sets are 1 to 20, ranges run low to high, and there's one default.
 

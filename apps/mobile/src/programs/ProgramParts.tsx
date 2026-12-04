@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { ListRow } from '../design/ListRow';
 import { Text } from '../design/Text';
@@ -112,40 +112,88 @@ export function ExerciseThumb({ slug, size = 48 }: { slug: string; size?: number
 
 /**
  * A day's exercises, as planned: each its picture, name, sets and reps (and rest), and note --
- * and, in a home program, "Needs a Bench" where it needs what they haven't said they have.
+ * and, in a home program, "Needs a Bench" where it needs what they haven't said they have. With
+ * `onSwap`, an exercise with alternatives has **Swap** at its end (and as a VoiceOver action):
+ * each shows the one picked (`picked`), and one swapped in says what it's instead of.
  */
 export function ProgramExerciseList({
   day,
   onOpen,
   owned = null,
+  picked,
+  onSwap,
   testID,
 }: {
   day: ProgramDay;
   onOpen: (exerciseIndex: number) => void;
   /** What they have at home, in a home program; null elsewhere, or when they haven't said. */
   owned?: readonly HomeEquipment[] | null;
+  /** The exercise picked for each place, where one can be swapped in (programSwaps.ts). */
+  picked?: (exerciseIndex: number) => string;
+  /** Opens an exercise's choices. */
+  onSwap?: (exerciseIndex: number) => void;
   testID?: string;
 }) {
+  const { accent } = useAppTheme();
   return (
     <AppCard testID={testID} style={styles.listCard}>
       {day.exercises.map((exercise, i) => {
-        const info = exerciseInfo(exercise.slug);
+        const slug = picked?.(i) ?? exercise.slug;
+        const swapped = slug !== exercise.slug;
+        const info = exerciseInfo(slug);
+        const name = info?.name ?? slug;
         const rest = exercise.restSeconds ? ` · ${restLabel(exercise.restSeconds)}` : '';
-        const missing = owned && owned.length > 0 ? missingFor(exercise, owned) : [];
+        const missing = owned && owned.length > 0 ? missingFor({ ...exercise, slug }, owned) : [];
         const needs =
           missing.length > 0
             ? `Needs ${missing.map((need) => needLabel(need)).join(' and ')}`
             : null;
+        const instead = swapped
+          ? `Instead of ${exerciseInfo(exercise.slug)?.name ?? exercise.slug}`
+          : null;
+        const canSwap = Boolean(onSwap) && (exercise.alternatives?.length ?? 0) > 0;
+        const subtitle = `${prescription(exercise)}${rest}`;
         return (
           <ListRow
             key={`${exercise.slug}-${i}`}
             testID={testID ? `${testID}-${i}` : undefined}
-            leading={<ExerciseThumb slug={exercise.slug} />}
-            title={info?.name ?? exercise.slug}
-            subtitle={`${prescription(exercise)}${rest}`}
-            detail={[needs, exercise.note].filter(Boolean).join(' · ') || undefined}
+            leading={<ExerciseThumb slug={slug} />}
+            title={name}
+            subtitle={subtitle}
+            detail={[needs, instead ?? exercise.note].filter(Boolean).join(' · ') || undefined}
             onPress={() => onOpen(i)}
             divider={i > 0}
+            accessibilityLabel={[name, subtitle, instead ?? exercise.note]
+              .filter(Boolean)
+              .join(', ')}
+            accessibilityActions={canSwap ? [{ name: 'swap', label: 'Swap exercise' }] : undefined}
+            onAccessibilityAction={(event) => {
+              if (event.nativeEvent.actionName === 'swap') onSwap?.(i);
+            }}
+            trailing={
+              canSwap ? (
+                <Pressable
+                  testID={testID ? `${testID}-${i}-swap` : undefined}
+                  onPress={() => onSwap?.(i)}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.swap,
+                    swapped
+                      ? {
+                          borderColor: withAlpha(accent.accent, 0.55),
+                          backgroundColor: withAlpha(accent.accent, 0.12),
+                        }
+                      : null,
+                    pressed && styles.swapPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Swap ${name}`}
+                >
+                  <Feather name="repeat" size={14} color={accent.accent} />
+                  <Text style={[styles.swapText, { color: accent.accent }]}>Swap</Text>
+                </Pressable>
+              ) : undefined
+            }
           />
         );
       })}
@@ -249,6 +297,24 @@ const styles = StyleSheet.create({
   },
   listCard: {
     paddingVertical: spacing.xs,
+  },
+  // Swap: an outlined pill (the library's filters' shape), tinted in the accent once swapped.
+  swap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 32,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.glassBorderStrong,
+  },
+  swapPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  swapText: {
+    ...typeScale.caption,
+    fontFamily: fonts.semibold,
   },
   noteRow: {
     flexDirection: 'row',

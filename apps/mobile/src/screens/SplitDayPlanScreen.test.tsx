@@ -8,9 +8,11 @@ import {
   fetchDayPlan,
   removePlannedExercise,
   reorderPlan,
+  replacePlannedExercise,
   setPlannedSets,
   type PlannedExercise,
 } from '../workouts/splitPlanQueries';
+import { fetchExerciseSettings, saveExerciseSetting } from '../workouts/exerciseSettingsQueries';
 import { SplitDayPlanScreen } from './SplitDayPlanScreen';
 
 jest.mock('../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
@@ -21,6 +23,17 @@ jest.mock('../workouts/splitPlanQueries', () => ({
   setPlannedSets: jest.fn(),
   removePlannedExercise: jest.fn(),
   reorderPlan: jest.fn(),
+  replacePlannedExercise: jest.fn(),
+}));
+// A program's swap: the built-in's id by its slug, and the person's own rep ranges.
+jest.mock('../programs/programActivation', () => ({
+  builtinIds: jest.fn(
+    async (slugs: string[]) => new Map(slugs.map((slug) => [slug, `id-${slug}`])),
+  ),
+}));
+jest.mock('../workouts/exerciseSettingsQueries', () => ({
+  fetchExerciseSettings: jest.fn(),
+  saveExerciseSetting: jest.fn(),
 }));
 // The picker is the live workout's own, tested there: here it only needs to hand an exercise back.
 jest.mock('../workouts/ExercisePickerModal', () => {
@@ -171,6 +184,65 @@ describe('SplitDayPlanScreen', () => {
     expect(removePlannedExercise).toHaveBeenCalledWith('p2');
     expect(screen.queryByTestId('split-day-plan-item-p2')).toBeNull();
     expectNoBareText();
+  });
+
+  it("swaps an exercise from a program for another of the program's choices, keeping its sets and range", async () => {
+    (fetchDayPlan as jest.Mock).mockResolvedValue([
+      planned({
+        id: 'p1',
+        exerciseId: 'id-mc-pec-deck',
+        exerciseName: 'Pec Deck',
+        slug: 'mc-pec-deck',
+      }),
+      planned({
+        id: 'p2',
+        exerciseId: 'id-cb-fly-mid',
+        exerciseName: 'Cable Fly',
+        slug: 'cb-fly-mid',
+        position: 1,
+      }),
+      planned({
+        id: 'p3',
+        exerciseId: 'mine',
+        exerciseName: 'My Machine',
+        slug: null,
+        position: 2,
+      }),
+    ]);
+    (replacePlannedExercise as jest.Mock).mockResolvedValue(
+      planned({
+        id: 'p1',
+        exerciseId: 'id-mc-chest-press',
+        exerciseName: 'Machine Chest Press',
+        slug: 'mc-chest-press',
+      }),
+    );
+    (fetchExerciseSettings as jest.Mock).mockResolvedValue(
+      new Map([['id-mc-pec-deck', { exerciseId: 'id-mc-pec-deck', range: { min: 8, max: 12 } }]]),
+    );
+    render(<SplitDayPlanScreen navigation={navigation} route={route} />, {
+      wrapper: ProfileProvider,
+    });
+    await screen.findByTestId('split-day-plan-item-p1');
+    // Only an exercise a program offers choices for has Swap.
+    expect(screen.queryByTestId('split-day-plan-swap-p3')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('split-day-plan-swap-p1'));
+    expect(screen.getByTestId('split-day-plan-swap-sheet-aim')).toHaveTextContent('Mid chest');
+    // Cable Fly is already in this day.
+    expect(screen.getByTestId('split-day-plan-swap-sheet-option-cb-fly-mid')).toHaveTextContent(
+      /Already in this day/,
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('split-day-plan-swap-sheet-option-mc-chest-press'));
+    });
+
+    expect(replacePlannedExercise).toHaveBeenCalledWith('p1', 'id-mc-chest-press');
+    expect(await screen.findByText('Machine Chest Press')).toBeTruthy();
+    expect(saveExerciseSetting).toHaveBeenCalledWith('user-1', 'id-mc-chest-press', {
+      range: { min: 8, max: 12 },
+      incrementKg: null,
+    });
   });
 
   it('keeps at least one set', async () => {

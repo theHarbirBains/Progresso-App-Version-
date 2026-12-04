@@ -128,8 +128,10 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
     name: 'Push / Pull / Legs',
     profile: TRADITIONAL,
     variations: [
-      v('3-day', 3, { default: true, ...asTimeEfficient }),
-      v('6-day', 6),
+      // Harbir's Men's Push / Pull / Legs (2026-12-04): written for men -- upper body first, no
+      // glute exercise of its own -- so recommended to men only.
+      v('3-day', 3, { default: true, ...asTimeEfficient, audience: 'men' }),
+      v('6-day', 6, { audience: 'men' }),
       v('ab-6-day', 6, focus('A / B')),
       ...schedules('glute-focused', [3, 6], glutes('Glute-Focused')),
       ...schedules('no-direct-glutes', [3, 6], noDirectGlutes()),

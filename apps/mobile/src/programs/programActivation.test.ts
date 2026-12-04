@@ -6,6 +6,7 @@ import {
   deleteWorkoutSplit,
   setWorkoutSplitDayMuscleGroups,
 } from '../workouts/workoutSplitQueries';
+import { fetchExerciseSettings } from '../workouts/exerciseSettingsQueries';
 import { TEST_PROGRAM } from './__fixtures__/programs';
 import { activateProgram } from './programActivation';
 import { variationById } from './programs';
@@ -18,9 +19,11 @@ jest.mock('../workouts/workoutSplitQueries', () => ({
   setWorkoutSplitDayMuscleGroups: jest.fn(),
 }));
 jest.mock('../workouts/splitPlanQueries', () => ({ addPlannedExercises: jest.fn() }));
+jest.mock('../workouts/exerciseSettingsQueries', () => ({ fetchExerciseSettings: jest.fn() }));
 
 const SLUG_IDS: Record<string, string> = {
   'bb-bench-press': 'ex-bench',
+  'db-bench-press': 'ex-db-bench',
   'db-lateral-raise': 'ex-raise',
   'db-bent-over-row': 'ex-row',
   'db-curl': 'ex-curl',
@@ -96,6 +99,58 @@ describe('activateProgram', () => {
       { exerciseId: 'ex-curl', targetSets: 2 },
     ]);
     expect(deleteWorkoutSplit).not.toHaveBeenCalled();
+  });
+
+  it('puts in the alternative swapped in on its pages, in its place', async () => {
+    builtinsAre(SLUG_IDS);
+
+    await activateProgram('user-1', TEST_PROGRAM, variationById(TEST_PROGRAM, 'three-balanced'), {
+      swaps: { '0.0': 'db-bench-press' },
+    });
+
+    expect(addPlannedExercises).toHaveBeenCalledWith('day-1', [
+      { exerciseId: 'ex-db-bench', targetSets: 3 },
+      { exerciseId: 'ex-raise', targetSets: 3 },
+    ]);
+  });
+
+  it("gives its exercises the program's reps as their own range where theirs differs, never over one they set", async () => {
+    const builtins = builtinsAre(SLUG_IDS);
+    const upsert = jest.fn(() => Promise.resolve({ error: null }));
+    jest
+      .mocked(supabase.from)
+      .mockImplementation(((table: string) =>
+        table === 'exercise_progression_settings' ? { upsert } : builtins) as never);
+    // They set the lateral raise's range themselves.
+    jest
+      .mocked(fetchExerciseSettings)
+      .mockResolvedValue(new Map([['ex-raise', { range: { min: 15, max: 20 } }]]) as never);
+
+    await activateProgram('user-1', TEST_PROGRAM, variationById(TEST_PROGRAM, 'three-balanced'), {
+      repRange: { min: 6, max: 8 },
+    });
+
+    // The bench press plans 6-8 (theirs already) and the curl seconds (no reps); the row and the
+    // squat take the program's.
+    expect(upsert).toHaveBeenCalledWith(
+      [
+        {
+          user_id: 'user-1',
+          exercise_id: 'ex-row',
+          rep_range_min: 10,
+          rep_range_max: 10,
+          weight_increment_kg: null,
+        },
+        {
+          user_id: 'user-1',
+          exercise_id: 'ex-squat',
+          rep_range_min: 12,
+          rep_range_max: 12,
+          weight_increment_kg: null,
+        },
+      ],
+      { onConflict: 'user_id,exercise_id' },
+    );
   });
 
   it('makes nothing when one of its exercises is not in the library', async () => {

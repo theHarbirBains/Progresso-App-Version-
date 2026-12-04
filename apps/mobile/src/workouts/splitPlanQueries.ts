@@ -17,6 +17,8 @@ export interface PlannedExercise {
   measurementType: MeasurementType;
   position: number;
   targetSets: number;
+  /** A built-in's slug (null for someone's own exercise): what a program's swap reads. */
+  slug?: string | null;
 }
 
 interface PlannedDbRow {
@@ -30,11 +32,12 @@ interface PlannedDbRow {
     muscle_group: MuscleGroup;
     movement_type: MovementType;
     measurement_type: MeasurementType | null;
+    slug?: string | null;
   } | null;
 }
 
 const COLUMNS =
-  'id, workout_split_day_id, exercise_id, position, target_sets, exercises(name, muscle_group, movement_type, measurement_type)';
+  'id, workout_split_day_id, exercise_id, position, target_sets, exercises(name, muscle_group, movement_type, measurement_type, slug)';
 
 function toPlanned(row: PlannedDbRow): PlannedExercise {
   const exercise = Array.isArray(row.exercises) ? row.exercises[0] : row.exercises;
@@ -47,6 +50,7 @@ function toPlanned(row: PlannedDbRow): PlannedExercise {
     measurementType: exercise?.measurement_type ?? 'weight_reps',
     position: row.position,
     targetSets: row.target_sets,
+    slug: exercise?.slug ?? null,
   };
 }
 
@@ -107,6 +111,24 @@ export async function setPlannedSets(plannedId: string, targetSets: number): Pro
     .update({ target_sets: targetSets })
     .eq('id', plannedId);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Puts another exercise in a planned exercise's place -- the same position and sets -- as a
+ * program's swap does (programSwaps.ts). Its row as it now is.
+ */
+export async function replacePlannedExercise(
+  plannedId: string,
+  exerciseId: string,
+): Promise<PlannedExercise> {
+  const { data, error } = await supabase
+    .from('workout_split_day_exercises')
+    .update({ exercise_id: exerciseId })
+    .eq('id', plannedId)
+    .select(COLUMNS)
+    .single();
+  if (error) throw new Error(error.message);
+  return toPlanned(data as unknown as PlannedDbRow);
 }
 
 export async function removePlannedExercise(plannedId: string): Promise<void> {

@@ -30,6 +30,9 @@ export interface ProgramPreferences {
   sessionMinutes: { min: number; max: number } | null;
   /** What they have at home, for home programs; empty when they haven't said. */
   homeEquipment: HomeEquipment[];
+  /** Their answer to "What is your sex?", for a program written for men or for women; null when
+   * not given. Optional for answers read before it was. */
+  sex?: 'male' | 'female' | null;
 }
 
 export const NO_PREFERENCES: ProgramPreferences = {
@@ -41,6 +44,7 @@ export const NO_PREFERENCES: ProgramPreferences = {
   exclusions: [],
   sessionMinutes: null,
   homeEquipment: [],
+  sex: null,
 };
 
 /** A program recommended, on its variation that fits best, with why in a few words each. */
@@ -85,13 +89,20 @@ export function hasPreferences(prefs: ProgramPreferences): boolean {
  * How well one variation fits, with its reasons -- or null where it doesn't fit at all: more days
  * than they have (or two fewer), equipment they haven't got (for a home program, any exercise
  * needing what they haven't said they have at home), a level it isn't for, putting first what
- * they'd leave out, or leaving out what they put first.
+ * they'd leave out, or leaving out what they put first; and a program written for men (or women)
+ * for anyone who didn't say they're one -- a men's program never for someone putting glutes first
+ * either, as it has no glute exercise of its own (Harbir's call, 2026-12-04).
  */
 export function scoreVariation(
   variation: ProgramVariation,
   prefs: ProgramPreferences,
   setting: ProgramSetting = 'gym',
 ): { score: number; reasons: string[] } | null {
+  if (variation.audience === 'men') {
+    if (prefs.sex !== 'male' || prefs.priorities.includes('glutes')) return null;
+  }
+  if (variation.audience === 'women' && prefs.sex !== 'female') return null;
+
   const reasons: string[] = [];
   let score = variation.default ? 1 : 0;
   // A home program: every exercise doable with what they have, where they've said.

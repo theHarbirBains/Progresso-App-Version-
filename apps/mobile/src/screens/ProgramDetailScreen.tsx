@@ -37,7 +37,11 @@ import {
   variationLabel,
   variationMuscles,
   variationsOn,
+  weekText,
 } from '../programs/programs';
+import { useProgramSwapper } from '../programs/ProgramSwapSheet';
+import { sameSwaps, useProgramSwaps } from '../programs/programSwaps';
+import type { WorkoutProgram } from '../programs/programTypes';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -60,13 +64,7 @@ const TABS: { key: Tab; label: string; icon: 'info' | 'calendar' | 'list' | 'com
  * route's, so it holds when coming back; Use Program uses that one.
  */
 export function ProgramDetailScreen({ navigation, route }: Props) {
-  const host = useProgramHost();
-  const { accent } = useAppTheme();
   const program = programById(route.params.programId);
-  const [tab, setTab] = useState<Tab>(route.params.tab ?? 'overview');
-  const [dayIndex, setDayIndex] = useState(0);
-  const [using, setUsing] = useState(false);
-
   if (!program) {
     return (
       <Screen header={<AppHeader title="Program" onBack={() => navigation.goBack()} />}>
@@ -78,12 +76,29 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
       </Screen>
     );
   }
+  return <ProgramDetail program={program} navigation={navigation} route={route} />;
+}
+
+function ProgramDetail({ program, navigation, route }: Props & { program: WorkoutProgram }) {
+  const host = useProgramHost();
+  const { accent } = useAppTheme();
+  const [tab, setTab] = useState<Tab>(route.params.tab ?? 'overview');
+  const [dayIndex, setDayIndex] = useState(0);
+  const [using, setUsing] = useState(false);
 
   const variation = variationById(program, route.params.variationId);
   const schedules = schedulesOf(program);
   const onSchedule = variationsOn(program, variation.schedule);
-  const day = variation.days[Math.min(dayIndex, variation.days.length - 1)]!;
-  const chosen = host.chosen?.programId === program.id && host.chosen.variationId === variation.id;
+  const shownDay = Math.min(dayIndex, variation.days.length - 1);
+  const day = variation.days[shownDay]!;
+  // Exercises swapped for an alternative on its pages, which Use Program builds the split from.
+  const swapper = useProgramSwapper(program, variation);
+  const swaps = useProgramSwaps(program.id, variation.id);
+  const chosen =
+    host.chosen?.programId === program.id &&
+    host.chosen.variationId === variation.id &&
+    sameSwaps(host.chosen.swaps, swaps);
+  const week = weekText(variation);
   // A home program: the equipment its exercises need, and which of it they haven't said they have.
   const home = program.setting === 'home';
   const owned = host.preferences.homeEquipment;
@@ -98,9 +113,9 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
   async function applyProgram() {
     setUsing(true);
     try {
-      const splitId = await host.use({ programId: program!.id, variationId: variation.id });
+      const splitId = await host.use({ programId: program.id, variationId: variation.id, swaps });
       navigation.navigate('ProgramAdded', {
-        programId: program!.id,
+        programId: program.id,
         variationId: variation.id,
         splitId,
       });
@@ -120,7 +135,7 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
       return;
     }
     Alert.alert(
-      `Use ${program!.name}?`,
+      `Use ${program.name}?`,
       'It becomes a split of your own and your active split. Your other splits, workouts and records stay as they are.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -329,6 +344,7 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
               </View>
             </AppCard>
           ))}
+          {week ? <InfoNote testID="program-detail-week" text={week} /> : null}
           {variation.note ? <InfoNote testID="program-detail-note" text={variation.note} /> : null}
           {useButton}
         </>
@@ -342,7 +358,7 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
               value: String(i),
               label: d.name,
             }))}
-            value={String(Math.min(dayIndex, variation.days.length - 1))}
+            value={String(shownDay)}
             onChange={(value) => setDayIndex(Number(value))}
             accentColor={accent.accent}
             onAccentColor={accent.onAccent}
@@ -357,16 +373,19 @@ export function ProgramDetailScreen({ navigation, route }: Props) {
             testID="program-detail-exercise"
             day={day}
             owned={home ? owned : null}
+            picked={(exerciseIndex) => swapper.picked(shownDay, exerciseIndex)}
+            onSwap={(exerciseIndex) => swapper.openSwap(shownDay, exerciseIndex)}
             onOpen={(exerciseIndex) =>
               navigation.navigate('ProgramExercise', {
-                slug: day.exercises[exerciseIndex]!.slug,
+                slug: swapper.picked(shownDay, exerciseIndex),
                 programId: program.id,
                 variationId: variation.id,
-                dayIndex: Math.min(dayIndex, variation.days.length - 1),
+                dayIndex: shownDay,
                 exerciseIndex,
               })
             }
           />
+          {swapper.sheet}
         </>
       ) : null}
 

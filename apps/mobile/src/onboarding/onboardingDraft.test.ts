@@ -433,6 +433,8 @@ describe('the questions programs are recommended from', () => {
       sessionMinutes: { min: 45, max: 60 },
       // Onboarding never asks what they have at home.
       homeEquipment: [],
+      sex:
+        FULL_DRAFT.gender === 'male' || FULL_DRAFT.gender === 'female' ? FULL_DRAFT.gender : null,
     });
     expect(draftPreferences(EMPTY_DRAFT).exclusions).toEqual([]);
   });
@@ -537,6 +539,8 @@ describe('submitOnboardingDraft -- a workout program', () => {
       'user-1',
       expect.objectContaining({ id: 'test-split' }),
       expect.objectContaining({ id: 'six' }),
+      // Their range as the account starts it: 8-12 with no confidence answer.
+      { swaps: undefined, repRange: { min: 8, max: 12 } },
     );
     expect(mockUpdateMyProfile).toHaveBeenCalledWith(
       'token-123',

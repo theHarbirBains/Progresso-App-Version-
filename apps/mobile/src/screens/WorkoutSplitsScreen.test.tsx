@@ -28,8 +28,18 @@ jest.mock('../profile/profileQueries', () => ({
   fetchMyProfile: jest.fn(),
 }));
 
-// The catalogue is empty until the programs are written; a test stands one in.
+// The programs written, as a test stands them in.
 let mockPrograms: WorkoutProgram[] = [];
+// Push / Pull / Legs as if written: made-up days under the catalogue's ids, so the library lists it.
+const WRITTEN_PPL: WorkoutProgram = {
+  ...TEST_PROGRAM,
+  id: 'push-pull-legs',
+  name: 'Push / Pull / Legs',
+  variations: [
+    { ...TEST_PROGRAM.variations[0]!, id: '3-day', default: true },
+    { ...TEST_PROGRAM.variations[2]!, id: '6-day', default: false },
+  ],
+};
 // The Split Library open, as it will be once Harbir's programs are in; a test can close it.
 let mockProgramsOpen = true;
 jest.mock('../programs/programsAvailability', () => ({
@@ -431,6 +441,7 @@ describe('WorkoutSplitsScreen -- the page, top to bottom', () => {
 
 describe('WorkoutSplitsScreen -- Split Library', () => {
   it('opens on My Splits, with the Split Library a tab away -- the browser, not a page of its own', async () => {
+    mockPrograms = [WRITTEN_PPL];
     renderScreen();
     await screen.findByTestId('workout-split-split-1');
     expect(screen.queryByTestId('workout-splits-programs')).toBeNull();
@@ -438,14 +449,15 @@ describe('WorkoutSplitsScreen -- Split Library', () => {
     fireEvent.press(screen.getByTestId('workout-splits-tabs-programs'));
     expect(screen.queryByTestId('workout-split-split-1')).toBeNull();
     expect(screen.queryByTestId('workout-splits-create')).toBeNull();
-    // Every title listed, though nothing's written yet.
+    // The titles written so far.
     expect(screen.getByTestId('workout-splits-programs-intro')).toHaveTextContent(
-      /133 splits in 9 categories/,
+      /2 splits in 2 categories/,
     );
     expect(screen.getByTestId('workout-splits-programs-section-traditional')).toBeTruthy();
   });
 
   it("goes to the library from My Splits' Split Library widget", async () => {
+    mockPrograms = [WRITTEN_PPL];
     renderScreen();
     fireEvent.press(await screen.findByTestId('workout-splits-library'));
 
@@ -454,6 +466,7 @@ describe('WorkoutSplitsScreen -- Split Library', () => {
   });
 
   it('asks what to recommend from until they have said, from Workout Preferences', async () => {
+    mockPrograms = [WRITTEN_PPL];
     route = { params: { tab: 'programs' } } as never;
     renderScreen();
 
@@ -462,7 +475,7 @@ describe('WorkoutSplitsScreen -- Split Library', () => {
   });
 
   it('recommends from what they have said, and opens a program on its variation', async () => {
-    mockPrograms = [TEST_PROGRAM];
+    mockPrograms = [WRITTEN_PPL, TEST_PROGRAM];
     mockFetchMyProfile.mockResolvedValue({
       ...baseProfile,
       workoutFrequencyDays: 6,

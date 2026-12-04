@@ -9,7 +9,9 @@ import type { RootStackScreenProps } from '../navigation/types';
 import { ProgramFigure } from '../programs/ProgramFigure';
 import { useProgramHost } from '../programs/programHost';
 import { ProgramExerciseList } from '../programs/ProgramParts';
+import { useProgramSwapper } from '../programs/ProgramSwapSheet';
 import { musclesText, programById, variationById } from '../programs/programs';
+import type { WorkoutProgram } from '../programs/programTypes';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -17,26 +19,36 @@ type Props = RootStackScreenProps<'ProgramDay'>;
 
 /**
  * One day of a program, as planned: "Day 1 — Push", what it trains (in words and on the figure),
- * and its exercises in order -- each its picture, name, sets and reps -- each opening its page.
+ * and its exercises in order -- each its picture, name, sets and reps -- each opening its page,
+ * and each with alternatives swappable for one of them (Swap) before the program is used.
  */
 export function ProgramDayScreen({ navigation, route }: Props) {
+  const program = programById(route.params.programId);
+  if (!program) return <MissingDay onBack={() => navigation.goBack()} />;
+  return <ProgramDay program={program} navigation={navigation} route={route} />;
+}
+
+function MissingDay({ onBack }: { onBack: () => void }) {
+  return (
+    <Screen header={<AppHeader title="Workout" onBack={onBack} />}>
+      <EmptyState
+        testID="program-day-missing"
+        title="This workout isn't here"
+        description="Its program may have changed."
+      />
+    </Screen>
+  );
+}
+
+function ProgramDay({ program, navigation, route }: Props & { program: WorkoutProgram }) {
   const { accent } = useAppTheme();
   const host = useProgramHost();
   const { programId, variationId, dayIndex } = route.params;
-  const program = programById(programId);
-  const day = program ? variationById(program, variationId).days[dayIndex] : undefined;
+  const variation = variationById(program, variationId);
+  const day = variation.days[dayIndex];
+  const swapper = useProgramSwapper(program, variation);
 
-  if (!program || !day) {
-    return (
-      <Screen header={<AppHeader title="Workout" onBack={() => navigation.goBack()} />}>
-        <EmptyState
-          testID="program-day-missing"
-          title="This workout isn't here"
-          description="Its program may have changed."
-        />
-      </Screen>
-    );
-  }
+  if (!day) return <MissingDay onBack={() => navigation.goBack()} />;
 
   const sets = day.exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
 
@@ -65,9 +77,11 @@ export function ProgramDayScreen({ navigation, route }: Props) {
         testID="program-day-exercise"
         day={day}
         owned={program.setting === 'home' ? host.preferences.homeEquipment : null}
+        picked={(exerciseIndex) => swapper.picked(dayIndex, exerciseIndex)}
+        onSwap={(exerciseIndex) => swapper.openSwap(dayIndex, exerciseIndex)}
         onOpen={(exerciseIndex) =>
           navigation.navigate('ProgramExercise', {
-            slug: day.exercises[exerciseIndex]!.slug,
+            slug: swapper.picked(dayIndex, exerciseIndex),
             programId,
             variationId,
             dayIndex,
@@ -75,6 +89,7 @@ export function ProgramDayScreen({ navigation, route }: Props) {
           })
         }
       />
+      {swapper.sheet}
     </Screen>
   );
 }

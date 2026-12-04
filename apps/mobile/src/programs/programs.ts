@@ -11,7 +11,7 @@ import {
   type SplitMuscleGroup,
 } from '../workouts/splitMuscleGroups';
 import { HOME_EQUIPMENT_OPTIONS } from './homeEquipment';
-import { isReadyContent } from './programAssembly';
+import { isReadyContent, rotationFits } from './programAssembly';
 import { WORKOUT_PROGRAMS } from './programCatalog';
 import type {
   Amount,
@@ -243,7 +243,7 @@ export function schedulesOf(program: WorkoutProgram): ProgramSchedule[] {
     out.push({
       schedule: variation.schedule,
       note: first.scheduleNote,
-      daysPerWeek: first.days.length,
+      daysPerWeek: first.daysPerWeek,
     });
   }
   return out;
@@ -253,6 +253,24 @@ export function schedulesOf(program: WorkoutProgram): ProgramSchedule[] {
 export function variationsOn(program: WorkoutProgram, schedule: string): ProgramVariation[] {
   const on = program.variations.filter((variation) => variation.schedule === schedule);
   return [...on.filter((v) => v.default), ...on.filter((v) => !v.default)];
+}
+
+/**
+ * How a week runs where a variation's days repeat in it -- "Push, Pull and Legs, twice through each
+ * week, then a rest day." -- or null where it trains each of its days once a week.
+ */
+export function weekText(variation: Pick<ProgramVariation, 'days' | 'daysPerWeek'>): string | null {
+  const rounds = variation.days.length > 0 ? variation.daysPerWeek / variation.days.length : 1;
+  if (rounds <= 1 || !Number.isInteger(rounds)) return null;
+  const names = variation.days.map((day) => day.name);
+  const listed =
+    names.length === 1
+      ? names[0]
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const times = rounds === 2 ? 'twice' : rounds === 3 ? 'three times' : `${rounds} times`;
+  const rest = 7 - variation.daysPerWeek;
+  const after = rest === 0 ? '' : rest === 1 ? ', then a rest day' : `, then ${rest} rest days`;
+  return `${listed}, ${times} through each week${after}.`;
 }
 
 /** "3 or 6 days", "4 days", "3, 4 or 5 days". */
@@ -478,8 +496,10 @@ export function programProblems(program: WorkoutProgram): string[] {
     if (ids.has(variation.id)) where(`${at} is listed twice`);
     ids.add(variation.id);
     if (variation.days.length === 0) where(`${at} has no days`);
-    if (variation.daysPerWeek !== variation.days.length) {
-      where(`${at} says ${variation.daysPerWeek} days a week but has ${variation.days.length}`);
+    if (!rotationFits(variation.days.length, variation.daysPerWeek)) {
+      where(
+        `${at} says ${variation.daysPerWeek} days a week but has ${variation.days.length}, which don't repeat evenly into it`,
+      );
     }
     if (variation.days.length > 7) where(`${at} has more than 7 days`);
     variation.days.forEach((day, d) => {
@@ -582,9 +602,9 @@ export function catalogProblems(
       if (made.days.length > 0 && !isReadyContent(made)) {
         where(`${at} has a day with no exercises, so it isn't shown`);
       }
-      if (isReadyContent(made) && made.days.length !== variation.daysPerWeek) {
+      if (isReadyContent(made) && !rotationFits(made.days.length, variation.daysPerWeek)) {
         where(
-          `${at} is ${variation.daysPerWeek} days a week, but its content has ${made.days.length} days`,
+          `${at} is ${variation.daysPerWeek} days a week, but its content has ${made.days.length} days, which don't repeat evenly into it`,
         );
       }
     }

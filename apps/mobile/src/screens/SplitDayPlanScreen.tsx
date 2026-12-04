@@ -24,9 +24,14 @@ import {
   fetchDayPlan,
   removePlannedExercise,
   reorderPlan,
+  replacePlannedExercise,
   setPlannedSets,
   type PlannedExercise,
 } from '../workouts/splitPlanQueries';
+import { builtinIds } from '../programs/programActivation';
+import { ProgramSwapSheet } from '../programs/ProgramSwapSheet';
+import { programOptionsFor } from '../programs/programSwaps';
+import { fetchExerciseSettings, saveExerciseSetting } from '../workouts/exerciseSettingsQueries';
 import { useDragReorder } from '../workouts/useDragReorder';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
@@ -50,6 +55,10 @@ const BOXES_SHOWN = 8;
  * planned, or that planning them is optional), one widget per planned exercise -- its picture,
  * name and muscle group, move and remove as bare glyph buttons, and its sets as a stepper pill --
  * then Add Exercise and Done.
+ *
+ * An exercise a workout program offers alternatives for (Harbir's Men's Push / Pull / Legs) has a
+ * Swap glyph too: the program's choices for its place (ProgramSwapSheet), one picked taking its
+ * place with its sets -- and its own rep range, where it had one and the new one hasn't.
  */
 export function SplitDayPlanScreen({ navigation, route }: Props) {
   const { dayId, dayName, muscleGroups = [], forClient } = route.params;
@@ -63,6 +72,9 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [creatingCustom, setCreatingCustom] = useState(false);
+  // The planned exercise whose program choices are open.
+  const [swapping, setSwapping] = useState<PlannedExercise | null>(null);
+  const swapChoices = programOptionsFor(swapping?.slug);
 
   const load = useCallback(async () => {
     try {
@@ -107,6 +119,24 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
       (prev ?? []).map((p) => (p.id === planned.id ? { ...p, targetSets: next } : p)),
     );
     void run(() => setPlannedSets(planned.id, next), 'Failed to change the sets');
+  }
+
+  // A program's other choice in its place: its sets kept, and its own rep range carried over.
+  function handleSwap(planned: PlannedExercise, slug: string) {
+    setSwapping(null);
+    if (slug === planned.slug) return;
+    void run(async () => {
+      const exerciseId = (await builtinIds([slug])).get(slug)!;
+      const replaced = await replacePlannedExercise(planned.id, exerciseId);
+      setPlan((prev) => (prev ?? []).map((p) => (p.id === planned.id ? replaced : p)));
+      if (!forClient && userId) {
+        const settings = await fetchExerciseSettings(userId);
+        const range = settings.get(planned.exerciseId)?.range;
+        if (range && !settings.get(exerciseId)?.range) {
+          await saveExerciseSetting(userId, exerciseId, { range, incrementKg: null });
+        }
+      }
+    }, 'Failed to swap the exercise');
   }
 
   function handleRemove(planned: PlannedExercise) {
@@ -231,6 +261,17 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                         : ''}
                     </Text>
                   </View>
+                  {item.compact || forClient || !programOptionsFor(planned.slug) ? null : (
+                    <TouchableOpacity
+                      testID={`split-day-plan-swap-${planned.id}`}
+                      style={styles.iconButton}
+                      onPress={() => setSwapping(planned)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Swap ${planned.exerciseName} for another`}
+                    >
+                      <Feather name="repeat" size={18} color={colors.textMuted} />
+                    </TouchableOpacity>
+                  )}
                   {item.compact ? null : (
                     <TouchableOpacity
                       testID={`split-day-plan-remove-${planned.id}`}
@@ -316,6 +357,16 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
         />
       </Screen>
 
+      <ProgramSwapSheet
+        testID="split-day-plan-swap-sheet"
+        visible={Boolean(swapping && swapChoices)}
+        onClose={() => setSwapping(null)}
+        options={swapChoices?.options ?? []}
+        current={swapping?.slug ?? ''}
+        aim={swapChoices?.note}
+        unavailable={plan.flatMap((p) => (p.id !== swapping?.id && p.slug ? [p.slug] : []))}
+        onPick={(slug) => swapping && handleSwap(swapping, slug)}
+      />
       <ExercisePickerModal
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}

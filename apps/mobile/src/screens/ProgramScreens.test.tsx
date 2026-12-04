@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { SECOND_PROGRAM, TEST_PROGRAM } from '../programs/__fixtures__/programs';
 import { activateProgram } from '../programs/programActivation';
 import { ProgramHostProvider, type ProgramHost } from '../programs/programHost';
+import { forgetSwaps, setSwap } from '../programs/programSwaps';
 import type { WorkoutProgram } from '../programs/programTypes';
 import { NO_PREFERENCES, type ProgramPreferences } from '../programs/recommendations';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
@@ -73,78 +74,97 @@ const WRITTEN_PPL: WorkoutProgram = {
   ],
 };
 
+// A catalogue program as if written: made-up days under its own ids, so its titles are listed.
+function writtenAs(programId: string, name: string, variationIds: string[]): WorkoutProgram {
+  return {
+    ...TEST_PROGRAM,
+    id: programId,
+    name,
+    variations: variationIds.map((variationId, i) => ({
+      ...TEST_PROGRAM.variations[0]!,
+      id: variationId,
+      default: i === 0,
+    })),
+  };
+}
+
 describe('WorkoutProgramsScreen -- the Split Library', () => {
   const id = (rest: string) => `workout-programs-browser-${rest}`;
 
-  it("lists the library's sections in order, each title with its days a week", () => {
-    mockPrograms = [];
+  it("lists only the titles written, in the library's sections and order, each with its days a week", () => {
+    mockPrograms = [WRITTEN_PPL];
     renderBrowser();
 
-    expect(screen.getByTestId(id('intro'))).toHaveTextContent(
-      '133 splits in 9 categories. Each one opens here once its workouts are in.',
-    );
-    // 2 to 7 days a week, then All -- on All with nothing to go on.
-    for (const days of ['2', '3', '4', '5', '6', '7', 'all']) {
+    expect(screen.getByTestId(id('intro'))).toHaveTextContent('2 splits in 2 categories.');
+    // Only the days a week the titles listed have, then All.
+    for (const days of ['3', '6', 'all'])
       expect(screen.getByTestId(id(`days-${days}`))).toBeTruthy();
-    }
+    for (const days of ['2', '4', '5', '7'])
+      expect(screen.queryByTestId(id(`days-${days}`))).toBeNull();
     expect(screen.getByTestId(id('section-traditional'))).toHaveTextContent(
-      /Traditional Workout Splits.*The classic ways to split a training week\.16Push \/ Pull \/ Legs36Arnold Split36Upper \/ Lower24Full Body234/,
+      /Traditional Workout Splits.*The classic ways to split a training week\.1Push \/ Pull \/ Legs36/,
     );
     expect(screen.getByTestId(id('section-traditional-0')).props.accessibilityLabel).toBe(
-      'Push / Pull / Legs. 3 or 6 days a week. Workouts coming soon.',
+      'Push / Pull / Legs. 3 or 6 days a week. Opens it.',
     );
-    // The words in brackets as their own line.
-    expect(screen.getByTestId(id('section-upper-lower-1'))).toHaveTextContent(
-      /^Upper \/ LowerChest Emphasis4$/,
+    expect(screen.getByTestId(id('section-time-efficient'))).toHaveTextContent(
+      /Three-Day Push \/ Pull \/ Legs3/,
     );
-    expect(screen.getByTestId(id('section-athletic-hybrid'))).toBeTruthy();
+    // Titles not written yet, and sections with none, aren't listed.
+    expect(screen.queryByText('Arnold Split')).toBeNull();
+    expect(screen.queryByTestId(id('section-strength'))).toBeNull();
     expect(screen.queryByTestId(id('recommended'))).toBeNull();
-
-    // A title isn't opened before its workouts are in.
-    fireEvent.press(screen.getByTestId(id('section-traditional-0')));
-    expect(navigation.navigate).not.toHaveBeenCalled();
     expectNoBareText();
   });
 
+  it('says programs are on their way while none is written', () => {
+    mockPrograms = [];
+    renderBrowser();
+    expect(screen.getByTestId(id('gym-empty'))).toHaveTextContent(
+      /Workout programs are on their way/,
+    );
+  });
+
   it('shows a few titles of each section, and the rest on Show All', () => {
+    mockPrograms = [
+      WRITTEN_PPL,
+      writtenAs('arnold-split', 'Arnold Split', ['3-day', '6-day']),
+      writtenAs('upper-lower', 'Upper / Lower', ['2-day', '4-day']),
+      writtenAs('full-body', 'Full Body', ['2-day', '3-day', '4-day']),
+      writtenAs('bro-split', 'Bro Split', ['5-day']),
+    ];
     renderBrowser();
 
     expect(screen.getByTestId(id('section-traditional-3'))).toBeTruthy();
     expect(screen.queryByTestId(id('section-traditional-4'))).toBeNull();
-    expect(screen.getByTestId(id('section-traditional-more'))).toHaveTextContent(/Show All 16/);
+    expect(screen.getByTestId(id('section-traditional-more'))).toHaveTextContent(/Show All 6/);
 
     fireEvent.press(screen.getByTestId(id('section-traditional-more')));
-    expect(screen.getByTestId(id('section-traditional-15'))).toHaveTextContent(
-      /Upper \/ Lower \/ Full Body A \/ B/,
+    expect(screen.getByTestId(id('section-traditional-5'))).toHaveTextContent(
+      /Chest & Back \/ Shoulders & Arms \/ Legs/,
     );
     expect(screen.getByTestId(id('section-traditional-more'))).toHaveTextContent(/Show Less/);
     fireEvent.press(screen.getByTestId(id('section-traditional-more')));
     expect(screen.queryByTestId(id('section-traditional-4'))).toBeNull();
   });
 
-  it('narrows to one frequency, and says when there is none', () => {
+  it('narrows to one frequency', () => {
+    mockPrograms = [WRITTEN_PPL];
     renderBrowser();
-    fireEvent.press(screen.getByTestId(id('days-2')));
+    fireEvent.press(screen.getByTestId(id('days-6')));
 
     expect(screen.getByTestId(id('section-traditional'))).toBeTruthy();
-    expect(screen.getByTestId(id('section-time-efficient'))).toBeTruthy();
-    expect(screen.queryByTestId(id('section-strength'))).toBeNull();
-    // The same four titles in both sections.
-    expect(screen.getByTestId(id('count'))).toHaveTextContent('4 of 133 splits');
+    expect(screen.queryByTestId(id('section-time-efficient'))).toBeNull();
+    expect(screen.getByTestId(id('count'))).toHaveTextContent('1 of 2 splits');
 
-    fireEvent.press(screen.getByTestId(id('days-7')));
-    expect(screen.getByTestId(id('none'))).toHaveTextContent(/No 7-day splits yet/);
-    fireEvent.press(screen.getByTestId(id('clear-all')));
-    expect(screen.getByTestId(id('section-strength'))).toBeTruthy();
+    fireEvent.press(screen.getByTestId(id('days-3')));
+    expect(screen.getByTestId(id('section-time-efficient'))).toBeTruthy();
   });
 
-  it('opens a title once its workouts are in, on the days chosen', () => {
+  it('opens a title on the days chosen', () => {
     mockPrograms = [WRITTEN_PPL];
     renderBrowser();
 
-    expect(screen.getByTestId(id('section-traditional-0')).props.accessibilityLabel).toBe(
-      'Push / Pull / Legs. 3 or 6 days a week. Opens it.',
-    );
     fireEvent.press(screen.getByTestId(id('section-traditional-0')));
     expect(navigation.navigate).toHaveBeenLastCalledWith('ProgramDetail', {
       programId: 'push-pull-legs',
@@ -157,21 +177,13 @@ describe('WorkoutProgramsScreen -- the Split Library', () => {
       programId: 'push-pull-legs',
       variationId: '6-day',
     });
-    // Its other variations aren't written: Glute-Focused PPL stays as it is.
-    fireEvent.press(screen.getByTestId(id('days-all')));
-    fireEvent.press(screen.getByTestId(id('section-glutes-lower-body-more')));
-    expect(screen.getByTestId(id('section-glutes-lower-body-15')).props.accessibilityLabel).toBe(
-      'Glute-Focused PPL. 3 or 6 days a week. Workouts coming soon.',
-    );
   });
 
   it('opens on their own days a week, with what is recommended for them and why', () => {
+    mockPrograms = [WRITTEN_PPL, TEST_PROGRAM];
     renderBrowser({ ...NO_PREFERENCES, daysPerWeek: 3, goals: ['build_muscle'] });
 
-    expect(screen.getByTestId(id('count'))).toHaveTextContent(/of 133 splits/);
-    expect(screen.queryByTestId(id('section-traditional-0'))).toHaveTextContent(
-      /Push \/ Pull \/ Legs/,
-    );
+    expect(screen.getByTestId(id('count'))).toHaveTextContent(/of 2 splits/);
     expect(screen.getByTestId(id('recommended-test-split'))).toHaveTextContent(
       /Test Split.*Fits your 3 days a week.*Built for muscle/,
     );
@@ -182,40 +194,26 @@ describe('WorkoutProgramsScreen -- the Split Library', () => {
     expect(screen.queryByTestId(id('recommended'))).toBeNull();
   });
 
-  it('applies the filters together, offering only choices some split has', () => {
+  it('filters only by what the titles listed offer, together, and says when nothing matches', () => {
+    mockPrograms = [
+      WRITTEN_PPL,
+      writtenAs('calisthenics', 'Calisthenics', ['ppl-3-day', 'ppl-6-day']),
+      writtenAs('bro-split', 'Bro Split', ['5-day']),
+    ];
     renderBrowser();
 
+    // None of them leaves anything out, so there's nothing to filter that by.
+    expect(screen.queryByTestId(id('filter-exclusion'))).toBeNull();
     fireEvent.press(screen.getByTestId(id('filter-style')));
+    expect(screen.queryByTestId(id('option-powerbuilding'))).toBeNull();
     fireEvent.press(screen.getByTestId(id('option-calisthenics')));
-    expect(screen.getByTestId(id('filter-style'))).toHaveTextContent(/Calisthenics/);
-    expect(screen.getByTestId(id('section-athletic-hybrid'))).toHaveTextContent(
-      /Calisthenics PPL.*Calisthenics Upper \/ Lower.*Calisthenics Full Body/,
-    );
+    expect(screen.getByTestId(id('section-athletic-hybrid'))).toHaveTextContent(/Calisthenics PPL/);
     expect(screen.queryByTestId(id('section-traditional'))).toBeNull();
-    expect(screen.getByTestId(id('count'))).toHaveTextContent('3 of 133 splits');
 
-    fireEvent.press(screen.getByTestId(id('days-2')));
+    fireEvent.press(screen.getByTestId(id('days-5')));
     expect(screen.getByTestId(id('none'))).toHaveTextContent(/No splits match/);
     fireEvent.press(screen.getByTestId(id('clear-all')));
     expect(screen.getByTestId(id('section-traditional'))).toBeTruthy();
-  });
-
-  it('filters by muscle focus and what a split leaves out, and clears them', () => {
-    renderBrowser();
-    fireEvent.press(screen.getByTestId(id('filter-exclusion')));
-    fireEvent.press(screen.getByTestId(id('option-chest')));
-    expect(screen.queryByTestId(id('section-traditional'))).toBeNull();
-    expect(screen.getByTestId(id('section-upper-lower'))).toHaveTextContent(
-      /No Chest.*No Direct Chest or Glutes/,
-    );
-
-    fireEvent.press(screen.getByTestId(id('clear')));
-    fireEvent.press(screen.getByTestId(id('filter-emphasis')));
-    fireEvent.press(screen.getByTestId(id('option-core')));
-    expect(screen.getByTestId(id('section-muscle-specialization'))).toHaveTextContent(
-      /Core Specialization/,
-    );
-    expect(screen.queryByTestId(id('section-strength'))).toBeNull();
   });
 
   it('closes the sheet from its first page in onboarding', () => {
@@ -269,6 +267,7 @@ describe('Home workouts', () => {
   };
 
   it('keeps gym and home apart, home saying its programs are on their way', () => {
+    mockPrograms = [WRITTEN_PPL];
     renderBrowser();
     expect(screen.getByTestId(id('section-traditional'))).toBeTruthy();
 
@@ -416,6 +415,7 @@ describe('ProgramDetailScreen', () => {
       'user-1',
       TEST_PROGRAM,
       expect.objectContaining({ id: 'six' }),
+      { swaps: {}, repRange: null },
     );
     expect(mockUpdateProfile).toHaveBeenCalledWith({ activeWorkoutSplitId: 'split-9' });
     expect(navigation.navigate).toHaveBeenCalledWith('ProgramAdded', {
@@ -439,13 +439,116 @@ describe('ProgramDetailScreen', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId('program-detail-use'));
     });
-    expect(use).toHaveBeenCalledWith({ programId: 'test-split', variationId: 'three-balanced' });
+    expect(use).toHaveBeenCalledWith({
+      programId: 'test-split',
+      variationId: 'three-balanced',
+      swaps: {},
+    });
     expect(activateProgram).not.toHaveBeenCalled();
     expect(navigation.navigate).toHaveBeenCalledWith('ProgramAdded', {
       programId: 'test-split',
       variationId: 'three-balanced',
       splitId: null,
     });
+  });
+});
+
+describe("Swapping a program's exercises", () => {
+  afterEach(() => forgetSwaps());
+
+  it('offers each exercise with alternatives its choices, and shows the one picked in its place', () => {
+    render(
+      <ProgramDayScreen
+        {...props({ programId: 'test-split', variationId: 'three-balanced', dayIndex: 0 })}
+      />,
+    );
+    // The lateral raise has no alternatives: nothing to swap.
+    expect(screen.queryByTestId('program-day-exercise-1-swap')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('program-day-exercise-0-swap'));
+    expect(screen.getByTestId('program-swap-aim')).toHaveTextContent(
+      'A note on this exercise. · 3 sets · 6–8 reps',
+    );
+    expect(screen.getByTestId('program-swap-option-bb-bench-press')).toHaveTextContent(
+      /The program's first choice/,
+    );
+    expect(screen.getByTestId('program-swap-in-use')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('program-swap-option-db-bench-press'));
+
+    expect(screen.getByTestId('program-day-exercise-0')).toHaveTextContent(
+      /Dumbbell Bench Press.*Instead of Barbell Bench Press/,
+    );
+    // Its page is the one picked, with the place's other choices.
+    fireEvent.press(screen.getByTestId('program-day-exercise-0'));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('ProgramExercise', {
+      slug: 'db-bench-press',
+      programId: 'test-split',
+      variationId: 'three-balanced',
+      dayIndex: 0,
+      exerciseIndex: 0,
+    });
+    expectNoBareText();
+  });
+
+  it('uses the program with what was picked, and asks to use it again once a pick changes', async () => {
+    const use = jest.fn().mockResolvedValue(null);
+    const host = (chosen: ProgramHost['chosen']): ProgramHost => ({
+      mode: 'onboarding',
+      chosen,
+      preferences: NO_PREFERENCES,
+      use,
+    });
+    setSwap(TEST_PROGRAM, TEST_PROGRAM.variations[0]!, 0, 0, 'db-bench-press');
+    const { rerender } = render(
+      <ProgramHostProvider host={host(null)}>
+        <ProgramDetailScreen
+          {...props({ programId: 'test-split', variationId: 'three-balanced' })}
+        />
+      </ProgramHostProvider>,
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('program-detail-use'));
+    });
+    expect(use).toHaveBeenCalledWith({
+      programId: 'test-split',
+      variationId: 'three-balanced',
+      swaps: { '0.0': 'db-bench-press' },
+    });
+
+    // Chosen with those picks; a pick changed since, it's offered again.
+    rerender(
+      <ProgramHostProvider
+        host={host({
+          programId: 'test-split',
+          variationId: 'three-balanced',
+          swaps: { '0.0': 'db-bench-press' },
+        })}
+      >
+        <ProgramDetailScreen
+          {...props({ programId: 'test-split', variationId: 'three-balanced' })}
+        />
+      </ProgramHostProvider>,
+    );
+    expect(screen.getByTestId('program-detail-chosen')).toBeTruthy();
+    act(() => setSwap(TEST_PROGRAM, TEST_PROGRAM.variations[0]!, 0, 0, 'bb-bench-press'));
+    expect(screen.getByTestId('program-detail-use')).toBeTruthy();
+  });
+
+  it("says how the Men's Push / Pull / Legs runs its week on 6 days", () => {
+    mockPrograms = jest
+      .requireActual('../programs/programCatalog')
+      .WORKOUT_PROGRAMS.filter((program: WorkoutProgram) => program.id === 'push-pull-legs');
+    render(
+      <ProgramDetailScreen
+        {...props({ programId: 'push-pull-legs', variationId: '6-day', tab: 'schedule' })}
+      />,
+    );
+    expect(screen.getByTestId('program-detail-week')).toBeTruthy();
+    expect(
+      screen.getByText('Push, Pull and Legs, twice through each week, then a rest day.'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('program-detail-day-2')).toHaveTextContent(/Legs/);
+    expect(screen.queryByTestId('program-detail-day-3')).toBeNull();
   });
 });
 

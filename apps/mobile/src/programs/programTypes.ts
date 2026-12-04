@@ -48,6 +48,10 @@ export type TrainingStyle =
   | 'calisthenics'
   | 'hybrid';
 
+/** Who a program is written for, where it's written for some and not others ("Men's Push / Pull /
+ * Legs"): it's only recommended to them, though anyone can browse and use it. */
+export type ProgramAudience = 'men' | 'women';
+
 /** A number, or a range from `min` to `max`. */
 export type Amount = number | { min: number; max: number };
 
@@ -78,7 +82,11 @@ export interface ProgramExercise {
   equipment?: HomeEquipment[][];
 }
 
-/** One day of a program's week. */
+/**
+ * One day of a program's rotation. A variation's days run in order and round again, as a split's
+ * do: as many as it trains a week, or fewer that repeat evenly -- a 6-day Push / Pull / Legs is
+ * its three days twice a week, one split either way.
+ */
 export interface ProgramDay {
   /** "Push", "Upper A". */
   name: string;
@@ -101,6 +109,8 @@ export interface VariationProfile {
   emphasis: PriorityArea[];
   /** What it leaves out on purpose (no direct chest or glute work). */
   excludes: TrainingExclusion[];
+  /** Who it's written for, where it's for some and not others; none for anyone. */
+  audience?: ProgramAudience;
 }
 
 /**
@@ -111,7 +121,7 @@ export interface VariationProfile {
 export interface ProgramVariation extends VariationProfile {
   /** Stable within the program. */
   id: string;
-  /** Days a week: its days. */
+  /** Days a week it trains: its days, once or more through (daysPerWeek / days.length). */
   daysPerWeek: number;
   /** The schedule's name, as the Schedule tab's switch shows it ("3-Day"). */
   schedule: string;
@@ -159,7 +169,8 @@ export interface WorkoutProgram {
  * program's profile. */
 export interface CatalogVariation extends Partial<VariationProfile> {
   id: string;
-  /** Days a week, as the library names it; its content must have this many days. */
+  /** Days a week, as the library names it; its content's days are that many, or fewer repeating
+   * evenly through the week (3 days run twice for 6). */
   daysPerWeek: number;
   focus?: string;
   default?: boolean;

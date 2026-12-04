@@ -510,6 +510,7 @@ export function draftPreferences(draft: OnboardingDraft): ProgramPreferences {
     trainingPriorities: draft.trainingPriorities,
     equipmentAccess: draft.equipmentAccess,
     trainingExclusions: [],
+    gender: draft.gender,
   });
 }
 
@@ -539,7 +540,7 @@ export async function submitOnboardingDraft(
   const input = draftToProfileInput(draft);
 
   if (draft.selectedProgram) {
-    const split = await setUpProgram(userId, draft.selectedProgram);
+    const split = await setUpProgram(userId, draft.selectedProgram, draft.trainingComfort);
     if (split) input.activeWorkoutSplitId = split;
   } else if (draft.selectedSplitPresetId) {
     const preset = WORKOUT_SPLIT_PRESETS.find((p) => p.id === draft.selectedSplitPresetId);
@@ -591,7 +592,11 @@ async function claimTrainerCode(accessToken: string, code: string): Promise<void
  * The workout program they chose, made a split of their own (its id). A program that can't be set
  * up never fails sign-up, which goes on without it: they're told where to choose it again.
  */
-async function setUpProgram(userId: string, choice: ProgramChoice): Promise<string | null> {
+async function setUpProgram(
+  userId: string,
+  choice: ProgramChoice,
+  trainingComfort: OnboardingDraft['trainingComfort'],
+): Promise<string | null> {
   const program = programById(choice.programId);
   if (!program) return null;
   try {
@@ -599,6 +604,11 @@ async function setUpProgram(userId: string, choice: ProgramChoice): Promise<stri
       userId,
       program,
       variationById(program, choice.variationId),
+      {
+        swaps: choice.swaps,
+        // Their range as the account starts it (onboarding's confidence question, else 8-12).
+        repRange: defaultRepRange(trainingComfort),
+      },
     );
     return split.id;
   } catch {

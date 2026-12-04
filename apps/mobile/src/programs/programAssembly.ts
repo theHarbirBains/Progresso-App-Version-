@@ -34,14 +34,23 @@ export function resolveVariation(
     equipment: variation.equipment ?? program.profile.equipment ?? 'full_gym',
     emphasis: variation.emphasis ?? program.profile.emphasis ?? [],
     excludes: variation.excludes ?? program.profile.excludes ?? [],
+    ...((variation.audience ?? program.profile.audience)
+      ? { audience: variation.audience ?? program.profile.audience }
+      : {}),
   };
+}
+
+/** Whether written days fit days a week: as many, or fewer repeating evenly (3 run twice for 6). */
+export function rotationFits(days: number, daysPerWeek: number): boolean {
+  return days > 0 && days <= daysPerWeek && daysPerWeek % days === 0;
 }
 
 /**
  * The programs the app shows: each catalogue program with only its variations whose programming
  * is in (Harbir's: never an empty or made-up variation), and none of the programs with no such
- * variation. A variation's days a week are its days; its profile is its program's, changed where
- * the catalogue changes it.
+ * variation. A variation's days a week are the catalogue's -- its written days, or a rotation of
+ * fewer that repeats evenly through the week; its profile is its program's, changed where the
+ * catalogue changes it.
  */
 export function assemblePrograms(
   catalog: readonly CatalogProgram[],
@@ -54,8 +63,8 @@ export function assemblePrograms(
     const variations: ProgramVariation[] = [];
     for (const variation of program.variations) {
       const made = words.variations[variation.id];
-      if (!isReadyContent(made)) continue;
-      const daysPerWeek = made.days.length;
+      if (!isReadyContent(made) || !rotationFits(made.days.length, variation.daysPerWeek)) continue;
+      const daysPerWeek = variation.daysPerWeek;
       variations.push({
         ...resolveVariation(program, variation),
         daysPerWeek,

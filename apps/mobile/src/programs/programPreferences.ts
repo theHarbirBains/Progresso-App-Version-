@@ -1,6 +1,7 @@
 import type {
   AverageWorkoutLength,
   FitnessGoal,
+  Gender,
   ProfileResponse,
   TrainingComfort,
   TrainingExperience,
@@ -44,6 +45,8 @@ export interface PreferenceAnswers {
   trainingExclusions: TrainingExclusion[];
   /** What they have at home; empty when they haven't said. */
   homeEquipment?: HomeEquipment[];
+  /** "What is your sex?" -- for a program written for men or for women. */
+  gender?: Gender | null;
 }
 
 export function preferencesFrom(answers: PreferenceAnswers): ProgramPreferences {
@@ -60,6 +63,7 @@ export function preferencesFrom(answers: PreferenceAnswers): ProgramPreferences 
       ? SESSION_MINUTES[answers.averageWorkoutLength]
       : null,
     homeEquipment: answers.homeEquipment ?? [],
+    sex: answers.gender === 'male' || answers.gender === 'female' ? answers.gender : null,
   };
 }
 
@@ -75,5 +79,6 @@ export function preferencesFromProfile(profile: ProfileResponse | null): Program
     equipmentAccess: profile?.equipmentAccess ?? null,
     trainingExclusions: profile?.trainingExclusions ?? [],
     homeEquipment: (profile?.homeEquipment ?? []) as HomeEquipment[],
+    gender: profile?.gender ?? null,
   });
 }

@@ -65,7 +65,21 @@ jest.mock('../programs/programsAvailability', () => ({
 
 jest.mock('../programs/programCatalog', () => ({
   PROGRAM_CATALOG: jest.requireActual('../programs/programCatalog').PROGRAM_CATALOG,
-  WORKOUT_PROGRAMS: [jest.requireActual('../programs/__fixtures__/programs').TEST_PROGRAM],
+  // A made-up program to choose, and Push / Pull / Legs as if written so the library lists it.
+  WORKOUT_PROGRAMS: [
+    jest.requireActual('../programs/__fixtures__/programs').TEST_PROGRAM,
+    {
+      ...jest.requireActual('../programs/__fixtures__/programs').TEST_PROGRAM,
+      id: 'push-pull-legs',
+      name: 'Push / Pull / Legs',
+      variations: [
+        {
+          ...jest.requireActual('../programs/__fixtures__/programs').TEST_PROGRAM.variations[0],
+          id: '3-day',
+        },
+      ],
+    },
+  ],
 }));
 
 jest.mock('../workouts/workoutSplitQueries', () => ({

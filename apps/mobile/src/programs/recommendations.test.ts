@@ -157,6 +157,7 @@ describe('preferences from the answers given', () => {
       exclusions: ['chest'],
       sessionMinutes: { min: 45, max: 60 },
       homeEquipment: ['dumbbells', 'bench'],
+      sex: null,
     });
   });
 

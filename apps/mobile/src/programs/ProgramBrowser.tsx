@@ -21,9 +21,10 @@ import {
   entryDays,
   entryVariations,
   HOME_LIBRARY,
-  LIBRARY_FREQUENCIES,
+  libraryFrequencies,
   librarySections,
   PROGRAM_LIBRARY,
+  readyLibrary,
   readySplitCount,
   splitCountOf,
   splitTitle,
@@ -93,9 +94,6 @@ function libraryVariations(library: readonly LibrarySection[]): ResolvedVariatio
   }
   return [...seen.values()];
 }
-
-const GYM_VARIATIONS = libraryVariations(PROGRAM_LIBRARY);
-const HOME_VARIATIONS = libraryVariations(HOME_LIBRARY);
 
 /** A filter's choices, each only where some split has it -- never one that finds nothing. */
 function choicesFor(key: FilterKey, variations: readonly ResolvedVariation[]): Choice[] {
@@ -345,14 +343,20 @@ export function ProgramBrowser({
       ? 'home'
       : 'gym',
   );
-  const library = setting === 'home' ? HOME_LIBRARY : PROGRAM_LIBRARY;
-  const variations = setting === 'home' ? HOME_VARIATIONS : GYM_VARIATIONS;
+  // Only the titles written so far are listed (readyLibrary), with only what they offer to filter
+  // by and the days a week they have.
+  const library = useMemo(
+    () => readyLibrary(setting === 'home' ? HOME_LIBRARY : PROGRAM_LIBRARY, programs),
+    [setting, programs],
+  );
+  const variations = useMemo(() => libraryVariations(library), [library]);
+  const frequencies = libraryFrequencies(library);
   const splitCount = splitCountOf(library);
   const ownDays = preferences.daysPerWeek !== null ? Math.max(2, preferences.daysPerWeek) : null;
   const [days, setDays] = useState<Days>(() =>
     ownDays !== null &&
-    LIBRARY_FREQUENCIES.includes(ownDays) &&
-    librarySections({ ...NO_FILTERS, daysPerWeek: ownDays }).length > 0
+    frequencies.includes(ownDays) &&
+    librarySections({ ...NO_FILTERS, daysPerWeek: ownDays }, library).length > 0
       ? `${ownDays}`
       : 'all',
   );
@@ -434,17 +438,25 @@ export function ProgramBrowser({
       </AppCard>
     ) : null;
 
-  // No home programs yet: say so, honestly -- nothing is made up to fill it.
-  if (setting === 'home' && splitCount === 0) {
+  // None written yet here: say so, honestly -- nothing is made up to fill it.
+  if (splitCount === 0) {
     return (
       <View testID={testID} style={styles.browser}>
         {settingSwitch}
         {homeEquipment}
-        <EmptyState
-          testID={`${testID}-home-empty`}
-          title="Home workouts are on their way"
-          description="Home programs are being written, each with the equipment it needs. Every one will be here to browse, with the ones that fit what you have recommended."
-        />
+        {setting === 'home' ? (
+          <EmptyState
+            testID={`${testID}-home-empty`}
+            title="Home workouts are on their way"
+            description="Home programs are being written, each with the equipment it needs. Every one will be here to browse, with the ones that fit what you have recommended."
+          />
+        ) : (
+          <EmptyState
+            testID={`${testID}-gym-empty`}
+            title="Workout programs are on their way"
+            description="Each program is listed here once its workouts are written."
+          />
+        )}
       </View>
     );
   }
@@ -467,7 +479,7 @@ export function ProgramBrowser({
           testID={`${testID}-days`}
           stretch
           options={[
-            ...LIBRARY_FREQUENCIES.map((count) => ({
+            ...frequencies.map((count) => ({
               value: `${count}` as Days,
               label: String(count),
               accessibilityLabel: `${count} days a week`,
@@ -482,7 +494,10 @@ export function ProgramBrowser({
       </View>
 
       <View style={styles.pills}>
-        {FILTER_ORDER.map((key) => {
+        {/* Only a filter some listed split can be narrowed by -- never one offering nothing. */}
+        {FILTER_ORDER.filter(
+          (key) => filters[key] !== null || choicesFor(key, variations).length > 0,
+        ).map((key) => {
           const value = filters[key];
           const label =
             value === null
