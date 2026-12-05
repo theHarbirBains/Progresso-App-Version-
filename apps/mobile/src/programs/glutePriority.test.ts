@@ -26,7 +26,7 @@ describe('the Glute Priority (Upper / Lower)', () => {
   it('puts the glutes first and trains no chest, saying so', () => {
     expect(split.emphasis).toEqual(['glutes']);
     expect(split.excludes).toEqual(['chest']);
-    expect(focusSummary(split)).toBe('Glutes first · No Direct Chest');
+    expect(focusSummary(split)).toBe('Glutes & Hamstrings first · No Direct Chest');
     for (const day of split.days) expect(day.muscleGroups).not.toContain('chest');
     expect(split.description).toMatch(/no direct chest work/);
   });

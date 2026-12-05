@@ -190,7 +190,7 @@ describe('saying what a variation is', () => {
     expect(styleLabel(variationById(TEST_PROGRAM, 'three-strength'))).toBe('Strength');
     expect(equipmentLabel('dumbbells')).toBe('Dumbbells Only');
     const four = defaultVariation(SECOND_PROGRAM);
-    expect(focusSummary(four)).toBe('Glutes first · No Direct Chest');
+    expect(focusSummary(four)).toBe('Glutes & Hamstrings first · No Direct Chest');
     expect(focusSummary(defaultVariation(TEST_PROGRAM))).toBeNull();
   });
 

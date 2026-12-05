@@ -61,8 +61,8 @@ export interface OnboardingDraft {
   heightUnit: HeightUnit;
   /** Up to MAX_FITNESS_GOALS, in the order picked. */
   fitnessGoals: FitnessGoal[];
-  /** What they want to prioritize in the gym: up to three areas in the order picked, or
-   * Balanced Development alone -- for program recommendations. */
+  /** What they want to prioritize in the gym: up to three of the six areas in the order picked
+   * (Balanced Development, offered before, alone) -- for program recommendations. */
   trainingPriorities: PriorityArea[];
   prioritiesSkipped: boolean;
   /** Where they train, for program recommendations. */

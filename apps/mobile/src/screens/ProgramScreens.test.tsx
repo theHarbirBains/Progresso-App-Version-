@@ -392,7 +392,7 @@ describe('ProgramDetailScreen', () => {
       /^Beginner · Dumbbells Only$/,
     );
     expect(screen.getByTestId('program-detail-focus')).toHaveTextContent(
-      'Glutes first · No Direct Chest',
+      'Glutes & Hamstrings first · No Direct Chest',
     );
     expect(screen.queryByTestId('program-detail-benefits')).toBeNull();
     expect(screen.queryByTestId('program-detail-guidance')).toBeNull();

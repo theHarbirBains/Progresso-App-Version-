@@ -447,16 +447,16 @@ describe('OnboardingScreen', () => {
     await screen.findByTestId('onboarding-step-average-workout-length');
     fireEvent.press(screen.getByTestId('onboarding-workout-length-45_60'));
 
-    // Up to three priorities, each on the figure; Balanced Development is an answer on its own.
+    // Up to three of the six areas (Harbir's, 2026-12-04), each on the figure.
     await screen.findByTestId('onboarding-step-training-priorities');
     expect(screen.getByText('What would you like to prioritize in the gym?')).toBeTruthy();
     expect(screen.getByText(/you'll still train everything/)).toBeTruthy();
     fireEvent.press(screen.getByTestId('onboarding-priority-glutes'));
     fireEvent.press(screen.getByTestId('onboarding-priority-back'));
     fireEvent.press(screen.getByTestId('onboarding-priority-arms'));
-    expect(screen.getByTestId('onboarding-priority-core')).toBeDisabled();
+    expect(screen.getByTestId('onboarding-priority-legs')).toBeDisabled();
     fireEvent.press(screen.getByTestId('onboarding-priority-arms'));
-    expect(screen.getByTestId('onboarding-priority-core')).not.toBeDisabled();
+    expect(screen.getByTestId('onboarding-priority-legs')).not.toBeDisabled();
     expect(screen.getByTestId('onboarding-skip-training-priorities')).toBeTruthy();
     fireEvent.press(screen.getByTestId('onboarding-continue'));
 
@@ -1208,17 +1208,14 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     expect(screen.queryByText(/rather not train directly/)).toBeNull();
   });
 
-  it('keeps Balanced Development on its own', async () => {
+  it('offers the six areas to prioritize -- Quads and Glutes & Hamstrings among them', async () => {
     await startAt('trainingPriorities', { trainingPriorities: [] });
-    await screen.findByTestId('onboarding-step-training-priorities');
-    fireEvent.press(screen.getByTestId('onboarding-priority-chest'));
-    fireEvent.press(screen.getByTestId('onboarding-priority-balanced'));
-    expect(
-      screen.getByTestId('onboarding-priority-balanced').props.accessibilityState,
-    ).toMatchObject({ selected: true });
-    expect(screen.getByTestId('onboarding-priority-chest').props.accessibilityState).toMatchObject({
-      selected: false,
-    });
+    expect(await screen.findByTestId('onboarding-step-training-priorities')).toHaveTextContent(
+      /Chest.*Back.*Shoulders.*Arms.*Quads.*Glutes & Hamstrings/,
+    );
+    // Calves, abs and forearms are neither, and Balanced Development is no longer asked.
+    expect(screen.queryByTestId('onboarding-priority-core')).toBeNull();
+    expect(screen.queryByTestId('onboarding-priority-balanced')).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-priority-glutes'));
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);

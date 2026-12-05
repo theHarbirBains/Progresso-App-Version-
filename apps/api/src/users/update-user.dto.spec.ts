@@ -74,6 +74,12 @@ describe('UpdateUserDto -- training preferences', () => {
     }
     expect(await errorsFor({ trainingExclusions: ['chest', 'glutes'] })).toEqual([]);
     expect(await errorsFor({ trainingExclusions: [] })).toEqual([]);
+    // Any of the six areas Find My Split asks about.
+    expect(
+      await errorsFor({
+        trainingExclusions: ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes'],
+      }),
+    ).toEqual([]);
   });
 
   it('refuses a fourth area, a repeat, or anything it does not know', async () => {
@@ -85,7 +91,10 @@ describe('UpdateUserDto -- training preferences', () => {
     ]);
     expect(await errorsFor({ trainingPriorities: ['neck'] })).toEqual(['trainingPriorities']);
     expect(await errorsFor({ equipmentAccess: 'home_gym' })).toEqual(['equipmentAccess']);
-    expect(await errorsFor({ trainingExclusions: ['legs'] })).toEqual(['trainingExclusions']);
+    expect(await errorsFor({ trainingExclusions: ['core'] })).toEqual(['trainingExclusions']);
+    expect(await errorsFor({ trainingExclusions: ['back', 'back'] })).toEqual([
+      'trainingExclusions',
+    ]);
     expect(await errorsFor({ trainingExclusions: 'chest' })).toEqual(['trainingExclusions']);
   });
 });

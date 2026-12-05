@@ -42,16 +42,19 @@ export const PROGRAM_LEVEL_LABELS: Record<ProgramLevel, string> = {
   advanced: 'Advanced',
 };
 
-/** What someone can prioritize, in the order onboarding asks it. */
+/**
+ * What someone can prioritize -- and leave out -- in the order they're asked (Harbir's six,
+ * 2026-12-04): Chest, Back, Shoulders, Arms, Quads (`legs`) and Glutes & Hamstrings (`glutes`).
+ * Calves, abs and forearms are neither; Balanced Development and Core, offered before, stay valid
+ * where they were saved but aren't offered.
+ */
 export const PRIORITY_AREAS: readonly PriorityArea[] = [
-  'balanced',
   'chest',
   'back',
   'shoulders',
   'arms',
   'legs',
   'glutes',
-  'core',
 ];
 
 export const PRIORITY_LABELS: Record<PriorityArea, string> = {
@@ -60,8 +63,8 @@ export const PRIORITY_LABELS: Record<PriorityArea, string> = {
   back: 'Back',
   shoulders: 'Shoulders',
   arms: 'Arms',
-  legs: 'Legs',
-  glutes: 'Glutes',
+  legs: 'Quads',
+  glutes: 'Glutes & Hamstrings',
   core: 'Core',
 };
 
@@ -72,8 +75,8 @@ export const PRIORITY_GROUPS: Record<PriorityArea, readonly SplitMuscleGroup[]> 
   back: ['back'],
   shoulders: ['shoulders'],
   arms: ['biceps', 'triceps', 'forearms'],
-  legs: ['quads', 'hamstrings', 'adductors', 'calves'],
-  glutes: ['glutes'],
+  legs: ['quads'],
+  glutes: ['glutes', 'hamstrings'],
   core: ['abs'],
 };
 
@@ -155,10 +158,23 @@ export function equipmentFits(need: EquipmentAccess, access: EquipmentAccess): b
   return EQUIPMENT_RANK[need] <= EQUIPMENT_RANK[access];
 }
 
-export const TRAINING_EXCLUSIONS: readonly TrainingExclusion[] = ['chest', 'glutes'];
+/** What someone can leave out: the six areas they can prioritize (`PRIORITY_AREAS`). */
+export const TRAINING_EXCLUSIONS: readonly TrainingExclusion[] = [
+  'chest',
+  'back',
+  'shoulders',
+  'arms',
+  'legs',
+  'glutes',
+];
 
+/** What a program leaves out, as its focus says it ("No Direct Glutes"). */
 export const TRAINING_EXCLUSION_LABELS: Record<TrainingExclusion, string> = {
   chest: 'No Direct Chest',
+  back: 'No Direct Back',
+  shoulders: 'No Direct Shoulders',
+  arms: 'No Direct Arms',
+  legs: 'No Direct Quads',
   glutes: 'No Direct Glutes',
 };
 

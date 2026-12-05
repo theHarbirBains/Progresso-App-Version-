@@ -52,6 +52,8 @@ const baseProfile = {
   gender: 'female',
   workoutFrequencyDays: null,
   fitnessGoals: [],
+  trainingPriorities: [],
+  trainingExclusions: [],
   trainingComfort: null,
   equipmentAccess: null,
 };
@@ -70,12 +72,25 @@ async function renderScreen(profile: object = baseProfile) {
   await waitFor(() => expect(fetchMyProfile).toHaveBeenCalled());
 }
 
-/** Answers all four, ending on the results. */
-async function answerAll() {
-  fireEvent.press(await screen.findByTestId('find-split-frequency-4'));
+/** The two muscle questions: those to prioritize, then those they don't care about. */
+async function answerMuscles(priorities: string[] = [], exclusions: string[] = []) {
+  expect(await screen.findByText('Any muscle groups you want to prioritize?')).toBeTruthy();
+  for (const area of priorities) fireEvent.press(screen.getByTestId(`find-split-priority-${area}`));
+  fireEvent.press(screen.getByTestId('find-split-next'));
+  expect(await screen.findByText('Any muscle groups you don’t care about?')).toBeTruthy();
+  if (exclusions.length === 0) fireEvent.press(screen.getByTestId('find-split-exclusion-none'));
+  for (const area of exclusions)
+    fireEvent.press(screen.getByTestId(`find-split-exclusion-${area}`));
+  fireEvent.press(screen.getByTestId('find-split-next'));
+}
+
+/** Answers all six, ending on the results. */
+async function answerAll(days = 4) {
+  fireEvent.press(await screen.findByTestId(`find-split-frequency-${days}`));
   expect(await screen.findByText('What are your fitness goals?')).toBeTruthy();
   fireEvent.press(screen.getByTestId('find-split-goals-build_muscle'));
   fireEvent.press(screen.getByTestId('find-split-next'));
+  await answerMuscles();
   fireEvent.press(await screen.findByTestId('find-split-training-comfort-plans_and_progresses'));
   expect(await screen.findByText('Where do you train?')).toBeTruthy();
   fireEvent.press(screen.getByTestId('find-split-equipment-full_gym'));
@@ -99,12 +114,12 @@ beforeEach(() => {
 });
 
 describe('Find My Split', () => {
-  it('asks four of onboarding’s questions, one at a time, saying how far along it is', async () => {
+  it('asks its six questions, one at a time, saying how far along it is', async () => {
     await renderScreen();
     expect(await screen.findByTestId('find-split-title')).toHaveTextContent(
       'How often do you usually want to train?',
     );
-    expect(screen.getByTestId('find-split-section')).toHaveTextContent(/Find My Split · 1 of 4/);
+    expect(screen.getByTestId('find-split-section')).toHaveTextContent(/Find My Split · 1 of 6/);
     // Nothing answered yet: Next waits for an answer.
     expect(screen.getByTestId('find-split-next')).toBeDisabled();
   });
@@ -118,7 +133,7 @@ describe('Find My Split', () => {
       equipmentAccess: 'full_gym',
     });
     await screen.findByTestId('find-split-title');
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       await waitFor(() => expect(screen.getByTestId('find-split-next')).toBeEnabled());
       fireEvent.press(screen.getByTestId('find-split-next'));
     }
@@ -143,6 +158,8 @@ describe('Find My Split', () => {
       expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', {
         workoutFrequencyDays: 4,
         fitnessGoals: ['build_muscle'],
+        trainingPriorities: [],
+        trainingExclusions: [],
         trainingComfort: 'plans_and_progresses',
         equipmentAccess: 'full_gym',
       }),
@@ -172,6 +189,7 @@ describe('Find My Split', () => {
     expect(await screen.findByText('What are your fitness goals?')).toBeTruthy();
     fireEvent.press(screen.getByTestId('find-split-goals-build_muscle'));
     fireEvent.press(screen.getByTestId('find-split-next'));
+    await answerMuscles();
     fireEvent.press(await screen.findByTestId('find-split-training-comfort-plans_and_progresses'));
     fireEvent.press(await screen.findByTestId('find-split-equipment-full_gym'));
 
@@ -195,6 +213,7 @@ describe('Find My Split', () => {
     expect(await screen.findByText('What are your fitness goals?')).toBeTruthy();
     fireEvent.press(screen.getByTestId('find-split-goals-build_muscle'));
     fireEvent.press(screen.getByTestId('find-split-next'));
+    await answerMuscles();
     fireEvent.press(await screen.findByTestId('find-split-training-comfort-plans_and_progresses'));
     fireEvent.press(await screen.findByTestId('find-split-equipment-full_gym'));
     fireEvent.press(await screen.findByTestId('find-split-use'));
@@ -215,6 +234,63 @@ describe('Find My Split', () => {
     expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', {
       activeWorkoutSplitId: 'split-ppl',
     });
+  });
+
+  it('asks which muscle groups to prioritize and which they don’t care about -- the six areas', async () => {
+    await renderScreen({ ...baseProfile, trainingExclusions: ['chest'] });
+    fireEvent.press(await screen.findByTestId('find-split-frequency-4'));
+    fireEvent.press(await screen.findByTestId('find-split-goals-build_muscle'));
+    fireEvent.press(screen.getByTestId('find-split-next'));
+
+    expect(await screen.findByTestId('find-split-priorities')).toHaveTextContent(
+      /Chest.*Back.*Shoulders.*Arms.*Quads.*Glutes & Hamstrings/,
+    );
+    // Calves, abs and forearms are neither; Balanced Development isn't asked here.
+    expect(screen.queryByText('Core')).toBeNull();
+    expect(screen.queryByText('Balanced Development')).toBeNull();
+    // Chest, left out before, can be prioritized now -- and then isn't left out any more.
+    fireEvent.press(screen.getByTestId('find-split-priority-chest'));
+    fireEvent.press(screen.getByTestId('find-split-priority-legs'));
+    fireEvent.press(screen.getByTestId('find-split-next'));
+
+    expect(await screen.findByTestId('find-split-exclusions')).toHaveTextContent(
+      /Chest.*Back.*Shoulders.*Arms.*Quads.*Glutes & Hamstrings.*Train Everything/,
+    );
+    // One they prioritize can't be one they don't care about.
+    expect(screen.getByTestId('find-split-exclusion-chest')).toBeDisabled();
+    fireEvent.press(screen.getByTestId('find-split-exclusion-arms'));
+    fireEvent.press(screen.getByTestId('find-split-next'));
+    fireEvent.press(await screen.findByTestId('find-split-training-comfort-plans_and_progresses'));
+    fireEvent.press(await screen.findByTestId('find-split-equipment-full_gym'));
+
+    // Chest and quads first, on 4 days: Harbir's Chest & Quad Priority, named by its focus.
+    expect(await screen.findByTestId('find-split-name')).toHaveTextContent(
+      'Upper / Lower (Chest & Quad Priority)',
+    );
+    await waitFor(() =>
+      expect(mockUpdateMyProfile).toHaveBeenCalledWith(
+        'token-123',
+        expect.objectContaining({
+          trainingPriorities: ['chest', 'legs'],
+          trainingExclusions: ['arms'],
+        }),
+      ),
+    );
+  });
+
+  it('waits for an answer on the muscles they don’t care about -- Train Everything is one', async () => {
+    await renderScreen({ ...baseProfile, trainingExclusions: undefined });
+    fireEvent.press(await screen.findByTestId('find-split-frequency-4'));
+    fireEvent.press(await screen.findByTestId('find-split-goals-build_muscle'));
+    fireEvent.press(screen.getByTestId('find-split-next'));
+    // None to prioritize is an answer.
+    expect(await screen.findByTestId('find-split-priorities')).toBeTruthy();
+    expect(screen.getByTestId('find-split-next')).toBeEnabled();
+    fireEvent.press(screen.getByTestId('find-split-next'));
+    expect(await screen.findByTestId('find-split-exclusions')).toBeTruthy();
+    expect(screen.getByTestId('find-split-next')).toBeDisabled();
+    fireEvent.press(screen.getByTestId('find-split-exclusion-none'));
+    expect(screen.getByTestId('find-split-next')).toBeEnabled();
   });
 
   it('goes back a question with Back, and out from the first', async () => {

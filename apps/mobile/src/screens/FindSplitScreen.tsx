@@ -23,15 +23,22 @@ import { onboardingStyles } from '../onboarding/onboardingStyles';
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
 import { useProfile } from '../profile/ProfileProvider';
 import type { HomeEquipment } from '../programs/homeEquipment';
+import {
+  EXCLUSIONS_TEXT,
+  ExclusionTiles,
+  PRIORITIES_TEXT,
+  PriorityTiles,
+} from '../programs/PriorityChoices';
 import { useProgramHost } from '../programs/programHost';
 import { preferencesFrom } from '../programs/programPreferences';
 import {
   EQUIPMENT_ACCESS_OPTIONS,
   exerciseInfo,
   prescription,
+  PRIORITY_AREAS,
   weekText,
 } from '../programs/programs';
-import type { EquipmentAccess } from '../programs/programTypes';
+import type { EquipmentAccess, PriorityArea, TrainingExclusion } from '../programs/programTypes';
 import { findSplits, type SplitSuggestion } from '../programs/splitFinder';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
@@ -40,10 +47,16 @@ import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'FindSplit'>;
 
-/** The four questions, in Harbir's order (2026-12-04): what decides most of a recommendation. */
+/**
+ * The questions, in Harbir's order (2026-12-04): what decides most of a recommendation -- and,
+ * after the goals, the muscle groups to prioritize and the ones they don't care about (his ask:
+ * Chest, Back, Shoulders, Arms, Quads, Glutes & Hamstrings).
+ */
 const QUESTIONS = [
   'workoutFrequency',
   'fitnessGoals',
+  'trainingPriorities',
+  'trainingExclusions',
   'trainingComfort',
   'equipmentAccess',
 ] as const;
@@ -56,6 +69,8 @@ const TEXT: Record<Question, { title: string; line: string }> = {
     title: 'What are your fitness goals?',
     line: `Pick up to ${MAX_FITNESS_GOALS} -- they shape what Progresso suggests.`,
   },
+  trainingPriorities: PRIORITIES_TEXT,
+  trainingExclusions: EXCLUSIONS_TEXT,
   trainingComfort: {
     title: QUESTION_TEXT.trainingComfort.title,
     line: 'Choose what fits best. It helps pick a split at your level.',
@@ -69,6 +84,10 @@ const TEXT: Record<Question, { title: string; line: string }> = {
 interface Answers {
   workoutFrequencyDays: number | null;
   fitnessGoals: FitnessGoal[];
+  /** Up to three of the six areas, or none. */
+  trainingPriorities: PriorityArea[];
+  /** The areas they don't care about; [] is Train Everything, null not answered. */
+  trainingExclusions: TrainingExclusion[] | null;
   trainingComfort: TrainingComfort | null;
   equipmentAccess: EquipmentAccess | null;
 }
@@ -78,6 +97,11 @@ function savedAnswers(profile: ProfileResponse | null): Answers {
   return {
     workoutFrequencyDays: profile?.workoutFrequencyDays ?? null,
     fitnessGoals: (profile?.fitnessGoals ?? []).filter(isOfferedGoal),
+    // Only the six areas asked about: an answer saved before them (Balanced, Core) isn't one.
+    trainingPriorities: (profile?.trainingPriorities ?? []).filter((area) =>
+      PRIORITY_AREAS.includes(area),
+    ),
+    trainingExclusions: profile?.trainingExclusions ?? null,
     trainingComfort: profile?.trainingComfort ?? null,
     equipmentAccess: profile?.equipmentAccess ?? null,
   };
@@ -89,6 +113,9 @@ const CHOSEN_PAUSE_MS = 250;
 function answered(question: Question, answers: Answers): boolean {
   if (question === 'workoutFrequency') return answers.workoutFrequencyDays !== null;
   if (question === 'fitnessGoals') return answers.fitnessGoals.length > 0;
+  // None to prioritize is an answer.
+  if (question === 'trainingPriorities') return true;
+  if (question === 'trainingExclusions') return answers.trainingExclusions !== null;
   if (question === 'trainingComfort') return answers.trainingComfort !== null;
   return answers.equipmentAccess !== null;
 }
@@ -237,9 +264,9 @@ export function FindSplitScreen({ navigation }: Props) {
               trainingExperience: profile?.trainingExperience ?? null,
               fitnessGoals: answers.fitnessGoals,
               averageWorkoutLength: profile?.averageWorkoutLength ?? null,
-              trainingPriorities: profile?.trainingPriorities ?? [],
+              trainingPriorities: answers.trainingPriorities,
               equipmentAccess: answers.equipmentAccess,
-              trainingExclusions: profile?.trainingExclusions ?? [],
+              trainingExclusions: answers.trainingExclusions ?? [],
               homeEquipment: (profile?.homeEquipment ?? []) as HomeEquipment[],
               gender: profile?.gender ?? null,
             }),
@@ -254,6 +281,8 @@ export function FindSplitScreen({ navigation }: Props) {
       await updateProfile({
         workoutFrequencyDays: final.workoutFrequencyDays ?? undefined,
         fitnessGoals: final.fitnessGoals,
+        trainingPriorities: final.trainingPriorities,
+        trainingExclusions: final.trainingExclusions ?? [],
         trainingComfort: final.trainingComfort ?? undefined,
         equipmentAccess: final.equipmentAccess ?? undefined,
       });
@@ -417,6 +446,35 @@ export function FindSplitScreen({ navigation }: Props) {
             setAnswers({ ...answers, fitnessGoals });
           }}
           max={MAX_FITNESS_GOALS}
+        />
+      ) : question === 'trainingPriorities' ? (
+        <PriorityTiles
+          testID="find-split-priorities"
+          tilePrefix="find-split-priority"
+          value={answers.trainingPriorities}
+          onChange={(trainingPriorities) => {
+            touched.current = true;
+            // One now prioritized is no longer one they don't care about.
+            setAnswers({
+              ...answers,
+              trainingPriorities,
+              trainingExclusions:
+                answers.trainingExclusions?.filter(
+                  (area) => !(trainingPriorities as string[]).includes(area),
+                ) ?? null,
+            });
+          }}
+        />
+      ) : question === 'trainingExclusions' ? (
+        <ExclusionTiles
+          testID="find-split-exclusions"
+          tilePrefix="find-split-exclusion"
+          value={answers.trainingExclusions}
+          priorities={answers.trainingPriorities}
+          onChange={(trainingExclusions) => {
+            touched.current = true;
+            setAnswers({ ...answers, trainingExclusions });
+          }}
         />
       ) : question === 'trainingComfort' ? (
         <TrainingComfortSelector

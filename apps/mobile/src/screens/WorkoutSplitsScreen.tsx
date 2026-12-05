@@ -149,7 +149,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
             testID="workout-splits-find-start"
             icon="compass"
             title="Find My Split"
-            subtitle="Answer 4 quick questions for the split that suits you."
+            subtitle="A few quick questions, then the split that suits you."
             onPress={() => navigation.navigate('FindSplit')}
           />
           <ListRow

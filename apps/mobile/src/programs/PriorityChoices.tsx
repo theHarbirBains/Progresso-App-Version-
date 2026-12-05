@@ -14,6 +14,16 @@ import {
 import { HOME_EQUIPMENT_OPTIONS, toggleHomeEquipment, type HomeEquipment } from './homeEquipment';
 import type { PriorityArea, TrainingExclusion } from './programTypes';
 
+/** The two muscle questions in their own words, wherever they're asked (Find My Split, Settings). */
+export const PRIORITIES_TEXT = {
+  title: 'Any muscle groups you want to prioritize?',
+  line: 'Pick up to 3, or none. Splits that put them first are suggested first.',
+} as const;
+export const EXCLUSIONS_TEXT = {
+  title: 'Any muscle groups you don’t care about?',
+  line: 'Splits that put them first are never suggested. One you prioritize can’t be picked here.',
+} as const;
+
 /** The anatomy figure with an area's muscles in gold, at a row's left. */
 function AreaFigure({
   groups,
@@ -26,9 +36,8 @@ function AreaFigure({
 }
 
 /**
- * What to prioritize in the gym, as rows -- each its area on the anatomy figure --
- * up to three in the order tapped, or Balanced Development on its own. An area left out
- * (`exclusions`) can't be picked.
+ * What to prioritize in the gym, as rows -- each its area on the anatomy figure -- up to three of
+ * the six in the order tapped, or none. An area left out (`exclusions`) can't be picked.
  */
 export function PriorityTiles({
   value,
@@ -65,12 +74,13 @@ export function PriorityTiles({
   );
 }
 
-/** What someone would rather not train directly: Chest, Glutes, or Train Everything. */
+/** A muscle group someone doesn't care about, or Train Everything. */
 export type ExclusionChoice = TrainingExclusion | 'none';
 
 /**
- * Areas to leave out, as rows -- each on the figure -- and Train Everything, which is its own
- * answer. An area they prioritize can't be left out. `value` null is unanswered.
+ * The muscle groups someone doesn't care about, as rows -- each named plainly, on the figure --
+ * and Train Everything, which is its own answer. An area they prioritize can't be left out.
+ * `value` null is unanswered.
  */
 export function ExclusionTiles({
   value,
@@ -96,7 +106,7 @@ export function ExclusionTiles({
       options={[
         ...TRAINING_EXCLUSIONS.map((area) => ({
           value: area,
-          label: `No Direct ${PRIORITY_LABELS[area]}`,
+          label: PRIORITY_LABELS[area],
           art: <AreaFigure groups={PRIORITY_GROUPS[area]} side={PRIORITY_SIDE[area]} />,
         })),
         { value: 'none' as const, label: 'Train Everything', icon: 'check-circle' as const },

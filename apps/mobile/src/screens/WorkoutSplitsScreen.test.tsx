@@ -101,7 +101,7 @@ describe('WorkoutSplitsScreen', () => {
     ).toBeTruthy();
     expect(screen.getByTestId('workout-splits-heading-new')).toHaveTextContent('Find a New Split');
     expect(screen.getByTestId('workout-splits-find-start')).toHaveTextContent(
-      /Find My Split.*Answer 4 quick questions for the split that suits you\./,
+      /Find My Split.*A few quick questions, then the split that suits you\./,
     );
     expect(screen.getByTestId('workout-splits-browse-all')).toHaveTextContent(
       /Browse Splits.*Complete programs, by days a week\./,

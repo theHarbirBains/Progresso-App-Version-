@@ -316,7 +316,7 @@ describe('SettingsWorkoutPreferencesScreen -- program recommendations', () => {
       trainingExclusions: ['chest'],
     });
     await waitFor(() =>
-      expect(screen.getByTestId('open-training-exclusions')).toHaveTextContent(/No Direct Chest/),
+      expect(screen.getByTestId('open-training-exclusions')).toHaveTextContent(/Leave Out.*Chest/),
     );
   });
 });

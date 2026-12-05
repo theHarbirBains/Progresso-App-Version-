@@ -177,7 +177,8 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
           ['shoulders-arms-emphasis', 'Shoulders & Arms Emphasis', ['shoulders', 'arms'], []],
           ['lower-body-emphasis', 'Lower Body Emphasis', ['legs', 'glutes'], []],
           ['quad-emphasis', 'Quad Emphasis', ['legs'], []],
-          ['hamstring-emphasis', 'Hamstring Emphasis', ['legs'], []],
+          // Hamstrings go with the glutes (Glutes & Hamstrings), quads are `legs`.
+          ['hamstring-emphasis', 'Hamstring Emphasis', ['glutes'], []],
           ['glute-emphasis', 'Glute Emphasis', ['glutes'], []],
           [
             'chest-emphasis-no-direct-glutes',

@@ -36,7 +36,7 @@ export type EquipmentAccess = 'full_gym' | 'dumbbells' | 'bodyweight';
 export type ProgramSetting = 'gym' | 'home';
 
 /** What someone would rather not train directly, and a program leaves out. */
-export type TrainingExclusion = 'chest' | 'glutes';
+export type TrainingExclusion = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'glutes';
 
 /** How a program trains -- the style filter. */
 export type TrainingStyle =

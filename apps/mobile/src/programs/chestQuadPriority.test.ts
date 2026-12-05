@@ -24,7 +24,7 @@ describe('the Chest & Quad Priority (Upper / Lower)', () => {
   it('puts chest and legs first and leaves glutes out, saying so', () => {
     expect(split.emphasis).toEqual(['chest', 'legs']);
     expect(split.excludes).toEqual(['glutes']);
-    expect(focusSummary(split)).toBe('Chest, Legs first · No Direct Glutes');
+    expect(focusSummary(split)).toBe('Chest, Quads first · No Direct Glutes');
     for (const d of split.days) expect(d.muscleGroups).not.toContain('glutes');
     expect(split.description).toMatch(/chest and quads/);
     expect(split.description).toMatch(/no exercise just for the glutes/);

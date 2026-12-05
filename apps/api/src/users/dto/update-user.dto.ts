@@ -50,7 +50,8 @@ const TRAINING_PRIORITIES = [
   'core',
 ] as const;
 const EQUIPMENT_ACCESS = ['full_gym', 'dumbbells', 'bodyweight'] as const;
-const TRAINING_EXCLUSIONS = ['chest', 'glutes'] as const;
+// The six areas someone can leave out -- what Find My Split asks (20270111100000).
+const TRAINING_EXCLUSIONS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes'] as const;
 // Mirrors apps/mobile/src/nutrition/calorieEstimationInput.ts's ACTIVITY_LEVELS
 // (the 5 Mifflin-St Jeor activity-multiplier tiers) -- kept as an
 // independent literal list here the same way GENDERS/FITNESS_GOALS already
@@ -269,10 +270,10 @@ export class UpdateUserDto {
   @IsIn(EQUIPMENT_ACCESS)
   equipmentAccess?: (typeof EQUIPMENT_ACCESS)[number];
 
-  /** What they'd rather not train directly. */
+  /** The muscle groups they don't care about (would rather not train directly): any of six. */
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(2)
+  @ArrayMaxSize(TRAINING_EXCLUSIONS.length)
   @ArrayUnique()
   @IsIn(TRAINING_EXCLUSIONS, { each: true })
   trainingExclusions?: (typeof TRAINING_EXCLUSIONS)[number][];

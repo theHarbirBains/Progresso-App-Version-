@@ -68,7 +68,7 @@ describe('recommendPrograms', () => {
       prefs({ priorities: ['glutes'] }),
     );
     expect(forGlutes[0]!.program.id).toBe('glutes');
-    expect(forGlutes[0]!.reasons).toContain('Puts Glutes first');
+    expect(forGlutes[0]!.reasons).toContain('Puts Glutes & Hamstrings first');
     const both = recommendPrograms(
       [glutes, chestBack, balanced],
       prefs({ priorities: ['chest', 'back'] }),

@@ -32,13 +32,13 @@ import {
   type ExerciseProgressionSetting,
 } from '../workouts/exerciseSettingsQueries';
 import { formatRepRange, type RepRange } from '../workouts/progression';
-import { HomeEquipmentTiles, ExclusionTiles, PriorityTiles } from '../programs/PriorityChoices';
 import {
-  EQUIPMENT_ACCESS_OPTIONS,
-  MAX_PRIORITIES,
-  PRIORITY_LABELS,
-  TRAINING_EXCLUSION_LABELS,
-} from '../programs/programs';
+  EXCLUSIONS_TEXT,
+  ExclusionTiles,
+  HomeEquipmentTiles,
+  PriorityTiles,
+} from '../programs/PriorityChoices';
+import { EQUIPMENT_ACCESS_OPTIONS, MAX_PRIORITIES, PRIORITY_LABELS } from '../programs/programs';
 import type { EquipmentAccess, PriorityArea, TrainingExclusion } from '../programs/programTypes';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -282,7 +282,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
           title="Leave Out"
           subtitle={
             exclusions.length > 0
-              ? exclusions.map((area) => TRAINING_EXCLUSION_LABELS[area]).join(', ')
+              ? exclusions.map((area) => PRIORITY_LABELS[area]).join(', ')
               : 'Nothing'
           }
           onPress={() => setExclusionsDraft(exclusions)}
@@ -435,30 +435,29 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         onClose={() => setExclusionsDraft(undefined)}
         testID="training-exclusions-sheet"
       >
-        <Text accessibilityRole="header" style={styles.sheetTitle}>
-          Anything you&apos;d rather not train directly?
-        </Text>
-        <Text style={localStyles.sheetLine}>
-          Programs that leave it out are suggested first. An area you prioritize can&apos;t be left
-          out.
-        </Text>
-        <View style={localStyles.sheetBody}>
-          <ExclusionTiles
-            testID="training-exclusions"
-            tilePrefix="training-exclusion"
-            edge={spacing.xxl}
-            value={exclusionsDraft ?? null}
-            priorities={priorities}
-            onChange={(next) => setExclusionsDraft(next)}
+        <ScrollView keyboardDismissMode="on-drag">
+          <Text accessibilityRole="header" style={styles.sheetTitle}>
+            {EXCLUSIONS_TEXT.title}
+          </Text>
+          <Text style={localStyles.sheetLine}>{EXCLUSIONS_TEXT.line}</Text>
+          <View style={localStyles.sheetBody}>
+            <ExclusionTiles
+              testID="training-exclusions"
+              tilePrefix="training-exclusion"
+              edge={spacing.xxl}
+              value={exclusionsDraft ?? null}
+              priorities={priorities}
+              onChange={(next) => setExclusionsDraft(next)}
+            />
+          </View>
+          <PrimaryButton
+            testID="training-exclusions-save"
+            label="Save"
+            onPress={() => void handleSaveExclusions(exclusionsDraft ?? [])}
+            accentColor={accent.accent}
+            onAccentColor={accent.onAccent}
           />
-        </View>
-        <PrimaryButton
-          testID="training-exclusions-save"
-          label="Save"
-          onPress={() => void handleSaveExclusions(exclusionsDraft ?? [])}
-          accentColor={accent.accent}
-          onAccentColor={accent.onAccent}
-        />
+        </ScrollView>
       </BottomSheet>
 
       <RepRangeSheet

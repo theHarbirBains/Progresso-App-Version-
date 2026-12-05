@@ -570,11 +570,28 @@ async function main() {
     /users_equipment_access_check/i,
   );
   await expectThrows(
-    admin.query("update public.users set training_exclusions = array['legs'] where id = $1", [
+    admin.query("update public.users set training_exclusions = array['core'] where id = $1", [
       userA,
     ]),
-    'Only chest and glutes can be left out',
+    'Only the six areas can be left out -- never core, calves or forearms',
     /users_training_exclusions_check/i,
+  );
+  await admin.query(
+    "update public.users set training_priorities = '{}', training_exclusions = array['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes'] where id = $1",
+    [userA],
+  );
+  record(
+    'Any of the six areas can be left out (Find My Split)',
+    (
+      await admin.query('select training_exclusions from public.users where id = $1', [userA])
+    ).rows[0].training_exclusions.length === 6,
+  );
+  await expectThrows(
+    admin.query("update public.users set training_priorities = array['back'] where id = $1", [
+      userA,
+    ]),
+    'A priority is still never one left out',
+    /users_training_preferences_agree_check/i,
   );
   await admin.query(
     "update public.users set training_priorities = array['balanced'], equipment_access = null, training_exclusions = '{}' where id = $1",
