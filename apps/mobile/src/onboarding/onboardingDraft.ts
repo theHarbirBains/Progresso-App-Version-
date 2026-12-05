@@ -24,6 +24,7 @@ import { saveNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import type { TargetValues } from '../nutrition/targetMath';
 import { openCustomSplitBuilderSoon } from './customSplitAfterSignUp';
 import { toDateStringUTC } from './dateWheelValues';
+import { MIN_SIGNUP_AGE } from './onboardingOptions';
 import { materializeWorkoutSplitPreset } from '../workouts/workoutSplitQueries';
 import { WORKOUT_SPLIT_PRESETS } from '../workouts/workoutSplitPresets';
 import { defaultRepRange } from '../workouts/progression';
@@ -304,8 +305,8 @@ export function stepPlace(step: OnboardingStep, asked: readonly OnboardingStep[]
   };
 }
 
-/** Progresso is for people this old and up (the Privacy Policy says so). */
-export const MIN_SIGNUP_AGE = 13;
+// Progresso is for people this old and up (onboardingOptions.ts).
+export { MIN_SIGNUP_AGE };
 
 /** Whether someone with this birthday is old enough for Progresso. */
 export function isOldEnough(birthday: string | null, now: Date = new Date()): boolean {

@@ -12,9 +12,11 @@ import { useSyncExternalStore } from 'react';
 export type WelcomeStage = 'none' | 'saving' | 'welcome';
 
 let stage: WelcomeStage = 'none';
+let madeThisLaunch = false;
 const listeners = new Set<() => void>();
 
 export function setWelcomeStage(next: WelcomeStage): void {
+  if (next !== 'none') madeThisLaunch = true;
   if (next === stage) return;
   stage = next;
   listeners.forEach((listener) => listener());
@@ -31,4 +33,18 @@ function subscribe(listener: () => void): () => void {
 
 export function useWelcomeStage(): WelcomeStage {
   return useSyncExternalStore(subscribe, getWelcomeStage);
+}
+
+/**
+ * Whether an account was made in this launch of the app: onboarding's questions it skipped are
+ * asked again the next time the app opens, never moments after (catchUpQuestions.ts).
+ */
+export function accountMadeThisLaunch(): boolean {
+  return madeThisLaunch;
+}
+
+/** For tests: a fresh launch. */
+export function resetWelcomeStageForTests(): void {
+  stage = 'none';
+  madeThisLaunch = false;
 }

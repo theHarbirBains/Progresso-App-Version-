@@ -6,7 +6,8 @@ import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { latestBirthday, MONTH_NAMES } from './dateWheelValues';
 import { DateWheelPicker } from './DateWheelPicker';
-import { MIN_SIGNUP_AGE } from './onboardingDraft';
+import { questionText } from './catchUpQuestions';
+import { MIN_SIGNUP_AGE } from './onboardingOptions';
 import { onboardingStyles as styles } from './onboardingStyles';
 
 /** The birthday wheels' place: a month (0-11), a day and a year. */
@@ -24,24 +25,29 @@ export function BirthdayStep({
   wheels,
   birthday,
   nutrition,
+  heading = true,
+  testID = 'onboarding-step-birthday',
   onChange,
 }: {
   wheels: WheelDate;
   birthday: string | null;
   /** With Nutrition in the membership, the line says what it's used for. */
   nutrition: boolean;
+  /** Its title and line; false where the page shows them itself (CatchUpQuestionsScreen). */
+  heading?: boolean;
+  testID?: string;
   onChange: (date: WheelDate) => void;
 }) {
   const { accent } = useAppTheme();
   const age = birthday ? ageFromBirthday(birthday) : null;
   return (
     <>
-      <Text style={styles.stepTitle}>When&apos;s your birthday?</Text>
-      <Text style={styles.stepExplanation}>
-        {nutrition
-          ? 'Used for your calorie and nutrient targets.'
-          : `Progresso is for people ${MIN_SIGNUP_AGE} and up.`}
-      </Text>
+      {heading ? (
+        <>
+          <Text style={styles.stepTitle}>{questionText('birthday', nutrition).title}</Text>
+          <Text style={styles.stepExplanation}>{questionText('birthday', nutrition).line}</Text>
+        </>
+      ) : null}
       <View style={styles.wheels}>
         {/* The date the wheels give, and the age it makes, above them. */}
         <View style={local.birthdayHead}>
@@ -62,7 +68,7 @@ export function BirthdayStep({
           ) : null}
         </View>
         <DateWheelPicker
-          testID="onboarding-step-birthday"
+          testID={testID}
           month={wheels.month}
           day={wheels.day}
           year={wheels.year}

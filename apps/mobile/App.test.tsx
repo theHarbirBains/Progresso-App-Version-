@@ -5,7 +5,7 @@ import App from './App';
 import { fetchMyProfile } from './src/profile/profileQueries';
 import { fetchWorkoutHistory } from './src/workouts/workoutQueries';
 import { STEP_ORDER } from './src/onboarding/onboardingDraft';
-import { setWelcomeStage } from './src/onboarding/welcomeStage';
+import { resetWelcomeStageForTests, setWelcomeStage } from './src/onboarding/welcomeStage';
 
 interface MockAuthHandles {
   signInWithPassword: jest.Mock;
@@ -325,6 +325,18 @@ describe('Authentication flow', () => {
 
   it('welcomes a new account before the app -- a photo, then friends -- and waits while it saves', async () => {
     setWelcomeStage('saving');
+    // A question skipped in onboarding: asked again the next time the app opens, never now.
+    mockFetchMyProfile.mockResolvedValueOnce({
+      id: 'user-1',
+      displayName: 'Sam',
+      username: 'sam',
+      weightUnit: 'kg',
+      onboardingCompletedAt: '2020-01-01T00:00:00.000Z',
+      pushNotificationsOptIn: false,
+      phoneNumber: '+16045551234',
+      equipmentAccess: null,
+      questionsAsked: [],
+    });
     try {
       render(<App />);
       await screen.findByTestId('sign-in-email');
@@ -340,8 +352,10 @@ describe('Authentication flow', () => {
       fireEvent.press(screen.getByTestId('welcome-photo-skip'));
       fireEvent.press(await screen.findByTestId('welcome-done'));
       expect(await screen.findByTestId('feed-screen')).toBeTruthy();
+      expect(screen.queryByTestId('catch-up-screen')).toBeNull();
     } finally {
       setWelcomeStage('none');
+      resetWelcomeStageForTests();
     }
   });
 
@@ -380,6 +394,14 @@ describe('Authentication flow', () => {
       trainingComfort: null,
       workoutFrequencyDays: 4,
       averageWorkoutLength: null,
+      // Every other answer onboarding asks for.
+      fitnessGoals: ['build_muscle'],
+      trainingPriorities: ['chest'],
+      equipmentAccess: 'full_gym',
+      gender: 'male',
+      birthday: '1995-04-02',
+      emailOptIn: false,
+      referralSource: 'friend',
       questionsAsked: [],
       repRangeMin: 8,
       repRangeMax: 12,
@@ -393,7 +415,7 @@ describe('Authentication flow', () => {
 
     // The two it has no answer to; days a week it has.
     expect(await screen.findByTestId('catch-up-screen')).toBeTruthy();
-    expect(screen.getByTestId('catch-up-section')).toHaveTextContent('New Questions · 1 of 2');
+    expect(screen.getByTestId('catch-up-section')).toHaveTextContent('Quick Questions · 1 of 2');
     expect(screen.queryByTestId('feed-screen')).toBeNull();
   });
 

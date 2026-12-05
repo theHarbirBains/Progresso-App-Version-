@@ -1,13 +1,17 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ProfileResponse } from '../lib/api';
+import { useHealthSetup } from '../health/data/useHealthSetup';
+import { NO_DEVICES } from '../health/preview/healthCatalog';
 import { useProfile } from '../profile/ProfileProvider';
 import { CatchUpQuestionsScreen } from './CatchUpQuestionsScreen';
 import { swipeRight } from '../testUtils/swipeRight';
 
 jest.mock('../profile/ProfileProvider', () => ({ useProfile: jest.fn() }));
+jest.mock('../health/data/useHealthSetup', () => ({ useHealthSetup: jest.fn() }));
 
 const updateProfile = jest.fn();
 const markQuestionsAsked = jest.fn();
+const saveHealth = jest.fn();
 
 const profile = {
   id: 'me',
@@ -18,6 +22,8 @@ const profile = {
   questionsAsked: [],
   repRangeMin: 8,
   repRangeMax: 12,
+  membershipTier: 'workouts',
+  weightUnit: 'lb',
 } as unknown as ProfileResponse;
 
 /** Past onboarding's pause after a tapped answer. */
@@ -30,6 +36,14 @@ async function settle() {
 beforeEach(() => {
   updateProfile.mockReset().mockResolvedValue(profile);
   markQuestionsAsked.mockReset().mockResolvedValue(undefined);
+  saveHealth.mockReset().mockResolvedValue(undefined);
+  jest.mocked(useHealthSetup).mockReturnValue({
+    loaded: true,
+    setup: null,
+    error: null,
+    retry: jest.fn(),
+    save: saveHealth,
+  });
   jest.mocked(useProfile).mockReturnValue({
     profile,
     loading: false,
@@ -51,9 +65,9 @@ describe('CatchUpQuestionsScreen', () => {
       />,
     );
 
-    expect(screen.getByTestId('catch-up-section')).toHaveTextContent('New Questions · 1 of 3');
+    expect(screen.getByTestId('catch-up-section')).toHaveTextContent('Quick Questions · 1 of 3');
     expect(screen.getByTestId('catch-up-intro')).toHaveTextContent(
-      /We've added a few questions since you joined\./,
+      /A few questions you haven't answered yet\./,
     );
     expect(screen.getByTestId('catch-up-title')).toHaveTextContent(
       'How confident are you in planning and progressing your workouts?',
@@ -97,7 +111,9 @@ describe('CatchUpQuestionsScreen', () => {
         onLater={jest.fn()}
       />,
     );
-    expect(screen.getByTestId('catch-up-intro')).toHaveTextContent(/We've added a few questions/);
+    expect(screen.getByTestId('catch-up-intro')).toHaveTextContent(
+      /A few questions you haven't answered/,
+    );
     expect(screen.queryByTestId('catch-up-back')).toBeNull();
     fireEvent.press(screen.getByTestId('catch-up-frequency-3'));
     await settle();
@@ -134,7 +150,7 @@ describe('CatchUpQuestionsScreen', () => {
   it('saves nothing but the questions asked when every one is skipped', async () => {
     render(<CatchUpQuestionsScreen questions={['averageWorkoutLength']} onLater={jest.fn()} />);
     expect(screen.getByTestId('catch-up-intro')).toHaveTextContent(
-      /We've added a question since you joined\./,
+      /There's a question you haven't answered yet\./,
     );
     fireEvent.press(screen.getByTestId('catch-up-skip'));
 
@@ -157,5 +173,63 @@ describe('CatchUpQuestionsScreen', () => {
 
     fireEvent.press(screen.getByTestId('catch-up-later'));
     expect(onLater).toHaveBeenCalled();
+  });
+
+  it('takes several picks, then Continue -- and Skip clears what was picked', async () => {
+    render(
+      <CatchUpQuestionsScreen
+        questions={['fitnessGoal', 'trainingPriorities']}
+        onLater={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('catch-up-title')).toHaveTextContent('What are your fitness goals?');
+    expect(screen.getByTestId('catch-up-continue')).toBeDisabled();
+    fireEvent.press(screen.getByTestId('catch-up-fitness-goal-build_muscle'));
+    fireEvent.press(screen.getByTestId('catch-up-fitness-goal-get_stronger'));
+    // Several can be picked: nothing moves on by itself.
+    await settle();
+    expect(screen.getByTestId('catch-up-title')).toHaveTextContent('What are your fitness goals?');
+    fireEvent.press(screen.getByTestId('catch-up-continue'));
+
+    expect(screen.getByTestId('catch-up-title')).toHaveTextContent(
+      'What would you like to prioritize in the gym?',
+    );
+    fireEvent.press(screen.getByTestId('catch-up-priority-chest'));
+    fireEvent.press(screen.getByTestId('catch-up-skip'));
+
+    await waitFor(() =>
+      expect(markQuestionsAsked).toHaveBeenCalledWith(['fitnessGoal', 'trainingPriorities']),
+    );
+    expect(updateProfile).toHaveBeenCalledWith({ fitnessGoals: ['build_muscle', 'get_stronger'] });
+  });
+
+  it('saves what they use for Health to its own place, and the rest to the profile', async () => {
+    render(
+      <CatchUpQuestionsScreen
+        questions={['healthDevices', 'emailPreference']}
+        onLater={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('catch-up-title')).toHaveTextContent('Do you use a fitness tracker?');
+    fireEvent.press(screen.getByTestId('health-setup-appleWatch'));
+    fireEvent.press(screen.getByTestId('catch-up-continue'));
+
+    fireEvent.press(screen.getByTestId('catch-up-email-no'));
+    await settle();
+
+    await waitFor(() => expect(markQuestionsAsked).toHaveBeenCalled());
+    expect(saveHealth).toHaveBeenCalledWith({ ...NO_DEVICES, appleWatch: true });
+    expect(updateProfile).toHaveBeenCalledWith({ emailOptIn: false });
+  });
+
+  it("never lets Health's own save stop the rest from saving", async () => {
+    saveHealth.mockRejectedValue(new Error('offline'));
+    render(<CatchUpQuestionsScreen questions={['healthDevices']} onLater={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('health-setup-none'));
+    fireEvent.press(screen.getByTestId('catch-up-continue'));
+
+    await waitFor(() => expect(markQuestionsAsked).toHaveBeenCalledWith(['healthDevices']));
+    expect(saveHealth).toHaveBeenCalledWith(NO_DEVICES);
+    expect(screen.queryByTestId('catch-up-error')).toBeNull();
   });
 });

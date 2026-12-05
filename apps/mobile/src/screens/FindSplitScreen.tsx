@@ -11,7 +11,7 @@ import { colors, spacing, typeScale } from '../design/theme';
 import type { FitnessGoal, ProfileResponse, TrainingComfort } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { AnswerRow } from '../onboarding/AnswerRow';
-import { QUESTION_TEXT } from '../onboarding/catchUpQuestions';
+import { questionText } from '../onboarding/catchUpQuestions';
 import { GoalSelector } from '../onboarding/GoalSelector';
 import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import {
@@ -66,7 +66,7 @@ type Question = (typeof QUESTIONS)[number];
 
 /** Each question in onboarding's own words, where they hold here too. */
 const TEXT: Record<Question, { title: string; line: string }> = {
-  workoutFrequency: QUESTION_TEXT.workoutFrequency,
+  workoutFrequency: questionText('workoutFrequency', false),
   fitnessGoals: {
     title: 'What are your fitness goals?',
     line: `Pick up to ${MAX_FITNESS_GOALS} -- they shape what Progresso suggests.`,
@@ -74,7 +74,7 @@ const TEXT: Record<Question, { title: string; line: string }> = {
   trainingPriorities: PRIORITIES_TEXT,
   trainingExclusions: EXCLUSIONS_TEXT,
   trainingComfort: {
-    title: QUESTION_TEXT.trainingComfort.title,
+    title: questionText('trainingComfort', false).title,
     line: 'Choose what fits best. It helps pick a split at your level.',
   },
   equipmentAccess: {

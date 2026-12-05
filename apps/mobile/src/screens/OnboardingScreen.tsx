@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { Text } from '../design/Text';
-import { colors, spacing } from '../design/theme';
+import { colors } from '../design/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glow } from '../design/Glow';
 import { IconButton } from '../design/IconButton';
@@ -17,10 +17,8 @@ import { GoalSelector } from '../onboarding/GoalSelector';
 import { HeightWheelPicker } from '../onboarding/HeightWheelPicker';
 import { HowItWorksStep } from '../onboarding/HowItWorksStep';
 import {
-  ACTIVITY_GUIDES,
   AVERAGE_WORKOUT_LENGTH_OPTIONS,
   REFERRAL_SOURCE_OPTIONS,
-  SEX_OPTIONS,
   WEIGHT_UNIT_OPTIONS,
   WORKOUT_FREQUENCY_OPTIONS,
 } from '../onboarding/onboardingOptions';
@@ -44,8 +42,6 @@ import {
 import { loadOnboardingDraft, saveOnboardingDraft } from '../onboarding/onboardingDraftStorage';
 import { MembershipChoices } from '../membership/MembershipChoices';
 import { stepsAccess } from '../health/steps';
-import { ACTIVITY_LEVELS } from '../nutrition/calorieEstimationInput';
-import { AnswerRow } from '../onboarding/AnswerRow';
 import { locationAvailable } from '../onboarding/countryFromLocation';
 import { GetStartedIntro } from '../onboarding/GetStartedIntro';
 import { NutritionTargetsStep } from '../onboarding/NutritionTargetsStep';
@@ -53,7 +49,6 @@ import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import { AppleHealthAsk, LocationAsk, NotificationsAsk } from '../onboarding/PermissionAsks';
 import { includesTrainerMode } from '../membership/membershipTiers';
 import { PLAN_BUILT_MS, PlanSummary } from '../onboarding/PlanSummary';
-import { EQUIPMENT_ACCESS_OPTIONS, MAX_PRIORITIES } from '../programs/programs';
 import { PriorityTiles } from '../programs/PriorityChoices';
 import { OnboardingProgress } from '../onboarding/OnboardingProgress';
 import { QuestionSlide, type SlideDirection } from '../onboarding/QuestionSlide';
@@ -62,7 +57,13 @@ import { useCreateAccount } from '../onboarding/useCreateAccount';
 import { WeightField } from '../onboarding/WeightField';
 import { WorkoutSplitStep } from '../onboarding/WorkoutSplitStep';
 import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
-import { QUESTION_TEXT } from '../onboarding/catchUpQuestions';
+import { questionText, type CatchUpQuestion } from '../onboarding/catchUpQuestions';
+import {
+  ActivityAnswers,
+  EmailAnswers,
+  EquipmentAnswers,
+  SexAnswers,
+} from '../onboarding/QuestionAnswers';
 import { fromStoredDevices, toStoredDevices } from '../health/data/healthDevices';
 import { DeviceChoices } from '../health/preview/DeviceChoices';
 import { NO_DEVICES } from '../health/preview/healthCatalog';
@@ -326,6 +327,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
   // Nothing about food is said or asked without Nutrition in the membership (Harbir's rule).
   const nutrition = hasNutrition(draft);
+  // Each question's words, shared with the ones asked once the account exists.
+  const ask = (question: CatchUpQuestion) => questionText(question, nutrition);
 
   const continueButton = (
     <PrimaryButton
@@ -374,10 +377,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
         <View style={styles.body}>
           {step === 'referralSource' ? (
             <>
-              <Text style={styles.stepTitle}>Where did you hear about us?</Text>
-              <Text style={styles.stepExplanation}>
-                Just so we know -- it helps more people find Progresso.
-              </Text>
+              <Text style={styles.stepTitle}>{ask('referralSource').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('referralSource').line}</Text>
               <OnboardingAnswers
                 testID="onboarding-step-referral-source"
                 answerPrefix="onboarding-referral-source"
@@ -392,10 +393,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'country' ? (
             <>
-              <Text style={styles.stepTitle}>Where are you from?</Text>
-              <Text style={styles.stepExplanation}>
-                It reads your phone number the right way, and finds your friends in your contacts.
-              </Text>
+              <Text style={styles.stepTitle}>{ask('country').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('country').line}</Text>
               <CountryStep
                 testID="onboarding-step-country"
                 value={draft.country}
@@ -407,27 +406,13 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'gender' ? (
             <>
-              <Text style={styles.stepTitle}>What is your sex?</Text>
-              <Text style={styles.stepExplanation}>
-                {nutrition
-                  ? "It's used for your calorie and nutrient targets, and the body on your muscle map."
-                  : 'It sets the body shown on your muscle map.'}
-              </Text>
-              <OnboardingAnswers
+              <Text style={styles.stepTitle}>{ask('gender').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('gender').line}</Text>
+              <SexAnswers
                 testID="onboarding-step-gender"
                 answerPrefix="onboarding-gender"
-                options={SEX_OPTIONS.map((option) => ({
-                  ...option,
-                  art: (
-                    <MaterialCommunityIcons
-                      name={option.value === 'male' ? 'gender-male' : 'gender-female'}
-                      size={22}
-                      color={colors.textSecondary}
-                    />
-                  ),
-                }))}
-                isSelected={(value) => draft.gender === value}
-                onPress={(gender) => choose({ gender })}
+                value={draft.gender}
+                onPick={(gender) => choose({ gender })}
               />
             </>
           ) : null}
@@ -473,8 +458,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'weight' ? (
             <>
-              <Text style={styles.stepTitle}>What&apos;s your weight?</Text>
-              <Text style={styles.stepExplanation}>Used for your protein and calorie targets.</Text>
+              <Text style={styles.stepTitle}>{ask('weight').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('weight').line}</Text>
               <WeightField
                 testID="onboarding-step-weight"
                 unit={draft.weightUnit}
@@ -487,10 +472,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'height' ? (
             <>
-              <Text style={styles.stepTitle}>What&apos;s your height?</Text>
-              <Text style={styles.stepExplanation}>
-                Used with your weight for your calorie targets.
-              </Text>
+              <Text style={styles.stepTitle}>{ask('height').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('height').line}</Text>
               <View style={styles.wheels}>
                 <HeightWheelPicker
                   testID="onboarding-step-height"
@@ -505,14 +488,14 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'fitnessGoal' ? (
             <>
-              <Text style={styles.stepTitle}>What are your fitness goals?</Text>
+              <Text style={styles.stepTitle}>{ask('fitnessGoal').title}</Text>
               {/* The very first screen: what's ahead, and that nothing here is final. */}
               <Text testID="onboarding-intro" style={styles.stepExplanation}>
                 A few quick questions to set Progresso up around you. You can change any answer
                 later in Settings.
               </Text>
               <Text style={styles.stepExplanation}>
-                Pick up to {MAX_FITNESS_GOALS} -- they shape what Progresso suggests.
+                {ask('fitnessGoal').line}
                 {draft.fitnessGoals.length > 0
                   ? ` ${draft.fitnessGoals.length} of ${MAX_FITNESS_GOALS} picked.`
                   : ''}
@@ -528,11 +511,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'trainingPriorities' ? (
             <>
-              <Text style={styles.stepTitle}>What would you like to prioritize in the gym?</Text>
-              <Text style={styles.stepExplanation}>
-                Pick up to {MAX_PRIORITIES}. These get extra attention in the programs we suggest --
-                you&apos;ll still train everything.
-              </Text>
+              <Text style={styles.stepTitle}>{ask('trainingPriorities').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('trainingPriorities').line}</Text>
               <PriorityTiles
                 testID="onboarding-step-training-priorities"
                 tilePrefix="onboarding-priority"
@@ -556,8 +536,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'trainingComfort' ? (
             <>
-              <Text style={styles.stepTitle}>{QUESTION_TEXT.trainingComfort.title}</Text>
-              <Text style={styles.stepExplanation}>{QUESTION_TEXT.trainingComfort.line}</Text>
+              <Text style={styles.stepTitle}>{ask('trainingComfort').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('trainingComfort').line}</Text>
               <TrainingComfortSelector
                 testID="onboarding-step-training-comfort"
                 value={draft.trainingComfort}
@@ -568,8 +548,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'workoutFrequency' ? (
             <>
-              <Text style={styles.stepTitle}>{QUESTION_TEXT.workoutFrequency.title}</Text>
-              <Text style={styles.stepExplanation}>{QUESTION_TEXT.workoutFrequency.line}</Text>
+              <Text style={styles.stepTitle}>{ask('workoutFrequency').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('workoutFrequency').line}</Text>
               <OnboardingAnswers
                 testID="onboarding-step-workout-frequency"
                 answerPrefix="onboarding-frequency"
@@ -585,8 +565,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'averageWorkoutLength' ? (
             <>
-              <Text style={styles.stepTitle}>{QUESTION_TEXT.averageWorkoutLength.title}</Text>
-              <Text style={styles.stepExplanation}>{QUESTION_TEXT.averageWorkoutLength.line}</Text>
+              <Text style={styles.stepTitle}>{ask('averageWorkoutLength').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('averageWorkoutLength').line}</Text>
               <OnboardingAnswers
                 testID="onboarding-step-average-workout-length"
                 answerPrefix="onboarding-workout-length"
@@ -602,27 +582,14 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'equipmentAccess' ? (
             <>
-              <Text style={styles.stepTitle}>Where do you train?</Text>
-              <Text style={styles.stepExplanation}>
-                So the programs we suggest fit what you have.
-              </Text>
-              <View testID="onboarding-step-equipment-access">
-                {EQUIPMENT_ACCESS_OPTIONS.map((option, index) => (
-                  <AnswerRow
-                    key={option.value}
-                    testID={`onboarding-equipment-${option.value}`}
-                    first={index === 0}
-                    edge={spacing.lg}
-                    glyph={option.icon}
-                    title={option.label}
-                    description={option.description}
-                    selected={draft.equipmentAccess === option.value}
-                    onPress={() =>
-                      choose({ equipmentAccess: option.value, equipmentSkipped: false })
-                    }
-                  />
-                ))}
-              </View>
+              <Text style={styles.stepTitle}>{ask('equipmentAccess').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('equipmentAccess').line}</Text>
+              <EquipmentAnswers
+                testID="onboarding-step-equipment-access"
+                rowPrefix="onboarding-equipment"
+                value={draft.equipmentAccess}
+                onPick={(equipmentAccess) => choose({ equipmentAccess, equipmentSkipped: false })}
+              />
               <View style={styles.footer}>
                 <TextButton
                   testID="onboarding-skip-equipment-access"
@@ -653,29 +620,14 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'activityLevel' ? (
             <>
-              <Text style={styles.stepTitle}>How active are you?</Text>
-              <Text style={styles.stepExplanation}>
-                On a typical day, counting your workouts. It sets your daily calories.
-              </Text>
-              <View testID="onboarding-step-activity-level">
-                {ACTIVITY_LEVELS.map((option, index) => {
-                  const guide = ACTIVITY_GUIDES[option.value];
-                  return (
-                    <AnswerRow
-                      key={option.value}
-                      testID={`onboarding-activity-${option.value}`}
-                      first={index === 0}
-                      edge={spacing.lg}
-                      glyph={guide.icon}
-                      title={option.label}
-                      pill={guide.steps}
-                      description={guide.examples}
-                      selected={draft.activityLevel === option.value}
-                      onPress={() => choose({ activityLevel: option.value })}
-                    />
-                  );
-                })}
-              </View>
+              <Text style={styles.stepTitle}>{ask('activityLevel').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('activityLevel').line}</Text>
+              <ActivityAnswers
+                testID="onboarding-step-activity-level"
+                rowPrefix="onboarding-activity"
+                value={draft.activityLevel}
+                onPick={(activityLevel) => choose({ activityLevel })}
+              />
             </>
           ) : null}
 
@@ -724,22 +676,13 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'emailPreference' ? (
             <>
-              <Text style={styles.stepTitle}>Would you like to receive emails from Progresso?</Text>
-              <Text style={styles.stepExplanation}>
-                If you&apos;d like to hear from us by email. You can change this any time in
-                Settings.
-              </Text>
-              <OnboardingAnswers
+              <Text style={styles.stepTitle}>{ask('emailPreference').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('emailPreference').line}</Text>
+              <EmailAnswers
                 testID="onboarding-step-email-preference"
                 answerPrefix="onboarding-email"
-                options={[
-                  { value: 'yes', label: 'Yes, please', icon: 'mail' },
-                  { value: 'no', label: 'No, thanks', icon: 'x' },
-                ]}
-                isSelected={(value) =>
-                  draft.emailOptIn !== null && draft.emailOptIn === (value === 'yes')
-                }
-                onPress={(value) => choose({ emailOptIn: value === 'yes' })}
+                value={draft.emailOptIn}
+                onPick={(emailOptIn) => choose({ emailOptIn })}
               />
             </>
           ) : null}
@@ -748,10 +691,8 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
 
           {step === 'healthDevices' ? (
             <>
-              <Text style={styles.stepTitle}>Do you use a fitness tracker?</Text>
-              <Text style={styles.stepExplanation}>
-                Pick everything you have, so Health shows only what your devices measure.
-              </Text>
+              <Text style={styles.stepTitle}>{ask('healthDevices').title}</Text>
+              <Text style={styles.stepExplanation}>{ask('healthDevices').line}</Text>
               <View testID="onboarding-step-health-devices">
                 <DeviceChoices
                   chosen={draft.healthDevices ? fromStoredDevices(draft.healthDevices) : NO_DEVICES}

@@ -106,7 +106,7 @@ import { NutritionTodayScreen } from './src/screens/NutritionTodayScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AddPhoneNumberScreen } from './src/screens/AddPhoneNumberScreen';
 import { CatchUpQuestionsScreen } from './src/screens/CatchUpQuestionsScreen';
-import { questionsToCatchUp } from './src/onboarding/catchUpQuestions';
+import { useCatchUpQuestions } from './src/onboarding/useCatchUpQuestions';
 import { TutorialProvider } from './src/tutorials/TutorialProvider';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { GoodLift } from './src/onboarding/GoodLift';
@@ -206,6 +206,8 @@ function Root() {
   const welcomeStage = useWelcomeStage();
   // Who chose Later on the catch-up questions this time (CatchUpQuestionsScreen).
   const [catchUpLaterFor, setCatchUpLaterFor] = useState<string | null>(null);
+  // Onboarding's questions their account has no answer to (onboarding/catchUpQuestions.ts).
+  const catchUp = useCatchUpQuestions();
   // Trainer Mode: a trainer, with a membership that includes it.
   const membership = useMembership();
   const isTrainer = useTrainerStatus() && membership.trainerMode;
@@ -481,9 +483,9 @@ function Root() {
         </>
       );
     }
-    // Then, once, onboarding's questions their account never had (onboarding/catchUpQuestions.ts)
-    // -- unless they chose Later this time, after their answers couldn't be saved.
-    const catchUp = profileLoading ? [] : questionsToCatchUp(profile);
+    // Then, once, onboarding's questions their account has no answer to -- never had, or skipped
+    // in onboarding (asked once more, from the next launch) -- unless they chose Later this time,
+    // after their answers couldn't be saved.
     if (catchUp.length > 0 && catchUpLaterFor !== user?.id) {
       return (
         <>
