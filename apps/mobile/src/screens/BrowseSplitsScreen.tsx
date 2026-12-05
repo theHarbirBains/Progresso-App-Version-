@@ -90,16 +90,20 @@ function SplitCard({
  * (programs/programAssembly.ts) -- by how many days a week they take, and nothing else: no
  * filters, sections or ready-made splits. One days a week at a time (his ask, 2026-12-04: a more
  * user-friendly way to view them by days than one long list): a Days per Week switch held under
- * the header -- the Split Library's -- opening on the person's own days (`openingDays`), and that
+ * the header -- the Split Library's -- opening on the days a Workout Splits tile asked for, else the
+ * person's own (`openingDays`), and that
  * many days' splits under it, how many there are first. A split opens its program's page on that
  * variation.
  */
-export function BrowseSplitsScreen({ navigation }: Props) {
+export function BrowseSplitsScreen({ navigation, route }: Props) {
   const { profile } = useProfile();
   const groups = useMemo(() => (PROGRAMS_OPEN ? programsByDays(WORKOUT_PROGRAMS) : []), []);
   const counts = groups.map((group) => group.daysPerWeek);
-  // What they picked here, and the side it came in from; until then, their own days.
-  const [picked, setPicked] = useState<{ days: number; from: 'left' | 'right' } | null>(null);
+  // What they picked here (or Workout Splits' tile did), and the side it came in from; until then,
+  // their own days.
+  const [picked, setPicked] = useState<{ days: number; from?: 'left' | 'right' } | null>(() =>
+    route.params?.days !== undefined ? { days: route.params.days } : null,
+  );
   const days =
     picked && counts.includes(picked.days)
       ? picked.days

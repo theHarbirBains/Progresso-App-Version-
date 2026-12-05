@@ -154,7 +154,8 @@ export type RootStackParamList = {
   /** Find My Split: a few questions, then the split to use. */
   FindSplit: undefined;
   /** Every program and ready-made split, off Workout Splits' Browse All Splits. */
-  BrowseSplits: undefined;
+  /** `days`: the days a week to open on (Workout Splits' tiles), else the person's own. */
+  BrowseSplits: { days?: number } | undefined;
   WorkoutSplitView: { splitId: string };
   /** One split day's planned exercises; `muscleGroups`, the day's, shown at its top. */
   SplitDayPlan: {

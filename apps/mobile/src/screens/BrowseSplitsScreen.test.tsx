@@ -35,8 +35,8 @@ const navigation: any = {
   addListener: jest.fn(() => jest.fn()),
 };
 
-function renderScreen() {
-  render(<BrowseSplitsScreen navigation={navigation} route={{} as never} />);
+function renderScreen(params?: { days?: number }) {
+  render(<BrowseSplitsScreen navigation={navigation} route={{ params } as never} />);
 }
 
 /** Switches to that many days a week, and reads the splits listed for it. */
@@ -185,6 +185,17 @@ describe('Browse Splits', () => {
     });
     expect(screen.getByTestId('browse-splits-days-4')).toBeTruthy();
     expect(screen.queryByTestId('browse-splits-days-2')).toBeNull();
+  });
+
+  it('opens on the days a Workout Splits tile asked for, over their own', () => {
+    mockDays = 4;
+    renderScreen({ days: 5 });
+    expect(screen.getByTestId('browse-splits-days-5')).toBeTruthy();
+    expect(screen.getByTestId('browse-splits-picker-5').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    // And moves on from there.
+    expect(showDays(3)).toHaveLength(7);
   });
 
   it('opens 7 days a week on the 6-day splits', () => {
