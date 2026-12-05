@@ -179,6 +179,11 @@ function ProgramDetail({ program, navigation, route }: Props & { program: Workou
       header={<AppHeader title={program.name} onBack={() => navigation.goBack()} />}
     >
       <View testID="program-detail-head" style={styles.head}>
+        {variation.tagline ? (
+          <Text testID="program-detail-tagline" style={styles.tagline}>
+            {variation.tagline}
+          </Text>
+        ) : null}
         {meta ? (
           <Text testID="program-detail-meta" style={styles.meta}>
             {meta}
@@ -332,6 +337,11 @@ const styles = StyleSheet.create({
   },
   head: {
     gap: spacing.sm,
+  },
+  // Its one-liner, the page's first words under the name.
+  tagline: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
   },
   meta: {
     ...typeScale.subhead,

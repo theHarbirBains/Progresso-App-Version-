@@ -138,6 +138,9 @@ export interface ProgramVariation extends VariationProfile {
   /** What this split is, in a sentence or two: what it focuses on, who it suits, and what it puts
    * first or leaves out -- shown over its program's own description, where it has one. */
   description?: string;
+  /** A short, playful line to see yourself in ("Peach first, everything else second") --
+   * Browse Splits' cards lead with it. */
+  tagline?: string;
   /** About how long a session takes, in minutes. */
   sessionMinutes?: { min: number; max: number };
   days: ProgramDay[];
@@ -208,6 +211,7 @@ export interface VariationContent {
   focusNote?: string;
   note?: string;
   description?: string;
+  tagline?: string;
   sessionMinutes?: { min: number; max: number };
 }
 

@@ -453,6 +453,132 @@ const GLUTE_PRIORITY_DAYS: ProgramDay[] = [
   },
 ];
 
+// Harbir's Chest & Arms Priority (Upper / Lower) (2026-12-04), written for men: Upper A (chest
+// and triceps), Lower A (quads first), a rest day, Upper B (back and biceps), Lower B (hamstrings
+// and glutes first), a rest day. Every exercise 2 sets of 8–12 (his). His alternatives, matched as
+// his other programs' were: "Dumbbell Shoulder Press" the seated one; Cable Leg Extension isn't in
+// the library, and "Calf Raise Machine" is the Standing Calf Raise again -- each left out.
+const CAP = {
+  inclinePress: planned(
+    'mc-incline-chest-press',
+    'Upper chest',
+    ['sm-incline-bench-press', 'db-incline-bench-press'],
+    { sets: 2 },
+  ),
+  upperBack: planned(
+    'pl-t-bar-row-upper',
+    'Upper back · elbows flared',
+    ['mc-seated-row-wide', 'cb-seated-row-wide-bar'],
+    { sets: 2 },
+  ),
+  lats: planned(
+    'cb-lat-pulldown-wide',
+    'Lats',
+    ['cb-lat-pulldown-neutral', 'mc-assisted-pull-up'],
+    {
+      sets: 2,
+    },
+  ),
+  sideDelts: planned('mc-lateral-raise', 'Side delts', ['cb-lateral-raise', 'db-lateral-raise'], {
+    sets: 2,
+  }),
+  rdl: planned(
+    'bb-romanian-deadlift',
+    'Hamstrings and glutes',
+    ['sm-romanian-deadlift', 'db-romanian-deadlift'],
+    { sets: 2 },
+  ),
+  legCurl: planned(
+    'mc-seated-leg-curl',
+    'Hamstrings',
+    ['mc-lying-leg-curl', 'mc-standing-leg-curl'],
+    { sets: 2 },
+  ),
+  calves: planned('mc-standing-calf-raise', 'Calves', ['sm-calf-raise'], { sets: 2 }),
+};
+
+const CHEST_ARMS_PRIORITY_DAYS: ProgramDay[] = [
+  {
+    name: 'Upper A – Chest & Triceps',
+    muscleGroups: ['chest', 'back', 'shoulders', 'triceps'],
+    exercises: [
+      CAP.inclinePress,
+      planned('mc-pec-deck', 'Mid chest', ['cb-fly-mid', 'mc-chest-press', 'db-bench-press'], {
+        sets: 2,
+      }),
+      CAP.upperBack,
+      CAP.lats,
+      planned(
+        'mc-shoulder-press',
+        'Front delts',
+        ['sm-shoulder-press', 'db-seated-shoulder-press'],
+        {
+          sets: 2,
+        },
+      ),
+      CAP.sideDelts,
+      planned(
+        'cb-pushdown-straight-bar',
+        'Triceps',
+        ['mc-triceps-extension', 'cb-overhead-extension-rope'],
+        { sets: 2 },
+      ),
+    ],
+  },
+  {
+    name: 'Lower A – Quad Focus',
+    muscleGroups: ['quads', 'hamstrings', 'adductors', 'calves'],
+    exercises: [
+      planned('pl-hack-squat', 'Quads', ['pl-leg-press', 'sm-squat'], {
+        sets: 2,
+        tips: QUAD_BIASED_TIP,
+      }),
+      planned('mc-leg-extension', 'Quads', ['mc-single-leg-extension'], { sets: 2 }),
+      CAP.legCurl,
+      CAP.rdl,
+      planned('mc-hip-adduction', 'Adductors', ['cb-hip-adduction'], { sets: 2 }),
+      CAP.calves,
+    ],
+  },
+  {
+    name: 'Upper B – Back & Biceps',
+    muscleGroups: ['chest', 'back', 'shoulders', 'biceps'],
+    exercises: [
+      CAP.inclinePress,
+      CAP.upperBack,
+      CAP.lats,
+      planned(
+        'cb-seated-row-v-handle',
+        'Mid back · elbows tucked',
+        ['mc-seated-row-neutral', 'cb-seated-row-single-arm'],
+        { sets: 2 },
+      ),
+      CAP.sideDelts,
+      planned('mc-preacher-curl', 'Biceps · supinated', ['bb-preacher-curl', 'db-incline-curl'], {
+        sets: 2,
+      }),
+      planned(
+        'cb-curl-rope',
+        'Biceps · hammer grip',
+        ['db-hammer-curl', 'db-cross-body-hammer-curl'],
+        { sets: 2 },
+      ),
+    ],
+  },
+  {
+    name: 'Lower B – Hamstring & Glute Focus',
+    muscleGroups: ['glutes', 'hamstrings', 'quads', 'calves'],
+    exercises: [
+      planned('mc-hip-thrust', 'Glutes', ['sm-hip-thrust', 'bb-hip-thrust'], { sets: 2 }),
+      CAP.rdl,
+      CAP.legCurl,
+      planned('pl-leg-press', 'Quads', ['pl-hack-squat', 'sm-squat'], { sets: 2 }),
+      planned('mc-hip-abduction', 'Glutes', ['cb-hip-abduction'], { sets: 2 }),
+      CAP.calves,
+    ],
+  },
+];
+
 // What each split is, in a few lines (Harbir asked for them, 2026-12-04): what it focuses on, who
 // it suits, and what it puts first or leaves out -- each said only from the programming above.
 const MENS_PPL_DESCRIPTION =
@@ -461,22 +587,42 @@ const MENS_ARNOLD_DESCRIPTION =
   'Chest, back and abs together, then shoulders and arms, then legs, so your shoulders and arms get a workout of their own. Machine-based and stable, it suits lifters who want extra upper-body and arm work. Upper body comes first, with no exercise just for the glutes.';
 const GLUTE_PRIORITY_DESCRIPTION =
   'Four days built around your glutes, back, shoulders and arms: one lower day leads with the glutes, the other with the quads, and the upper days train your back, shoulders, arms and abs. There’s no direct chest work, so it suits lifters who’d rather leave chest out and want their glutes to lead. Stable and machine-based throughout.';
+const CHEST_ARMS_PRIORITY_DESCRIPTION =
+  'Upper and lower days, each twice a week, built to bring up your chest and arms: chest on both upper days, triceps on Upper A and two biceps exercises on Upper B, with a quad-first and a hamstring-and-glute lower day between. Two sets of each exercise on stable machines, for lifters training 4 days a week who want their chest and arms to lead.';
 const CHEST_QUAD_PRIORITY_DESCRIPTION =
   'Upper and lower days, each twice a week, built to bring up your chest and quads: chest on both upper days and two quad exercises on every lower day. Hamstrings are trained too, but there’s no exercise just for the glutes. Stable and machine-based, for lifters who train 4 days a week.';
+
+// And a line each to see yourself in (Harbir's ask, 2026-12-04: short, catchy, a little funny,
+// gym-culture -- every one different, never saying who a split is for).
+const TAGLINES = {
+  ppl: 'The gym’s greatest hits, on repeat.',
+  arnold: 'Old-school volume for golden-era pump chasers 🏆',
+  chestQuad: 'A shelf of a chest, and quads that test your jeans’ seams 👖',
+  glute: 'Peach first, everything else second 🍑',
+  chestArms: 'Because sleeve-stretching arms don’t build themselves 💪',
+} as const;
 
 export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
   'push-pull-legs': {
     variations: {
       // One rotation, Push → Pull → Legs, for both: once a week through, or twice.
-      '3-day': { days: MENS_PPL_DAYS, description: MENS_PPL_DESCRIPTION },
-      '6-day': { days: MENS_PPL_DAYS, description: MENS_PPL_DESCRIPTION },
+      '3-day': { days: MENS_PPL_DAYS, description: MENS_PPL_DESCRIPTION, tagline: TAGLINES.ppl },
+      '6-day': { days: MENS_PPL_DAYS, description: MENS_PPL_DESCRIPTION, tagline: TAGLINES.ppl },
     },
   },
   'arnold-split': {
     variations: {
       // One rotation, Chest, Back & Abs → Shoulders & Arms → Legs: once a week through, or twice.
-      '3-day': { days: MENS_ARNOLD_DAYS, description: MENS_ARNOLD_DESCRIPTION },
-      '6-day': { days: MENS_ARNOLD_DAYS, description: MENS_ARNOLD_DESCRIPTION },
+      '3-day': {
+        days: MENS_ARNOLD_DAYS,
+        description: MENS_ARNOLD_DESCRIPTION,
+        tagline: TAGLINES.arnold,
+      },
+      '6-day': {
+        days: MENS_ARNOLD_DAYS,
+        description: MENS_ARNOLD_DESCRIPTION,
+        tagline: TAGLINES.arnold,
+      },
     },
   },
   'upper-lower': {
@@ -484,10 +630,19 @@ export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
       'chest-quad-priority': {
         days: CHEST_QUAD_PRIORITY_DAYS,
         description: CHEST_QUAD_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.chestQuad,
       },
       'glute-priority': {
         days: GLUTE_PRIORITY_DAYS,
         description: GLUTE_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.glute,
+      },
+      'chest-arms-priority': {
+        days: CHEST_ARMS_PRIORITY_DAYS,
+        description: CHEST_ARMS_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.chestArms,
+        // His week: two days on, a rest day, two more, a rest day.
+        note: 'Upper A, Lower A, a rest day, then Upper B, Lower B and another rest day.',
       },
     },
   },

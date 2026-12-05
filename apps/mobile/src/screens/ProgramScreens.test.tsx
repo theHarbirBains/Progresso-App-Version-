@@ -546,7 +546,10 @@ describe("A program's exercises and their alternatives", () => {
     expect(screen.getByTestId('program-detail-meta')).toHaveTextContent(/^Full Gym$/);
     expect(screen.getByTestId('program-detail-day-2')).toHaveTextContent(/^Legs/);
     expect(screen.queryByTestId('program-detail-day-3')).toBeNull();
-    // Its own description; no benefits or guidance of its own, so none is shown.
+    // Its one-liner first, then its own description; no benefits or guidance of its own.
+    expect(screen.getByTestId('program-detail-tagline')).toHaveTextContent(
+      'The gym’s greatest hits, on repeat.',
+    );
     expect(screen.getByTestId('program-detail-description')).toHaveTextContent(
       /^Push, Pull and Legs in turn/,
     );

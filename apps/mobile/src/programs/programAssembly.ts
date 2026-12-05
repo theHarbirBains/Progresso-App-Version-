@@ -73,6 +73,7 @@ export function assemblePrograms(
         focusNote: made.focusNote,
         note: made.note,
         description: made.description,
+        tagline: made.tagline,
         sessionMinutes: made.sessionMinutes,
         days: made.days,
       });

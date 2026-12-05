@@ -196,6 +196,17 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
       ).map(([id, label, emphasis, excludes]) =>
         v(id, 4, focus(label, { emphasis, excludes, categories: ['upper_lower'] })),
       ),
+      // Harbir's Chest & Arms Priority (2026-12-04): chest and arms first, written for men -- so
+      // recommended to men only, as his Push / Pull / Legs is.
+      v(
+        'chest-arms-priority',
+        4,
+        focus('Chest & Arms Priority', {
+          emphasis: ['chest', 'arms'],
+          categories: ['upper_lower'],
+          audience: 'men',
+        }),
+      ),
       v('strength', 4, asStrength()),
       v('powerbuilding', 4, focus('Powerbuilding', POWERBUILDING)),
       v('hypertrophy', 4, asHypertrophy()),

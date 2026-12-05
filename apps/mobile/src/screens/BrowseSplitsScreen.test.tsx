@@ -59,9 +59,9 @@ describe('Browse Splits', () => {
       'browse-splits-split-push-pull-legs-3-day',
       'browse-splits-split-arnold-split-3-day',
     ]);
-    // Its name, what it is, its days, then who it's for and how long its workouts are.
+    // Its name, its one-liner, its days, then how long its workouts are.
     expect(screen.getByTestId('browse-splits-split-push-pull-legs-3-day')).toHaveTextContent(
-      /^Push \/ Pull \/ Legs.*Push, Pull and Legs in turn.*Push.*Pull.*Legs.*5–6 exercises a workout$/,
+      /^Push \/ Pull \/ Legs.*The gym’s greatest hits, on repeat\..*Push.*Pull.*Legs.*5–6 exercises a workout$/,
     );
     expect(screen.getByTestId('browse-splits-split-arnold-split-6-day')).toHaveTextContent(
       /Arnold Split.*Chest, Back & Abs.*Shoulders & Arms.*Legs.*6 exercises a workout · The 3 workouts, twice through each week, then a rest day\./,
@@ -69,7 +69,7 @@ describe('Browse Splits', () => {
     expect(
       screen.getByTestId('browse-splits-split-upper-lower-chest-quad-priority'),
     ).toHaveTextContent(
-      /^Upper \/ Lower.*Chest & Quad Priority.*chest and quads.*Upper A.*Lower A.*Upper B.*Lower B.*6–8 exercises a workout$/,
+      /^Upper \/ Lower.*Chest & Quad Priority.*A shelf of a chest.*Upper A.*Lower A.*Upper B.*Lower B.*6–8 exercises a workout$/,
     );
     expect(
       within(screen.getByTestId('browse-splits-days-4'))
@@ -78,10 +78,21 @@ describe('Browse Splits', () => {
     ).toEqual([
       'browse-splits-split-upper-lower-chest-quad-priority',
       'browse-splits-split-upper-lower-glute-priority',
+      'browse-splits-split-upper-lower-chest-arms-priority',
     ]);
     expect(screen.getByTestId('browse-splits-split-upper-lower-glute-priority')).toHaveTextContent(
-      /Glute Priority.*no direct chest work.*Lower A – Glute Focus.*5–6 exercises a workout$/,
+      /Glute Priority.*Peach first, everything else second.*Lower A – Glute Focus.*5–6 exercises a workout$/,
     );
+    expect(
+      screen.getByTestId('browse-splits-split-upper-lower-chest-arms-priority'),
+    ).toHaveTextContent(
+      /Chest & Arms Priority.*sleeve-stretching arms.*Upper A – Chest & Triceps.*Lower B – Hamstring & Glute Focus.*6–7 exercises a workout$/,
+    );
+    // Every split has its one-liner, and every one is different.
+    const lines = screen
+      .getAllByTestId(/^browse-splits-line-/)
+      .map((line) => String(line.props.children));
+    expect(new Set(lines).size).toBe(5);
     // Never who a split is written for (Harbir's call).
     expect(screen.getByTestId('browse-splits')).not.toHaveTextContent(/for (men|women)/i);
     expectNoBareText();

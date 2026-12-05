@@ -23,7 +23,7 @@ import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'BrowseSplits'>;
 
-/** One complete split to open: its name (and focus), what it is in a few lines, its days in
+/** One complete split to open: its name (and focus), its one-liner, its days in
  * order, then how long its workouts are and how its week runs where the days go
  * round more than once. */
 function SplitCard({
@@ -43,7 +43,9 @@ function SplitCard({
   const meta = exercisesPerWorkout(variation);
   const week = weekText(variation);
   const days = variation.days.map((day) => day.name);
-  const description = variation.description ?? program.description;
+  // Its one-liner leads (Harbir's ask, 2026-12-04); its full description is on its page -- a split
+  // with no line yet shows that instead.
+  const line = variation.tagline ?? variation.description ?? program.description;
   const footer = [meta, week].filter(Boolean).join(' · ');
   return (
     <AppCard
@@ -52,7 +54,7 @@ function SplitCard({
       accessibilityLabel={[
         program.name,
         variation.focus,
-        description,
+        line,
         `Days: ${days.join(', ')}`,
         meta,
         week,
@@ -72,7 +74,11 @@ function SplitCard({
           </View>
           <Feather name="chevron-right" size={20} color={colors.textMuted} style={styles.chevron} />
         </View>
-        {description ? <Text style={styles.description}>{description}</Text> : null}
+        {line ? (
+          <Text testID={`browse-splits-line-${program.id}-${variation.id}`} style={styles.line}>
+            {line}
+          </Text>
+        ) : null}
         <SplitDayChips names={days} />
         {footer ? <Text style={styles.footer}>{footer}</Text> : null}
       </View>
@@ -158,9 +164,9 @@ const styles = StyleSheet.create({
   focus: {
     ...typeScale.footnote,
   },
-  description: {
+  line: {
     ...typeScale.subhead,
-    color: colors.textSecondary,
+    color: colors.textSecondaryBright,
   },
   footer: {
     ...typeScale.footnote,
