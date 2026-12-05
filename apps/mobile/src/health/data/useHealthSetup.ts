@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
+import { createExternalStore } from '../../lib/externalStore';
 import type { DeviceSetup } from '../preview/healthCatalog';
 import { fetchHealthSetup, saveHealthSetup } from './healthQueries';
 
@@ -15,21 +16,21 @@ interface SetupState {
   error: string | null;
 }
 
-let state: SetupState = { userId: null, loaded: false, setup: null, error: null };
+const store = createExternalStore<SetupState>({
+  userId: null,
+  loaded: false,
+  setup: null,
+  error: null,
+});
+const set = store.set;
 let loading: Promise<void> | null = null;
-const listeners = new Set<() => void>();
-
-function set(next: SetupState): void {
-  state = next;
-  listeners.forEach((listener) => listener());
-}
 
 async function load(userId: string): Promise<void> {
   try {
     const setup = await fetchHealthSetup();
-    if (state.userId === userId) set({ userId, loaded: true, setup, error: null });
+    if (store.get().userId === userId) set({ userId, loaded: true, setup, error: null });
   } catch (error) {
-    if (state.userId === userId) {
+    if (store.get().userId === userId) {
       set({
         userId,
         loaded: true,
@@ -59,20 +60,14 @@ export interface HealthSetup {
 
 export function useHealthSetup(): HealthSetup {
   const userId = useAuth().user?.id ?? null;
-  const current = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-  );
+  const current = store.use();
 
   useEffect(() => {
     if (!userId) {
-      if (state.userId !== null) resetHealthSetup();
+      if (store.get().userId !== null) resetHealthSetup();
       return;
     }
-    if (state.userId === userId && (state.loaded || loading)) return;
+    if (store.get().userId === userId && (store.get().loaded || loading)) return;
     set({ userId, loaded: false, setup: null, error: null });
     loading = load(userId);
   }, [userId]);

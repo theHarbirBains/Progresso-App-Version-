@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from '../../lib/externalStore';
 import {
   disconnectAppleHealth,
   importAppleHealth,
@@ -81,26 +81,15 @@ const INITIAL: AppleHealthSyncState = {
   latest: [],
 };
 
-let state: AppleHealthSyncState = INITIAL;
-const listeners = new Set<() => void>();
-
-function set(patch: Partial<AppleHealthSyncState>): void {
-  state = { ...state, ...patch };
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<AppleHealthSyncState>(INITIAL);
+const set = store.update;
 
 export function appleHealthSyncState(): AppleHealthSyncState {
-  return state;
+  return store.get();
 }
 
 export function useAppleHealthSync(): AppleHealthSyncState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-  );
+  return store.use();
 }
 
 let auth: { userId: string; accessToken: string } | null = null;
@@ -111,16 +100,15 @@ let lastFinished = 0;
 /** Who's signed in; a different person (or none) starts from nothing. */
 export function setAppleHealthAuth(next: { userId: string; accessToken: string } | null): void {
   if (next?.userId !== auth?.userId) {
-    state = INITIAL;
     lastFinished = 0;
     queued = null;
-    listeners.forEach((listener) => listener());
+    store.set(INITIAL);
   }
   auth = next;
 }
 
 /** Connected, and on this iPhone: the only time it syncs by itself. */
-export function connectedHere(s: AppleHealthSyncState = state): boolean {
+export function connectedHere(s: AppleHealthSyncState = store.get()): boolean {
   return (
     s.available === true &&
     s.asked === true &&
@@ -238,7 +226,7 @@ export async function syncAppleHealth(trigger: AppleHealthTrigger): Promise<void
       set({ phase: 'syncing', error: null });
       const now = new Date();
       const read = await readAppleHealth(
-        syncFrom(trigger, state.connection?.lastSyncedAt ?? null, now),
+        syncFrom(trigger, store.get().connection?.lastSyncedAt ?? null, now),
         now,
       );
       const result = await importAppleHealth(accessToken, toImport(trigger, read));
@@ -288,7 +276,7 @@ export async function connectAppleHealth(): Promise<boolean> {
   await startBackgroundSync().catch(() => undefined);
   set({ phase: 'idle' });
   await syncAppleHealth('connect');
-  return state.error === null;
+  return store.get().error === null;
 }
 
 /** Stops syncing, keeping what's kept or deleting it. True once done. */

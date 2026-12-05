@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { addDays } from '../../lib/dayKey';
+import { createExternalStore } from '../../lib/externalStore';
 import {
   disconnectOura as disconnectOuraOnServer,
   startOuraConnect,
@@ -54,41 +54,27 @@ const INITIAL: OuraState = {
   latest: [],
 };
 
-let state: OuraState = INITIAL;
-const listeners = new Set<() => void>();
-
-function set(patch: Partial<OuraState>): void {
-  state = { ...state, ...patch };
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<OuraState>(INITIAL);
+const set = store.update;
 
 export function ouraState(): OuraState {
-  return state;
+  return store.get();
 }
 
 export function useOura(): OuraState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-  );
+  return store.use();
 }
 
 let auth: { userId: string; accessToken: string } | null = null;
 
 /** Who's signed in; a different person (or none) starts from nothing. */
 export function setOuraAuth(next: { userId: string; accessToken: string } | null): void {
-  if (next?.userId !== auth?.userId) {
-    state = INITIAL;
-    listeners.forEach((listener) => listener());
-  }
+  if (next?.userId !== auth?.userId) store.set(INITIAL);
   auth = next;
 }
 
 /** Connected (or bringing its history in), not waiting to be reconnected. */
-export function ouraConnected(s: OuraState = state): boolean {
+export function ouraConnected(s: OuraState = store.get()): boolean {
   return s.connection !== null && s.connection.status !== 'disconnected';
 }
 
@@ -141,7 +127,7 @@ export async function refreshOura(): Promise<void> {
       latest,
       loaded: true,
       // A sync the server finished by itself (the first 90 days, a webhook) is news to Health.
-      ...(synced && synced !== state.connection?.lastSyncedAt ? { lastSyncAt: synced } : {}),
+      ...(synced && synced !== store.get().connection?.lastSyncedAt ? { lastSyncAt: synced } : {}),
     });
   } catch (error) {
     set({ loaded: true, error: messageOf(error) });
@@ -154,7 +140,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function followFirstSync(): Promise<void> {
   const until = Date.now() + SYNCING_POLL_FOR_MS;
   await refreshOura();
-  while (state.connection?.status === 'syncing' && Date.now() < until) {
+  while (store.get().connection?.status === 'syncing' && Date.now() < until) {
     await wait(SYNCING_POLL_MS);
     await refreshOura();
   }
@@ -166,7 +152,7 @@ async function followFirstSync(): Promise<void> {
  * at once. Says whether it's connected.
  */
 export async function connectOura(): Promise<boolean> {
-  if (!auth || state.phase !== 'idle') return false;
+  if (!auth || store.get().phase !== 'idle') return false;
   set({ phase: 'connecting', error: null });
   try {
     const { url } = await startOuraConnect(auth.accessToken);
@@ -197,7 +183,7 @@ export async function connectOura(): Promise<boolean> {
 
 /** A re-read of the last two days: as the app comes to the front, or Sync Now. */
 export async function syncOura(trigger: OuraTrigger): Promise<void> {
-  if (!auth || state.phase !== 'idle' || !ouraConnected()) return;
+  if (!auth || store.get().phase !== 'idle' || !ouraConnected()) return;
   const { accessToken } = auth;
   if (trigger === 'manual') set({ phase: 'syncing', error: null });
   try {
