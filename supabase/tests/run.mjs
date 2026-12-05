@@ -9921,6 +9921,57 @@ async function main() {
     );
   }
 
+  // ---- The oldest build the app may still use (20270116100000) ----
+  {
+    const reader = randomUUID();
+    await admin.query("insert into auth.users (id, email) values ($1, 'mb-reader@test.local')", [
+      reader,
+    ]);
+    const signedIn = await asUser(reader, (c) =>
+      c.query("select build, update_url from public.app_minimum_builds where platform = 'ios'"),
+    );
+    record(
+      'Signed in, the app reads the oldest build it may be',
+      signedIn.rows[0]?.build === 57 && signedIn.rows[0]?.update_url.startsWith('itms-beta://'),
+      JSON.stringify(signedIn.rows),
+    );
+    const signedOut = await (async () => {
+      const c = connect();
+      await c.connect();
+      try {
+        await c.query('begin');
+        await c.query('set local role anon');
+        return await c.query("select build from public.app_minimum_builds where platform = 'ios'");
+      } finally {
+        await c.query('rollback').catch(() => {});
+        await c.end();
+      }
+    })();
+    record(
+      'Signed out too -- an older build is stopped before sign-in',
+      signedOut.rows[0]?.build === 57,
+      JSON.stringify(signedOut.rows),
+    );
+    const changed = await asUser(reader, (c) =>
+      c
+        .query("update public.app_minimum_builds set build = 1 where platform = 'ios'")
+        .then(() => 'changed')
+        .catch((err) => err.message),
+    );
+    record(
+      'Nobody but the server changes it',
+      changed.includes('permission denied'),
+      changed,
+    );
+    await expectThrows(
+      admin.query(
+        "update public.app_minimum_builds set update_url = 'javascript:alert(1)' where platform = 'ios'",
+      ),
+      'Update opens only a store or TestFlight link',
+      /app_minimum_builds_update_url_check/,
+    );
+  }
+
   await admin.end();
 }
 

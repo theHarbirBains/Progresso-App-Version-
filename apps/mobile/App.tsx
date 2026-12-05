@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { LayoutAnimation, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { UpdateGate } from './src/appUpdate/UpdateGate';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { AppBackgroundLayer, ScreenBackdrop } from './src/design/AppBackgroundLayer';
 import {
@@ -826,7 +827,10 @@ function App() {
                     <AchievementsProvider>
                       <RemindersProvider>
                         <AppThemeProvider>
-                          <AppShell fontsLoaded={fontsLoaded} />
+                          {/* An outdated build shows only Update Progresso (appUpdate). */}
+                          <UpdateGate>
+                            <AppShell fontsLoaded={fontsLoaded} />
+                          </UpdateGate>
                           <WidgetSync />
                           <PushSync />
                           <AppleHealthSync />
