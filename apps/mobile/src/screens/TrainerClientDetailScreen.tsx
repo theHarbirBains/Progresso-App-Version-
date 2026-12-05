@@ -750,6 +750,18 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
             }}
           />
         ) : null}
+        {client && client.status === 'active' ? (
+          <ListRow
+            testID="trainer-client-group"
+            title="Group Workout"
+            subtitle="Coach them with other clients at once"
+            divider
+            onPress={() => {
+              setManageOpen(false);
+              navigation.navigate('TrainerGroupStart', { clientIds: [clientId] });
+            }}
+          />
+        ) : null}
         {client?.source === 'managed' ? (
           <ListRow
             testID="trainer-client-edit"

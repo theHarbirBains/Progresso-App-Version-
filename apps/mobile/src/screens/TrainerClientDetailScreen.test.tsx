@@ -305,6 +305,14 @@ describe('TrainerClientDetailScreen', () => {
     });
   });
 
+  it('starts a group workout with them ticked, from the menu', async () => {
+    renderDetail();
+
+    fireEvent.press(await screen.findByTestId('trainer-client-manage'));
+    fireEvent.press(await screen.findByTestId('trainer-client-group'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainerGroupStart', { clientIds: ['client-1'] });
+  });
+
   it('offers editing only for a managed client, from the menu', async () => {
     mockListTrainerClients.mockResolvedValue([{ ...client, source: 'linked' }]);
     renderDetail();

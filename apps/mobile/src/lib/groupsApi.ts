@@ -70,6 +70,8 @@ export function createGroup(
     workoutId?: string;
     splitDayId?: string;
     workoutName?: string;
+    /** A trainer coaching a group of their clients alone, with no workout of their own in it. */
+    clientsOnly?: boolean;
     friendUsernames?: string[];
     clientIds?: string[];
     guestNames?: string[];

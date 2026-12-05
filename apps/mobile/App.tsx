@@ -80,6 +80,7 @@ import { TrainerClientFormScreen } from './src/screens/TrainerClientFormScreen';
 import { TrainerActivityScreen } from './src/screens/TrainerActivityScreen';
 import { TrainerClientsScreen } from './src/screens/TrainerClientsScreen';
 import { TrainerSessionsScreen } from './src/screens/TrainerSessionsScreen';
+import { TrainerGroupStartScreen } from './src/screens/TrainerGroupStartScreen';
 import { useTrainerStatus } from './src/trainer/useTrainerStatus';
 import { FoodLibraryScreen } from './src/screens/FoodLibraryScreen';
 import { FoodSearchScreen } from './src/screens/FoodSearchScreen';
@@ -640,6 +641,7 @@ function Root() {
                     />
                     <Stack.Screen name="TrainerActivity" component={TrainerActivityScreen} />
                     <Stack.Screen name="TrainerSessions" component={TrainerSessionsScreen} />
+                    <Stack.Screen name="TrainerGroupStart" component={TrainerGroupStartScreen} />
                     <Stack.Screen name="FindPeople" component={FindPeopleScreen} />
                     <Stack.Screen name="Notifications" component={NotificationsScreen} />
                     <Stack.Screen name="PersonProfile" component={PersonProfileScreen} />

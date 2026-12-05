@@ -305,3 +305,62 @@ describe('GroupSessionScreen', () => {
     expect(mockStartActivity).not.toHaveBeenCalled();
   });
 });
+
+describe('GroupSessionScreen -- a trainer coaching their clients alone', () => {
+  // The host, with no workout of their own: only the clients train.
+  const coachingGroup = () =>
+    group({
+      members: [
+        {
+          userId: 'me',
+          displayName: 'Coach',
+          role: 'host',
+          status: 'joined',
+          isGuest: false,
+          workoutId: null,
+          workoutSplitDayId: null,
+          workoutName: null,
+        },
+        {
+          userId: 'sam',
+          displayName: 'Sam Lee',
+          role: 'member',
+          status: 'joined',
+          isGuest: false,
+          workoutId: 'w-sam',
+          workoutSplitDayId: null,
+          workoutName: 'Bootcamp',
+        },
+        {
+          userId: 'ana',
+          displayName: 'Ana',
+          role: 'member',
+          status: 'joined',
+          isGuest: false,
+          workoutId: 'w-ana',
+          workoutSplitDayId: null,
+          workoutName: 'Bootcamp',
+        },
+      ],
+    });
+
+  it("runs the clients' workouts, a tab each, with no You", async () => {
+    mockGetGroup.mockResolvedValue(coachingGroup());
+    renderScreen();
+
+    expect(await screen.findByTestId('group-workout')).toHaveTextContent(/editor w-sam,w-ana/);
+    expect(screen.getByTestId('group-workout-tabs')).toHaveTextContent(/Sam/);
+    expect(screen.getByTestId('group-workout-tabs')).not.toHaveTextContent(/You/);
+    // Add Exercise offers a client's previous exercises, never the trainer's own.
+    const { fetchPreviousExercises } = jest.requireMock('../workouts/previousExerciseQueries') as {
+      fetchPreviousExercises: jest.Mock;
+    };
+    await waitFor(() => expect(fetchPreviousExercises).toHaveBeenCalledWith('sam'));
+  });
+
+  it('cancels the group workout, by that name', async () => {
+    mockGetGroup.mockResolvedValue(coachingGroup());
+    renderScreen();
+    expect(await screen.findByTestId('group-cancel')).toHaveTextContent(/Cancel Group Workout/);
+  });
+});

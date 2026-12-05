@@ -76,6 +76,7 @@ const ROUTE_TABS: Partial<Record<keyof RootStackParamList, BottomNavDestination 
   TrainerClaimCode: 'clients',
   TrainerActivity: 'activity',
   TrainerSessions: 'sessions',
+  TrainerGroupStart: 'sessions',
   TrainerLogWorkout: 'sessions',
   TrainerLiveWorkout: 'sessions',
 };

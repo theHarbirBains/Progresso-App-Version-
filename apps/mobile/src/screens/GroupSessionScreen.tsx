@@ -52,12 +52,23 @@ export function GroupSessionScreen({ navigation, route }: Props) {
   const { refetch: refetchAllTimeStats } = useAllTimeStats();
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
-  // Add Exercise's previous exercises -- the signed-in person's own, with their split day's
-  // muscles when their group workout is one (unknown until the group is read).
+  // A trainer coaching a group of their clients alone: the host, with no workout of their own.
+  const coaching =
+    group !== null &&
+    group.hostId === userId &&
+    !group.members.some((member) => member.userId === userId && member.workoutId);
+  // Whose previous exercises Add Exercise offers: the signed-in person's own, with their split
+  // day's muscles when their group workout is one (unknown until the group is read) -- or, for a
+  // trainer coaching, the first client's in the group (their trainer can read them).
+  const coached = coaching
+    ? group.members.find((member) => member.status === 'joined' && member.workoutId)
+    : undefined;
   const previousExercises = usePreviousExercises(
-    userId || undefined,
+    coaching ? coached?.userId : userId || undefined,
     group
-      ? (group.members.find((member) => member.userId === userId)?.workoutSplitDayId ?? null)
+      ? coaching
+        ? (coached?.workoutSplitDayId ?? null)
+        : (group.members.find((member) => member.userId === userId)?.workoutSplitDayId ?? null)
       : undefined,
   );
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +180,7 @@ export function GroupSessionScreen({ navigation, route }: Props) {
   function cancel() {
     if (!accessToken) return;
     Alert.alert(
-      'Cancel your workout?',
+      coaching ? 'Cancel the group workout?' : 'Cancel your workout?',
       isHost
         ? 'Everyone’s open workout in this group is discarded and the group ends. Nothing is saved. This cannot be undone.'
         : 'Your workout is discarded and you leave the group. This cannot be undone.',
@@ -338,7 +349,12 @@ export function GroupSessionScreen({ navigation, route }: Props) {
             accentColor={theme.accent}
             onAccentColor={theme.onAccent}
           />
-          <TextButton testID="group-cancel" label="Cancel Workout" destructive onPress={cancel} />
+          <TextButton
+            testID="group-cancel"
+            label={coaching ? 'Cancel Group Workout' : 'Cancel Workout'}
+            destructive
+            onPress={cancel}
+          />
         </View>
       ) : null}
     </Screen>

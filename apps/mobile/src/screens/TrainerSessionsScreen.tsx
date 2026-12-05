@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
@@ -7,8 +8,8 @@ import { ErrorState } from '../design/ErrorState';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale } from '../design/theme';
-import { listTrainerClients } from '../lib/api';
+import { colors, radii, spacing, typeScale } from '../design/theme';
+import { listGroups, listTrainerClients, type GroupSummary } from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
@@ -18,6 +19,8 @@ import {
   SettingsRow,
   settingsListStyles,
 } from '../settings/SettingsList';
+import { withAlpha } from '../theme/accentColor';
+import { ClientAvatar } from '../trainer/ClientAvatar';
 import { clientName, pickableClients } from '../trainer/clientPicker';
 import {
   fetchMyOpenLiveSessions,
@@ -31,6 +34,8 @@ type Props = RootStackScreenProps<'TrainerSessions'>;
 
 interface SessionsData {
   open: TrainerOpenSession[];
+  /** The live group workouts you're in -- coaching your clients, or training with them. */
+  groups: GroupSummary[];
   clients: ActivityClient[];
 }
 
@@ -42,11 +47,13 @@ function startedLabel(iso: string): string {
 }
 
 /**
- * The Trainer Workspace's Sessions tab: the live sessions you're running now, to pick
- * back up, then every client with the two ways to log for them -- Start their live workout
- * as they train (or Resume theirs), or Log a workout they've already done. Start opens Start
- * Workout on their split, never asking them -- the link is their say-so (Harbir's call,
- * 2026-12-04); and only one session runs at a time, so Start waits while another is open.
+ * The Trainer Workspace's Sessions tab: what you're running now, to pick back up -- each client's
+ * live workout, in their rank frame, and each group workout you're in -- then a Group Workout of
+ * your clients alone (Harbir's ask, 2026-12-05: coached, with nothing logged for you), then every
+ * client with the two ways to log for them: Start their live workout as they train (or Resume
+ * theirs), or Log one they've already done. Start opens Start Workout on their split, never asking
+ * them -- the link is their say-so (Harbir's call, 2026-12-04); and only one client's live workout
+ * runs at a time, so Start waits while another is open (a group is apart from that).
  */
 export function TrainerSessionsScreen({ navigation }: Props) {
   const { session, user } = useAuth();
@@ -58,7 +65,7 @@ export function TrainerSessionsScreen({ navigation }: Props) {
 
   // What this page showed last time (lib/lastShown.ts): reopening the tab starts from it.
   const [data, setData] = useState<SessionsData | null>(
-    () => recallShown<SessionsData>(userId, 'trainer.sessions') ?? null,
+    () => recallShown<SessionsData>(userId, 'trainer.sessions.v2') ?? null,
   );
   const [error, setError] = useState<string | null>(null);
 
@@ -66,20 +73,25 @@ export function TrainerSessionsScreen({ navigation }: Props) {
     if (!accessToken || !userId) return;
     setError(null);
     try {
-      const [open, clients] = await Promise.all([
+      const [open, clients, groups] = await Promise.all([
         fetchMyOpenLiveSessions(userId),
         listTrainerClients(accessToken),
+        // The groups are an extra: a failure leaves them out.
+        listGroups(accessToken).catch(() => [] as GroupSummary[]),
       ]);
       const next: SessionsData = {
         open,
+        groups,
         // Active clients only (sorted by name) -- you can't log for someone who hasn't accepted yet.
         clients: pickableClients(clients, new Set()).map((client) => ({
           clientId: client.clientId as string,
           name: clientName(client),
+          avatarUrl: client.avatarUrl ?? null,
+          rankPeak: client.rankPeak,
         })),
       };
       setData(next);
-      rememberShown(userId, 'trainer.sessions', next);
+      rememberShown(userId, 'trainer.sessions.v2', next);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load sessions');
     }
@@ -91,9 +103,11 @@ export function TrainerSessionsScreen({ navigation }: Props) {
     return unsubscribe;
   }, [navigation, load]);
 
-  // A trainer runs one live session at a time (the database allows no second), so
+  // A trainer runs one client's live workout at a time (the database allows no second), so
   // while one is open the other clients' Start waits for it to finish.
   const running = data?.open[0];
+  const groups = data?.groups ?? [];
+  const faces = new Map((data?.clients ?? []).map((client) => [client.clientId, client]));
 
   function resume(open: TrainerOpenSession) {
     navigation.navigate('TrainerLiveWorkout', {
@@ -132,19 +146,70 @@ export function TrainerSessionsScreen({ navigation }: Props) {
         </SettingsNote>
       ) : null}
 
-      {running ? (
+      {running || groups.length > 0 ? (
         <SettingsGroup testID="trainer-sessions-live" title="Live now">
-          {data?.open.map((open, index) => (
+          {data?.open.map((open, index) => {
+            const face = faces.get(open.clientId);
+            return (
+              <SettingsRow
+                key={open.workoutId}
+                testID={`trainer-sessions-live-${open.workoutId}`}
+                leading={
+                  <ClientAvatar
+                    name={open.clientName}
+                    avatarUrl={face?.avatarUrl}
+                    rankPeak={face?.rankPeak}
+                    size={44}
+                    live
+                  />
+                }
+                title={open.clientName}
+                subtitle={startedLabel(open.startedAt)}
+                trailing={<ResumePill accent={theme.accent} />}
+                chevron={false}
+                accessibilityLabel={`${open.clientName}, ${startedLabel(open.startedAt)}, resume`}
+                first={index === 0}
+                onPress={() => resume(open)}
+              />
+            );
+          })}
+          {groups.map((group, index) => (
             <SettingsRow
-              key={open.workoutId}
-              testID={`trainer-sessions-live-${open.workoutId}`}
-              glyph="play-circle"
-              title={open.clientName}
-              subtitle={startedLabel(open.startedAt)}
-              first={index === 0}
-              onPress={() => resume(open)}
+              key={group.id}
+              testID={`trainer-sessions-group-${group.id}`}
+              leading={
+                <View
+                  style={[styles.groupWell, { backgroundColor: withAlpha(theme.accent, 0.14) }]}
+                >
+                  <Feather name="users" size={20} color={theme.accent} />
+                </View>
+              }
+              title={group.name}
+              subtitle={`Group workout · ${startedLabel(group.startedAt)}`}
+              trailing={<ResumePill accent={theme.accent} />}
+              chevron={false}
+              accessibilityLabel={`${group.name}, group workout, ${startedLabel(group.startedAt)}, resume`}
+              first={index === 0 && (data?.open.length ?? 0) === 0}
+              onPress={() => navigation.navigate('GroupSession', { groupId: group.id })}
             />
           ))}
+        </SettingsGroup>
+      ) : null}
+
+      {data && data.clients.length > 0 ? (
+        <SettingsGroup testID="trainer-sessions-group-start" title="Train together">
+          <SettingsRow
+            testID="trainer-sessions-start-group"
+            first
+            leading={
+              <View style={[styles.groupWell, { backgroundColor: withAlpha(theme.accent, 0.14) }]}>
+                <Feather name="users" size={20} color={theme.accent} />
+              </View>
+            }
+            title="Group Workout"
+            subtitle="Coach several clients at once — just them, not you"
+            onPress={() => navigation.navigate('TrainerGroupStart')}
+          />
         </SettingsGroup>
       ) : null}
 
@@ -168,7 +233,7 @@ export function TrainerSessionsScreen({ navigation }: Props) {
               <SettingsNote>
                 <Text testID="trainer-sessions-clients-note" style={styles.note}>
                   {running
-                    ? `You run one live workout at a time. Finish ${running.clientName}’s to start another, or log a past workout for anyone.`
+                    ? `You run one client’s live workout at a time. Finish ${running.clientName}’s to start another, or log a past workout for anyone.`
                     : 'Start their workout as they train, or log one they’ve already done.'}
                 </Text>
               </SettingsNote>
@@ -178,6 +243,15 @@ export function TrainerSessionsScreen({ navigation }: Props) {
                   <SettingsRow
                     key={client.clientId}
                     testID={`trainer-sessions-client-${client.clientId}`}
+                    leading={
+                      <ClientAvatar
+                        name={client.name}
+                        avatarUrl={client.avatarUrl}
+                        rankPeak={client.rankPeak}
+                        size={44}
+                        live={open !== undefined}
+                      />
+                    }
                     title={client.name}
                     first={index === 0}
                     trailing={
@@ -215,6 +289,16 @@ export function TrainerSessionsScreen({ navigation }: Props) {
   );
 }
 
+/** "Resume", quietly, at a live row's end. */
+function ResumePill({ accent }: { accent: string }) {
+  return (
+    <View style={[styles.resume, { backgroundColor: withAlpha(accent, 0.16) }]}>
+      <Feather name="play" size={12} color={accent} />
+      <Text style={[styles.resumeText, { color: accent }]}>Resume</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   note: {
     ...typeScale.subhead,
@@ -223,5 +307,23 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  groupWell: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resume: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
+  },
+  resumeText: {
+    ...typeScale.label,
   },
 });

@@ -95,6 +95,11 @@ export type RootStackParamList = {
   TrainerActivity: undefined;
   /** The Trainer Workspace's Sessions tab: live sessions to resume, and Start / Log for each client. */
   TrainerSessions: undefined;
+  /**
+   * A group workout of the trainer's clients alone, coached with no workout of their own -- from
+   * Sessions, or a client's page with them ticked (`clientIds`).
+   */
+  TrainerGroupStart: { clientIds?: string[] } | undefined;
   TrainerAccess: undefined;
   /** Group workouts: start one, and see the live ones you are in. */
   Groups: undefined;

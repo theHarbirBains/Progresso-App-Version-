@@ -12,6 +12,7 @@ jest.mock('../auth/AuthProvider', () => ({
 
 jest.mock('../lib/api', () => ({
   listTrainerClients: jest.fn(),
+  listGroups: jest.fn(async () => []),
 }));
 
 jest.mock('../trainer/clientQueries', () => ({
@@ -182,5 +183,49 @@ describe('TrainerSessionsScreen', () => {
     mockFetchOpen.mockResolvedValue([]);
     fireEvent.press(screen.getByTestId('trainer-sessions-error-retry'));
     expect(await screen.findByTestId('trainer-sessions-client-client-1')).toBeTruthy();
+  });
+});
+
+describe('TrainerSessionsScreen -- groups', () => {
+  const { listGroups } = jest.requireMock('../lib/api') as { listGroups: jest.Mock };
+
+  it('offers a group workout of your clients alone', async () => {
+    mockFetchOpen.mockResolvedValue([]);
+    mockListTrainerClients.mockResolvedValue([sam, ana]);
+    renderScreen();
+
+    fireEvent.press(await screen.findByTestId('trainer-sessions-start-group'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainerGroupStart');
+  });
+
+  it('lists the live group workouts you are in under Live now, and opens one', async () => {
+    mockFetchOpen.mockResolvedValue([]);
+    mockListTrainerClients.mockResolvedValue([sam]);
+    listGroups.mockResolvedValueOnce([
+      {
+        id: 'g1',
+        name: 'Bootcamp',
+        hostId: 'trainer-1',
+        startedAt: '2026-12-05T09:00:00Z',
+        myRole: 'host',
+      },
+    ]);
+    renderScreen();
+
+    const row = await screen.findByTestId('trainer-sessions-group-g1');
+    expect(row).toHaveTextContent(/Bootcamp/);
+    expect(row).toHaveTextContent(/Group workout/);
+    fireEvent.press(row);
+    expect(mockNavigate).toHaveBeenCalledWith('GroupSession', { groupId: 'g1' });
+  });
+
+  it('still shows your clients when the groups cannot be read', async () => {
+    mockFetchOpen.mockResolvedValue([]);
+    mockListTrainerClients.mockResolvedValue([sam]);
+    listGroups.mockRejectedValueOnce(new Error('down'));
+    renderScreen();
+
+    expect(await screen.findByTestId('trainer-sessions-client-client-1')).toBeTruthy();
+    expect(screen.queryByTestId('trainer-sessions-live')).toBeNull();
   });
 });
