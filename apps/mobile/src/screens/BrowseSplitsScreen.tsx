@@ -70,7 +70,7 @@ function SplitCard({
               <Text style={[styles.focus, { color: accent.accent }]}>{variation.focus}</Text>
             ) : null}
           </View>
-          <Feather name="chevron-right" size={20} color={colors.textMuted} />
+          <Feather name="chevron-right" size={20} color={colors.textMuted} style={styles.chevron} />
         </View>
         {description ? <Text style={styles.description}>{description}</Text> : null}
         <SplitDayChips names={days} />
@@ -150,6 +150,10 @@ const styles = StyleSheet.create({
   name: {
     ...typeScale.title3,
     color: colors.textPrimary,
+  },
+  // Centred on the name's first line (title3's 24pt line).
+  chevron: {
+    marginTop: 2,
   },
   focus: {
     ...typeScale.footnote,

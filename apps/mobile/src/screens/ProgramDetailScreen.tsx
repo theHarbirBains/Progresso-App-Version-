@@ -29,7 +29,7 @@ import {
 import { sameSwaps, useProgramSwaps } from '../programs/programSwaps';
 import type { ProgramDay, WorkoutProgram } from '../programs/programTypes';
 import { useAppTheme } from '../theme/appThemeContext';
-import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
+import { SPLITS_GUTTER, workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramDetail'>;
 
@@ -274,6 +274,7 @@ function ProgramDetail({ program, navigation, route }: Props & { program: Workou
             testID={`program-detail-day-${d}-exercise`}
             day={day}
             owned={home ? owned : null}
+            gutter={SPLITS_GUTTER}
             onOpen={(exerciseIndex) =>
               navigation.navigate('ProgramExercise', {
                 slug: day.exercises[exerciseIndex]!.slug,

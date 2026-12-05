@@ -116,12 +116,16 @@ export function ProgramExerciseList({
   day,
   onOpen,
   owned = null,
+  gutter = 0,
   testID,
 }: {
   day: ProgramDay;
   onOpen: (exerciseIndex: number) => void;
   /** What they have at home, in a home program; null elsewhere, or when they haven't said. */
   owned?: readonly HomeEquipment[] | null;
+  /** The page's side margin: the rows, their hairlines and their pressed light run out to the
+   * screen's edges over it, their content staying in it (Meet Day's rows). */
+  gutter?: number;
   testID?: string;
 }) {
   const { accent } = useAppTheme();
@@ -147,6 +151,7 @@ export function ProgramExerciseList({
             // Pressed, the row lights the moment the finger lands, as every list row does.
             style={({ pressed }) => [
               styles.exerciseRow,
+              { marginHorizontal: -gutter, paddingHorizontal: gutter },
               i > 0 && styles.exerciseDivider,
               pressed && styles.exercisePressed,
             ]}

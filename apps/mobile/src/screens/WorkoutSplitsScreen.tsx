@@ -106,8 +106,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
           testID="workout-splits-active"
           onPress={() => open(activeSplit)}
           accessibilityLabel={[
-            activeSplit.name,
-            'your active split',
+            `${activeSplit.name}, your active split`,
             activeDayNames.length > 0 ? `Days: ${activeDayNames.join(', ')}` : activeDayCount,
           ]
             .filter(Boolean)
@@ -127,7 +126,12 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
                   {activeDayCount ? `Your active split · ${activeDayCount}` : 'Your active split'}
                 </Text>
               </View>
-              <Feather name="chevron-right" size={20} color={colors.textMuted} />
+              <Feather
+                name="chevron-right"
+                size={20}
+                color={colors.textMuted}
+                style={local.chevron}
+              />
             </View>
             <SplitDayChips testID="workout-splits-active-days" names={activeDayNames} />
           </View>
@@ -165,7 +169,8 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
         testID="workout-splits-mine"
       >
         <View>
-          {splits.length === 0 ? (
+          {/* None yet -- never said when they couldn't be read (the error says that). */}
+          {splits.length === 0 && !error ? (
             <Text testID="workout-splits-empty" style={local.empty}>
               No splits yet. Find or browse one above, or create your own.
             </Text>
@@ -221,6 +226,10 @@ const local = StyleSheet.create({
   },
   activeLine: {
     ...typeScale.footnote,
+  },
+  // Centred on the name's first line (title2's 26pt line).
+  chevron: {
+    marginTop: 3,
   },
   empty: {
     ...typeScale.subhead,

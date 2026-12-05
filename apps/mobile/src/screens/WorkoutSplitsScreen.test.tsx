@@ -96,7 +96,7 @@ describe('WorkoutSplitsScreen', () => {
     );
     expect(
       screen.getByRole('button', {
-        name: 'Upper/Lower. your active split. Days: Upper, Lower, Upper, Lower',
+        name: 'Upper/Lower, your active split. Days: Upper, Lower, Upper, Lower',
       }),
     ).toBeTruthy();
     expect(screen.getByTestId('workout-splits-heading-new')).toHaveTextContent('Find a New Split');
@@ -202,6 +202,8 @@ describe('WorkoutSplitsScreen', () => {
     renderScreen();
 
     expect(await screen.findByTestId('workout-splits-error')).toHaveTextContent('network down');
+    // Never "No splits yet" for splits that couldn't be read.
+    expect(screen.queryByTestId('workout-splits-empty')).toBeNull();
   });
 });
 
