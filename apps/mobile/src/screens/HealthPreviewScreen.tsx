@@ -125,8 +125,10 @@ export function HealthPreviewScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  // Each page's parts carry their own room (sections on hairlines, Meet Day).
+  // Each page's parts carry their own room (sections on hairlines, Meet Day), inside the screen's
+  // 16pt gutter -- Set Up Health's answer rows reach back out to the edge through it.
   content: {
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
   loading: {

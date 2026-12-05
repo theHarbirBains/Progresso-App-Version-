@@ -157,6 +157,7 @@ export function AppleHealthConnectScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   content: {
     gap: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
   hero: {

@@ -106,7 +106,9 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
   },
+  // The screen's one left edge, as Progress's other tabs have (useSectionScroll's gutter).
   content: {
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl,
   },
   loading: {
