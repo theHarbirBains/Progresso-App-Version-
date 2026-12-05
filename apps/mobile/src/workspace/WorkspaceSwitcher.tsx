@@ -40,6 +40,8 @@ export function WorkspaceSwitcher({ testID = 'workspace-switcher' }: { testID?: 
   if (!workspace?.isTrainer) return null;
 
   function openPanel() {
+    // While they choose, the other workspace's first page starts reading.
+    workspace?.prepare?.(workspace.workspace === 'trainer' ? 'personal' : 'trainer');
     const node = pill.current;
     if (node && typeof node.measureInWindow === 'function') {
       node.measureInWindow((x, y, width, height) => {

@@ -12,23 +12,23 @@ import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { UnderlineTabs } from '../design/UnderlineTabs';
 import { colors, spacing, typeScale } from '../design/theme';
-import {
-  getTrainerStatus,
-  listGroups,
-  listTrainerClients,
-  type GroupSummary,
-  type TrainerClient,
-} from '../lib/api';
+import type { TrainerClient } from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
+import { SHOW_ALL_WITHIN_MS } from '../lib/useShowAllAtOnce';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SettingsGroup, SettingsNote, settingsListStyles } from '../settings/SettingsList';
 import { CenteredFigures } from '../trainer/CenteredFigures';
 import { ClientRosterRow } from '../trainer/ClientRosterRow';
 import { clientName } from '../trainer/clientPicker';
-import { fetchMyOpenLiveSessions, type TrainerOpenSession } from '../trainer/clientQueries';
-import { fetchClientsNextDays } from '../trainer/clientSplit';
-import { fetchClientsTraining, type ClientTraining } from '../trainer/clientTraining';
+import {
+  CLIENTS_PAGE_SHOWN_KEY,
+  readClientsPageNow,
+  rosterOnly,
+  trains,
+  type ClientsPage,
+} from '../trainer/clientsPage';
+import type { ClientTraining } from '../trainer/clientTraining';
 import { LiveNowSection } from '../trainer/LiveNowSection';
 import type { NextWorkoutPlan } from '../workouts/nextWorkout';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -38,11 +38,6 @@ type Props = RootStackScreenProps<'TrainerClients'>;
 
 const byName = (a: TrainerClient, b: TrainerClient) =>
   clientName(a).localeCompare(clientName(b), undefined, { sensitivity: 'base' });
-
-/** Whether you train them: active, with an account or tracked. */
-function trains(client: TrainerClient): boolean {
-  return client.status === 'active' && client.clientId !== null;
-}
 
 type NextDays = ReadonlyMap<string, NextWorkoutPlan | null>;
 
@@ -115,11 +110,6 @@ const SEARCH_FROM = 6;
 
 const NO_TRAINING: ReadonlyMap<string, ClientTraining> = new Map();
 
-interface Roster {
-  isTrainer: boolean;
-  clients: TrainerClient[];
-}
-
 /**
  * The Trainer Workspace's home: every client at a glance (Harbir's asks, 2026-12-05). Centred at
  * the top, the coaching figure -- how many of your clients have trained this week -- with this
@@ -130,8 +120,12 @@ interface Roster {
  * then those you're waiting on -- each with their picture in its rank frame, their next split day,
  * when they last trained, and Live while you're running their workout. Read each time the page
  * comes into view (they train, and their splits change, elsewhere), starting from what it showed
- * last; only the first read shows placeholders, and an extra that can't be read (their training,
- * next days, what's live) leaves the page without it.
+ * last. **It all shows at once** (Harbir's call, 2026-12-05 -- the names came first, then each
+ * client's figures a second later): the roster and every extra are read together
+ * (`trainer/clientsPage.ts` -- begun as the workspace switcher opens, so it's usually in before the
+ * page shows) and land in one go; the first read shows placeholders until then, or for
+ * SHOW_ALL_WITHIN_MS at most before showing the roster with what's in. An extra that can't be read
+ * (their training, next days, what's live) leaves the page without it.
  */
 export function TrainerClientsScreen({ navigation }: Props) {
   const { session, user } = useAuth();
@@ -141,61 +135,34 @@ export function TrainerClientsScreen({ navigation }: Props) {
   // The workspace switcher (absent outside the app shell, e.g. in a test).
   const workspace = useWorkspace();
 
-  const [roster, setRoster] = useState<Roster | null>(
-    () => recallShown<Roster>(userId, 'trainer.clients') ?? null,
+  const [page, setPage] = useState<ClientsPage | null>(
+    () => recallShown<ClientsPage>(userId, CLIENTS_PAGE_SHOWN_KEY) ?? null,
   );
   const [error, setError] = useState<string | null>(null);
-  // Each client's week -- null until read, so the page never says 0 trained before it knows.
-  const [read, setTraining] = useState<ReadonlyMap<string, ClientTraining> | null>(null);
-  const training = read ?? NO_TRAINING;
-  const [nextDays, setNextDays] = useState<NextDays>(new Map());
-  const [open, setOpen] = useState<TrainerOpenSession[]>([]);
-  const [groupsLive, setGroupsLive] = useState<GroupSummary[]>([]);
   const [filter, setFilter] = useState<RosterFilter>('all');
   const [query, setQuery] = useState('');
 
-  const loadExtras = useCallback(
-    async (clients: TrainerClient[]) => {
-      const trainedIds = clients.filter(trains).map((c) => c.clientId!);
-      // Each extra on its own, so one failing never takes the others with it.
-      await Promise.all([
-        fetchClientsTraining(trainedIds)
-          .then(setTraining)
-          .catch(() => undefined),
-        trainedIds.length > 0
-          ? fetchClientsNextDays(trainedIds)
-              .then(setNextDays)
-              .catch(() => undefined)
-          : Promise.resolve(),
-        userId
-          ? fetchMyOpenLiveSessions(userId)
-              .then(setOpen)
-              .catch(() => undefined)
-          : Promise.resolve(),
-        accessToken
-          ? listGroups(accessToken)
-              .then(setGroupsLive)
-              .catch(() => undefined)
-          : Promise.resolve(),
-      ]);
-    },
-    [userId, accessToken],
-  );
-
   const load = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken || !userId) return;
     setError(null);
+    const read = readClientsPageNow(accessToken, userId);
+    // Waited long enough with nothing to show: the roster, its extras following.
+    const waited = setTimeout(() => {
+      read.roster
+        .then((roster) => setPage((current) => current ?? rosterOnly(roster)))
+        .catch(() => undefined);
+    }, SHOW_ALL_WITHIN_MS);
     try {
-      const { isTrainer } = await getTrainerStatus(accessToken);
-      const clients = isTrainer ? await listTrainerClients(accessToken) : [];
-      const next = { isTrainer, clients };
-      setRoster(next);
-      rememberShown(userId, 'trainer.clients', next);
-      if (isTrainer && clients.length > 0) void loadExtras(clients);
+      const next = await read.page;
+      setPage(next);
+      // Kept whole -- roster, figures and all -- so coming back shows it at once.
+      rememberShown(userId, CLIENTS_PAGE_SHOWN_KEY, next);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your clients');
+    } finally {
+      clearTimeout(waited);
     }
-  }, [accessToken, userId, loadExtras]);
+  }, [accessToken, userId]);
 
   // Each time the page comes into view -- the first included, so no separate mount read.
   useEffect(() => {
@@ -207,8 +174,15 @@ export function TrainerClientsScreen({ navigation }: Props) {
     if (!navigation.addListener) void load();
   }, [navigation, load]);
 
-  const clients = useMemo(() => roster?.clients ?? [], [roster]);
-  const isTrainer = roster?.isTrainer === true;
+  const roster = page;
+  const clients = useMemo(() => page?.clients ?? [], [page]);
+  const isTrainer = page?.isTrainer === true;
+  // Each client's week -- null until read, so the page never says 0 trained before it knows.
+  const read = page?.training ?? null;
+  const training = read ?? NO_TRAINING;
+  const nextDays: NextDays = page?.nextDays ?? new Map();
+  const open = page?.open ?? [];
+  const groupsLive = page?.groups ?? [];
   // Your clients (with an account or tracked), then those you're waiting on.
   const yours = useMemo(() => clients.filter(trains).sort(byName), [clients]);
   const waiting = useMemo(() => clients.filter((c) => !trains(c)).sort(byName), [clients]);
@@ -350,16 +324,21 @@ export function TrainerClientsScreen({ navigation }: Props) {
             ) : null}
             <CenteredFigures
               figures={[
-                {
-                  testID: 'trainer-clients-count-workouts',
-                  value: String(workoutsThisWeek),
-                  label: 'Workouts This Week',
-                },
-                {
-                  testID: 'trainer-clients-count-month',
-                  value: String(workoutsThisMonth),
-                  label: 'Last 30 Days',
-                },
+                // Their workouts only once read -- never a 0 before the page knows.
+                ...(read
+                  ? [
+                      {
+                        testID: 'trainer-clients-count-workouts',
+                        value: String(workoutsThisWeek),
+                        label: 'Workouts This Week',
+                      },
+                      {
+                        testID: 'trainer-clients-count-month',
+                        value: String(workoutsThisMonth),
+                        label: 'Last 30 Days',
+                      },
+                    ]
+                  : []),
                 {
                   testID: 'trainer-clients-count-waiting',
                   value: String(waiting.length),

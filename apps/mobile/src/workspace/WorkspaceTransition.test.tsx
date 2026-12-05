@@ -1,5 +1,9 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { WorkspaceTransition, type WorkspaceSwitchRequest } from './WorkspaceTransition';
+import {
+  MAX_HOLD_MS,
+  WorkspaceTransition,
+  type WorkspaceSwitchRequest,
+} from './WorkspaceTransition';
 
 let mockReduceMotion = false;
 jest.mock('../navigation/navigationTransitions', () => ({
@@ -64,6 +68,42 @@ describe('WorkspaceTransition', () => {
       jest.advanceTimersByTime(1000);
     });
     expect(onCovered).toHaveBeenCalledWith('personal');
+  });
+
+  it('holds its cover until the new workspace has its page, then lets go', async () => {
+    let pageIn: () => void = () => undefined;
+    const ready = new Promise<void>((resolve) => {
+      pageIn = resolve;
+    });
+    const { onCovered, onDone } = play({ to: 'trainer', key: 4, ready });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onCovered).toHaveBeenCalledWith('trainer');
+    // Past the usual hold, the page still reading: the cover stays.
+    act(() => {
+      jest.advanceTimersByTime(400);
+    });
+    expect(onDone).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pageIn();
+    });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('never waits on a page longer than its limit', () => {
+    const { onDone } = play({ to: 'trainer', key: 5, ready: new Promise<void>(() => undefined) });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    act(() => {
+      jest.advanceTimersByTime(MAX_HOLD_MS + 1000);
+    });
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('under Reduce Motion only fades, and still switches', () => {

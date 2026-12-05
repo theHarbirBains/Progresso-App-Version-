@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { getTrainerStatus, listTrainerClients } from '../lib/api';
+import { forgetShown } from '../lib/lastShown';
 import { fetchMyOpenLiveSessions } from '../trainer/clientQueries';
 import { fetchClientsNextDays } from '../trainer/clientSplit';
+import { forgetClientsPageAhead } from '../trainer/clientsPage';
 import { fetchClientsTraining, type ClientTraining } from '../trainer/clientTraining';
 import { TrainerClientsScreen } from './TrainerClientsScreen';
 
@@ -62,6 +64,9 @@ function renderScreen() {
 }
 
 beforeEach(() => {
+  // Each test opens the page for the first time.
+  forgetShown();
+  forgetClientsPageAhead();
   mockUseAuth.mockReturnValue({ session: { access_token: 'token-123' }, user: { id: 'trainer' } });
   mockGetTrainerStatus.mockReset();
   mockListTrainerClients.mockReset();
@@ -124,10 +129,13 @@ describe('TrainerClientsScreen', () => {
 
   it('explains that trainer mode needs a subscription, rather than showing an empty list', async () => {
     mockGetTrainerStatus.mockResolvedValue({ isTrainer: false });
+    // Read beside the status (one round trip, not two), and refused for someone who isn't one.
+    mockListTrainerClients.mockRejectedValue(new Error('Trainer subscription required'));
     renderScreen();
 
     expect(await screen.findByTestId('trainer-clients-not-trainer')).toBeTruthy();
-    expect(mockListTrainerClients).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('trainer-clients-error')).toBeNull();
+    expect(screen.queryByTestId('trainer-clients-list')).toBeNull();
   });
 
   it('invites the trainer to add their first client when they have none', async () => {
@@ -287,6 +295,70 @@ describe('TrainerClientsScreen roster', () => {
 
     expect(await screen.findByTestId('trainer-client-client-2-live')).toHaveTextContent('Live');
     expect(screen.queryByTestId('trainer-client-client-1-live')).toBeNull();
+  });
+});
+
+describe('TrainerClientsScreen all at once', () => {
+  const nextPush = new Map([
+    ['client-1', { splitId: 's', splitName: 'PPL', day: { name: 'Push' }, previousDayName: null }],
+  ]) as never;
+
+  it('shows every client with their figures together -- never the names first', async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([managed]);
+    jest
+      .mocked(fetchClientsTraining)
+      .mockResolvedValue(new Map([['client-1', { ...quiet, thisWeek: 2, last30: 5 }]]));
+    let nextDaysIn: (days: never) => void = () => undefined;
+    jest.mocked(fetchClientsNextDays).mockReturnValue(
+      new Promise((resolve) => {
+        nextDaysIn = resolve;
+      }),
+    );
+    renderScreen();
+
+    // The roster is in, but not each client's next day: still placeholders, no names alone.
+    await waitFor(() => expect(fetchClientsNextDays).toHaveBeenCalled());
+    expect(screen.getByTestId('trainer-clients-loading')).toBeTruthy();
+    expect(screen.queryByTestId('trainer-client-client-1')).toBeNull();
+
+    await act(async () => nextDaysIn(nextPush));
+
+    expect(await screen.findByTestId('trainer-client-client-1')).toHaveTextContent(/Next: Push/);
+    expect(screen.getByTestId('trainer-clients-hero')).toHaveTextContent(/1/);
+    expect(screen.getByTestId('trainer-clients-count-workouts')).toHaveTextContent(/2/);
+    expect(screen.getByTestId('trainer-clients-count-month')).toHaveTextContent(/5/);
+    expect(screen.queryByTestId('trainer-clients-loading')).toBeNull();
+  });
+
+  it('comes back to everything it showed, whole, while it reads again', async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([managed]);
+    jest
+      .mocked(fetchClientsTraining)
+      .mockResolvedValue(new Map([['client-1', { ...quiet, thisWeek: 2, last30: 5 }]]));
+    jest.mocked(fetchClientsNextDays).mockResolvedValue(nextPush);
+    const first = renderScreen();
+    expect(await screen.findByText('Next: Push')).toBeTruthy();
+    first.unmount();
+
+    // Coming back, its next read held up: what it showed is all there at once.
+    jest.mocked(fetchClientsNextDays).mockReturnValue(new Promise(() => undefined));
+    renderScreen();
+    expect(screen.getByTestId('trainer-client-client-1')).toHaveTextContent(/Next: Push/);
+    expect(screen.getByTestId('trainer-clients-count-workouts')).toHaveTextContent(/2/);
+  });
+
+  it("never shows its clients' workouts as 0 before they're read", async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([managed]);
+    jest.mocked(fetchClientsTraining).mockRejectedValue(new Error('Offline'));
+    renderScreen();
+
+    expect(await screen.findByTestId('trainer-client-client-1')).toBeTruthy();
+    expect(screen.queryByTestId('trainer-clients-count-workouts')).toBeNull();
+    expect(screen.queryByTestId('trainer-clients-hero')).toBeNull();
+    expect(screen.getByTestId('trainer-clients-count-waiting')).toBeTruthy();
   });
 });
 

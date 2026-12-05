@@ -24,12 +24,20 @@ export interface WorkspaceSwitchRequest {
   origin?: { x: number; y: number };
   /** A new one each time, so the same workspace asked for twice plays twice. */
   key: number;
+  /**
+   * Settles once the workspace's first page has what to show (the Clients page, read from the
+   * moment the switcher opened): the cover waits for it, so it lifts off a whole page.
+   */
+  ready?: Promise<void>;
 }
 
-const COVER_MS = 460;
+const COVER_MS = 400;
 const MARK_DELAY_MS = 120;
-const HOLD_MS = 360;
-const REVEAL_MS = 380;
+/** The least the cover holds once the workspace is in place, so its mark is seen. */
+const MIN_HOLD_MS = 240;
+/** The most it waits for the page: past it, the page shows with what it has. */
+export const MAX_HOLD_MS = 1600;
+const REVEAL_MS = 320;
 const PING_MS = 720;
 const FADE_MS = 200;
 const MARK_SIZE = 112;
@@ -39,9 +47,10 @@ const MARK_SIZE = 112;
  * ground grows out of the workspace pill as a circle, rimmed in the accent, until it covers the
  * app; the workspace's mark -- the whistle medallion, or your own picture -- springs up in the
  * middle with its name, and a ring pings out from it as the other workspace is put in place
- * underneath; then the mark lifts away and the cover fades off the new workspace. About a second,
- * nothing can be tapped through it, and one haptic marks the moment it lands. Under Reduce Motion
- * the cover simply fades in and out.
+ * underneath; then the mark lifts away and the cover fades off the new workspace -- once its first
+ * page is in (`ready`, at most MAX_HOLD_MS), so it lifts off a whole page rather than one still
+ * filling in (Harbir's call, 2026-12-05). About a second, nothing can be tapped through it, and one
+ * haptic marks the moment it lands. Under Reduce Motion the cover simply fades in and out.
  */
 export function WorkspaceTransition({
   request,
@@ -69,6 +78,8 @@ export function WorkspaceTransition({
   covered.current = onCovered;
   const done = useRef(onDone);
   done.current = onDone;
+  const ready = useRef(request?.ready);
+  ready.current = request?.ready;
 
   const key = request?.key;
   const to = request?.to;
@@ -80,11 +91,43 @@ export function WorkspaceTransition({
     reveal.setValue(0);
     let running: Animated.CompositeAnimation | null = null;
     let cancelled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     const land = () => {
       if (cancelled) return;
       covered.current(to);
       haptic('medium');
       AccessibilityInfo.announceForAccessibility?.(WORKSPACES[to].title);
+    };
+    // Once the workspace is in place: hold until its page is in (and drawn -- two frames), at least
+    // MIN_HOLD_MS and at most MAX_HOLD_MS, then lift the cover.
+    const holdThen = (lift: () => void) => {
+      let lifted = false;
+      let held = false;
+      // Nothing to wait for (My Workspace starts from what it showed last): only the hold.
+      let pageIn = !ready.current;
+      const go = () => {
+        if (lifted || cancelled) return;
+        lifted = true;
+        lift();
+      };
+      const maybe = () => {
+        if (held && pageIn) go();
+      };
+      timers.push(
+        setTimeout(() => {
+          held = true;
+          maybe();
+        }, MIN_HOLD_MS),
+        setTimeout(go, MAX_HOLD_MS),
+      );
+      void ready.current?.then(() =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            pageIn = true;
+            maybe();
+          }),
+        ),
+      );
     };
 
     if (reduceMotion) {
@@ -93,12 +136,15 @@ export function WorkspaceTransition({
       running.start(() => {
         land();
         if (cancelled) return;
-        running = Animated.sequence([
-          Animated.delay(HOLD_MS),
-          Animated.timing(reveal, { toValue: 1, duration: FADE_MS, useNativeDriver: true }),
-        ]);
-        running.start(() => {
-          if (!cancelled) done.current();
+        holdThen(() => {
+          running = Animated.timing(reveal, {
+            toValue: 1,
+            duration: FADE_MS,
+            useNativeDriver: true,
+          });
+          running.start(() => {
+            if (!cancelled) done.current();
+          });
         });
       });
     } else {
@@ -130,22 +176,22 @@ export function WorkspaceTransition({
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }).start();
-        running = Animated.sequence([
-          Animated.delay(HOLD_MS),
-          Animated.timing(reveal, {
+        holdThen(() => {
+          running = Animated.timing(reveal, {
             toValue: 1,
             duration: REVEAL_MS,
             easing: Easing.bezier(0.4, 0, 0.2, 1),
             useNativeDriver: true,
-          }),
-        ]);
-        running.start(() => {
-          if (!cancelled) done.current();
+          });
+          running.start(() => {
+            if (!cancelled) done.current();
+          });
         });
       });
     }
     return () => {
       cancelled = true;
+      timers.forEach(clearTimeout);
       running?.stop();
     };
   }, [key, to, reduceMotion, cover, mark, ping, reveal]);

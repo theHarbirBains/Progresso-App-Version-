@@ -16,6 +16,11 @@ export interface WorkspaceValue {
    * switch's animation (WorkspaceTransition), grown from `origin` (a point on screen) where given.
    */
   switchTo: (workspace: Workspace, origin?: { x: number; y: number }) => void;
+  /**
+   * Gets a workspace's first page ready ahead of a switch -- as the switcher opens, the Clients
+   * page starts reading -- so it's in by the time the switch shows it.
+   */
+  prepare?: (workspace: Workspace) => void;
 }
 
 export const WorkspaceContext = createContext<WorkspaceValue | null>(null);

@@ -34,6 +34,11 @@ import {
 import { goToSection } from './src/navigation/sectionNavigation';
 import { PageArrival } from './src/navigation/useAfterTransition';
 import { forgetShown } from './src/lib/lastShown';
+import {
+  clientsPageReady,
+  forgetClientsPageAhead,
+  readClientsPageAhead,
+} from './src/trainer/clientsPage';
 import { forgetSearches } from './src/nutrition/foodSearchMemory';
 import { WorkspaceContext, type Workspace } from './src/workspace/WorkspaceContext';
 import {
@@ -287,9 +292,25 @@ function Root() {
   // A switch plays its animation (workspace/WorkspaceTransition.tsx), which swaps the workspace
   // under its cover; one asked for while another plays is ignored.
   const [workspaceSwitch, setWorkspaceSwitch] = useState<WorkspaceSwitchRequest | null>(null);
-  const switchWorkspace = useCallback((next: Workspace, origin?: { x: number; y: number }) => {
-    setWorkspaceSwitch((current) => current ?? { to: next, origin, key: Date.now() });
-  }, []);
+  const switchToken = session?.access_token;
+  const switchUserId = user?.id;
+  // The Trainer Workspace's first page, read ahead of the switch -- from the moment the switcher
+  // opens -- so the switch lifts off it whole (trainer/clientsPage.ts). My Workspace's Feed starts
+  // from what it last showed, so it needs nothing ahead.
+  const prepareWorkspace = useCallback(
+    (next: Workspace): Promise<void> | undefined => {
+      if (next !== 'trainer' || !switchToken || !switchUserId) return undefined;
+      return clientsPageReady(switchUserId, readClientsPageAhead(switchToken, switchUserId));
+    },
+    [switchToken, switchUserId],
+  );
+  const switchWorkspace = useCallback(
+    (next: Workspace, origin?: { x: number; y: number }) => {
+      const ready = prepareWorkspace(next);
+      setWorkspaceSwitch((current) => current ?? { to: next, origin, key: Date.now(), ready });
+    },
+    [prepareWorkspace],
+  );
   const landWorkspace = useCallback(
     (next: Workspace) => {
       setWorkspaceChoice(next);
@@ -299,8 +320,13 @@ function Root() {
   );
   const endWorkspaceSwitch = useCallback(() => setWorkspaceSwitch(null), []);
   const workspaceValue = useMemo(
-    () => ({ workspace, isTrainer, switchTo: switchWorkspace }),
-    [workspace, isTrainer, switchWorkspace],
+    () => ({
+      workspace,
+      isTrainer,
+      switchTo: switchWorkspace,
+      prepare: (next: Workspace) => void prepareWorkspace(next),
+    }),
+    [workspace, isTrainer, switchWorkspace, prepareWorkspace],
   );
   // A personal bottom tab is always your own app, so it brings you back to My Workspace.
   // (In the Trainer Workspace the bar shows that workspace's own tabs instead -- below.)
@@ -353,6 +379,7 @@ function Root() {
     if (status !== 'signedIn') {
       forgetShown();
       forgetSearches();
+      forgetClientsPageAhead();
     }
   }, [status]);
   const screenOptions = useCallback(
