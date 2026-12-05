@@ -84,6 +84,7 @@ describe('Browse Splits', () => {
       'browse-splits-split-upper-lower-arms-shoulders-priority',
       'browse-splits-split-upper-lower-back-biceps-priority',
       'browse-splits-split-upper-lower-chest-priority',
+      'browse-splits-split-upper-lower-back-glute-priority',
     ]);
     expect(screen.getByTestId('browse-splits-split-upper-lower-glute-priority')).toHaveTextContent(
       /Glute Priority.*Peach first, everything else second.*Lower A – Glute Focus.*5–6 exercises a workout$/,
@@ -97,7 +98,7 @@ describe('Browse Splits', () => {
     const lines = screen
       .getAllByTestId(/^browse-splits-line-/)
       .map((line) => String(line.props.children));
-    expect(new Set(lines).size).toBe(10);
+    expect(new Set(lines).size).toBe(11);
     // Never who a split is written for (Harbir's call).
     expect(screen.getByTestId('browse-splits')).not.toHaveTextContent(/for (men|women)/i);
     expectNoBareText();

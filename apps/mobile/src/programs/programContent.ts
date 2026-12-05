@@ -588,6 +588,18 @@ const UL = {
   ),
 };
 
+/** The glute work his women's split adds to them. */
+const UL_GLUTES = {
+  hipThrust: planned('mc-hip-thrust', 'Glutes', ['sm-hip-thrust', 'bb-hip-thrust'], { sets: 2 }),
+  hipAbduction: planned('mc-hip-abduction', 'Glutes', ['cb-hip-abduction'], { sets: 2 }),
+  rdl: planned(
+    'bb-romanian-deadlift',
+    'Hamstrings and glutes',
+    ['sm-romanian-deadlift', 'db-romanian-deadlift'],
+    { sets: 2 },
+  ),
+};
+
 /** Lower A: the quads first. */
 const QUAD_PRIORITY_DAY: ProgramDay = {
   name: 'Lower A – Quad Priority',
@@ -778,6 +790,55 @@ const CHEST_PRIORITY_DAYS = upperLowerDays(
   },
 );
 
+// Harbir's Back & Glute Priority (Upper / Lower) (2026-12-04), written for women: back width and
+// shoulders, a glute-and-hamstring lower day, back thickness and arms, a quad-and-glute lower day
+// -- a hip thrust on both -- and no chest exercise. The same exercises as his men's splits, with
+// his alternatives (Hip Abduction keeps one: the library has no other active hip abduction).
+const BACK_GLUTE_PRIORITY_DAYS: ProgramDay[] = [
+  {
+    name: 'Upper A – Back Width & Shoulders',
+    muscleGroups: ['back', 'shoulders'],
+    exercises: [UL.neutralPulldown, UL.tBarRow, UL.cableRow, UL.lateralRaise, UL.reversePecDeck],
+  },
+  {
+    name: 'Lower A – Glute & Hamstring Focus',
+    muscleGroups: ['glutes', 'hamstrings', 'quads', 'calves'],
+    exercises: [
+      UL_GLUTES.hipThrust,
+      UL_GLUTES.rdl,
+      UL.legCurl,
+      UL_GLUTES.hipAbduction,
+      UL.legExtension,
+      UL.calves,
+    ],
+  },
+  {
+    name: 'Upper B – Back Thickness & Arms',
+    muscleGroups: ['back', 'biceps', 'triceps', 'shoulders'],
+    exercises: [
+      UL.tBarRow,
+      UL.pulldown,
+      UL.cableRow,
+      UL.preacherCurl,
+      UL.pushdown,
+      UL.lateralRaise,
+    ],
+  },
+  {
+    name: 'Lower B – Quad & Glute Focus',
+    muscleGroups: ['quads', 'glutes', 'hamstrings', 'adductors', 'calves'],
+    exercises: [
+      UL.hackSquat,
+      UL_GLUTES.hipThrust,
+      UL.legExtension,
+      UL.legCurl,
+      UL_GLUTES.hipAbduction,
+      UL.adduction,
+      UL.calves,
+    ],
+  },
+];
+
 /** His week for each: two days on, a rest day, two more, a rest day. */
 const UL_REST_DAYS_NOTE =
   'Upper A, Lower A, a rest day, then Upper B, Lower B and another rest day.';
@@ -800,6 +861,8 @@ const ARMS_SHOULDERS_PRIORITY_DESCRIPTION =
   'Upper and lower days, each twice a week, built around your arms and shoulders: every head of the delts with triceps on Upper A, a full arm day of biceps and triceps on Upper B, chest and back kept ticking over, and a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
 const BACK_BICEPS_PRIORITY_DESCRIPTION =
   'Upper and lower days, each twice a week, for a wider, thicker back and bigger biceps: back width and two curls on Upper A, back thickness, two more curls and rear delts on Upper B, and a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
+const BACK_GLUTE_PRIORITY_DESCRIPTION =
+  'Upper and lower days, each twice a week, for a wider back and stronger glutes: back width with side and rear delts on Upper A, back thickness and arms on Upper B, a glute-and-hamstring lower day and a quad-and-glute one, with a hip thrust on both. No chest work. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
 const CHEST_PRIORITY_DESCRIPTION =
   'Upper and lower days, each twice a week, with your chest first: three chest exercises on Upper A and two more on Upper B, upper and mid chest both, with your back, shoulders and arms kept up and a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
 const CHEST_QUAD_PRIORITY_DESCRIPTION =
@@ -819,6 +882,7 @@ const TAGLINES = {
   armsShoulders: 'Shoulders that fill the shirt, arms that refuse to fit the sleeves.',
   backBiceps: 'Wider lats, thicker back, and biceps that show up before you do.',
   chest: 'All chest, all week (well, mostly): upper, mid and plenty of pressing 🏋️',
+  backGlute: 'Back days and booty days, handled: a V-taper up top and glutes that steal the show.',
 } as const;
 
 export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
@@ -890,6 +954,12 @@ export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
         days: CHEST_PRIORITY_DAYS,
         description: CHEST_PRIORITY_DESCRIPTION,
         tagline: TAGLINES.chest,
+        note: UL_REST_DAYS_NOTE,
+      },
+      'back-glute-priority': {
+        days: BACK_GLUTE_PRIORITY_DAYS,
+        description: BACK_GLUTE_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.backGlute,
         note: UL_REST_DAYS_NOTE,
       },
     },

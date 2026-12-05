@@ -99,6 +99,7 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
       e('Upper / Lower (Arms & Shoulders Priority)', 'upper-lower', 'arms-shoulders-priority'),
       e('Upper / Lower (Back & Biceps Priority)', 'upper-lower', 'back-biceps-priority'),
       e('Upper / Lower (Chest Priority)', 'upper-lower', 'chest-priority'),
+      e('Upper / Lower (Back & Glute Priority)', 'upper-lower', 'back-glute-priority'),
     ],
   },
   {

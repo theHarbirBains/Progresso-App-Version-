@@ -210,6 +210,18 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
       ).map(([id, label, emphasis]) =>
         v(id, 4, focus(label, { emphasis, categories: ['upper_lower'], audience: 'men' })),
       ),
+      // Harbir's Back & Glute Priority (2026-12-04): back and glutes first and no chest exercise,
+      // written for women -- so recommended to women only.
+      v(
+        'back-glute-priority',
+        4,
+        focus('Back & Glute Priority', {
+          emphasis: ['back', 'glutes'],
+          excludes: ['chest'],
+          categories: ['upper_lower'],
+          audience: 'women',
+        }),
+      ),
       v('strength', 4, asStrength()),
       v('powerbuilding', 4, focus('Powerbuilding', POWERBUILDING)),
       v('hypertrophy', 4, asHypertrophy()),
