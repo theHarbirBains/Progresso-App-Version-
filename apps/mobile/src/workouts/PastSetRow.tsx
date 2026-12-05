@@ -95,6 +95,7 @@ function PastSetRowComponent({
         />
         <View style={styles.setLights}>
           <Lights
+            set
             testID={testID ? `${testID}-lights` : undefined}
             done={filled}
             accessibilityLabel={`${name}, ${filled ? 'done' : 'not done'}`}

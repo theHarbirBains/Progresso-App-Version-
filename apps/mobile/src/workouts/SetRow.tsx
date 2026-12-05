@@ -164,6 +164,7 @@ function SetRowComponent({
             />
           ) : null}
           <Lights
+            set
             testID={testID ? `${testID}-lights` : undefined}
             done={completed}
             accessibilityLabel={`${name}, ${completed ? 'done' : 'not done'}${

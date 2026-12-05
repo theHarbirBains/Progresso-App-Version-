@@ -20,6 +20,11 @@ import { colors, minTouchTarget, radii, spacing, typeScale, widgetGap } from '..
  */
 export const WORKOUT_GUTTER = spacing.xxl;
 
+/** The set number's column: its key -- the number and a down-arrow -- with room to breathe. */
+export const SET_NUMBER_WIDTH = 40;
+/** A set row's three lights, glowing once lit, at the row's end. */
+const SET_LIGHTS_WIDTH = 44;
+
 export const liveWorkoutStyles = StyleSheet.create({
   // ---- Frame ---------------------------------------------------------------
   // The scrolling body: exercise blocks, then the add-exercise actions.
@@ -172,10 +177,6 @@ export const liveWorkoutStyles = StyleSheet.create({
     marginTop: 2,
   },
   // Only an exercise with a rep range of its own says so, in the accent.
-  ownRange: {
-    ...typeScale.footnote,
-    marginTop: 2,
-  },
   // Explicit "weight is per side" note for a unilateral exercise -- makes the
   // per-side convention obvious rather than leaving it to the Left/Right
   // labels alone.
@@ -240,34 +241,37 @@ export const liveWorkoutStyles = StyleSheet.create({
 
   // The exercise's record and last time, each one quiet line over its sets: a muted label, the
   // figure in mono (the accent once today's beats it), and when.
-  bestLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  lineLabel: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-  },
-  bestValue: {
-    ...typeScale.figureS,
-    color: colors.textPrimary,
-  },
-  // Last time's date, and View History on the right.
-  lastLine: {
+  // What to aim for, on one line: the rep range and the PR (figures in mono, words quiet), and
+  // History on the right.
+  targetLine: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.xs,
+    gap: spacing.md,
+    marginTop: spacing.md,
     minHeight: 28,
   },
-  viewHistory: {
+  targets: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    columnGap: spacing.sm,
+    flexShrink: 1,
   },
-  viewHistoryText: {
+  target: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.xs,
+  },
+  targetLabel: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  targetValue: {
+    ...typeScale.figureS,
+    color: colors.textPrimary,
+  },
+  historyText: {
     ...typeScale.footnote,
     fontFamily: typeScale.label.fontFamily,
   },
@@ -292,7 +296,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   setHeaderIndex: {
-    width: 28,
+    width: SET_NUMBER_WIDTH,
     ...typeScale.caption,
     color: colors.textMuted,
   },
@@ -307,7 +311,7 @@ export const liveWorkoutStyles = StyleSheet.create({
   },
   // The live rows' lights, under no heading (a live set swipes away, so there's no remove).
   setHeaderLights: {
-    width: 36,
+    width: SET_LIGHTS_WIDTH,
   },
   // Log a Past Workout's and Edit Workout's LAST column: what the set was last time, tapped to
   // copy it in (LastCell). A unilateral exercise's heading leaves room for its rows' L/R tag.
@@ -341,7 +345,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   setIndex: {
-    width: 28,
+    width: SET_NUMBER_WIDTH,
     ...typeScale.statSmall,
     color: colors.textSecondary,
   },
@@ -367,7 +371,7 @@ export const liveWorkoutStyles = StyleSheet.create({
   },
   // A set's three lights, at the row's end: unlit until it's done -- a record's mark over them.
   setLights: {
-    width: 36,
+    width: SET_LIGHTS_WIDTH,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,

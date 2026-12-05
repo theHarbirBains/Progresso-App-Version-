@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, KeyboardAvoidingView, LayoutAnimation, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createGestureController } from 'react-native-gesture-handler/jest-utils';
+import { chooseInNextMenu } from '../testUtils/itemMenu';
 import { fetchExerciseSettings, saveExerciseSetting } from '../workouts/exerciseSettingsQueries';
 import { useAuth } from '../auth/AuthProvider';
 import { clearLiveWorkoutDraft } from '../workouts/liveWorkoutDraft';
@@ -486,17 +487,20 @@ describe('ActiveWorkoutScreen', () => {
     await screen.findByTestId('exercise-card-we1');
 
     const number = screen.getByTestId('exercise-card-we1-set-s1-number');
-    expect(number).toHaveTextContent('1');
+    expect(number).toHaveTextContent(/^1/);
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
+    // The number opens the set's menu: Mark as Warm-up.
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(number);
 
-    expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent('W');
+    expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent(/^W/);
     await waitFor(() => expect(mockUpdateSet).toHaveBeenCalledWith('s1', { isWarmup: true }));
     // A warm-up counts toward nothing, Total Sets included.
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('1');
 
+    chooseInNextMenu('Make Working Set');
     fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-number'));
-    expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent('1');
+    expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent(/^1/);
     await waitFor(() => expect(mockUpdateSet).toHaveBeenCalledWith('s1', { isWarmup: false }));
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
   });
@@ -529,7 +533,7 @@ describe('ActiveWorkoutScreen', () => {
       'accessibilityLabel',
       'Drop set, set 1',
     );
-    expect(screen.getByTestId('exercise-card-we1-set-s2-number')).toHaveTextContent('2');
+    expect(screen.getByTestId('exercise-card-we1-set-s2-number')).toHaveTextContent(/^2/);
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
   });
 
@@ -869,6 +873,7 @@ describe('ActiveWorkoutScreen', () => {
     );
 
     // Marking one is learning it: the tip goes, and stays gone.
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-number'));
     expect(screen.queryByTestId('exercise-card-we1-warmup-hint')).toBeNull();
     await waitFor(() => expect(mockUpdateSet).toHaveBeenCalledWith('s1', { isWarmup: true }));
@@ -1866,7 +1871,7 @@ describe('ActiveWorkoutScreen unilateral exercises', () => {
       'accessibilityLabel',
       'Drop set, set 1',
     );
-    expect(screen.getByTestId('exercise-card-we-bss-set-3-number')).toHaveTextContent('2');
+    expect(screen.getByTestId('exercise-card-we-bss-set-3-number')).toHaveTextContent(/^2/);
 
     // Each side of the drop is typed in and saved as its own set.
     fireEvent.changeText(screen.getByTestId('exercise-card-we-bss-set-2-left-weight'), '15');
@@ -2169,7 +2174,7 @@ describe('New sets start empty', () => {
       { wrapper: TestProviders },
     );
 
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
     expect(screen.getByTestId('exercise-card-we1-set-pl1-weight').props.value).toBe('');
     expect(screen.getByTestId('exercise-card-we1-set-pl1-reps').props.value).toBe('');
     expect(screen.getByTestId('exercise-card-we1-set-pl2-weight').props.value).toBe('');
@@ -2196,7 +2201,7 @@ describe('New sets start empty', () => {
   it('never fills a new set from the same set number last session', async () => {
     mockFetchPreviousPerformance.mockResolvedValue(lastBench);
     renderScreen();
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
 
     fireEvent.press(screen.getByTestId('exercise-card-we1-add-set'));
 
@@ -2233,7 +2238,7 @@ describe('New sets start empty', () => {
     fireEvent.press(screen.getByTestId('active-workout-add-exercise'));
     fireEvent.press(await screen.findByTestId('exercise-item-ex2'));
 
-    await screen.findByTestId('exercise-card-we2-previous-session');
+    await screen.findByTestId('exercise-card-we2-view-history');
     expect(screen.getByTestId('exercise-card-we2-set-s3-weight').props.value).toBe('');
     expect(screen.getByTestId('exercise-card-we2-set-s3-reps').props.value).toBe('');
     expect(mockUpdateSet).not.toHaveBeenCalled();
@@ -2274,7 +2279,7 @@ describe('New sets start empty', () => {
       });
     });
 
-    await screen.findByTestId('exercise-card-we2-previous-session');
+    await screen.findByTestId('exercise-card-we2-view-history');
     expect(screen.getByTestId('exercise-card-we2-set-s3-weight').props.value).toBe('70');
     expect(screen.getByTestId('exercise-card-we2-set-s3-reps').props.value).toBe('');
   });
@@ -2425,7 +2430,7 @@ describe('Last Workout', () => {
     await screen.findByTestId('exercise-card-we1');
 
     expect(mockFetchPreviousPerformance).toHaveBeenCalledWith('user-1', 'ex1', 'w1');
-    expect(screen.queryByTestId('exercise-card-we1-previous-session')).toBeNull();
+    expect(screen.queryByTestId('exercise-card-we1-view-history')).toBeNull();
   });
 
   it("shows last time's sets inside today's -- the k-th beside the k-th, faint -- and a tap copies one in", async () => {
@@ -2443,8 +2448,8 @@ describe('Last Workout', () => {
     });
     await screen.findByTestId('exercise-card-we1');
 
-    const section = await screen.findByTestId('exercise-card-we1-previous-session');
-    expect(section).toHaveTextContent(/Last time · Jan \d+, 2026/);
+    // Last time's date is in its History now; the card has its values beside today's sets.
+    await screen.findByTestId('exercise-card-we1-view-history');
     // Each of today's sets beside last time's matching one, in logged order.
     expect(screen.getByTestId('exercise-card-we1-set-s1-last')).toHaveTextContent('100×5');
     expect(screen.getByTestId('exercise-card-we1-set-s2-last')).toHaveTextContent('97.5×5');
@@ -2488,8 +2493,7 @@ describe('Last Workout', () => {
     await waitFor(() =>
       expect(mockFetchPreviousPerformance).toHaveBeenCalledWith('user-1', 'ex2', 'w1'),
     );
-    const section = await screen.findByTestId('exercise-card-we2-previous-session');
-    expect(section).toHaveTextContent(/Last time · Jan \d+, 2026/);
+    await screen.findByTestId('exercise-card-we2-view-history');
     expect(await screen.findByText('60×8')).toBeTruthy();
   });
 
@@ -2502,7 +2506,7 @@ describe('Last Workout', () => {
     render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
     });
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
 
     fireEvent.press(screen.getByTestId('exercise-card-we1-view-history'));
 
@@ -2544,7 +2548,7 @@ describe('Last Workout', () => {
       wrapper: TestProviders,
     });
 
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
     expect(screen.getByTestId('exercise-card-we1-set-s2-last')).toHaveTextContent('1:15');
     expect(screen.getByTestId('exercise-card-we1-view-history')).toBeTruthy();
 
@@ -2617,7 +2621,7 @@ describe('Progressive overload', () => {
     );
     renderScreen();
 
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
     expect(screen.queryByTestId('exercise-card-we1-progression-cue')).toBeNull();
   });
 
@@ -2625,7 +2629,7 @@ describe('Progressive overload', () => {
     mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 100, reps: 7 }]));
     renderScreen();
 
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
     expect(screen.queryByTestId('exercise-card-we1-progression-cue')).toBeNull();
     expect(screen.queryByTestId('exercise-card-we1-cue')).toBeNull();
     expect(screen.queryByText(/Keep your top set weight/)).toBeNull();
@@ -2651,11 +2655,11 @@ describe('Progressive overload', () => {
     mockFetchPreviousPerformance.mockResolvedValue(lastSession([{ weightKg: 100, reps: 13 }]));
     renderScreen();
 
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
     expect(screen.queryByTestId('exercise-card-we1-progression-cue')).toBeNull();
   });
 
-  it('shows the all-time best within the range, with its date, from the PRs already kept', async () => {
+  it('shows the all-time best within the range, from the PRs already kept', async () => {
     mockFetchAllRepPRs.mockResolvedValue([
       {
         exerciseId: 'ex1',
@@ -2673,8 +2677,8 @@ describe('Progressive overload', () => {
     const best = await screen.findByTestId('exercise-card-we1-best');
     expect(best).toHaveTextContent(/PR.*105 kg × 9/);
     expect(best).not.toHaveTextContent(/8–12/);
-    // When it was set, as a date.
-    expect(best).toHaveTextContent(/[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+    // When it was set is in its History, not on the card.
+    expect(best).not.toHaveTextContent(/\d{4}/);
   });
 
   it('marks the top set PR when it beats the best top set kept -- a PR is a top set now', async () => {
@@ -2933,7 +2937,7 @@ describe('ActiveWorkoutScreen renders no bare text outside <Text>', () => {
     render(<ActiveWorkoutScreen navigation={navigation} route={route} />, {
       wrapper: TestProviders,
     });
-    await screen.findByTestId('exercise-card-we1-previous-session');
+    await screen.findByTestId('exercise-card-we1-view-history');
 
     expectNoBareText();
   });
@@ -2952,7 +2956,8 @@ describe("ActiveWorkoutScreen -- an exercise's own rep range", () => {
     });
 
     await screen.findByTestId('exercise-card-we1');
-    expect(screen.queryByTestId('exercise-card-we1-own-range')).toBeNull();
+    // The person's range, as every exercise without its own aims for.
+    expect(screen.getByTestId('exercise-card-we1-target-range')).toHaveTextContent(/^8–12/);
 
     fireEvent.press(screen.getByTestId('exercise-card-we1-menu'));
     fireEvent.press(screen.getByTestId('exercise-card-we1-range'));
@@ -2969,9 +2974,7 @@ describe("ActiveWorkoutScreen -- an exercise's own rep range", () => {
       incrementKg: null,
     });
     await waitFor(() =>
-      expect(screen.getByTestId('exercise-card-we1-own-range')).toHaveTextContent(
-        'Own range 10–14',
-      ),
+      expect(screen.getByTestId('exercise-card-we1-target-range')).toHaveTextContent(/^10–14/),
     );
   });
 
@@ -2994,7 +2997,7 @@ describe("ActiveWorkoutScreen -- an exercise's own rep range", () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByTestId('exercise-card-we1-own-range')).toHaveTextContent('Own range 5'),
+      expect(screen.getByTestId('exercise-card-we1-target-range')).toHaveTextContent(/^5reps/),
     );
     expect(fetchExerciseSettings).toHaveBeenCalledWith('user-1');
   });

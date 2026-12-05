@@ -5,6 +5,13 @@ import { colors } from './theme';
 
 const SIZE = 6;
 const GAP = 3;
+/**
+ * A set row's lights (Harbir's call, 2026-12-05 -- he read the small chalk dots as a menu): bigger,
+ * the unlit rings plainly there on every set not done, and each lit one glowing, so they read as
+ * lights coming on rather than three dots.
+ */
+const SET_SIZE = 9;
+const SET_GAP = 4;
 /** How far apart the three come on, left to right, as a set is done. */
 export const LIGHT_STAGGER_MS = 60;
 const LIGHT_ON_MS = 140;
@@ -17,7 +24,7 @@ const LIGHT_ON_MS = 140;
  *
  * When `done` turns on while they're showing (a set saved as done), they come on left to right,
  * LIGHT_STAGGER_MS apart, each growing into its ring; shown already done, or under Reduce Motion,
- * they're simply lit.
+ * they're simply lit. `set` is a set row's: bigger, its rings plain, its lights glowing.
  */
 export function Lights({
   done,
@@ -25,9 +32,12 @@ export function Lights({
   accessibilityLabel,
   removeLabel,
   onRemove,
+  set = false,
 }: {
   done: boolean;
   testID?: string;
+  /** A set row's lights: bigger, plain rings, glowing once lit. */
+  set?: boolean;
   /** Defaults to "Done" / "Not done". */
   accessibilityLabel?: string;
   /**
@@ -61,7 +71,7 @@ export function Lights({
   return (
     <View
       testID={testID}
-      style={styles.row}
+      style={[styles.row, set && styles.setRow]}
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel ?? (done ? 'Done' : 'Not done')}
@@ -77,12 +87,13 @@ export function Lights({
       }
     >
       {fills.map((fill, i) => (
-        <View key={i} style={styles.light}>
-          <View style={styles.ring} />
+        <View key={i} style={[styles.light, set && styles.setLight]}>
+          <View style={[styles.ring, set && styles.setRing]} />
           <Animated.View
             testID={testID ? `${testID}-light-${i}` : undefined}
             style={[
               styles.fill,
+              set && styles.setFill,
               {
                 opacity: fill,
                 transform: [
@@ -126,5 +137,30 @@ const styles = StyleSheet.create({
     height: SIZE,
     borderRadius: SIZE / 2,
     backgroundColor: colors.chalk,
+  },
+  setRow: {
+    gap: SET_GAP,
+  },
+  setLight: {
+    width: SET_SIZE,
+    height: SET_SIZE,
+  },
+  // Unlit, plainly a ring waiting to be lit -- never mistaken for a dot.
+  setRing: {
+    width: SET_SIZE,
+    height: SET_SIZE,
+    borderRadius: SET_SIZE / 2,
+    borderWidth: 1.5,
+    borderColor: colors.textSecondary,
+  },
+  // Lit, the light it is: chalk with its own soft glow around it.
+  setFill: {
+    width: SET_SIZE,
+    height: SET_SIZE,
+    borderRadius: SET_SIZE / 2,
+    shadowColor: colors.chalk,
+    shadowOpacity: 0.85,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
   },
 });

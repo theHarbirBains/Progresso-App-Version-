@@ -263,7 +263,7 @@ describe('ExerciseCard', () => {
   it('shows no Last Time when there is no prior session', () => {
     render(<ExerciseCard {...baseProps} />);
 
-    expect(screen.queryByTestId('exercise-card-previous-session')).toBeNull();
+    expect(screen.queryByText('Last')).toBeNull();
   });
 
   it("shows last time's sets inside today's -- the k-th beside the k-th, warm-ups and drops none -- and copies one in on a tap", () => {
@@ -296,9 +296,8 @@ describe('ExerciseCard', () => {
       />,
     );
 
-    expect(screen.getByTestId('exercise-card-previous-session')).toHaveTextContent(
-      /^Last time · Sep 1, 2026$/,
-    );
+    // Last time's date is in its History; the card has its sets, beside today's.
+    expect(screen.queryByText(/Sep 1, 2026/)).toBeNull();
     expect(screen.getByText('Last')).toBeTruthy();
     // The warm-up has none; the working sets are beside last time's first and second.
     expect(screen.queryByTestId('exercise-card-set-w-last')).toBeNull();
@@ -519,12 +518,17 @@ describe('ExerciseCard -- a widget, with its records, last time and today', () =
     expect(onEditProgression).toHaveBeenCalled();
   });
 
-  it('names a range only when the exercise has one of its own', () => {
+  it('says what to aim for on one line: the rep range and the PR', () => {
     const { rerender } = render(<ExerciseCard {...baseProps} />);
-    expect(screen.queryByTestId('exercise-card-own-range')).toBeNull();
+    expect(screen.queryByTestId('exercise-card-target-range')).toBeNull();
 
-    rerender(<ExerciseCard {...baseProps} ownRangeText="Own range 3–5" />);
-    expect(screen.getByTestId('exercise-card-own-range')).toHaveTextContent('Own range 3–5');
+    rerender(<ExerciseCard {...baseProps} rangeText="8–12" />);
+    expect(screen.getByTestId('exercise-card-target-range')).toHaveTextContent('8–12reps');
+    expect(screen.getByTestId('exercise-card-target-range').props.accessibilityLabel).toBe(
+      'Aim for 8–12 reps',
+    );
+    rerender(<ExerciseCard {...baseProps} rangeText="1" />);
+    expect(screen.getByTestId('exercise-card-target-range')).toHaveTextContent('1rep');
   });
 
   it("reads last time's set aloud with the set it's beside, and what a tap does", () => {
@@ -743,7 +747,7 @@ describe('ExerciseCard progression', () => {
   };
   const flags = { 1: 'Hit 13! Go up in weight today.' };
 
-  it('shows the all-time best with its date', () => {
+  it('shows the all-time best, its date left to History', () => {
     render(
       <ExerciseCard
         {...baseProps}
@@ -759,7 +763,7 @@ describe('ExerciseCard progression', () => {
     );
 
     // The rep range isn't named: the best is within it by default.
-    expect(screen.getByTestId('exercise-card-best')).toHaveTextContent(/^PR60 lb × 9Sep 2, 2026$/);
+    expect(screen.getByTestId('exercise-card-best')).toHaveTextContent(/^PR60 lb × 9$/);
   });
 
   it("says to go up, once, when last time's top set went past the range", () => {
@@ -781,7 +785,7 @@ describe('ExerciseCard progression', () => {
     );
   });
 
-  it("says Today, in the accent, once one of today's sets is the best", () => {
+  it("shows it in the accent once one of today's sets is the best", () => {
     render(
       <ExerciseCard
         {...baseProps}
@@ -796,7 +800,8 @@ describe('ExerciseCard progression', () => {
     );
 
     const best = screen.getByTestId('exercise-card-best');
-    expect(best).toHaveTextContent(/21 reps.*Today/);
+    expect(best).toHaveTextContent(/PR21 reps/);
+    expect(best.props.accessibilityLabel).toBe('PR: 21 reps, set today');
     expect(StyleSheet.flatten(within(best).getByText('21 reps').props.style).color).toBe(
       baseProps.accentColor,
     );
@@ -828,7 +833,7 @@ describe('ExerciseCard progression', () => {
       arePropsEqual({ ...props, allTimeBest: best }, { ...props, allTimeBest: { ...best } }),
     ).toBe(true);
     expect(arePropsEqual(props, { ...props, allTimeBest: best })).toBe(false);
-    expect(arePropsEqual(props, { ...props, ownRangeText: 'Own range 3–5' })).toBe(false);
+    expect(arePropsEqual(props, { ...props, rangeText: '3–5' })).toBe(false);
     expect(arePropsEqual(props, { ...props, sessionCue: 'Top of your range.' })).toBe(false);
   });
 });

@@ -37,7 +37,6 @@ import { DragHold } from './DragHold';
 import { DragGrip } from './DragGrip';
 import { sameHandle, type DragHandle } from './useDragReorder';
 import { WarmupHint } from './WarmupHint';
-import { formatShortDate } from './workoutFormat';
 
 const PHOTO_SIZE = 48;
 
@@ -123,7 +122,7 @@ interface Props {
    * own state, unchanged while the workout goes).
    */
   lastTime?: PreviousSession | null;
-  /** Opens this exercise's full history (Progress > Exercise Detail). Only
+  /** Opens this exercise's history (a sheet over the live workout). Only
    * rendered when a previous session exists to link out from. */
   onViewHistory?: () => void;
   /** Its PR: the best top set ever, within the person's rep range (progression.ts's allTimeBest). */
@@ -135,8 +134,8 @@ interface Props {
   sessionCue?: string | null;
   /** Today's sets that are records as they're logged (progression.ts's liveRecordMarks), by set id. */
   recordMarks?: Record<string, RecordMark> | null;
-  /** Only for an exercise with a rep range of its own ("Own range 3–5"); the person's own range is shown once, at the top of the workout. */
-  ownRangeText?: string | null;
+  /** What to aim for: the rep range that applies to it ("8–12"), its own or the person's -- none for a timed exercise. */
+  rangeText?: string | null;
   /** Opens this exercise's own range and weight step, from its menu. Must be stable (see arePropsEqual). */
   onEditProgression?: () => void;
   /** Used when movementType is 'bilateral' -- one row per set, unchanged from before unilateral support existed. */
@@ -280,7 +279,7 @@ function ExerciseCardComponent({
   lastTimeFlags = null,
   sessionCue = null,
   recordMarks = null,
-  ownRangeText = null,
+  rangeText = null,
   onEditProgression,
   sets,
   unilateralSets,
@@ -331,8 +330,6 @@ function ExerciseCardComponent({
             : null,
         )
       : [];
-  const lastDate =
-    previousSession?.dateDisplay ?? (lastTime ? formatShortDate(lastTime.performedAt) : null);
   // What to do today, once last time's top set went past the range.
   const cue = lastTimeFlags ? (Object.values(lastTimeFlags)[0] ?? null) : null;
   // A tap on last time's set copies it into today's -- typed in, as if by hand.
@@ -449,11 +446,6 @@ function ExerciseCardComponent({
             </Text>
             {compact ? null : (
               <>
-                {ownRangeText ? (
-                  <Text testID={id('own-range')} style={[styles.ownRange, { color: accentColor }]}>
-                    {ownRangeText}
-                  </Text>
-                ) : null}
                 {isUnilateral ? (
                   <Text testID={id('per-side-note')} style={styles.perSideNote}>
                     {PER_SIDE_NOTE[measurementType]}
@@ -556,44 +548,58 @@ function ExerciseCardComponent({
             </RiseIn>
           ) : null}
 
-          {allTimeBest ? (
-            <View
-              testID={id('best')}
-              style={styles.bestLine}
-              accessible
-              accessibilityLabel={`PR: ${formatSetValues(allTimeBest, weightUnit)}, ${
-                allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'
-              }`}
-            >
-              <Text style={styles.lineLabel}>PR</Text>
-              <Text
-                style={[styles.bestValue, allTimeBest.achievedAt ? null : { color: accentColor }]}
-              >
-                {formatSetValues(allTimeBest, weightUnit)}
-              </Text>
-              <Text style={styles.lineLabel}>
-                {allTimeBest.achievedAt ? formatShortDate(allTimeBest.achievedAt) : 'Today'}
-              </Text>
-            </View>
-          ) : null}
-
-          {showLast ? (
-            <View testID={id('previous-session')} style={styles.lastLine}>
-              <Text style={styles.lineLabel}>Last time · {lastDate}</Text>
-              {onViewHistory ? (
+          {/* What to aim for, on one line (Harbir's pick, 2026-12-05): the rep range, the PR --
+              in the accent once today's beats it -- and History, where every time it was done is. */}
+          {rangeText || allTimeBest || (showLast && onViewHistory) ? (
+            <View testID={id('target')} style={styles.targetLine}>
+              <View style={styles.targets}>
+                {rangeText ? (
+                  <View
+                    testID={id('target-range')}
+                    style={styles.target}
+                    accessible
+                    accessibilityLabel={`Aim for ${rangeText} ${rangeText === '1' ? 'rep' : 'reps'}`}
+                  >
+                    <Text style={styles.targetValue}>{rangeText}</Text>
+                    <Text style={styles.targetLabel}>{rangeText === '1' ? 'rep' : 'reps'}</Text>
+                  </View>
+                ) : null}
+                {rangeText && allTimeBest ? (
+                  <Text style={styles.targetLabel} importantForAccessibility="no">
+                    ·
+                  </Text>
+                ) : null}
+                {allTimeBest ? (
+                  <View
+                    testID={id('best')}
+                    style={styles.target}
+                    accessible
+                    accessibilityLabel={`PR: ${formatSetValues(allTimeBest, weightUnit)}${
+                      allTimeBest.achievedAt ? '' : ', set today'
+                    }`}
+                  >
+                    <Text style={styles.targetLabel}>PR</Text>
+                    <Text
+                      style={[
+                        styles.targetValue,
+                        allTimeBest.achievedAt ? null : { color: accentColor },
+                      ]}
+                    >
+                      {formatSetValues(allTimeBest, weightUnit)}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              {showLast && onViewHistory ? (
                 <TouchableOpacity
                   testID={id('view-history')}
                   onPress={onViewHistory}
                   accessibilityRole="button"
-                  accessibilityLabel="View History"
+                  accessibilityLabel="History"
+                  accessibilityHint="Every time you've done it"
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 0 }}
                 >
-                  <View style={styles.viewHistory}>
-                    <Text style={[styles.viewHistoryText, { color: accentColor }]}>
-                      View History
-                    </Text>
-                    <Feather name="chevron-right" size={14} color={accentColor} />
-                  </View>
+                  <Text style={[styles.historyText, { color: accentColor }]}>History</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -882,7 +888,7 @@ export function arePropsEqual(prev: Props, next: Props): boolean {
     (prev.onViewHistory === undefined) === (next.onViewHistory === undefined) &&
     allTimeBestEqual(prev.allTimeBest ?? null, next.allTimeBest ?? null) &&
     (prev.sessionCue ?? null) === (next.sessionCue ?? null) &&
-    (prev.ownRangeText ?? null) === (next.ownRangeText ?? null) &&
+    (prev.rangeText ?? null) === (next.rangeText ?? null) &&
     prev.onEditProgression === next.onEditProgression &&
     (prev.onToggleWarmup === undefined) === (next.onToggleWarmup === undefined) &&
     (prev.warmupHint == null) === (next.warmupHint == null) &&

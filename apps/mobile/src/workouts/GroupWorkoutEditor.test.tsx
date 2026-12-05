@@ -1,3 +1,4 @@
+import { chooseInNextMenu } from '../testUtils/itemMenu';
 import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -209,8 +210,12 @@ describe('GroupWorkoutEditor', () => {
     expect(screen.getByTestId('group-workout-exercise-squat-best')).toHaveTextContent(
       /PR.*120 kg × 5/,
     );
+    // Your range on your card, what you aim for.
+    expect(screen.getByTestId('group-workout-exercise-squat-target-range')).toHaveTextContent(
+      /^3–6/,
+    );
     // 5 reps is short of 6: no message on last time.
-    await screen.findByTestId('group-workout-exercise-squat-previous-session');
+    expect(await screen.findByText('100×5')).toBeTruthy();
     expect(screen.queryByTestId('group-workout-exercise-squat-progression-cue')).toBeNull();
     fireEvent.press(screen.getByTestId('group-workout-exercise-squat-menu'));
     expect(screen.getByTestId('group-workout-exercise-squat-range')).toBeTruthy();
@@ -218,8 +223,8 @@ describe('GroupWorkoutEditor', () => {
     fireEvent.press(screen.getByText('Sam'));
 
     // Sam's own last time still shows; nothing from your records or settings does.
-    await screen.findByTestId('group-workout-exercise-squat-previous-session');
     expect(await screen.findByText('60×5')).toBeTruthy();
+    expect(screen.queryByTestId('group-workout-exercise-squat-target-range')).toBeNull();
     expect(screen.queryByTestId('group-workout-rep-range')).toBeNull();
     expect(screen.queryByTestId('group-workout-exercise-squat-best')).toBeNull();
     expect(screen.queryByTestId('group-workout-exercise-squat-range')).toBeNull();
@@ -559,16 +564,18 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
   it("marks a set a warm-up from its number -- on anyone's tab, for that person's set", async () => {
     renderEditor({ warmupsAndDrops: true });
 
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(
       await screen.findByTestId('group-workout-exercise-squat-set-w-me-set-1-number'),
     );
     expect(updateSet).toHaveBeenCalledWith('w-me-set-1', { isWarmup: true });
     expect(
       screen.getByTestId('group-workout-exercise-squat-set-w-me-set-1-number'),
-    ).toHaveTextContent('W');
+    ).toHaveTextContent(/^W/);
 
     // Sam's tab: Sam's own set.
     fireEvent.press(screen.getByTestId('group-workout-tabs-sam'));
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(
       await screen.findByTestId('group-workout-exercise-squat-set-w-sam-set-1-number'),
     );
@@ -579,6 +586,7 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
     jest.mocked(updateSet).mockRejectedValueOnce(new Error('No connection'));
     renderEditor({ warmupsAndDrops: true });
 
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(
       await screen.findByTestId('group-workout-exercise-squat-set-w-me-set-1-number'),
     );
@@ -586,7 +594,7 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
     expect(await screen.findByTestId('group-workout-error')).toHaveTextContent('No connection');
     expect(
       screen.getByTestId('group-workout-exercise-squat-set-w-me-set-1-number'),
-    ).not.toHaveTextContent('W');
+    ).not.toHaveTextContent(/^W/);
   });
 
   it('adds a drop set under the set filled in, for the person shown', async () => {
@@ -654,6 +662,7 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
     renderEditor({ warmupsAndDrops: true });
     expect(await screen.findByTestId('group-workout-exercise-squat-add-drop-set')).toBeTruthy();
 
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId('group-workout-exercise-squat-set-w-me-set-1-number'));
 
     expect(screen.queryByTestId('group-workout-exercise-squat-add-drop-set')).toBeNull();
@@ -720,13 +729,14 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
       await screen.findByTestId('group-workout-exercise-own-row');
 
       fireEvent.press(screen.getByTestId('group-workout-tabs-sam'));
+      chooseInNextMenu('Mark as Warm-up');
       fireEvent.press(await screen.findByTestId('group-workout-exercise-own-row-set-1-number'));
 
       expect(updateSet).toHaveBeenCalledWith('w-sam-row-1-left', { isWarmup: true });
       expect(updateSet).toHaveBeenCalledWith('w-sam-row-1-right', { isWarmup: true });
       expect(updateSet).not.toHaveBeenCalledWith('w-me-row-1-left', expect.anything());
       expect(screen.getByTestId('group-workout-exercise-own-row-set-1-number')).toHaveTextContent(
-        'W',
+        /^W/,
       );
     });
 
@@ -756,7 +766,7 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
         'Drop set, set 1',
       );
       expect(screen.getByTestId('group-workout-exercise-own-row-set-3-number')).toHaveTextContent(
-        '2',
+        /^2/,
       );
     });
   });

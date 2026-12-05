@@ -40,7 +40,7 @@ export interface LiveProgression {
   ) => Pick<
     ReturnType<typeof progressionForExercise>,
     'allTimeBest' | 'lastTimeFlags' | 'sessionCue' | 'recordMarks'
-  > & { ownRangeText: string | null; onEditProgression?: () => void };
+  > & { rangeText: string | null; onEditProgression?: () => void };
   /** How many of these exercises have a range of their own. */
   ownRangeCount: (exercises: WorkoutExerciseWithSets[]) => number;
   /** Opens the person's own rep range. */
@@ -215,9 +215,9 @@ export function useLiveProgression({
         lastTimeFlags,
         sessionCue,
         recordMarks,
-        ownRangeText: own
-          ? `Own range ${formatRepRange(effectiveRepRange(settings.range, own))}`
-          : null,
+        // What to aim for on its card: the range that applies -- its own, else theirs. A timed
+        // exercise has none.
+        rangeText: type === 'timed' ? null : formatRepRange(effectiveRepRange(settings.range, own)),
         // A timed exercise has no range.
         onEditProgression:
           type === 'timed'

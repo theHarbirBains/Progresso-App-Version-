@@ -111,6 +111,7 @@ function PastUnilateralSetRowComponent({
 
         <View style={styles.setLights}>
           <Lights
+            set
             testID={testID ? `${testID}-lights` : undefined}
             done={filled}
             accessibilityLabel={`${drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}, ${

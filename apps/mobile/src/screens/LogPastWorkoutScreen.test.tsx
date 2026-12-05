@@ -1,3 +1,4 @@
+import { chooseInNextMenu } from '../testUtils/itemMenu';
 import type React from 'react';
 import type { PropsWithChildren } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -535,6 +536,7 @@ describe('LogPastWorkoutScreen -- validation and save', () => {
     expect(screen.queryByTestId(`${EX}-add-drop-set`)).toBeNull();
     fireEvent.changeText(screen.getByTestId(`${EX}-set-1-weight`), '60');
     fireEvent.changeText(screen.getByTestId(`${EX}-set-1-reps`), '10');
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId(`${EX}-set-1-number`));
     // A warm-up isn't a set to drop from either.
     expect(screen.queryByTestId(`${EX}-add-drop-set`)).toBeNull();
@@ -1044,6 +1046,7 @@ describe('LogPastWorkoutScreen -- last time', () => {
     fireEvent.press(screen.getByTestId(`${EX}-add-set`));
     await screen.findByTestId(`${EX}-set-2-last`);
 
+    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId(`${EX}-set-1-number`));
 
     expect(screen.queryByTestId(`${EX}-set-1-last`)).toBeNull();

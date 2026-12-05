@@ -199,6 +199,7 @@ function UnilateralSetRowComponent({
             />
           ) : null}
           <Lights
+            set
             testID={testID ? `${testID}-lights` : undefined}
             done={completed}
             accessibilityLabel={`${drop ? `Set ${setIndex} drop` : `Set ${setIndex}`}, ${
