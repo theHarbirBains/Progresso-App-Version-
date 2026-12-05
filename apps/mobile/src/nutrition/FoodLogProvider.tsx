@@ -123,6 +123,8 @@ function once<T>(
     },
     (err: unknown) => {
       attempts.set(signature, { keys, failedAt: Date.now() });
+      // Every way a food is logged ends here, so a log that didn't save is felt here too.
+      haptic('error');
       throw err;
     },
   );

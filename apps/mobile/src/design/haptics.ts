@@ -1,11 +1,14 @@
 import * as Haptics from 'expo-haptics';
 
 /**
- * The haptics Progresso uses, each for its own kind of moment (the design system's map):
- * `selection` -- a tab, a segment, a set done, a drag passing a slot, a muscle tapped, a day
- * changed; `light` -- a like, a warm-up toggled; `medium` -- a drag picked up, Start; `success` --
- * a record, Finish, a food logged, a barcode found; `warning` -- before a destructive confirm;
- * `error` -- a save that failed.
+ * The haptics Progresso uses, each for its own kind of moment (the design system's map; DESIGN.md's
+ * Native interactions): `selection` -- a tab, a segment, a set done, a drag passing a slot, a
+ * muscle tapped, a day changed; `light` -- a like, a warm-up toggled, an Undo; `medium` -- a press
+ * landing something: a long-press menu opening, a drag picked up, a barcode locked on, Start;
+ * `success` -- only once it has landed: a record, Finish saved, a food logged, a product found;
+ * `warning` -- as something that can't be undone is asked about; `error` -- something asked for that
+ * failed: a log, a save, Finish, a delete, a product nobody has. Never ahead of the outcome, and
+ * never on ordinary navigation or a repeated interaction.
  */
 export type HapticKind = 'selection' | 'light' | 'medium' | 'success' | 'warning' | 'error';
 

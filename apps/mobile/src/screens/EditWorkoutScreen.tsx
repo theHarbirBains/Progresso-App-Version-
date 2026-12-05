@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { haptic } from '../design/haptics';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { resolveClientExercise } from '../lib/api';
@@ -204,6 +205,8 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
   // past that page too, since it's gone.
   function confirmDeleteWorkout() {
     if (saving) return;
+    // Before something that can't be undone: the design system's warning tap.
+    haptic('warning');
     Alert.alert(
       'Delete this workout?',
       clientId
@@ -223,9 +226,10 @@ export function EditWorkoutScreen({ navigation, route }: Props) {
                 if (routes[routes.length - 2]?.name === 'WorkoutDetail') navigation.pop(2);
                 else navigation.goBack();
               })
-              .catch((err: unknown) =>
-                setError(err instanceof Error ? err.message : 'Could not delete the workout'),
-              );
+              .catch((err: unknown) => {
+                haptic('error');
+                setError(err instanceof Error ? err.message : 'Could not delete the workout');
+              });
           },
         },
       ],

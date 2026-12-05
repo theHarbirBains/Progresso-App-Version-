@@ -1,3 +1,4 @@
+import { ActionSheetIOS } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { setBuiltinSources } from './builtinExtras';
 import { ExerciseBrowser } from './ExerciseBrowser';
@@ -268,5 +269,37 @@ describe('ExerciseBrowser -- one page', () => {
     expect(list).toContainElement(screen.getByTestId('exercise-search'));
     expect(list).toContainElement(screen.getByTestId('exercise-source-all'));
     expect(list).toContainElement(screen.getByTestId('exercise-item-bench'));
+  });
+});
+
+describe('ExerciseBrowser -- held', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("offers a row's own actions in iPhone's own menu -- and Edit and Delete only for one's own", () => {
+    const sheet = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation(() => {});
+    const onOpenExercise = jest.fn();
+    const onOpenMine = jest.fn();
+    renderBrowser({ onOpenExercise, onOpenMine, onDeleteMine: jest.fn() });
+
+    fireEvent(screen.getByTestId('exercise-item-bench'), 'longPress');
+    expect(sheet.mock.calls[0][0].options).toEqual([
+      'How to Do It',
+      'Progress & History',
+      'Cancel',
+    ]);
+    sheet.mock.calls[0][1](1);
+    expect(onOpenExercise).toHaveBeenCalledWith(expect.objectContaining({ id: 'bench' }));
+
+    fireEvent(screen.getByTestId('exercise-item-mine'), 'longPress');
+    expect(sheet.mock.calls[1][0].options).toEqual([
+      'About This Exercise',
+      'Progress & History',
+      'Edit',
+      'Delete',
+      'Cancel',
+    ]);
+    expect(sheet.mock.calls[1][0].destructiveButtonIndex).toEqual([3]);
   });
 });

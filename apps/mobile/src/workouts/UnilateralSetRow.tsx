@@ -148,6 +148,7 @@ function UnilateralSetRowComponent({
           warmup={warmup}
           drop={drop}
           onToggleWarmup={onToggleWarmup ? () => onToggleWarmup(left.id) : undefined}
+          onRemove={remove}
           accentColor={accentColor}
           testID={testID}
         />

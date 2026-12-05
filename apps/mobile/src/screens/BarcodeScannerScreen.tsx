@@ -70,8 +70,11 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
       setState({ status: 'looking-up', barcode });
       try {
         const product = await getFoodByBarcode(accessToken, barcode);
+        // Success only once the product is found; one nobody has is felt as an error.
+        haptic(product ? 'success' : 'error');
         setState(product ? { status: 'found', product } : { status: 'not-found', barcode });
       } catch (err) {
+        haptic('error');
         setState({
           status: 'error',
           barcode,
@@ -85,8 +88,9 @@ export function BarcodeScannerScreen({ navigation, route }: Props) {
   function handleBarcodeScanned(result: BarcodeScanningResult) {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
-    // A code read: felt, as the frame's corners close in on it (Meet Day's scanner lock-on).
-    haptic('success');
+    // A code read: a tap as the frame's corners close in on it (Meet Day's scanner lock-on) -- not
+    // yet a success, which waits for the product to be found.
+    haptic('medium');
     void lookUp(result.data);
   }
 

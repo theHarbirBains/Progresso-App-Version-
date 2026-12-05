@@ -4,8 +4,9 @@ import { fetchGymsForWorkouts } from '../gyms/workoutGyms';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FilterChips } from '../design/FilterChips';
 import { haptic } from '../design/haptics';
+import { confirmDestructive, MENU_PRESS_MS, showItemMenu } from '../design/itemMenu';
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { announceWorkoutFinished } from '../lib/notificationsApi';
@@ -45,6 +46,7 @@ import {
 import { computeMonthSummary, formatTotalTime } from '../workouts/workoutMonthSummary';
 import {
   completeWorkout,
+  deleteWorkout,
   fetchActiveWorkout,
   fetchWorkoutDetail,
   fetchWorkoutHistory,
@@ -75,6 +77,8 @@ export interface WorkoutRowProps {
   /** A hairline above the row -- every row but the first in a list. */
   divider?: boolean;
   onPress: () => void;
+  /** Held: the workout's actions in iPhone's own menu (Edit, Share, Delete). */
+  onLongPress?: () => void;
   /** Where it was done, when they said. */
   gymName?: string;
 }
@@ -84,7 +88,7 @@ export interface WorkoutRowProps {
 // figures as one mono line: with cardio, its total time (the strength training and the cardio
 // together) and its activities (cardio alone has no exercises or sets to count). Lit while
 // pressed; VoiceOver hears it as one line.
-export function WorkoutRow({ workout, divider, onPress, gymName }: WorkoutRowProps) {
+export function WorkoutRow({ workout, divider, onPress, onLongPress, gymName }: WorkoutRowProps) {
   const muscles = musclesLabel(workout);
   const cardio = workout.cardio ?? [];
   const minutes = cardio.length > 0 ? (workout.totalMinutes ?? null) : workout.durationMinutes;
@@ -106,6 +110,8 @@ export function WorkoutRow({ workout, divider, onPress, gymName }: WorkoutRowPro
     <Pressable
       testID={`workout-item-${workout.id}`}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={MENU_PRESS_MS}
       style={({ pressed }) => [
         styles.row,
         divider && styles.rowDivider,
@@ -297,6 +303,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
         ],
       });
     } catch (err) {
+      haptic('error');
       setFinishError(err instanceof Error ? err.message : 'Failed to finish workout');
       setFinishingSuggested(false);
     }
@@ -382,6 +389,51 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
     });
     return unsubscribe;
   }, [navigation, loadActive, loadMonth, loadRecent, year, month]);
+
+  // A workout held in the list: what its own page offers -- Edit, Share and Delete -- in iPhone's
+  // own menu. Deleting asks first (it can't be undone), then the month, the list and the lifetime
+  // figures are read again without it.
+  function workoutMenu(workout: EnrichedWorkoutSummary) {
+    showItemMenu({
+      title: workout.splitDayName ?? workout.name,
+      actions: [
+        {
+          label: 'Edit',
+          onPress: () => navigation.navigate('EditWorkout', { workoutId: workout.id }),
+        },
+        {
+          label: 'Share',
+          onPress: () => navigation.navigate('ShareWorkout', { workoutId: workout.id }),
+        },
+        {
+          label: 'Delete',
+          destructive: true,
+          onPress: () =>
+            confirmDestructive({
+              title: 'Delete this workout?',
+              message: 'It will be removed from your history. This cannot be undone.',
+              confirmLabel: 'Delete',
+              keepLabel: 'Keep it',
+              onConfirm: () => {
+                deleteWorkout(workout.id)
+                  .then(() => {
+                    void refetchAllTimeStats();
+                    void loadMonth(year, month, { silent: true });
+                    void loadRecent({ silent: true });
+                  })
+                  .catch((err: unknown) => {
+                    haptic('error');
+                    Alert.alert(
+                      'Couldn’t delete the workout',
+                      err instanceof Error ? err.message : 'Please try again.',
+                    );
+                  });
+              },
+            }),
+        },
+      ],
+    });
+  }
 
   async function handleLoadMoreRecent() {
     if (!userId || recentLoadingMore || !recentHasMore) return;
@@ -630,6 +682,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
                 workout={workout}
                 divider={index > 0}
                 onPress={() => navigation.navigate('WorkoutDetail', { workoutId: workout.id })}
+                onLongPress={() => workoutMenu(workout)}
               />
             ))
           ) : restDays.has(selectedDateKey) ? (
@@ -688,6 +741,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
                 workout={workout}
                 divider={index > 0}
                 onPress={() => navigation.navigate('WorkoutDetail', { workoutId: workout.id })}
+                onLongPress={() => workoutMenu(workout)}
                 gymName={gyms.get(workout.id)}
               />
             ))

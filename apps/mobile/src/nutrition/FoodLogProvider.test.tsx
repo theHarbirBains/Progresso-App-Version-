@@ -176,7 +176,7 @@ describe('FoodLogProvider', () => {
     expect(mockFetchTodaysFoodLogs).not.toHaveBeenCalled();
   });
 
-  it('is felt as a success once a food is logged, and not when logging fails', async () => {
+  it('is felt as a success once a food is logged, and as an error when logging fails', async () => {
     const { result } = renderHook(() => useFoodLog(), { wrapper: FoodLogProvider });
     await waitFor(() => expect(result.current.loading).toBe(false));
     (Haptics.notificationAsync as jest.Mock).mockClear();
@@ -185,7 +185,9 @@ describe('FoodLogProvider', () => {
     await act(async () => {
       await expect(result.current.logFoodEntry(sampleFood, 1, 'lunch')).rejects.toThrow('offline');
     });
-    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('error');
+    expect(Haptics.notificationAsync).not.toHaveBeenCalledWith('success');
+    (Haptics.notificationAsync as jest.Mock).mockClear();
 
     mockLogFood.mockResolvedValueOnce({
       id: 'log-3',

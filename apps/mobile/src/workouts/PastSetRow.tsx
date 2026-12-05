@@ -73,6 +73,7 @@ function PastSetRowComponent({
           warmup={warmup}
           drop={drop}
           onToggleWarmup={onToggleWarmup}
+          onRemove={onRemove}
           accentColor={accentColor}
           testID={testID}
         />

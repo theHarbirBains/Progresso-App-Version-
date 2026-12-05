@@ -40,6 +40,29 @@ const WEIGHT_FAMILY: Record<string, string> = {
 
 const NestedTextContext = createContext(false);
 
+/**
+ * How far each face grows with iPhone's text size (Dynamic Type). Reading text -- Barlow, rows,
+ * sentences -- grows all the way, as the person asked. The display face (Barlow Condensed: titles,
+ * names, scoreboard lettering) and the mono figures sit in tight layouts -- stat strips, rows of
+ * figures, cards -- so they grow to half as big again and no further, where they'd otherwise
+ * clip or overlap at the largest accessibility sizes. A Text that says its own
+ * `maxFontSizeMultiplier` (or `allowFontScaling={false}`, the share card's fixed canvas) keeps it.
+ */
+export const DISPLAY_TEXT_MAX_SCALE = 1.5;
+const CAPPED_FACES: ReadonlySet<string> = new Set([
+  fonts.display,
+  fonts.displayHeavy,
+  fonts.displaySemibold,
+  fonts.mono,
+  fonts.monoBold,
+]);
+
+/** The cap for a resolved style's face: none for reading text. */
+export function maxScaleFor(style: TextProps['style']): number | undefined {
+  const family = (StyleSheet.flatten(style) as TextStyle | undefined)?.fontFamily;
+  return family && CAPPED_FACES.has(family) ? DISPLAY_TEXT_MAX_SCALE : undefined;
+}
+
 /** Exported for tests and for the rare non-`Text` consumer (e.g. a TextInput) that needs the same resolution. */
 export function resolveTextStyle(style: TextProps['style'], nested = false): TextProps['style'] {
   const flat = (StyleSheet.flatten(style) ?? {}) as TextStyle;
@@ -59,13 +82,16 @@ export function resolveTextStyle(style: TextProps['style'], nested = false): Tex
 }
 
 export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function Text(
-  { style, children, ...rest },
+  { style, children, maxFontSizeMultiplier, ...rest },
   ref,
 ) {
   const nested = useContext(NestedTextContext);
+  const resolved = resolveTextStyle(style, nested);
+  // A span inside another Text grows with its parent, so only the outermost one says how far.
+  const maxScale = maxFontSizeMultiplier ?? (nested ? undefined : maxScaleFor(resolved));
   return (
     <NestedTextContext.Provider value={true}>
-      <RNText ref={ref} style={resolveTextStyle(style, nested)} {...rest}>
+      <RNText ref={ref} style={resolved} maxFontSizeMultiplier={maxScale} {...rest}>
         {children}
       </RNText>
     </NestedTextContext.Provider>

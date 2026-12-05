@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
+import { haptic } from '../design/haptics';
 import { ErrorState } from '../design/ErrorState';
 import { Part } from '../design/Part';
 import { SaveButton, useSavedFlash } from '../design/SaveButton';
@@ -100,6 +101,7 @@ export function ProfileTrophyCaseScreen({ navigation }: Props) {
       setTyped(typedFrom(preview));
       flash();
     } catch (err) {
+      haptic('error');
       setSaveError(err instanceof Error ? err.message : 'Your trophy case could not be saved.');
     } finally {
       setSaving(false);

@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { ActionSheetIOS, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import type { FoodLogRow } from './foodLogQueries';
@@ -132,5 +132,43 @@ describe('FoodCarousel -- filling the room it has', () => {
     // Hidden from VoiceOver, as every food picture beside its name is.
     const picture = screen.getByTestId('food-log-image-a', { includeHiddenElements: true });
     expect(StyleSheet.flatten(picture.props.style)).toMatchObject({ width: 200, height: 118 });
+  });
+});
+
+describe('FoodCarousel -- held', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("offers its sheet's two actions in iPhone's own menu: Change Amount and Delete", () => {
+    const sheet = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation(() => {});
+    const onOpen = jest.fn();
+    const onDelete = jest.fn();
+    const oats = log('a', 'Oats');
+    render(
+      <FoodCarousel
+        logs={[oats]}
+        accentColor="#D99A50"
+        onOpen={onOpen}
+        onDelete={onDelete}
+        shortcuts={[]}
+        bleed={16}
+        swipeZone={swipeZone}
+        reduceMotion
+      />,
+    );
+
+    fireEvent(screen.getByTestId('food-log-row-a'), 'longPress');
+
+    const [options, choose] = sheet.mock.calls[0];
+    expect(options).toMatchObject({
+      title: 'Oats',
+      options: ['Change Amount', 'Delete', 'Cancel'],
+      destructiveButtonIndex: [1],
+    });
+    choose(1);
+    expect(onDelete).toHaveBeenCalledWith(oats);
+    choose(0);
+    expect(onOpen).toHaveBeenCalledWith(oats);
   });
 });

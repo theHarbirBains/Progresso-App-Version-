@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '../design/Text';
+import { haptic } from '../design/haptics';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
@@ -112,6 +113,7 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
       setBio(updated.bio ?? '');
       flash();
     } catch (err) {
+      haptic('error');
       setSaveError(err instanceof Error ? err.message : 'Failed to save');
     } finally {
       setSaving(false);

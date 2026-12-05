@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { ActionSheetIOS, Alert, StyleSheet } from 'react-native';
 import { fetchGymsForWorkouts } from '../gyms/workoutGyms';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Feather } from '@expo/vector-icons';
@@ -49,6 +49,7 @@ jest.mock('../workouts/workoutSplitQueries', () => ({
 
 jest.mock('../workouts/workoutQueries', () => ({
   completeWorkout: jest.fn(),
+  deleteWorkout: jest.fn(),
   createWorkout: jest.fn(),
   fetchActiveWorkout: jest.fn(),
   fetchWorkoutDetail: jest.fn(),
@@ -233,6 +234,44 @@ describe('WorkoutHistoryScreen', () => {
     fireEvent.press(screen.getByTestId(`calendar-day-${FIXTURE_DATE_KEY}`));
 
     expect(await screen.findByTestId('workout-item-w1')).toHaveTextContent(/Push/);
+    await settle();
+  });
+
+  it("offers a workout's own actions when held, asking before Delete and reading again after", async () => {
+    const { deleteWorkout } = jest.requireMock('../workouts/workoutQueries') as {
+      deleteWorkout: jest.Mock;
+    };
+    deleteWorkout.mockResolvedValue(undefined);
+    mockFetchWorkoutsForMonth.mockResolvedValue([enrichedFixture({})]);
+    const sheet = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation(() => {});
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    renderScreen();
+    await screen.findByTestId('workout-calendar');
+    fireEvent.press(screen.getByTestId(`calendar-day-${FIXTURE_DATE_KEY}`));
+
+    fireEvent(await screen.findByTestId('workout-item-w1'), 'longPress');
+    const [options, choose] = sheet.mock.calls[0];
+    expect(options.options).toEqual(['Edit', 'Share', 'Delete', 'Cancel']);
+    expect(options.destructiveButtonIndex).toEqual([2]);
+
+    choose(0);
+    expect(mockNavigate).toHaveBeenCalledWith('EditWorkout', { workoutId: 'w1' });
+
+    // Delete can't be undone: it asks first, and nothing goes until it's confirmed.
+    choose(2);
+    expect(alert.mock.calls[0][0]).toBe('Delete this workout?');
+    expect(deleteWorkout).not.toHaveBeenCalled();
+    const reads = mockFetchWorkoutsForMonth.mock.calls.length;
+    await act(async () => {
+      alert.mock.calls[0][2]![1].onPress?.();
+    });
+    expect(deleteWorkout).toHaveBeenCalledWith('w1');
+    expect(mockRefetchAllTimeStats).toHaveBeenCalled();
+    expect(mockFetchWorkoutsForMonth.mock.calls.length).toBeGreaterThan(reads);
+    sheet.mockRestore();
+    alert.mockRestore();
     await settle();
   });
 

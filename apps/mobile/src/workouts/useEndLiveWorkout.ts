@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
+import { haptic } from '../design/haptics';
 import { useAuth } from '../auth/AuthProvider';
 import { announceWorkoutFinished } from '../lib/notificationsApi';
 import { forgetLiveWorkout } from './liveWorkoutSession';
@@ -97,6 +98,8 @@ export function useEndLiveWorkout({
       }
       onFinished(workout.id);
     } catch (err) {
+      // Finishing is the moment that matters most: one that didn't save is felt.
+      haptic('error');
       setError(err instanceof Error ? err.message : 'Failed to complete workout');
       setCompleting(false);
     }

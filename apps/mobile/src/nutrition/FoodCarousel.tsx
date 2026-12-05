@@ -8,6 +8,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { MENU_PRESS_MS, showItemMenu } from '../design/itemMenu';
 import { Press } from '../design/Press';
 import { Text } from '../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
@@ -219,6 +220,18 @@ export function FoodCarousel({
               <Pressable
                 testID={`food-log-row-${log.id}`}
                 onPress={() => onOpen(log)}
+                // Held: its actions in iPhone's own menu -- the same two its sheet has.
+                onLongPress={() =>
+                  showItemMenu({
+                    title: log.foodNameSnapshot,
+                    actions: [
+                      { label: 'Change Amount', onPress: () => onOpen(log) },
+                      // It has its Undo, so nothing more is asked.
+                      { label: 'Delete', destructive: true, onPress: () => onDelete(log) },
+                    ],
+                  })
+                }
+                delayLongPress={MENU_PRESS_MS}
                 style={({ pressed }) => [
                   styles.card,
                   tall && styles.tallCard,

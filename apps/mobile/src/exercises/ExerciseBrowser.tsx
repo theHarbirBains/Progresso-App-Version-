@@ -20,6 +20,7 @@ import { Feather } from '@expo/vector-icons';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
+import { MENU_PRESS_MS, showItemMenu, type MenuAction } from '../design/itemMenu';
 import { SwipeToDelete } from '../design/SwipeToDelete';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
@@ -271,12 +272,15 @@ export function ExerciseBrowser({
           await onDeleteMine(exercise);
           setSwipeOpenId(null);
         } catch (err) {
+          haptic('error');
           Alert.alert(
             `Couldn't delete ${exercise.name}`,
             err instanceof Error ? err.message : 'Please try again.',
           );
         }
       };
+      // Before something that can't be undone: the design system's warning tap.
+      haptic('warning');
       Alert.alert(
         `Delete ${exercise.name}?`,
         'It leaves your library. Past workouts keep their history.',
@@ -399,6 +403,21 @@ export function ExerciseBrowser({
         .join(' · ');
       const divided = !deletable && index > 0;
       const tappable = !disabled && onRowPress !== undefined;
+      // Held: what the row and its page offer, in iPhone's own menu -- How to Do It (or its facts),
+      // its progress and history, and for their own, Edit and Delete (which asks first).
+      const menu: MenuAction[] = [
+        {
+          label: demonstrated ? 'How to Do It' : 'About This Exercise',
+          onPress: () => openInfo(item),
+        },
+        ...(onOpenExercise && !shared && !onSelectRow
+          ? [{ label: 'Progress & History', onPress: () => onOpenExercise(item) }]
+          : []),
+        ...(isMine && onOpenMine ? [{ label: 'Edit', onPress: () => onOpenMine(item) }] : []),
+        ...(deletable
+          ? [{ label: 'Delete', destructive: true, onPress: () => requestDelete(item) }]
+          : []),
+      ];
       const rowStyle = [styles.row, divided && styles.rowDivider, disabled && styles.rowDisabled];
       const body = (
         <>
@@ -452,6 +471,8 @@ export function ExerciseBrowser({
         <Pressable
           testID={`exercise-item-${item.id}`}
           onPress={onRowPress}
+          onLongPress={() => showItemMenu({ title: item.name, actions: menu })}
+          delayLongPress={MENU_PRESS_MS}
           style={({ pressed }) => [rowStyle, pressed && styles.rowPressed]}
           accessibilityRole="button"
           accessibilityState={{ disabled: false }}

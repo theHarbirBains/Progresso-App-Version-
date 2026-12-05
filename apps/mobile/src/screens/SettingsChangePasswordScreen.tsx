@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { User } from '@supabase/supabase-js';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
+import { haptic } from '../design/haptics';
 import { Screen } from '../design/Screen';
 import { Part } from '../design/Part';
 import { SaveButton, useSavedFlash } from '../design/SaveButton';
@@ -80,6 +81,7 @@ export function SettingsChangePasswordScreen({ navigation }: Props) {
     const updateError = await updatePassword(newPassword);
     setSaving(false);
     if (updateError) {
+      haptic('error');
       setError(updateError);
       return;
     }

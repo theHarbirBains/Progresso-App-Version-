@@ -169,7 +169,7 @@ describe('BarcodeScannerScreen permission states', () => {
     ).toBeTruthy();
   });
 
-  it('locks on to a code as it is read: the corners close in, felt as a success', async () => {
+  it('locks on to a code as it is read: the corners close in, felt as a tap -- not yet a success', async () => {
     // The lookup is still on its way, so the camera stays with the frame locked.
     mockGetFoodByBarcode.mockReturnValue(new Promise(() => undefined));
     render(<BarcodeScannerScreen navigation={navigation} route={route} />, {
@@ -177,13 +177,16 @@ describe('BarcodeScannerScreen permission states', () => {
     });
     await screen.findByTestId('barcode-scanner-camera');
     (Haptics.notificationAsync as jest.Mock).mockClear();
+    (Haptics.impactAsync as jest.Mock).mockClear();
 
     await scan();
 
     expect(
       screen.getByTestId('barcode-scanner-frame-locked', { includeHiddenElements: true }),
     ).toBeTruthy();
-    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+    expect(Haptics.impactAsync).toHaveBeenCalledWith('medium');
+    // A success waits for the product to be found.
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
     expect(screen.getByText('Looking up product…')).toBeTruthy();
   });
 
@@ -247,12 +250,15 @@ describe('BarcodeScannerScreen scan -> lookup flow', () => {
       wrapper: TestProviders,
     });
     await screen.findByTestId('barcode-scanner-camera');
+    (Haptics.notificationAsync as jest.Mock).mockClear();
 
     await scan('0066721016123');
 
     expect(mockGetFoodByBarcode).toHaveBeenCalledWith('token-123', '0066721016123');
     expect(await screen.findByTestId('log-food-header')).toHaveTextContent(/Oreo Original/);
     expect(screen.getByTestId('log-food-calories')).toHaveTextContent(/160/);
+    // Found: now it's a success.
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
   it('ignores further scans while a lookup is already in flight', async () => {
@@ -284,6 +290,7 @@ describe('BarcodeScannerScreen scan -> lookup flow', () => {
       wrapper: TestProviders,
     });
     await screen.findByTestId('barcode-scanner-camera');
+    (Haptics.notificationAsync as jest.Mock).mockClear();
 
     await scan('0000000000000');
 
@@ -291,6 +298,9 @@ describe('BarcodeScannerScreen scan -> lookup flow', () => {
       /Product not found/,
     );
     expect(screen.queryByTestId('barcode-scanner-error')).toBeNull();
+    // Nothing found is felt as one, never as a success.
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('error');
+    expect(Haptics.notificationAsync).not.toHaveBeenCalledWith('success');
   });
 
   it('lets the user scan again from the not-found state', async () => {

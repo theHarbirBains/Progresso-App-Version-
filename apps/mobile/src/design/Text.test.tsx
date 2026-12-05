@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { StyleSheet, Text as RNText } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
-import { Text, resolveTextStyle } from './Text';
+import { DISPLAY_TEXT_MAX_SCALE, Text, resolveTextStyle } from './Text';
 import { fonts, typeScale } from './theme';
 
 function styleOf(testID: string) {
@@ -185,5 +185,36 @@ describe('Text in every theme', () => {
     expect(
       StyleSheet.flatten(resolveTextStyle({ fontFamily: 'Fraunces_700Bold' }))?.fontFamily,
     ).toBe('Fraunces_700Bold');
+  });
+});
+
+describe("Text and iPhone's text size (Dynamic Type)", () => {
+  it('lets reading text grow all the way, and titles and figures to half as big again', () => {
+    render(
+      <>
+        <Text testID="reading" style={{ fontSize: 15 }}>
+          Sentence
+        </Text>
+        <Text testID="title" style={{ fontFamily: fonts.display, fontSize: 28 }}>
+          Push
+        </Text>
+        <Text testID="figure" style={{ fontFamily: fonts.mono, fontSize: 24 }}>
+          120
+        </Text>
+      </>,
+    );
+
+    expect(screen.getByTestId('reading').props.maxFontSizeMultiplier).toBeUndefined();
+    expect(screen.getByTestId('title').props.maxFontSizeMultiplier).toBe(DISPLAY_TEXT_MAX_SCALE);
+    expect(screen.getByTestId('figure').props.maxFontSizeMultiplier).toBe(DISPLAY_TEXT_MAX_SCALE);
+  });
+
+  it('keeps a cap a Text sets for itself', () => {
+    render(
+      <Text testID="own" maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.display }}>
+        Push
+      </Text>,
+    );
+    expect(screen.getByTestId('own').props.maxFontSizeMultiplier).toBe(1.2);
   });
 });

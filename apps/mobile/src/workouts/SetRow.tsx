@@ -126,6 +126,7 @@ function SetRowComponent({
           warmup={warmup}
           drop={drop}
           onToggleWarmup={onToggleWarmup ? () => onToggleWarmup(setId) : undefined}
+          onRemove={remove}
           accentColor={accentColor}
           testID={testID}
         />
