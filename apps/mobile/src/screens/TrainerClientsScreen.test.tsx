@@ -210,7 +210,9 @@ describe('TrainerClientsScreen roster', () => {
     );
     expect(screen.getByTestId('trainer-clients-hero')).toHaveTextContent(/1\s*of 2/);
     expect(screen.getByTestId('trainer-clients-count-workouts')).toHaveTextContent(/2/);
-    expect(screen.getByTestId('trainer-clients-count-month')).toHaveTextContent(/9/);
+    // Who hasn't trained yet, by name -- not a figure.
+    expect(screen.getByTestId('trainer-clients-not-yet')).toHaveTextContent(/Not yet: Ana/);
+    expect(screen.queryByTestId('trainer-clients-count-month')).toBeNull();
     expect(fetchClientsTraining).toHaveBeenCalledWith(['client-1', 'client-2']);
   });
 
@@ -260,7 +262,15 @@ describe('TrainerClientsScreen roster', () => {
       );
     renderScreen();
 
-    fireEvent.press(await screen.findByTestId('trainer-clients-filters-week'));
+    // Who hasn't trained yet, from the top: the roster shows just them.
+    fireEvent.press(await screen.findByTestId('trainer-clients-not-yet'));
+    expect(screen.getByTestId('trainer-clients-not-yet')).toHaveTextContent(
+      /Not yet: Ana, Kai, Lee and 2 more/,
+    );
+    expect(screen.queryByTestId('trainer-client-client-1')).toBeNull();
+    expect(screen.getByTestId('trainer-client-client-6')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('trainer-clients-filters-week'));
     expect(screen.getByTestId('trainer-client-client-1')).toBeTruthy();
     expect(screen.queryByTestId('trainer-client-client-2')).toBeNull();
 
@@ -327,7 +337,6 @@ describe('TrainerClientsScreen all at once', () => {
     expect(await screen.findByTestId('trainer-client-client-1')).toHaveTextContent(/Next: Push/);
     expect(screen.getByTestId('trainer-clients-hero')).toHaveTextContent(/1/);
     expect(screen.getByTestId('trainer-clients-count-workouts')).toHaveTextContent(/2/);
-    expect(screen.getByTestId('trainer-clients-count-month')).toHaveTextContent(/5/);
     expect(screen.queryByTestId('trainer-clients-loading')).toBeNull();
   });
 
@@ -358,7 +367,9 @@ describe('TrainerClientsScreen all at once', () => {
     expect(await screen.findByTestId('trainer-client-client-1')).toBeTruthy();
     expect(screen.queryByTestId('trainer-clients-count-workouts')).toBeNull();
     expect(screen.queryByTestId('trainer-clients-hero')).toBeNull();
-    expect(screen.getByTestId('trainer-clients-count-waiting')).toBeTruthy();
+    expect(screen.queryByTestId('trainer-clients-days')).toBeNull();
+    // The page's actions stay.
+    expect(screen.getByTestId('trainer-clients-group')).toBeTruthy();
   });
 });
 
@@ -407,6 +418,5 @@ describe('TrainerClientsScreen grouping', () => {
     const waiting = screen.getByTestId('trainer-clients-waiting');
     expect(waiting).toHaveTextContent(/Ana/);
     expect(waiting).toHaveTextContent(/Pat/);
-    expect(screen.getByTestId('trainer-clients-count-waiting')).toHaveTextContent(/2\s*Waiting/);
   });
 });

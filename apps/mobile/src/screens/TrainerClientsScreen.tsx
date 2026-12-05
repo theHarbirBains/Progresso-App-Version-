@@ -18,8 +18,8 @@ import { SHOW_ALL_WITHIN_MS } from '../lib/useShowAllAtOnce';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SettingsGroup, SettingsNote, settingsListStyles } from '../settings/SettingsList';
-import { CenteredFigures } from '../trainer/CenteredFigures';
 import { ClientRosterRow } from '../trainer/ClientRosterRow';
+import { ClientsWeek } from '../trainer/ClientsWeek';
 import { clientName } from '../trainer/clientPicker';
 import {
   CLIENTS_PAGE_SHOWN_KEY,
@@ -112,8 +112,8 @@ const NO_TRAINING: ReadonlyMap<string, ClientTraining> = new Map();
 
 /**
  * The Trainer Workspace's home: every client at a glance (Harbir's asks, 2026-12-05). Centred at
- * the top, the coaching figure -- how many of your clients have trained this week -- with this
- * week's workouts, the last 30 days' and who's waiting; then **Group Workout** (your clients
+ * the top, your week (`trainer/ClientsWeek.tsx`): how many of your clients have trained this week
+ * and their workouts, the week as attempt boxes, and who hasn't yet, by name; then **Group Workout** (your clients
  * training together, coached by you -- the page's first action) beside Add Client; what you're
  * running now (Live now); past a handful of clients, a search; tabs as Progress has them -- All,
  * Trained This Week, Not Yet This Week, Not on Progresso, Waiting; and the roster -- your clients,
@@ -192,10 +192,6 @@ export function TrainerClientsScreen({ navigation }: Props) {
   const shownWaiting = waiting.filter(keep);
   const live = new Set(open.map((session) => session.clientId));
 
-  // The pool in figures.
-  const trainedThisWeek = [...training.values()].filter((t) => t.thisWeek > 0).length;
-  const workoutsThisWeek = [...training.values()].reduce((sum, t) => sum + t.thisWeek, 0);
-  const workoutsThisMonth = [...training.values()].reduce((sum, t) => sum + t.last30, 0);
   const filters = useMemo(() => {
     const has = (f: RosterFilter) => clients.some((c) => inFilter(c, f, training));
     return (['all', 'week', 'quiet', 'tracked', 'waiting'] as const)
@@ -306,46 +302,18 @@ export function TrainerClientsScreen({ navigation }: Props) {
 
       {isTrainer && clients.length > 0 ? (
         <>
-          {/* The pool at a glance, centred: the coaching figure, then the week and month. */}
+          {/* Your week, centred: who's trained, the week as attempt boxes, who hasn't yet. */}
           <View testID="trainer-clients-summary" style={styles.summary}>
-            {read ? (
-              <View
-                testID="trainer-clients-hero"
-                style={styles.hero}
-                accessible
-                accessibilityLabel={`${trainedThisWeek} of ${yours.length} clients trained this week`}
-              >
-                <Text style={styles.heroValue}>
-                  {trainedThisWeek}
-                  <Text style={styles.heroTail}> of {yours.length}</Text>
-                </Text>
-                <Text style={styles.heroLabel}>trained this week</Text>
-              </View>
+            {/* Only once their training is read -- never a 0 before the page knows. */}
+            {read && yours.length > 0 ? (
+              <ClientsWeek
+                testID="trainer-clients"
+                clients={yours}
+                training={read}
+                accent={theme.accent}
+                onShowNotYet={() => setFilter('quiet')}
+              />
             ) : null}
-            <CenteredFigures
-              figures={[
-                // Their workouts only once read -- never a 0 before the page knows.
-                ...(read
-                  ? [
-                      {
-                        testID: 'trainer-clients-count-workouts',
-                        value: String(workoutsThisWeek),
-                        label: 'Workouts This Week',
-                      },
-                      {
-                        testID: 'trainer-clients-count-month',
-                        value: String(workoutsThisMonth),
-                        label: 'Last 30 Days',
-                      },
-                    ]
-                  : []),
-                {
-                  testID: 'trainer-clients-count-waiting',
-                  value: String(waiting.length),
-                  label: 'Waiting',
-                },
-              ]}
-            />
             {/* Training clients together: the page's first action (Harbir's ask). */}
             <View style={styles.actions}>
               <View style={styles.action}>
@@ -437,23 +405,6 @@ const styles = StyleSheet.create({
   summary: {
     gap: spacing.lg,
     paddingHorizontal: spacing.lg,
-  },
-  hero: {
-    alignItems: 'center',
-  },
-  heroValue: {
-    ...typeScale.figureHero,
-    fontSize: 44,
-    lineHeight: 48,
-    color: colors.textPrimary,
-  },
-  heroTail: {
-    ...typeScale.figureL,
-    color: colors.textMuted,
-  },
-  heroLabel: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
   },
   actions: {
     flexDirection: 'row',

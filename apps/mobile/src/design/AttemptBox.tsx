@@ -10,15 +10,21 @@ import { colors, radii, typeScale } from './theme';
 export function AttemptBox({
   value,
   done = false,
+  edgeColor,
   testID,
 }: {
   /** The figure inside -- last time's ("100×8"), or today's once done; nothing for an empty box. */
   value?: string | null;
   done?: boolean;
+  /** The one box that's now -- today, the day up next -- edged in the accent. */
+  edgeColor?: string;
   testID?: string;
 }) {
   return (
-    <View testID={testID} style={[styles.box, done && styles.done]}>
+    <View
+      testID={testID}
+      style={[styles.box, done && styles.done, edgeColor ? { borderColor: edgeColor } : null]}
+    >
       {value ? (
         <Text
           style={[styles.value, done && styles.doneValue]}
