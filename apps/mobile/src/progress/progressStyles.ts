@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
+import { inlineFigure } from '../design/FigureLine';
 
 // Shared styles for the Progress section (Strength/Top Sets/1RM/PRs/
 // Exercises + their reusable components). Layout/spacing/radii/typography
@@ -198,10 +199,7 @@ export const progressStyles = StyleSheet.create({
     ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  figureInline: {
-    fontFamily: fonts.mono,
-    color: colors.textPrimary,
-  },
+  figureInline: inlineFigure,
   // The big figure's own figures, one line under its words (`FigureLine`).
   figureLine: {
     marginTop: spacing.xs,

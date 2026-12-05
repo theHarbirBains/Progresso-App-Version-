@@ -1,9 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 import { TextButton } from '../design/Button';
 import { Text } from '../design/Text';
-import { colors, fonts, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
 import { computeWeeklyWorkoutCounts } from './trainingOverTime';
+import { inlineFigure } from '../design/FigureLine';
 
 const WEEKS = 12;
 /** The tallest bar. */
@@ -168,10 +169,7 @@ const styles = StyleSheet.create({
     ...typeScale.subhead,
     color: colors.textSecondary,
   },
-  figure: {
-    fontFamily: fonts.mono,
-    color: colors.textPrimary,
-  },
+  figure: inlineFigure,
   caption: {
     ...typeScale.footnote,
     color: colors.textMuted,

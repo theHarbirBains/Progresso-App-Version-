@@ -4,7 +4,7 @@ import { AnimatedBar } from '../design/AnimatedBar';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { RollingNumber } from '../design/RollingNumber';
 import { Text } from '../design/Text';
-import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -14,6 +14,7 @@ import { useAchievements, type UnlockBatch } from './achievementsContext';
 import { AchievementEmblem } from './AchievementEmblem';
 import { RankEmblem } from './RankEmblem';
 import { rankForPoints } from './ranks';
+import { inlineFigure } from '../design/FigureLine';
 
 /**
  * While one of these is open, unlocks wait: a live workout is never interrupted, and a workout
@@ -321,10 +322,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  inlineFigure: {
-    fontFamily: fonts.mono,
-    color: colors.textPrimary,
-  },
+  inlineFigure: inlineFigure,
   single: {
     alignItems: 'center',
     gap: spacing.sm,

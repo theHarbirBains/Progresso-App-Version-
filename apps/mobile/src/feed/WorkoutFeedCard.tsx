@@ -12,6 +12,7 @@ import { formatCardDate, formatCardDuration } from '../workouts/workoutFormat';
 import type { SocialSummary } from '../lib/socialApi';
 import { WorkoutSocialBar } from '../social/WorkoutSocialBar';
 import { RecentWorkoutTopSets } from './RecentWorkoutTopSets';
+import { inlineFigure } from '../design/FigureLine';
 
 /** The fields a workout row shows; Feed and the trainer view both supply these. */
 export type WorkoutCardData = Pick<
@@ -262,10 +263,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },
-  figure: {
-    fontFamily: typeScale.figureS.fontFamily,
-    color: colors.textPrimary,
-  },
+  figure: inlineFigure,
   cardioList: {
     marginTop: spacing.sm,
     gap: spacing.xs,

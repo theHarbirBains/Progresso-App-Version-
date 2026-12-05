@@ -58,6 +58,7 @@ import { MicronutrientsWidget } from '../nutrition/MicronutrientsWidget';
 import { weekLogging, weekRangeText } from '../nutrition/weekLogging';
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
 import { wholeFigureText } from '../nutrition/wholeFigures';
+import { inlineFigure } from '../design/FigureLine';
 
 type Props = RootStackScreenProps<'Nutrition'>;
 
@@ -921,10 +922,7 @@ const styles = StyleSheet.create({
     ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  heroLabelFigure: {
-    fontFamily: fonts.mono,
-    color: colors.textPrimary,
-  },
+  heroLabelFigure: inlineFigure,
   macros: {
     marginBottom: spacing.xs,
   },

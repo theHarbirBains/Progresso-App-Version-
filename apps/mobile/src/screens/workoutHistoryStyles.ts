@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors, spacing, typeScale, widgetGap } from '../design/theme';
+import { inlineFigure } from '../design/FigureLine';
 
 // WorkoutHistoryScreen ("Workouts"). Token-only. The frame (safe area, fixed
 // header, scrolling body) is the shared `Screen`; the page is a stack of
@@ -48,10 +49,7 @@ export const workoutHistoryStyles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },
-  rowFigure: {
-    fontFamily: typeScale.figureS.fontFamily,
-    color: colors.textPrimary,
-  },
+  rowFigure: inlineFigure,
 
   content: {
     gap: widgetGap,

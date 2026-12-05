@@ -3,10 +3,11 @@ import { Feather } from '@expo/vector-icons';
 import { AttemptBox } from '../design/AttemptBox';
 import { Press } from '../design/Press';
 import { Text } from '../design/Text';
-import { colors, fonts, minTouchTarget, spacing, typeScale } from '../design/theme';
+import { colors, minTouchTarget, spacing, typeScale } from '../design/theme';
 import type { TrainerClient } from '../lib/api';
 import { clientName } from './clientPicker';
 import type { ClientTraining } from './clientTraining';
+import { inlineFigure } from '../design/FigureLine';
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 const DAY_NAMES = [
@@ -199,10 +200,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  inlineFigure: {
-    fontFamily: fonts.mono,
-    color: colors.textPrimary,
-  },
+  inlineFigure: inlineFigure,
   days: {
     flexDirection: 'row',
     gap: spacing.sm,

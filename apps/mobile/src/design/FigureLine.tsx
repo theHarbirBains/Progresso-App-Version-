@@ -1,6 +1,16 @@
 import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { Text } from './Text';
-import { colors, typeScale } from './theme';
+import { colors, fonts, typeScale } from './theme';
+
+/**
+ * A figure inside a line of words (Meet Day): mono, in ink, the line's own size -- each of a
+ * FigureLine's figures, and every other line with a figure in it ("trained this week · 7
+ * workouts", "1h 15m · 3 exercises").
+ */
+export const inlineFigure: TextStyle = {
+  fontFamily: fonts.mono,
+  color: colors.textPrimary,
+};
 
 export interface LineFigure {
   /** Already formatted ("1,204", "48.2 km", "3 of 7"), set in mono. */
@@ -46,8 +56,5 @@ const styles = StyleSheet.create({
     ...typeScale.subhead,
     color: colors.textSecondary,
   },
-  figure: {
-    fontFamily: typeScale.figureS.fontFamily,
-    color: colors.textPrimary,
-  },
+  figure: inlineFigure,
 });
