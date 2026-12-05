@@ -90,6 +90,9 @@ export async function fetchMyOpenLiveSessions(trainerId: string): Promise<Traine
 export interface ActivityClient {
   clientId: string;
   name: string;
+  /** Their picture and rank frame, where the server hands them over. */
+  avatarUrl?: string | null;
+  rankPeak?: number;
 }
 
 /** A client's finished workout, with whose it is. */

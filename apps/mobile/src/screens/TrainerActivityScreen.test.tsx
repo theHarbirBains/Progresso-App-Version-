@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { useAuth } from '../auth/AuthProvider';
 import { listTrainerClients } from '../lib/api';
 import { forgetShown } from '../lib/lastShown';
-import { fetchClientsActivity } from '../trainer/clientQueries';
-import { TrainerActivityScreen } from './TrainerActivityScreen';
+import { fetchClientsActivity, fetchClientWorkoutFeed } from '../trainer/clientQueries';
+import { byDay, dayHeading, TrainerActivityScreen } from './TrainerActivityScreen';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -15,7 +15,10 @@ jest.mock('../lib/api', () => ({
 
 jest.mock('../trainer/clientQueries', () => ({
   fetchClientsActivity: jest.fn(),
+  fetchClientWorkoutFeed: jest.fn(),
 }));
+
+jest.mock('../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 
 jest.mock('../progress/useProgressTheme', () => ({
   useProgressTheme: () => ({
@@ -113,7 +116,9 @@ describe('TrainerActivityScreen', () => {
     renderScreen();
 
     await screen.findByTestId('trainer-activity-empty');
-    expect(mockFetchClientsActivity).toHaveBeenCalledWith([{ clientId: 'client-1', name: 'Sam' }]);
+    expect(mockFetchClientsActivity).toHaveBeenCalledWith([
+      expect.objectContaining({ clientId: 'client-1', name: 'Sam' }),
+    ]);
   });
 
   it('reopens showing what it showed last time, while it refreshes', async () => {
@@ -154,8 +159,66 @@ describe('TrainerActivityScreen', () => {
     expect(await screen.findByTestId('trainer-activity-empty')).toBeTruthy();
   });
 
+  it("shows a client's picture and frame on their cards, and a strip of faces to pick one", async () => {
+    mockListTrainerClients.mockResolvedValue([
+      { ...client, avatarUrl: 'https://img/sam.jpg', rankPeak: 2400 },
+      { ...client, clientId: 'client-2', displayName: 'Ana' },
+    ]);
+    mockFetchClientsActivity.mockResolvedValue([
+      { clientId: 'client-1', clientName: 'Sam', workout },
+    ]);
+    jest.mocked(fetchClientWorkoutFeed).mockResolvedValue({
+      workouts: [{ ...workout, id: 'w9', name: 'Ana Legs' }],
+      hasMore: false,
+    } as never);
+    renderScreen();
+
+    expect(await screen.findByTestId('trainer-activity-workout-w1')).toBeTruthy();
+    expect(screen.getByTestId('trainer-activity-strip-all').props.accessibilityState).toEqual({
+      selected: true,
+    });
+
+    fireEvent.press(screen.getByTestId('trainer-activity-strip-client-2'));
+    expect(await screen.findByTestId('trainer-activity-workout-w9')).toHaveTextContent(/Ana Legs/);
+    expect(screen.queryByTestId('trainer-activity-workout-w1')).toBeNull();
+    expect(fetchClientWorkoutFeed).toHaveBeenCalledWith('client-2', 0);
+
+    fireEvent.press(screen.getByTestId('trainer-activity-open-client'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainerClientDetail', {
+      clientId: 'client-2',
+      clientName: 'Ana',
+    });
+
+    // The one chosen, tapped again: everyone.
+    fireEvent.press(screen.getByTestId('trainer-activity-strip-client-2'));
+    expect(await screen.findByTestId('trainer-activity-workout-w1')).toBeTruthy();
+  });
+
   it('has no menu button: the side menu went (its pages are in the tabs)', async () => {
     await renderScreen();
     await waitFor(() => expect(screen.queryByTestId('trainer-activity-open-menu')).toBeNull());
+  });
+});
+
+describe('Activity days', () => {
+  // Thursday 3 December 2026, late afternoon.
+  const now = new Date(2026, 11, 3, 17, 0);
+  const at = (day: number) => new Date(2026, 11, day, 9).toISOString();
+
+  it('heads workouts Today, Yesterday, then by their day', () => {
+    expect(dayHeading(at(3), now)).toBe('Today');
+    expect(dayHeading(at(2), now)).toBe('Yesterday');
+    expect(dayHeading(at(1), now)).toBe('Tuesday, Dec 1');
+  });
+
+  it('groups the feed by day, in the order it came', () => {
+    const item = (id: string, day: number) =>
+      ({ clientId: 'c', clientName: 'Sam', workout: { id, performedAt: at(day) } }) as never;
+    expect(
+      byDay([item('a', 3), item('b', 3), item('c', 1)], now).map((d) => [d.day, d.items.length]),
+    ).toEqual([
+      ['Today', 2],
+      ['Tuesday, Dec 1', 1],
+    ]);
   });
 });
