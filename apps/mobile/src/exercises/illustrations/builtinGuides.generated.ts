@@ -6268,6 +6268,30 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
       },
     ],
   },
+  'mc-rowing-machine': {
+    rows: [
+      'Sit on the seat and strap your feet in, the strap across the widest part of each foot. Take the handle overhand and slide forward to the catch: shins upright, arms straight, leaning slightly forward.',
+      'Push hard with your legs first, arms straight and back flat.',
+      'As your legs straighten, lean back a little and pull the handle to your lower ribs. Return in reverse: arms, then body, then legs. Keep a steady rhythm until time is up.',
+    ],
+    tips: [
+      'Drive with your legs first, then finish with your arms.',
+      'Keep your back flat from head to hips.',
+      'On the way back: arms, then body, then legs.',
+    ],
+    technique: [
+      {
+        title: 'The Catch',
+        text: 'Slide forward until your shins are upright, arms long. Stop there; no further.',
+        visual: { kind: 'closeup', focus: 'knee', frame: 0, mark: 'angle' },
+      },
+      {
+        title: 'Flat Back',
+        text: 'Hinge from your hips with your back flat: a little forward at the catch, a little back at the finish.',
+        visual: { kind: 'closeup', focus: 'torso', frame: 0, mark: 'line' },
+      },
+    ],
+  },
   'sm-bench-press': {
     rows: [
       'Set a flat bench under the bar so it lines up with your mid chest. Grip the bar a little wider than shoulder width. Turn the bar to unhook it from the rails.',

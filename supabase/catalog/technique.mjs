@@ -411,6 +411,19 @@ const OWN = {
     ),
     SQUAT_DEPTH,
   ],
+  // Harbir's video (2026-12-04): the indoor rower.
+  'mc-rowing-machine': [
+    card(
+      'The Catch',
+      'Slide forward until your shins are upright, arms long. Stop there; no further.',
+      closeup('knee', 0, 'angle'),
+    ),
+    card(
+      'Flat Back',
+      'Hinge from your hips with your back flat: a little forward at the catch, a little back at the finish.',
+      closeup('torso', 0, 'line'),
+    ),
+  ],
   'db-arnold-press': [
     card(
       'Palms Turn',

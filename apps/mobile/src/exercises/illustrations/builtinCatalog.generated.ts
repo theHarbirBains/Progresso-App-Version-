@@ -2610,6 +2610,18 @@ export const BUILTIN_CATALOG: Record<string, BuiltinCatalogEntry> = {
     secondaryGroups: ['quadriceps', 'hamstrings'],
     pattern: 'hip_extension',
   },
+  'mc-rowing-machine': {
+    name: 'Rowing Machine',
+    muscle: 'back',
+    equipment: 'machine',
+    highlight: {
+      primary: ['lats', 'upperBack', 'quads'],
+      secondary: ['glutes', 'hamstrings', 'biceps', 'rearDelts'],
+    },
+    secondaryGroups: ['shoulders', 'biceps', 'quadriceps', 'hamstrings', 'glutes'],
+    pattern: 'conditioning',
+    action: ['Catch', 'Drive', 'Pull'],
+  },
   'sm-bench-press': {
     name: 'Smith Machine Bench Press',
     muscle: 'chest',

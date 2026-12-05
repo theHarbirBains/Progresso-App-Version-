@@ -1092,4 +1092,39 @@ export default [
     ],
     mistakes: ['Arching the lower back.', 'Pushing through the toes.', 'Cutting the range short.'],
   }),
+
+  // ------------------------------------------------------------------ Conditioning
+  // Harbir's video, 2026-12-04 ("library exercise"): the indoor rower, timed -- no stack or plates,
+  // so no load.
+  {
+    slug: 'mc-rowing-machine',
+    name: 'Rowing Machine',
+    equipment: 'machine',
+    measure: 'timed',
+    muscle: 'back',
+    pattern: 'conditioning',
+    grip: 'Overhand',
+    action: ['Catch', 'Drive', 'Pull'],
+    highlight: {
+      primary: ['lats', 'upperBack', 'quads'],
+      secondary: ['glutes', 'hamstrings', 'biceps', 'rearDelts'],
+    },
+    aliases: ['rower', 'row erg', 'erg', 'ergometer', 'indoor rowing', 'indoor rower'],
+    summary:
+      'Rowing on an indoor rower: legs first, then body, then arms, a whole-body conditioning piece done for time.',
+    setup: [
+      'Sit on the seat and strap your feet in, the strap across the widest part of each foot.',
+      'Take the handle overhand and slide forward to the catch: shins upright, arms straight, leaning slightly forward.',
+    ],
+    steps: [
+      'Push hard with your legs first, arms straight and back flat.',
+      'As your legs straighten, lean back a little and pull the handle to your lower ribs.',
+      'Return in reverse: arms, then body, then legs. Keep a steady rhythm until time is up.',
+    ],
+    mistakes: [
+      'Pulling with the arms before the legs have pushed.',
+      'Rounding the back at the catch.',
+      'Bending the knees before the handle has passed them on the way back.',
+    ],
+  },
 ];

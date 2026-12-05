@@ -1,5 +1,5 @@
 {
-  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug: the pilot, then those Harbir has sent a demonstration video for (2026-12-04 -- the last five new built-ins made for his videos). publish.py reads this.",
+  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug: the pilot, then those Harbir has sent a demonstration video for (2026-12-04 -- the last six new built-ins made for his videos). publish.py reads this.",
   "exercises": [
     "pl-t-bar-row-upper",
     "cb-pushdown-single-arm",
@@ -8,6 +8,7 @@
     "sm-front-squat",
     "bw-single-leg-box-squat",
     "db-side-lying-lateral-raise",
-    "cb-kneeling-row"
+    "cb-kneeling-row",
+    "mc-rowing-machine"
   ]
 }

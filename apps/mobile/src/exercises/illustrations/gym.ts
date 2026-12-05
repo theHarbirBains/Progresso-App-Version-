@@ -1000,6 +1000,73 @@ export function sled(at: V3, mode: 'push' | 'drag' = 'push'): PropBuilder {
   };
 }
 
+/**
+ * An indoor rower (Harbir's video, 2026-12-04): its rail on a foot at the back, the seat sliding
+ * on it under the hips, the two foot stretchers tipped back, the flywheel's housing at the front
+ * on its own foot with the monitor's arm over it, and the handle in the hands on its chain.
+ */
+export function rower(): PropBuilder {
+  return ({ cam, skeleton }) => {
+    const pieces: Piece[] = [
+      // The rail, its back foot and the frame rising to the housing.
+      tube(cam, [-86, 28, 0], [58, 28, 0], 3.6, { layer: 0 }),
+      tube(cam, [-86, 2, 0], [-86, 28, 0], 2.6, { floor: true }),
+      box(cam, [-86, 2, 0], [4, 0, 0], [0, 2, 0], [0, 0, 22], FRAME, { layer: 0, floor: true }),
+      tube(cam, [58, 28, 0], [94, 48, 0], 3.6, { layer: 0 }),
+      tube(cam, [98, 40, 0], [108, 2, 0], 2.6, { floor: true }),
+      box(cam, [108, 2, 0], [4, 0, 0], [0, 2, 0], [0, 0, 26], FRAME, { layer: 0, floor: true }),
+      // The flywheel's housing, and the monitor on its arm.
+      cylinder(cam, [100, 50, -12], [100, 50, 12], 22, MATERIALS.iron, ART.plateFace, {
+        layer: 0,
+        hub: 6,
+      }),
+      tube(cam, [94, 70, 0], [84, 98, 0], 1.6, { layer: 0 }),
+      box(cam, [83, 103, 0], [1.4, 0, 0], [0, 7, 0], [0, 0, 9], FRAME, { layer: 0 }),
+    ];
+    // The foot stretchers, tipped back toward the seat.
+    const up: V3 = normalize([0.66, 0.75, 0]);
+    const out: V3 = normalize([-0.75, 0.66, 0]);
+    for (const z of [11, -11]) {
+      pieces.push(
+        box(
+          cam,
+          [64, 36, z],
+          scale(out, 1.4),
+          scale(up, 13),
+          [0, 0, 6.5],
+          {
+            top: ART.plateFace,
+            side: ART.frameDark,
+            front: ART.plateFace,
+          },
+          { layer: 0, bias: -1 },
+        ),
+      );
+    }
+    // The seat on its carriage, under the hips wherever they are on the rail.
+    const x = skeleton.pelvis[0] - 2;
+    pieces.push(
+      box(cam, [x, 35, 0], [15, 0, 0], [0, 3.2, 0], [0, 0, 13], PAD, { layer: 0, bias: 1 }),
+    );
+    // The handle across both hands, and its chain into the housing.
+    const r = skeleton.arms.r.end;
+    const l = skeleton.arms.l.end;
+    const middle = mid(r, l);
+    pieces.push(
+      cylinder(
+        cam,
+        add(middle, [0, 0, -24]),
+        add(middle, [0, 0, 24]),
+        1.8,
+        MATERIALS.iron,
+        ART.padTop,
+      ),
+      ...rod(cam, middle, [86, 54, 0], 0.5, MATERIALS.metal, 6),
+    );
+    return pieces;
+  };
+}
+
 /** A trap (hex) bar between the hands, loaded. */
 export function trapBar(): PropBuilder {
   return ({ cam, skeleton }) => {

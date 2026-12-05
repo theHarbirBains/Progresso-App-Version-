@@ -50,7 +50,7 @@ beforeEach(() => jest.mocked(createVideoPlayer).mockClear());
 
 describe('the guide data', () => {
   it('lists the pilot and the exercises Harbir sent a video for, each video bundled', () => {
-    // His videos (2026-12-04): two for exercises the library had, five for new built-ins made for
+    // His videos (2026-12-04): two for exercises the library had, six for new built-ins made for
     // them.
     const videos = [
       'cb-pushdown-single-arm',
@@ -60,6 +60,7 @@ describe('the guide data', () => {
       'bw-single-leg-box-squat',
       'db-side-lying-lateral-raise',
       'cb-kneeling-row',
+      'mc-rowing-machine',
     ];
     expect(Object.keys(EXERCISE_DEMOS)).toEqual([SLUG, ...videos]);
     // Square, a few seconds a loop, silent, with a first frame to show while each loads.

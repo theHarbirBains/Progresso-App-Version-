@@ -91,4 +91,13 @@ export const EXERCISE_DEMOS: Record<string, ExerciseDemo> = {
     steps: [],
     equipment: null,
   },
+  'mc-rowing-machine': {
+    video: require('../../../assets/exercise-guides/mc-rowing-machine/demo.mp4'),
+    poster: require('../../../assets/exercise-guides/mc-rowing-machine/poster.webp'),
+    seconds: 3.45,
+    aspect: 1.0,
+    audio: false,
+    steps: [],
+    equipment: null,
+  },
 };

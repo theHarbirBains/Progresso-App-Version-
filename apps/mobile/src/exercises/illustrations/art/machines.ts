@@ -10,6 +10,7 @@ import {
   roller,
   seat,
   rail,
+  rower,
   stack,
   type LeverOptions,
 } from '../gym';
@@ -884,7 +885,31 @@ function gluteDrive(): SceneSpec {
   return thrustMachine('plates');
 }
 
+/**
+ * The indoor rower (Harbir's video, 2026-12-04): the catch -- shins upright, arms long, leaning a
+ * little forward --, the drive with the legs, and the finish -- legs long, leaning back, the handle
+ * at the lower ribs. The seat slides under the hips; the feet stay strapped in.
+ */
+function rowingMachine(): SceneSpec {
+  const strapped = feet({ at: [58, 36, 11], toe: [0.66, 0.75, 0], pole: [0.2, 1, 0] });
+  const pose = (pelvis: V3, pitch: number, at: V3, pole: V3): PoseSpec => ({
+    pelvis,
+    pitch,
+    feet: strapped,
+    hands: hands({ at, pole }),
+  });
+  return scene(
+    [
+      pose([18, 47, 0], 22, [84, 78, 14], [0, -1, 0.4]),
+      pose([-8, 47, 0], 10, [56, 80, 14], [0, -1, 0.4]),
+      pose([-25, 47, 0], -13, [-18, 80, 16], [-1, -0.3, 0.4]),
+    ],
+    { view: SIDE, props: [rower()], motion: motion.hands },
+  );
+}
+
 export const MACHINE_ART: Record<string, SceneSpec> = {
+  'mc-rowing-machine': rowingMachine(),
   // Chest
   'mc-chest-press': press('stack', CHEST, PRESS_SIDE),
   'mc-chest-press-neutral': press(
