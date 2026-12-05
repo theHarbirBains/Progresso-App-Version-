@@ -13,7 +13,7 @@ export type FigureSide = 'front' | 'back';
 
 /**
  * Each level's colour (analyticsColors): coral for Fatigued, amber for Worked, a muted teal for
- * Fresh, slate for Neglected -- the same on every figure, a man's or a
+ * Fresh, slate for Not Trained -- the same on every figure, a man's or a
  * woman's, and in the legend, the rows and their bars. On the figure, a muscle with no recent
  * training keeps the body's own grey (no colour, no glow -- a glow means training), unless chosen.
  */

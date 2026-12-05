@@ -95,7 +95,8 @@ describe('muscleActivity', () => {
     expect(triceps.lastTrainedAt).toBeNull();
     expect(triceps.lastWorkedAt).toBe(daysAgo(3));
     // Worked, as a muscle bench press also works: coloured on the heat map like any other.
-    expect(triceps.level).toBe('frequent');
+    // Three days ago: Fresh.
+    expect(triceps.level).toBe('less');
     expect(triceps.exercises[0]).toMatchObject({ name: 'Bench Press', primary: false });
   });
 
@@ -123,21 +124,21 @@ describe('muscleActivity', () => {
       NOW,
       secondaryOf,
     );
-    expect(groupOf(activity, 'core')).toMatchObject({ sets: 1, volumeKg: 0, level: 'frequent' });
+    expect(groupOf(activity, 'core')).toMatchObject({ sets: 1, volumeKg: 0, level: 'less' });
   });
 
-  it('colours each group by its load: fatigued, worked this week, fresh, or neglected', () => {
+  it('colours each group by how long since it was last worked (Harbir, 2026-12-04)', () => {
     const activity = muscleActivity(
       [
-        // Back: 10 working sets in the last 3 days -- fatigued.
-        entry({ daysAgo: 0, muscleGroup: 'back', exerciseId: 'row', setCount: 6 }),
-        entry({ daysAgo: 2, muscleGroup: 'back', exerciseId: 'row', setCount: 4 }),
-        // Chest: 9 sets in 3 days, short of it -- worked this week.
+        // Back: this morning -- under a day ago, Fatigued, however few its sets.
+        entry({ daysAgo: 0, muscleGroup: 'back', exerciseId: 'row', setCount: 1 }),
+        // Chest: yesterday morning -- over a day ago, Worked.
         entry({ daysAgo: 1, muscleGroup: 'chest', exerciseId: 'bench', setCount: 9 }),
-        // Quads: the last time counts, however often before it.
-        entry({ daysAgo: 5, muscleGroup: 'quadriceps', exerciseId: 'squat' }),
+        // Quads: the last time counts, however often before it -- 2 days ago, Worked.
+        entry({ daysAgo: 2, muscleGroup: 'quadriceps', exerciseId: 'squat' }),
         entry({ daysAgo: 20, muscleGroup: 'quadriceps', exerciseId: 'squat' }),
-        entry({ daysAgo: 9, muscleGroup: 'calves', exerciseId: 'calf' }),
+        // Calves 3 days ago and glutes 16: Fresh.
+        entry({ daysAgo: 3, muscleGroup: 'calves', exerciseId: 'calf' }),
         entry({ daysAgo: 16, muscleGroup: 'glutes', exerciseId: 'thrust' }),
       ],
       30,
@@ -148,36 +149,33 @@ describe('muscleActivity', () => {
     expect(groupOf(activity, 'chest').level).toBe('frequent');
     expect(groupOf(activity, 'quadriceps').level).toBe('frequent');
     expect(groupOf(activity, 'calves').level).toBe('less');
-    expect(groupOf(activity, 'glutes').level).toBe('none');
+    expect(groupOf(activity, 'glutes').level).toBe('less');
     expect(groupOf(activity, 'glutes').sets).toBe(3);
     expect(groupOf(activity, 'hamstrings').level).toBe('none');
-    // Biceps only as a muscle a row also works: worked this week, never fatigued by it --
-    // fatigue counts a muscle's own working sets.
-    expect(groupOf(activity, 'biceps').level).toBe('frequent');
+    // Biceps only as a muscle this morning's row also works: worked all the same, Fatigued.
+    expect(groupOf(activity, 'biceps').level).toBe('recent');
     expect(ACTIVITY_LEVEL_LABELS).toEqual({
       recent: 'Fatigued',
       frequent: 'Worked',
       less: 'Fresh',
-      none: 'Neglected',
+      none: 'Not Trained',
     });
     expect(ACTIVITY_LEVEL_NOTES).toEqual({
-      recent: '10+ sets in 3 days',
-      frequent: 'this week',
-      less: '8–14 days',
-      none: '15+ days',
+      recent: 'under a day ago',
+      frequent: '1–2 days ago',
+      less: '3+ days ago',
+      none: 'not in this period',
     });
   });
 
-  it('draws each band from the day, today its first -- fatigue from the sets alone', () => {
-    // Fatigued: 10 working sets in the last 3 days, whenever last.
-    expect(levelFor(daysAgo(0, 1), NOW, 10)).toBe('recent');
-    expect(levelFor(daysAgo(0, 1), NOW, 9)).toBe('frequent');
-    expect(levelFor(daysAgo(1, 0), NOW)).toBe('frequent');
-    expect(levelFor(daysAgo(2, 23), NOW)).toBe('frequent');
-    expect(levelFor(daysAgo(6), NOW)).toBe('frequent');
-    expect(levelFor(daysAgo(7), NOW)).toBe('less');
-    expect(levelFor(daysAgo(13), NOW)).toBe('less');
-    expect(levelFor(daysAgo(14), NOW)).toBe('none');
+  it('draws each band to the hour: under 24 hours, under 72, then Fresh', () => {
+    const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString();
+    expect(levelFor(hoursAgo(0), NOW)).toBe('recent');
+    expect(levelFor(hoursAgo(23.9), NOW)).toBe('recent');
+    expect(levelFor(hoursAgo(24), NOW)).toBe('frequent');
+    expect(levelFor(hoursAgo(71.9), NOW)).toBe('frequent');
+    expect(levelFor(hoursAgo(72), NOW)).toBe('less');
+    expect(levelFor(hoursAgo(24 * 60), NOW)).toBe('less');
     expect(levelFor(null, NOW)).toBe('none');
   });
 

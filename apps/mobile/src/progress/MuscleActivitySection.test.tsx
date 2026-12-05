@@ -93,16 +93,16 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     expect(screen.getByTestId('muscle-activity-map')).toHaveTextContent(/Muscle Heat Map/);
   });
 
-  it('says what each colour means: fatigued, worked, fresh, neglected', async () => {
+  it('says what each colour means: fatigued, worked, fresh, not trained', async () => {
     await renderScreen();
     // The legend on one line, what each means under it -- read out in full by VoiceOver.
     const legend = screen.getByTestId('muscle-activity-legend');
-    expect(legend).toHaveTextContent(/Fatigued.*Worked.*Fresh.*Neglected/);
+    expect(legend).toHaveTextContent(/Fatigued.*Worked.*Fresh.*Not Trained/);
     expect(legend.props.accessibilityLabel).toMatch(
-      /Fatigued, 10\+ sets in 3 days.*Worked, this week.*Fresh, 8–14 days.*Neglected, 15\+ days/,
+      /Fatigued, under a day ago.*Worked, 1–2 days ago.*Fresh, 3\+ days ago.*Not Trained, not in this period/,
     );
     expect(screen.getByTestId('muscle-activity-legend-notes')).toHaveTextContent(
-      /Fatigued: 10\+ sets in 3 days · Worked: this week · Fresh: 8–14 days · Neglected: 15\+ days/,
+      /Fatigued: under a day ago · Worked: 1–2 days ago · Fresh: 3\+ days ago · Not Trained: not in this period/,
     );
     expect(screen.getByText(/never a recovery estimate/)).toBeTruthy();
   });
@@ -205,8 +205,9 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     expect(screen.getByTestId('muscle-activity-row-chest').props.accessibilityState).toEqual({
       expanded: true,
     });
+    // Its bench press earlier today: under a day ago.
     expect(screen.getByTestId('muscle-activity-group-level')).toHaveTextContent(
-      /Worked.*this week/,
+      /Fatigued.*under a day ago/,
     );
     // Its figures as blocks of their own.
     expect(screen.getByTestId('muscle-activity-group-sessions')).toHaveTextContent('1Session');
@@ -257,17 +258,18 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
 // The heat map follows what's logged: it reads again whenever that may have changed (Harbir, 2026-12-04
 // -- it wasn't updating as people trained, read only once as the tab first opened).
 describe('MuscleActivitySection -- reading again', () => {
-  // Chest, 12 working sets today: Fatigued.
-  const chestDay: ActivityEntry[] = [
+  // A leg day earlier today: the quads, Fresh before it (20 days ago), now under a day ago.
+  const legDay: ActivityEntry[] = [
+    ...entries,
     {
       workoutId: 'w3',
       performedAt: earlierToday(),
-      exerciseId: 'press',
-      exerciseName: 'Machine Chest Press',
-      muscleGroup: 'chest',
+      exerciseId: 'leg-press',
+      exerciseName: 'Leg Press',
+      muscleGroup: 'quadriceps',
       secondaryMuscleGroups: [],
       measurementType: 'weight_reps',
-      sets: Array.from({ length: 12 }, () => ({ weightKg: 60, reps: 10, isDrop: false })),
+      sets: Array.from({ length: 3 }, () => ({ weightKg: 180, reps: 10, isDrop: false })),
     },
   ];
   const frontLabel = () =>
@@ -288,11 +290,11 @@ describe('MuscleActivitySection -- reading again', () => {
   it('reads again when Progress says to, and the map shows the workout logged since', async () => {
     const view = render(renderWith(0));
     await screen.findByTestId('muscle-activity-map');
-    expect(frontLabel()).toMatch(/Chest: Worked/);
+    expect(frontLabel()).toMatch(/Quadriceps: Fresh/);
 
-    mockFetch.mockResolvedValue(chestDay);
+    mockFetch.mockResolvedValue(legDay);
     view.rerender(renderWith(1));
-    await waitFor(() => expect(frontLabel()).toMatch(/Chest: Fatigued/));
+    await waitFor(() => expect(frontLabel()).toMatch(/Quadriceps: Fatigued/));
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
@@ -305,10 +307,10 @@ describe('MuscleActivitySection -- reading again', () => {
     render(renderWith(0));
     await screen.findByTestId('muscle-activity-map');
 
-    mockFetch.mockResolvedValue(chestDay);
+    mockFetch.mockResolvedValue(legDay);
     await act(async () => onChange?.('active'));
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(frontLabel()).toMatch(/Chest: Fatigued/));
+    await waitFor(() => expect(frontLabel()).toMatch(/Quadriceps: Fatigued/));
     // Back to a listener that can be removed (restoring jest's own stand-in would leave none).
     listen.mockImplementation(() => ({ remove: jest.fn() }) as never);
   });
@@ -317,11 +319,11 @@ describe('MuscleActivitySection -- reading again', () => {
     let finishFirst!: (value: ActivityEntry[]) => void;
     mockFetch.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
     const view = render(renderWith(0));
-    mockFetch.mockResolvedValueOnce(chestDay);
+    mockFetch.mockResolvedValueOnce(legDay);
     view.rerender(renderWith(1));
-    await waitFor(() => expect(frontLabel()).toMatch(/Chest: Fatigued/));
+    await waitFor(() => expect(frontLabel()).toMatch(/Quadriceps: Fatigued/));
 
     await act(async () => finishFirst(entries));
-    expect(frontLabel()).toMatch(/Chest: Fatigued/);
+    expect(frontLabel()).toMatch(/Quadriceps: Fatigued/);
   });
 });

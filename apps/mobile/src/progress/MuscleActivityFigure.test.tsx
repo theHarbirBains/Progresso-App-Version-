@@ -143,9 +143,9 @@ describe('MuscleActivityFigure', () => {
         height={300}
       />,
     );
-    // One set of chest today: worked this week (amber), short of fatigued.
+    // Chest this morning: under a day ago, Fatigued (coral) -- however few its sets.
     expect(screen.getByTestId('muscle-activity-figure-layer-chest').props.tintColor).toBe(
-      analyticsColors.frequent,
+      analyticsColors.recent,
     );
     expect(screen.queryByTestId('muscle-activity-figure-layer-quadriceps')).toBeNull();
   });
@@ -230,7 +230,7 @@ describe('MuscleActivityFigure', () => {
         height={300}
       />,
     );
-    expect(screen.getByLabelText(/Chest: Worked/)).toBeTruthy();
+    expect(screen.getByLabelText(/Chest: Fatigued/)).toBeTruthy();
   });
 
   it('gives each level its own colour -- coral, amber, teal and slate -- whatever the theme', () => {

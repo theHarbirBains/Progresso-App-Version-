@@ -634,7 +634,8 @@ export function MuscleActivitySection({
         </Text>
 
         <Text style={styles.note}>
-          From your logged sets alone: Fatigued counts your working sets, never a recovery estimate.
+          From your logged sets alone: each colour is how long since a muscle was last worked, never
+          a recovery estimate.
         </Text>
       </View>
 
