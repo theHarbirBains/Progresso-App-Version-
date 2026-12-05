@@ -32,18 +32,18 @@ describe('the Workout Split Library', () => {
 
   it('keeps the list’s nine sections in its order', () => {
     expect(PROGRAM_LIBRARY.map((section) => [section.title, section.entries.length])).toEqual([
-      ['Traditional Workout Splits', 16],
+      ['Traditional Workout Splits', 18],
       ['Upper / Lower Variations', 25],
-      ['Glute-Focused & Lower-Body Specialization', 21],
-      ['Upper-Body & Preference-Based Splits', 19],
+      ['Glute-Focused & Lower-Body Specialization', 23],
+      ['Upper-Body & Preference-Based Splits', 20],
       ['Muscle Specialization', 19],
       ['Strength Training', 16],
-      ['Hypertrophy & Bodybuilding', 14],
+      ['Hypertrophy & Bodybuilding', 16],
       ['Time-Efficient Training', 10],
       ['Athletic & Hybrid Training', 14],
     ]);
     // A title in two sections is one split.
-    expect(LIBRARY_SPLIT_COUNT).toBe(145);
+    expect(LIBRARY_SPLIT_COUNT).toBe(152);
   });
 
   it('gives each title the days a week the list names', () => {

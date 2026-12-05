@@ -149,6 +149,7 @@ describe('Find My Split', () => {
     expect(screen.getByTestId('find-split-week')).toHaveTextContent(
       'Add your own exercises to each day once it’s yours.',
     );
+    expect(screen.queryByTestId('find-split-rest')).toBeNull();
     expect(screen.getByTestId('find-split-day-0')).toHaveTextContent(/Upper.*Chest/);
     expect(screen.getByTestId('find-split-day-1')).toHaveTextContent(/Lower.*Quads/);
     // Simply the one split: nothing else to choose between.
@@ -195,6 +196,10 @@ describe('Find My Split', () => {
 
     expect(await screen.findByTestId('find-split-name')).toHaveTextContent('Push / Pull / Legs');
     expect(screen.getByTestId('find-split-week')).toHaveTextContent('3 days a week');
+    // Rest between sets: whenever they feel ready (Harbir's call), never a set time.
+    expect(screen.getByTestId('find-split-rest')).toHaveTextContent(
+      'Do your next set whenever you feel ready, not after a set time.',
+    );
     expect(screen.getByTestId('find-split-day-0')).toHaveTextContent(/^Push/);
     expect(screen.getByTestId('find-split-day-1')).toHaveTextContent(/^Pull/);
     expect(screen.getByTestId('find-split-day-2')).toHaveTextContent(/^Legs/);

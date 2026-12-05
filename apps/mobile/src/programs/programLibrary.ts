@@ -64,6 +64,8 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
       e('Upper / Lower A / B', 'upper-lower', 'ab-4-day'),
       e('Push / Pull / Legs A / B', 'push-pull-legs', 'ab-6-day'),
       e('Upper / Lower / Full Body A / B', 'upper-lower-full-body', 'ab-5-day'),
+      e('Arnold Split A / B', 'arnold-split', 'ab-6-day'),
+      e('Push / Pull Swap', 'push-pull-swap', '3-day', '6-day'),
     ],
   },
   {
@@ -138,6 +140,8 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
       e('Pilates & Strength Hybrid', 'pilates-strength-hybrid', '4-day'),
       e('Upper Body & Glutes', 'glutes-upper-body', '3-day'),
       e('Lower / Upper / Lower', 'lower-upper-lower', '3-day'),
+      e('Glute Priority', 'glute-priority', '3-day'),
+      e('Glutes, Back & Shoulders', 'glutes-back-shoulders', '3-day', '5-day'),
     ],
   },
   {
@@ -188,6 +192,7 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
       ),
       e('Back & Chest / Arms / Shoulders / Legs', 'back-chest-arms-shoulders-legs', '4-day'),
       e('Back, Shoulders & Arms (No Chest)', 'back-shoulders-arms-no-chest', '3-day'),
+      e('Chest, Back & Arms Priority', 'chest-back-arms-priority', '5-day'),
     ],
   },
   {
@@ -271,6 +276,8 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
         'high-frequency-6-day',
       ),
       e('High-Frequency Full Body', 'full-body', 'high-frequency-4-day', 'high-frequency-5-day'),
+      e('Bodybuilding Specialization', 'bodybuilding-specialization', '5-day'),
+      e('Body-Part Specialization', 'body-part-specialization', '6-day'),
     ],
   },
   {

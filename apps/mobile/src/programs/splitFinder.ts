@@ -85,7 +85,8 @@ export function findSplits(
         variation.emphasis.length === 0 ||
         variation.emphasis.some((area) => prefs.priorities.includes(area)),
     )
-    .map((recommendation, index) => ({ recommendation, index }))
+    // The catalogue's order last, as recommendPrograms keeps it.
+    .map((recommendation) => ({ recommendation, index: programs.indexOf(recommendation.program) }))
     .sort(
       (a, b) =>
         fit(b.recommendation) - fit(a.recommendation) ||

@@ -961,6 +961,33 @@ const BASE = {
     'pl-leg-press-calf-raise',
   ]),
   abCrunch: planned('mc-ab-crunch', 'Abs', ['cb-crunch']),
+  // His third batch's (2026-12-04): the pec deck with two flies (Low-to-High Cable Fly standing in
+  // for his Incline Cable Fly, which the library hasn't got); the pushdown where he named a
+  // Straight-Bar Pushdown -- the pushdown itself again, so left out; the Cable Bicep Curl, the
+  // straight-bar one (his Straight-Bar Cable Curl is it again).
+  pecDeckFlies: planned('mc-pec-deck', 'Mid chest', ['cb-fly-mid', 'cb-fly-low-to-high']),
+  pushdownBar: planned('cb-pushdown-straight-bar', 'Triceps', ['mc-triceps-extension']),
+  overheadExtension: planned('cb-overhead-extension-rope', 'Triceps · overhead', [
+    'db-overhead-triceps-extension',
+    'mc-triceps-extension',
+  ]),
+  inclineSmithPress: planned('sm-incline-bench-press', 'Upper chest', [
+    'mc-incline-chest-press',
+    'db-incline-bench-press',
+  ]),
+  machineRow: planned('mc-seated-row-wide', 'Upper back · elbows flared', [
+    'pl-t-bar-row-upper',
+    'cb-seated-row-wide-bar',
+  ]),
+  neutralPulldown: planned('cb-lat-pulldown-neutral', 'Lats', [
+    'cb-lat-pulldown-wide',
+    'mc-assisted-pull-up',
+  ]),
+  quadLegPress: planned('pl-leg-press', 'Quads · feet low', ['pl-hack-squat', 'sm-squat'], {
+    tips: QUAD_BIASED_TIP,
+  }),
+  cableCurl: planned('cb-curl-straight-bar', 'Biceps', ['bb-ez-bar-curl']),
+  gluteKickback: planned('cb-glute-kickback', 'Glutes', ['mc-glute-kickback', 'sm-reverse-lunge']),
 };
 
 /** Full Body A of both his Balanced Full Body splits: chest and quads first. */
@@ -1205,11 +1232,640 @@ const LOWER_UPPER_LOWER_DAYS: ProgramDay[] = [
   },
 ];
 
-/** His rest between sets, where he gave it. */
-const REST_TIMES_NOTE =
-  'Rest about 2–3 minutes between sets of the compound lifts and 60–120 seconds between sets of isolation exercises.';
-/** And where he left the rest days to the person too. */
-const ANY_REST_DAYS_NOTE = `Rest days wherever they suit you. ${REST_TIMES_NOTE}`;
+// Harbir's third batch (2026-12-04), for anyone -- each 3 sets of 8–12 with his alternatives, from
+// the exercises above. (His Quad & Glute Development 3-day, Body-Part Specialization 5-day, Arms &
+// Shoulders Specialization 5-day and Quad & Glute Priority 5-day weren't added: each is a split
+// already here again -- his rule.)
+
+/** Push / Pull Swap: Push / Pull / Legs with the biceps on the push day, the triceps on the pull. */
+const PUSH_PULL_SWAP_3_DAY_DAYS: ProgramDay[] = [
+  {
+    name: 'Chest, Shoulders & Biceps',
+    muscleGroups: ['chest', 'shoulders', 'biceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.pecDeck,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+    ],
+  },
+  {
+    name: 'Legs',
+    muscleGroups: ['quads', 'hamstrings', 'glutes', 'adductors', 'calves', 'abs'],
+    exercises: [
+      BASE.hackSquat,
+      BASE.rdl,
+      BASE.legCurl,
+      BASE.legExtension,
+      BASE.hipThrust,
+      BASE.adduction,
+      BASE.calves,
+      BASE.abCrunch,
+    ],
+  },
+  {
+    name: 'Back & Triceps',
+    muscleGroups: ['back', 'shoulders', 'triceps'],
+    exercises: [
+      BASE.tBarRow,
+      BASE.pulldown,
+      BASE.cableRow,
+      BASE.reversePecDeck,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+];
+
+/** Push / Pull Swap × 2: the same pairings twice, the second round with other exercises. */
+const PUSH_PULL_SWAP_6_DAY_DAYS: ProgramDay[] = [
+  {
+    name: 'Chest, Shoulders & Biceps A',
+    muscleGroups: ['chest', 'shoulders', 'biceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.pecDeckTwo,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+    ],
+  },
+  {
+    name: 'Legs A – Quad Emphasis',
+    muscleGroups: ['quads', 'hamstrings', 'calves'],
+    exercises: [BASE.hackSquat, BASE.legExtension, BASE.legCurl, BASE.calves],
+  },
+  {
+    name: 'Back & Triceps A',
+    muscleGroups: ['back', 'triceps'],
+    exercises: [
+      BASE.tBarRow,
+      BASE.pulldown,
+      BASE.cableRow,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Chest, Shoulders & Biceps B',
+    muscleGroups: ['chest', 'shoulders', 'biceps'],
+    exercises: [
+      BASE.flatPress,
+      BASE.inclinePress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.cableCurl,
+    ],
+  },
+  {
+    name: 'Legs B – Glute & Hamstring Emphasis',
+    muscleGroups: ['hamstrings', 'glutes', 'quads', 'calves'],
+    exercises: [
+      BASE.rdl,
+      BASE.hipThrust,
+      BASE.legCurl,
+      BASE.hipAbduction,
+      BASE.gluteLegPress,
+      BASE.calves,
+    ],
+  },
+  {
+    name: 'Back & Triceps B',
+    muscleGroups: ['back', 'shoulders', 'triceps'],
+    exercises: [
+      BASE.neutralPulldown,
+      BASE.machineRow,
+      BASE.reversePecDeck,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+];
+
+/** Glute Priority: glutes on both lower days, round one upper day. */
+const GLUTE_PRIORITY_3_DAY_DAYS: ProgramDay[] = [
+  {
+    name: 'Glutes & Hamstrings',
+    muscleGroups: ['glutes', 'hamstrings', 'calves'],
+    exercises: [BASE.hipThrust, BASE.rdl, BASE.legCurl, BASE.hipAbduction, BASE.calves],
+  },
+  {
+    name: 'Upper Body',
+    muscleGroups: ['back', 'chest', 'shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.pulldown,
+      BASE.tBarRow,
+      BASE.inclinePress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.pushdown,
+    ],
+  },
+  {
+    name: 'Glutes & Quads',
+    muscleGroups: ['glutes', 'quads', 'hamstrings', 'adductors'],
+    exercises: [
+      BASE.hackSquat,
+      BASE.hipThrust,
+      BASE.legExtension,
+      BASE.hipAbduction,
+      BASE.legCurl,
+      BASE.adduction,
+    ],
+  },
+];
+
+/** Glutes, Back & Shoulders: no chest exercise on either schedule. */
+const GLUTES_HAMSTRINGS_DAY: ProgramDay = {
+  name: 'Glutes & Hamstrings',
+  muscleGroups: ['glutes', 'hamstrings'],
+  exercises: [BASE.hipThrust, BASE.rdl, BASE.legCurl, BASE.hipAbduction],
+};
+
+const GLUTES_BACK_SHOULDERS_3_DAY_DAYS: ProgramDay[] = [
+  GLUTES_HAMSTRINGS_DAY,
+  {
+    name: 'Back & Shoulders',
+    muscleGroups: ['back', 'shoulders'],
+    exercises: [
+      BASE.pulldown,
+      BASE.tBarRow,
+      BASE.cableRow,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+    ],
+  },
+  {
+    name: 'Quads, Glutes & Arms',
+    muscleGroups: ['quads', 'glutes', 'biceps', 'triceps', 'calves'],
+    exercises: [
+      BASE.hackSquat,
+      BASE.legExtension,
+      BASE.hipThrust,
+      BASE.hipAbduction,
+      BASE.preacherCurl,
+      BASE.pushdown,
+      BASE.calves,
+    ],
+  },
+];
+
+const GLUTES_BACK_SHOULDERS_5_DAY_DAYS: ProgramDay[] = [
+  GLUTES_HAMSTRINGS_DAY,
+  {
+    name: 'Back & Shoulders',
+    muscleGroups: ['back', 'shoulders'],
+    exercises: [
+      BASE.pulldown,
+      BASE.tBarRow,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+    ],
+  },
+  {
+    name: 'Quads & Glutes',
+    muscleGroups: ['quads', 'glutes', 'calves'],
+    exercises: [BASE.hackSquat, BASE.legExtension, BASE.hipThrust, BASE.hipAbduction, BASE.calves],
+  },
+  {
+    name: 'Arms & Back',
+    muscleGroups: ['back', 'biceps', 'triceps'],
+    exercises: [
+      BASE.cableRow,
+      BASE.neutralPulldown,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Glutes & Hamstrings',
+    muscleGroups: ['glutes', 'hamstrings', 'quads'],
+    exercises: [BASE.hipThrust, BASE.rdl, BASE.legCurl, BASE.hipAbduction, BASE.gluteLegPress],
+  },
+];
+
+const PUSH_PULL_LEGS_UPPER_LOWER_DAYS: ProgramDay[] = [
+  {
+    name: 'Push',
+    muscleGroups: ['chest', 'shoulders', 'triceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.pecDeck,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Pull',
+    muscleGroups: ['back', 'shoulders', 'biceps'],
+    exercises: [
+      BASE.tBarRow,
+      BASE.pulldown,
+      BASE.cableRow,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+    ],
+  },
+  {
+    name: 'Legs',
+    muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves'],
+    exercises: [
+      BASE.hackSquat,
+      BASE.rdl,
+      BASE.legCurl,
+      BASE.legExtension,
+      BASE.hipThrust,
+      BASE.calves,
+    ],
+  },
+  {
+    name: 'Upper',
+    muscleGroups: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.machineRow,
+      BASE.neutralPulldown,
+      BASE.lateralRaise,
+      BASE.preacherCurl,
+      BASE.pushdown,
+    ],
+  },
+  {
+    name: 'Lower',
+    muscleGroups: ['quads', 'glutes', 'hamstrings', 'adductors', 'calves', 'abs'],
+    exercises: [
+      BASE.legPress,
+      BASE.hipThrust,
+      BASE.legCurl,
+      BASE.legExtension,
+      BASE.hipAbduction,
+      BASE.adduction,
+      BASE.calves,
+      BASE.abCrunch,
+    ],
+  },
+];
+
+const BODYBUILDING_SPECIALIZATION_DAYS: ProgramDay[] = [
+  {
+    name: 'Chest',
+    muscleGroups: ['chest', 'triceps'],
+    exercises: [BASE.inclinePress, BASE.flatPress, BASE.pecDeckFlies, BASE.pushdownBar],
+  },
+  {
+    name: 'Back',
+    muscleGroups: ['back', 'shoulders', 'biceps'],
+    exercises: [
+      BASE.tBarRow,
+      BASE.pulldown,
+      BASE.cableRow,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+    ],
+  },
+  {
+    name: 'Quads & Calves',
+    muscleGroups: ['quads', 'adductors', 'calves'],
+    exercises: [BASE.hackSquat, BASE.quadLegPress, BASE.legExtension, BASE.adduction, BASE.calves],
+  },
+  {
+    name: 'Shoulders & Arms',
+    muscleGroups: ['shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Glutes & Hamstrings',
+    muscleGroups: ['glutes', 'hamstrings', 'abs'],
+    exercises: [
+      BASE.hipThrust,
+      BASE.rdl,
+      BASE.legCurl,
+      BASE.hipAbduction,
+      BASE.gluteLegPress,
+      BASE.abCrunch,
+    ],
+  },
+];
+
+/** Chest, Back & Arms Priority: no exercise just for the glutes. */
+const CHEST_BACK_ARMS_PRIORITY_DAYS: ProgramDay[] = [
+  {
+    name: 'Chest & Triceps',
+    muscleGroups: ['chest', 'triceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.flatPress,
+      BASE.pecDeckFlies,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Back & Biceps',
+    muscleGroups: ['back', 'biceps'],
+    exercises: [BASE.tBarRow, BASE.pulldown, BASE.cableRow, BASE.preacherCurl, BASE.hammerCurl],
+  },
+  {
+    name: 'Quads & Hamstrings',
+    muscleGroups: ['quads', 'hamstrings', 'calves', 'abs'],
+    exercises: [BASE.hackSquat, BASE.legExtension, BASE.legCurl, BASE.calves, BASE.abCrunch],
+  },
+  {
+    name: 'Chest, Shoulders & Arms',
+    muscleGroups: ['chest', 'shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.pecDeckTwo,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.preacherCurl,
+      BASE.pushdownBar,
+    ],
+  },
+  {
+    name: 'Back & Arms',
+    muscleGroups: ['back', 'shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.neutralPulldown,
+      BASE.machineRow,
+      BASE.cableRow,
+      BASE.reversePecDeck,
+      BASE.hammerCurl,
+      BASE.overheadExtension,
+    ],
+  },
+];
+
+const LOWER_BODY_SPECIALIZATION_DAYS: ProgramDay[] = [
+  {
+    name: 'Glutes',
+    muscleGroups: ['glutes', 'quads'],
+    exercises: [BASE.hipThrust, BASE.hipAbduction, BASE.gluteLegPress, BASE.gluteKickback],
+  },
+  {
+    name: 'Back & Shoulders',
+    muscleGroups: ['back', 'shoulders'],
+    exercises: [
+      BASE.pulldown,
+      BASE.tBarRow,
+      BASE.cableRow,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+    ],
+  },
+  {
+    name: 'Quads',
+    muscleGroups: ['quads', 'adductors', 'calves'],
+    exercises: [BASE.hackSquat, BASE.quadLegPress, BASE.legExtension, BASE.adduction, BASE.calves],
+  },
+  {
+    name: 'Upper Body & Arms',
+    muscleGroups: ['chest', 'back', 'biceps', 'triceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.pulldown,
+      BASE.pecDeckTwo,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+      BASE.pushdown,
+    ],
+  },
+  {
+    name: 'Hamstrings & Glutes',
+    muscleGroups: ['hamstrings', 'glutes', 'calves'],
+    exercises: [BASE.rdl, BASE.legCurl, BASE.hipThrust, BASE.hipAbduction, BASE.calves],
+  },
+];
+
+/** Push / Pull / Legs A / B: each day twice a week, the second time with another emphasis. */
+const PUSH_PULL_LEGS_AB_DAYS: ProgramDay[] = [
+  {
+    name: 'Push A – Chest Emphasis',
+    muscleGroups: ['chest', 'shoulders', 'triceps'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.pecDeckTwo,
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.pushdownBar,
+    ],
+  },
+  {
+    name: 'Pull A – Back Thickness',
+    muscleGroups: ['back', 'shoulders', 'biceps'],
+    exercises: [
+      BASE.tBarRow,
+      BASE.cableRow,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+    ],
+  },
+  {
+    name: 'Legs A – Quad Emphasis',
+    muscleGroups: ['quads', 'hamstrings', 'calves'],
+    exercises: [BASE.hackSquat, BASE.legExtension, BASE.legCurl, BASE.calves],
+  },
+  {
+    name: 'Push B – Shoulder Emphasis',
+    muscleGroups: ['shoulders', 'chest', 'triceps'],
+    exercises: [
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+      BASE.inclinePress,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Pull B – Back Width & Arms',
+    muscleGroups: ['back', 'biceps', 'triceps'],
+    exercises: [
+      BASE.neutralPulldown,
+      BASE.machineRow,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+      BASE.pushdownBar,
+    ],
+  },
+  {
+    name: 'Legs B – Glute & Hamstring Emphasis',
+    muscleGroups: ['hamstrings', 'glutes', 'quads', 'calves'],
+    exercises: [
+      BASE.rdl,
+      BASE.hipThrust,
+      BASE.legCurl,
+      BASE.hipAbduction,
+      BASE.gluteLegPress,
+      BASE.calves,
+    ],
+  },
+];
+
+/** The Arnold Split A / B: its three days twice a week, the second round with other exercises. */
+const ARNOLD_AB_DAYS: ProgramDay[] = [
+  {
+    name: 'Chest & Back A',
+    muscleGroups: ['chest', 'back'],
+    exercises: [BASE.inclinePress, BASE.pecDeckTwo, BASE.tBarRow, BASE.cableRow, BASE.pulldown],
+  },
+  {
+    name: 'Shoulders & Arms A',
+    muscleGroups: ['shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Legs A – Quad Emphasis',
+    muscleGroups: ['quads', 'hamstrings', 'calves'],
+    exercises: [BASE.hackSquat, BASE.quadLegPress, BASE.legExtension, BASE.legCurl, BASE.calves],
+  },
+  {
+    name: 'Chest & Back B',
+    muscleGroups: ['chest', 'back', 'shoulders'],
+    exercises: [
+      BASE.inclineSmithPress,
+      BASE.flatPress,
+      BASE.neutralPulldown,
+      BASE.machineRow,
+      BASE.reversePecDeck,
+    ],
+  },
+  {
+    name: 'Shoulders & Arms B',
+    muscleGroups: ['shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+      BASE.pushdownBar,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Legs B – Glute & Hamstring Emphasis',
+    muscleGroups: ['hamstrings', 'glutes', 'quads', 'calves'],
+    exercises: [
+      BASE.rdl,
+      BASE.hipThrust,
+      BASE.legCurl,
+      BASE.hipAbduction,
+      BASE.legExtension,
+      BASE.calves,
+    ],
+  },
+];
+
+// Body-Part Specialization (6-day): he named its exercises and asked for 2-3 alternatives each from
+// the library -- his own for each exercise where he's given them, the nearest of the same movement
+// for the three he never has (Cable Chest Fly, the Wide-Grip Machine Row and the Chest-Supported
+// Row, made the machine row as elsewhere). Leg Extension, Hip Abduction and Hip Adduction keep one:
+// the library has no more.
+const BODY_PART_SPECIALIZATION_DAYS: ProgramDay[] = [
+  {
+    name: 'Chest',
+    muscleGroups: ['chest', 'shoulders'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.flatPress,
+      BASE.pecDeck,
+      planned('cb-fly-mid', 'Mid chest', ['db-chest-fly', 'cb-fly-low-to-high']),
+      BASE.shoulderPress,
+    ],
+  },
+  {
+    name: 'Back',
+    muscleGroups: ['back', 'shoulders'],
+    exercises: [
+      BASE.tBarRow,
+      BASE.neutralPulldown,
+      BASE.cableRow,
+      planned('mc-seated-row-wide', 'Upper back · elbows flared', [
+        'cb-seated-row-wide-bar',
+        'db-chest-supported-row',
+      ]),
+      BASE.reversePecDeck,
+    ],
+  },
+  {
+    name: 'Legs A – Quad Emphasis',
+    muscleGroups: ['quads', 'hamstrings', 'calves'],
+    exercises: [BASE.hackSquat, BASE.quadLegPress, BASE.legExtension, BASE.legCurl, BASE.calves],
+  },
+  {
+    name: 'Shoulders & Arms',
+    muscleGroups: ['shoulders', 'biceps', 'triceps'],
+    exercises: [
+      BASE.shoulderPress,
+      BASE.lateralRaise,
+      BASE.reversePecDeck,
+      BASE.preacherCurl,
+      BASE.hammerCurl,
+      BASE.pushdown,
+      BASE.overheadExtension,
+    ],
+  },
+  {
+    name: 'Legs B – Glute & Hamstring Emphasis',
+    muscleGroups: ['hamstrings', 'glutes', 'adductors', 'calves'],
+    exercises: [
+      BASE.rdl,
+      BASE.hipThrust,
+      BASE.legCurl,
+      BASE.hipAbduction,
+      BASE.calves,
+      BASE.adduction,
+    ],
+  },
+  {
+    name: 'Upper Body Accessories',
+    muscleGroups: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'abs'],
+    exercises: [
+      BASE.inclinePress,
+      BASE.machineRow,
+      BASE.neutralPulldown,
+      BASE.lateralRaise,
+      BASE.preacherCurl,
+      BASE.pushdown,
+      planned('mc-ab-crunch', 'Abs', ['cb-crunch', 'db-weighted-crunch']),
+    ],
+  },
+];
+
+/** Where he left the rest days to the person. (Rest between sets is every split's page's own
+ * line: whenever you feel ready -- `REST_BETWEEN_SETS`.) */
+const ANY_REST_DAYS_NOTE = 'Rest days wherever they suit you.';
+/** His week for a six-day split of six different days. */
+const SIX_DAYS_NOTE = 'Six days on, then a rest day.';
 
 /** His week for each: two days on, a rest day, two more, a rest day. */
 const UL_REST_DAYS_NOTE =
@@ -1251,6 +1907,30 @@ const PUSH_PULL_2_DAY_DESCRIPTION =
   'Chest, shoulders, triceps and quads on the push day; back, rear delts, biceps, hamstrings and calves on the pull day. Three sets of each exercise, mostly on machines, for lifters training 2 days a week.';
 const FULL_BODY_ABC_DESCRIPTION =
   'Three full-body workouts, each with its own lead: chest and quads on A, back, hamstrings and glutes on B, and an even mix on C, so no two days are the same. Three sets of each exercise, mostly on machines, for lifters training 3 days a week.';
+const PUSH_PULL_SWAP_3_DAY_DESCRIPTION =
+  'Push / Pull / Legs with the arms swapped: chest, shoulders and biceps on one day, legs on the next, and back and triceps on the third. Three sets of each exercise, mostly on machines, for lifters training 3 days a week.';
+const PUSH_PULL_SWAP_6_DAY_DESCRIPTION =
+  'The swapped pairings twice a week, every workout different: chest, shoulders and biceps, a quad-first leg day and back and triceps, then each again with new exercises, the second leg day led by the glutes and hamstrings. Three sets of each exercise, mostly on machines, for lifters training 6 days a week.';
+const GLUTE_PRIORITY_3_DAY_DESCRIPTION =
+  'Two lower days and one upper, with glutes on both lower days: glutes and hamstrings on the first, glutes and quads on the third, and chest, back, shoulders and arms in between. Three sets of each exercise, mostly on machines, for lifters training 3 days a week who want their glutes to lead.';
+const GLUTES_BACK_SHOULDERS_3_DAY_DESCRIPTION =
+  'Glutes and hamstrings, then back and shoulders, then quads, glutes and arms: glutes on two days and a V-taper day in between. No chest work. Three sets of each exercise, mostly on machines, for lifters training 3 days a week.';
+const GLUTES_BACK_SHOULDERS_5_DAY_DESCRIPTION =
+  'Three lower days and two upper: glutes and hamstrings twice, quads and glutes once, a back-and-shoulders day and an arms-and-back day. No chest work. Three sets of each exercise, mostly on machines, for lifters training 5 days a week.';
+const PUSH_PULL_LEGS_UPPER_LOWER_DESCRIPTION =
+  'Push, Pull and Legs, then an Upper and a Lower day, so most muscle groups are trained twice a week, the second time with different exercises. Three sets of each exercise, mostly on machines, for lifters training 5 days a week.';
+const BODYBUILDING_SPECIALIZATION_DESCRIPTION =
+  'A day each for chest, back, quads and calves, shoulders and arms, then glutes and hamstrings, with your arms trained again on the chest and back days. Three sets of each exercise, mostly on machines, for lifters training 5 days a week.';
+const CHEST_BACK_ARMS_PRIORITY_DESCRIPTION =
+  'Chest, back and arms twice a week each, round one leg day: chest and triceps, back and biceps, quads and hamstrings, chest, shoulders and arms, then back and arms. No exercise just for the glutes. Three sets of each exercise, mostly on machines, for lifters training 5 days a week.';
+const LOWER_BODY_SPECIALIZATION_DESCRIPTION =
+  'Three lower days, one each for the glutes, the quads, and the hamstrings with the glutes, round a back-and-shoulders day and an upper-body-and-arms day. Three sets of each exercise, mostly on machines, for lifters training 5 days a week who want their legs to lead.';
+const PUSH_PULL_LEGS_AB_DESCRIPTION =
+  'Push, Pull and Legs twice a week, every workout different: chest, then shoulders first on the push days; back thickness, then width and arms on the pull days; quads, then glutes and hamstrings first on the leg days. Three sets of each exercise, mostly on machines, for lifters training 6 days a week.';
+const ARNOLD_AB_DESCRIPTION =
+  'Chest and back, shoulders and arms, then legs, twice a week with different exercises each time, the second leg day led by the glutes and hamstrings. Three sets of each exercise, mostly on machines, for lifters training 6 days a week.';
+const BODY_PART_SPECIALIZATION_DESCRIPTION =
+  'A day each for chest, back, and shoulders and arms, a quad-first and a glute-and-hamstring leg day, then an upper-body accessory day to finish the week. Three sets of each exercise, mostly on machines, for lifters training 6 days a week.';
 const LOWER_UPPER_LOWER_DESCRIPTION =
   'Two lower days and one upper: Lower A leads with the quads, Lower B with the glutes and hamstrings, and the upper day covers chest, back, shoulders and arms in one go. Three sets of each exercise, mostly on machines, for lifters training 3 days a week who want their legs to lead.';
 
@@ -1283,6 +1963,30 @@ const TAGLINES = {
     'Three days. Full-body development. A little bit of everything, a whole lot of progress.',
   lowerUpperLower:
     'Lower-body development takes priority. Two dedicated leg days, one upper-body day, and plenty of room to build.',
+  pushPullSwap3Day:
+    'PPL with a twist. Chest, shoulders and biceps together; back and triceps get their own day. Switch things up without sacrificing balance.',
+  pushPullSwap6Day:
+    'PPL, but with the pairings switched up. Chest, shoulders and biceps on one day; back and triceps on another. Six focused sessions.',
+  glutePriority3Day:
+    'Two lower-body days, one upper-body day. Because glute day deserves a sequel. 🍑',
+  glutesBackShoulders3Day:
+    'Glutes downstairs, V-taper upstairs. A little extra attention where it counts.',
+  glutesBackShoulders5Day:
+    'For the glute and upper-body builders. Bigger glutes, defined shoulders and a back that brings the whole look together. 🍑',
+  pushPullLegsUpperLower:
+    'Five days of focused training. Build your upper body, develop your legs, and give every major muscle group room to grow.',
+  bodybuildingSpecialization:
+    'Dedicated days, dedicated focus. Build your upper body while giving quads and glutes their own spotlight.',
+  chestBackArms:
+    'Upper-body growth takes centre stage. Bigger chest, wider back and arms that make sleeves work overtime.',
+  lowerBodySpecialization:
+    'Every lower-body muscle gets its own spotlight. Three dedicated leg sessions, two upper-body sessions, and plenty of room to specialize.',
+  pushPullLegsAB:
+    'Six days. Two rounds. Every major muscle group gets trained twice weekly. The classic bodybuilding routine for serious consistency.',
+  arnoldAB:
+    'Old-school bodybuilding with a modern approach. Chest, back, shoulders, arms and legs all get their time to grow.',
+  bodyPartSpecialization:
+    'One muscle group gets the spotlight each day. More focus, less rushing, and plenty of room to bring up your weak points.',
 } as const;
 
 export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
@@ -1291,6 +1995,12 @@ export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
       // One rotation, Push → Pull → Legs, for both: once a week through, or twice.
       '3-day': { days: MENS_PPL_DAYS, description: MENS_PPL_DESCRIPTION, tagline: TAGLINES.ppl },
       '6-day': { days: MENS_PPL_DAYS, description: MENS_PPL_DESCRIPTION, tagline: TAGLINES.ppl },
+      'ab-6-day': {
+        days: PUSH_PULL_LEGS_AB_DAYS,
+        description: PUSH_PULL_LEGS_AB_DESCRIPTION,
+        tagline: TAGLINES.pushPullLegsAB,
+        note: SIX_DAYS_NOTE,
+      },
     },
   },
   'arnold-split': {
@@ -1305,6 +2015,12 @@ export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
         days: MENS_ARNOLD_DAYS,
         description: MENS_ARNOLD_DESCRIPTION,
         tagline: TAGLINES.arnold,
+      },
+      'ab-6-day': {
+        days: ARNOLD_AB_DAYS,
+        description: ARNOLD_AB_DESCRIPTION,
+        tagline: TAGLINES.arnoldAB,
+        note: SIX_DAYS_NOTE,
       },
     },
   },
@@ -1412,7 +2128,90 @@ export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
         days: LOWER_UPPER_LOWER_DAYS,
         description: LOWER_UPPER_LOWER_DESCRIPTION,
         tagline: TAGLINES.lowerUpperLower,
-        note: REST_TIMES_NOTE,
+      },
+    },
+  },
+  'push-pull-swap': {
+    variations: {
+      '3-day': {
+        days: PUSH_PULL_SWAP_3_DAY_DAYS,
+        description: PUSH_PULL_SWAP_3_DAY_DESCRIPTION,
+        tagline: TAGLINES.pushPullSwap3Day,
+      },
+      '6-day': {
+        days: PUSH_PULL_SWAP_6_DAY_DAYS,
+        description: PUSH_PULL_SWAP_6_DAY_DESCRIPTION,
+        tagline: TAGLINES.pushPullSwap6Day,
+        note: SIX_DAYS_NOTE,
+      },
+    },
+  },
+  'push-pull-legs-upper-lower': {
+    variations: {
+      '5-day': {
+        days: PUSH_PULL_LEGS_UPPER_LOWER_DAYS,
+        description: PUSH_PULL_LEGS_UPPER_LOWER_DESCRIPTION,
+        tagline: TAGLINES.pushPullLegsUpperLower,
+        note: 'Rest days wherever they suit you, ideally one between Legs and Upper.',
+      },
+    },
+  },
+  'glute-priority': {
+    variations: {
+      '3-day': {
+        days: GLUTE_PRIORITY_3_DAY_DAYS,
+        description: GLUTE_PRIORITY_3_DAY_DESCRIPTION,
+        tagline: TAGLINES.glutePriority3Day,
+      },
+    },
+  },
+  'glutes-back-shoulders': {
+    variations: {
+      '3-day': {
+        days: GLUTES_BACK_SHOULDERS_3_DAY_DAYS,
+        description: GLUTES_BACK_SHOULDERS_3_DAY_DESCRIPTION,
+        tagline: TAGLINES.glutesBackShoulders3Day,
+      },
+      '5-day': {
+        days: GLUTES_BACK_SHOULDERS_5_DAY_DAYS,
+        description: GLUTES_BACK_SHOULDERS_5_DAY_DESCRIPTION,
+        tagline: TAGLINES.glutesBackShoulders5Day,
+      },
+    },
+  },
+  'chest-back-arms-priority': {
+    variations: {
+      '5-day': {
+        days: CHEST_BACK_ARMS_PRIORITY_DAYS,
+        description: CHEST_BACK_ARMS_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.chestBackArms,
+      },
+    },
+  },
+  'lower-body-specialization': {
+    variations: {
+      '5-day': {
+        days: LOWER_BODY_SPECIALIZATION_DAYS,
+        description: LOWER_BODY_SPECIALIZATION_DESCRIPTION,
+        tagline: TAGLINES.lowerBodySpecialization,
+      },
+    },
+  },
+  'bodybuilding-specialization': {
+    variations: {
+      '5-day': {
+        days: BODYBUILDING_SPECIALIZATION_DAYS,
+        description: BODYBUILDING_SPECIALIZATION_DESCRIPTION,
+        tagline: TAGLINES.bodybuildingSpecialization,
+      },
+    },
+  },
+  'body-part-specialization': {
+    variations: {
+      '6-day': {
+        days: BODY_PART_SPECIALIZATION_DAYS,
+        description: BODY_PART_SPECIALIZATION_DESCRIPTION,
+        tagline: TAGLINES.bodyPartSpecialization,
       },
     },
   },

@@ -52,6 +52,7 @@ describe('Browse Splits', () => {
       'browse-splits-days-2',
       'browse-splits-days-3',
       'browse-splits-days-4',
+      'browse-splits-days-5',
       'browse-splits-days-6',
     ]);
     expect(screen.queryByTestId('browse-splits-presets')).toBeNull();
@@ -78,6 +79,32 @@ describe('Browse Splits', () => {
       'browse-splits-split-arnold-split-3-day',
       'browse-splits-split-full-body-abc-3-day',
       'browse-splits-split-lower-upper-lower-3-day',
+      'browse-splits-split-push-pull-swap-3-day',
+      'browse-splits-split-glute-priority-3-day',
+      'browse-splits-split-glutes-back-shoulders-3-day',
+    ]);
+    expect(
+      within(screen.getByTestId('browse-splits-days-5'))
+        .getAllByTestId(/^browse-splits-split-/)
+        .map((card) => card.props.testID),
+    ).toEqual([
+      'browse-splits-split-push-pull-legs-upper-lower-5-day',
+      'browse-splits-split-glutes-back-shoulders-5-day',
+      'browse-splits-split-chest-back-arms-priority-5-day',
+      'browse-splits-split-lower-body-specialization-5-day',
+      'browse-splits-split-bodybuilding-specialization-5-day',
+    ]);
+    expect(
+      within(screen.getByTestId('browse-splits-days-6'))
+        .getAllByTestId(/^browse-splits-split-/)
+        .map((card) => card.props.testID),
+    ).toEqual([
+      'browse-splits-split-push-pull-legs-6-day',
+      'browse-splits-split-push-pull-legs-ab-6-day',
+      'browse-splits-split-arnold-split-6-day',
+      'browse-splits-split-arnold-split-ab-6-day',
+      'browse-splits-split-push-pull-swap-6-day',
+      'browse-splits-split-body-part-specialization-6-day',
     ]);
     // Its name, its one-liner, its days, then how long its workouts are.
     expect(screen.getByTestId('browse-splits-split-push-pull-legs-3-day')).toHaveTextContent(
@@ -119,7 +146,7 @@ describe('Browse Splits', () => {
     const lines = screen
       .getAllByTestId(/^browse-splits-line-/)
       .map((line) => String(line.props.children));
-    expect(new Set(lines).size).toBe(18);
+    expect(new Set(lines).size).toBe(30);
     // Never who a split is written for (Harbir's call).
     expect(screen.getByTestId('browse-splits')).not.toHaveTextContent(/for (men|women)/i);
     expectNoBareText();

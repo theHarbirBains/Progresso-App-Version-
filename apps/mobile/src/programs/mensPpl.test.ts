@@ -118,7 +118,16 @@ describe('swapping an exercise before it is used', () => {
 
   it("offers a split's exercise the program's choices for its place, and what it's for", () => {
     expect(programOptionsFor('cb-fly-mid')).toEqual({
-      options: ['mc-pec-deck', 'cb-fly-mid', 'mc-chest-press', 'db-bench-press', 'bb-bench-press'],
+      options: [
+        'mc-pec-deck',
+        'cb-fly-mid',
+        'mc-chest-press',
+        'db-bench-press',
+        'bb-bench-press',
+        // His other programs' choices for it: the flies.
+        'cb-fly-low-to-high',
+        'db-chest-fly',
+      ],
       note: 'Mid chest',
     });
     expect(programOptionsFor('bb-back-squat')).toBeNull();

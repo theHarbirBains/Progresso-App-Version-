@@ -36,6 +36,7 @@ import {
   exerciseInfo,
   prescription,
   PRIORITY_AREAS,
+  REST_BETWEEN_SETS,
   weekText,
 } from '../programs/programs';
 import type { EquipmentAccess, PriorityArea, TrainingExclusion } from '../programs/programTypes';
@@ -153,6 +154,11 @@ function SuggestedSplit({ suggestion, accent }: { suggestion: SplitSuggestion; a
         <Text testID="find-split-week" style={local.week}>
           {week}
         </Text>
+        {program ? (
+          <Text testID="find-split-rest" style={local.rest}>
+            {REST_BETWEEN_SETS}
+          </Text>
+        ) : null}
       </View>
       {program
         ? program.variation.days.map((day, d) => (
@@ -539,6 +545,10 @@ const local = StyleSheet.create({
   week: {
     ...typeScale.subhead,
     color: colors.textSecondary,
+  },
+  rest: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   // An exercise of a day: its name, its sets and reps, its alternatives.
   exercise: {

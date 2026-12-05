@@ -170,9 +170,7 @@ describe('the Balanced Full Body A / B', () => {
     ]);
     expectAsHeWroteIt(variation.days, 3);
     for (const reps of eightToTwelve(variation.days)) expect(reps).toEqual({ min: 8, max: 12 });
-    expect(variation.note).toBe(
-      'Rest days wherever they suit you. Rest about 2–3 minutes between sets of the compound lifts and 60–120 seconds between sets of isolation exercises.',
-    );
+    expect(variation.note).toBe('Rest days wherever they suit you.');
     expect(splitNameFor(program, variation)).toBe('Full Body (A / B)');
   });
 });
@@ -381,8 +379,10 @@ describe('the Lower / Upper / Lower', () => {
       return first?.kind === 'program' ? first.recommendation.program.id : null;
     };
     expect(top({ ...someone, priorities: ['legs'] })).toBe('lower-upper-lower');
-    expect(top({ ...someone, priorities: ['glutes'] })).toBe('lower-upper-lower');
-    expect(top({ ...someone, sex: 'male', priorities: ['glutes'] })).toBe('lower-upper-lower');
+    expect(top({ ...someone, priorities: ['legs', 'glutes'] })).toBe('lower-upper-lower');
+    expect(top({ ...someone, sex: 'male', priorities: ['legs'] })).toBe('lower-upper-lower');
+    // Glutes alone: his Glute Priority (3-day).
+    expect(top({ ...someone, priorities: ['glutes'] })).toBe('glute-priority');
     expect(top(someone)).toBe('full-body');
     expect(top({ ...someone, priorities: ['chest'] })).toBe('full-body');
   });

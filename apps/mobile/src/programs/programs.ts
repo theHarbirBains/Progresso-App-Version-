@@ -291,6 +291,10 @@ export function weekText(variation: Pick<ProgramVariation, 'days' | 'daysPerWeek
   return `${listed}, ${times} through each week${after}.`;
 }
 
+/** How long to rest between sets, on every split (Harbir's call, 2026-12-04: whenever you feel
+ * ready, never a set time). */
+export const REST_BETWEEN_SETS = 'Do your next set whenever you feel ready, not after a set time.';
+
 /** "3 or 6 days", "4 days", "3, 4 or 5 days". */
 export function daysLabel(program: WorkoutProgram): string {
   const counts = [...new Set(schedulesOf(program).map((s) => s.daysPerWeek))].sort((a, b) => a - b);

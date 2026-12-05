@@ -334,6 +334,10 @@ describe('ProgramDetailScreen', () => {
     expect(screen.getByTestId('program-detail-note')).toHaveTextContent(
       /A note on the three-day schedule/,
     );
+    // Rest between sets: whenever they feel ready (Harbir's call), never a set time.
+    expect(screen.getByTestId('program-detail-rest')).toHaveTextContent(
+      'Do your next set whenever you feel ready, not after a set time.',
+    );
     // Every day, named -- never numbered (Harbir's call) -- with what it trains and its exercises.
     expect(screen.getByTestId('program-detail-day-0')).toHaveTextContent(
       /^Push.*Chest, Shoulders, Triceps · 2 exercises · 6 sets.*Barbell Bench Press.*3 sets · 6–8 reps · Rest 2 min.*A note on this exercise/,

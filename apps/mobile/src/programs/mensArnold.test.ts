@@ -115,9 +115,10 @@ describe('who it is recommended to', () => {
     expect(recommended({ ...man, daysPerWeek: 3 })?.variation.id).toBe('3-day');
   });
 
-  it('never a woman or someone who did not say', () => {
-    expect(recommended({ ...man, sex: 'female' })).toBeUndefined();
-    expect(recommended({ ...man, sex: null })).toBeUndefined();
+  it('never a woman or someone who did not say -- they get the Arnold Split A / B', () => {
+    expect(recommended({ ...man, sex: 'female' })?.variation.id).toBe('ab-6-day');
+    expect(recommended({ ...man, sex: null })?.variation.id).toBe('ab-6-day');
+    expect(recommended({ ...man, sex: 'female', daysPerWeek: 3 })).toBeUndefined();
   });
 
   it('after the Push / Pull / Legs in Find My Split, as Harbir matched them', () => {
@@ -125,8 +126,8 @@ describe('who it is recommended to', () => {
       findSplits({ ...man, daysPerWeek }).flatMap((s) =>
         s.kind === 'program' ? [s.recommendation.program.id] : [],
       );
-    expect(programs(6)).toEqual(['push-pull-legs', 'arnold-split']);
+    expect(programs(6).slice(0, 2)).toEqual(['push-pull-legs', 'arnold-split']);
     // On 3 days his match is Push / Pull / Legs, then Full Body.
-    expect(programs(3)).toEqual(['push-pull-legs', 'full-body', 'arnold-split']);
+    expect(programs(3).slice(0, 3)).toEqual(['push-pull-legs', 'full-body', 'arnold-split']);
   });
 });

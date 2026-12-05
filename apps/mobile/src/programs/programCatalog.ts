@@ -149,6 +149,8 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
       // so recommended to men only.
       v('3-day', 3, { default: true, audience: 'men' }),
       v('6-day', 6, { audience: 'men' }),
+      // Harbir's Arnold Split A / B (2026-12-04): its three days twice, the second round different.
+      v('ab-6-day', 6, focus('A / B')),
       ...schedules('glute-focused', [3, 6], glutes('Glute-Focused')),
       ...schedules('no-direct-glutes', [3, 6], noDirectGlutes()),
       v('hypertrophy', 6, asHypertrophy()),
@@ -311,6 +313,14 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
     { ...TRADITIONAL, emphasis: ['legs', 'glutes'] },
     [3],
   ),
+  // Harbir's Push / Pull Swap (2026-12-04): Push / Pull / Legs with the biceps on the push day and
+  // the triceps on the pull -- 3 days, or 6 with a second round of other exercises.
+  {
+    id: 'push-pull-swap',
+    name: 'Push / Pull Swap',
+    profile: TRADITIONAL,
+    variations: dayCounts([3, 6]),
+  },
 
   // ---- Glute-focused, upper-body and preference-based, and muscle specialization ----
   ...(
@@ -329,6 +339,23 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
         [4],
       ],
       ['glutes-back', 'Glutes & Back Emphasis', ['glutes', 'back'], [], [4]],
+      // Harbir's (2026-12-04): Glute Priority, glutes on both lower days; Glutes, Back & Shoulders,
+      // no chest exercise; Chest, Back & Arms Priority, no exercise just for the glutes.
+      ['glute-priority', 'Glute Priority', ['glutes'], [], [3]],
+      [
+        'glutes-back-shoulders',
+        'Glutes, Back & Shoulders',
+        ['glutes', 'back', 'shoulders'],
+        ['chest'],
+        [3, 5],
+      ],
+      [
+        'chest-back-arms-priority',
+        'Chest, Back & Arms Priority',
+        ['chest', 'back', 'arms'],
+        ['glutes'],
+        [5],
+      ],
       ['lower-body-dominant', 'Lower Body Dominant', ['legs', 'glutes'], [], [4]],
       ['legs-upper-body-no-chest', 'Legs & Upper Body (No Chest)', ['legs'], ['chest'], [4]],
       ['glutes-back-core', 'Glutes, Back & Core', ['glutes', 'back', 'core'], [], [4]],
@@ -484,6 +511,9 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
       ['chest-back-legs-arms-shoulders', 'Chest & Back / Legs / Arms & Shoulders', [], [4]],
       ['upper-lower-arms', 'Upper / Lower / Arms', ['arms'], [5]],
       ['chest-back-legs-shoulders-arms', 'Chest / Back / Legs / Shoulders / Arms', [], [5]],
+      // Harbir's (2026-12-04): a day for each body part.
+      ['bodybuilding-specialization', 'Bodybuilding Specialization', [], [5]],
+      ['body-part-specialization', 'Body-Part Specialization', [], [6]],
     ] as [string, string, PriorityArea[], number[]][]
   ).map(([id, name, emphasis, days]): CatalogProgram =>
     single(id, name, { ...HYPERTROPHY, emphasis }, days),

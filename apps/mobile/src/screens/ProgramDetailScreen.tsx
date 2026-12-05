@@ -20,6 +20,7 @@ import {
   levelsLabel,
   musclesText,
   programById,
+  REST_BETWEEN_SETS,
   schedulesOf,
   variationById,
   variationLabel,
@@ -263,6 +264,9 @@ function ProgramDetail({ program, navigation, route }: Props & { program: Workou
             {variation.note}
           </Text>
         ) : null}
+        <Text testID="program-detail-rest" style={styles.note}>
+          {REST_BETWEEN_SETS}
+        </Text>
       </View>
 
       {useButton('top')}

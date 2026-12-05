@@ -43,8 +43,12 @@ describe('Find My Split', () => {
       'preset:upper-lower',
       'preset:full-body',
     ]);
+  });
+
+  it('on 5 days, his Push / Pull / Legs / Upper / Lower in place of the ready-made one', () => {
     expect(names(findSplits({ ...someone, daysPerWeek: 5 }))).toEqual([
-      'preset:ppl-upper-lower',
+      'program:push-pull-legs-upper-lower/5-day',
+      'program:bodybuilding-specialization/5-day',
       'preset:bro-split',
     ]);
   });
@@ -54,6 +58,7 @@ describe('Find My Split', () => {
       'program:full-body/abc-3-day',
       'program:push-pull-legs/3-day',
       'program:arnold-split/3-day',
+      'program:push-pull-swap/3-day',
       'preset:full-body',
     ]);
   });
@@ -86,13 +91,20 @@ describe('Find My Split', () => {
       'program:push-pull-legs/3-day',
       'program:full-body/abc-3-day',
       'program:arnold-split/3-day',
+      'program:push-pull-swap/3-day',
       'preset:full-body',
     ]);
     // His Arnold Split written too: the ready-made one is left out.
     expect(names(findSplits({ ...man, daysPerWeek: 6 }))).toEqual([
       'program:push-pull-legs/6-day',
       'program:arnold-split/6-day',
+      'program:push-pull-swap/6-day',
+      'program:body-part-specialization/6-day',
     ]);
+    // Anyone else on 6 days: his Push / Pull / Legs A / B.
+    expect(names(findSplits({ ...someone, daysPerWeek: 6 }))[0]).toBe(
+      'program:push-pull-legs/ab-6-day',
+    );
     // 7 days a week has the 6-Day program, as the ready-made match runs 6-7 together.
     expect(names(findSplits({ ...man, daysPerWeek: 7 }))[0]).toBe('program:push-pull-legs/6-day');
   });
