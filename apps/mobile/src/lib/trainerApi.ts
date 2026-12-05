@@ -17,6 +17,19 @@ export interface TrainerClient {
   awaitingClaim: boolean;
   source: TrainerLinkSource;
   displayName: string | null;
+  /**
+   * Who they are as everyone sees them -- absent from a server older than the Trainer Workspace
+   * redesign (2026-12-05), and null for an invite or a tracked client with no account.
+   */
+  username?: string | null;
+  avatarUrl?: string | null;
+  /** Their profile's sex: which muscle figure their heat map is drawn on. */
+  gender?: string | null;
+  /**
+   * The frame round their picture (social/RankFrame.tsx): the most AP they've had. Only for an
+   * active client with an account who shows their rank; absent otherwise.
+   */
+  rankPeak?: number;
   birthday: string | null;
   heightValue: number | null;
   heightUnit: HeightUnit;

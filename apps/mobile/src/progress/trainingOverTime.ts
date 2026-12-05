@@ -13,7 +13,8 @@ export interface WeeklyPoint {
   value: number;
 }
 
-function mondayOf(date: Date): Date {
+/** Local midnight on the Monday of `date`'s week. */
+export function mondayOf(date: Date): Date {
   const day = date.getDay(); // 0 = Sunday .. 6 = Saturday
   const offset = day === 0 ? -6 : 1 - day;
   const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);

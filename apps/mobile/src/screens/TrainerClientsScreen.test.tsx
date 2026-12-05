@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { getTrainerStatus, listTrainerClients } from '../lib/api';
+import { fetchMyOpenLiveSessions } from '../trainer/clientQueries';
 import { fetchClientsNextDays } from '../trainer/clientSplit';
+import { fetchClientsTraining, type ClientTraining } from '../trainer/clientTraining';
 import { TrainerClientsScreen } from './TrainerClientsScreen';
 
 jest.mock('../auth/AuthProvider', () => ({
@@ -17,7 +19,13 @@ jest.mock('../lib/api', () => ({
   listTrainerClients: jest.fn(),
 }));
 
+jest.mock('../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('../trainer/clientSplit', () => ({ fetchClientsNextDays: jest.fn() }));
+jest.mock('../trainer/clientQueries', () => ({ fetchMyOpenLiveSessions: jest.fn() }));
+jest.mock('../trainer/clientTraining', () => ({
+  ...jest.requireActual('../trainer/clientTraining'),
+  fetchClientsTraining: jest.fn(),
+}));
 
 const mockUseAuth = useAuth as jest.Mock;
 const mockGetTrainerStatus = getTrainerStatus as jest.Mock;
@@ -32,6 +40,7 @@ const managed = {
   clientId: 'client-1',
   status: 'active',
   source: 'managed',
+  awaitingClaim: false,
   displayName: 'Sam',
   birthday: null,
   heightValue: 180,
@@ -40,17 +49,26 @@ const managed = {
   weightUnit: 'kg',
 };
 
+const quiet: ClientTraining = {
+  week: [false, false, false, false, false, false, false],
+  thisWeek: 0,
+  last30: 0,
+  lastTrainedAt: null,
+};
+
 function renderScreen() {
   return render(<TrainerClientsScreen navigation={navigation} route={{} as never} />);
 }
 
 beforeEach(() => {
-  mockUseAuth.mockReturnValue({ session: { access_token: 'token-123' } });
+  mockUseAuth.mockReturnValue({ session: { access_token: 'token-123' }, user: { id: 'trainer' } });
   mockGetTrainerStatus.mockReset();
   mockListTrainerClients.mockReset();
   mockNavigate.mockClear();
   mockGoBack.mockClear();
   jest.mocked(fetchClientsNextDays).mockReset().mockResolvedValue(new Map());
+  jest.mocked(fetchMyOpenLiveSessions).mockReset().mockResolvedValue([]);
+  jest.mocked(fetchClientsTraining).mockReset().mockResolvedValue(new Map());
 });
 
 describe('TrainerClientsScreen', () => {
@@ -76,7 +94,7 @@ describe('TrainerClientsScreen', () => {
     });
   });
 
-  it('shows an invite that is still waiting as sent, with nothing to open yet', async () => {
+  it('shows an invite that is still waiting as sent, by its address, with nothing to open yet', async () => {
     mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
     mockListTrainerClients.mockResolvedValue([
       {
@@ -85,7 +103,8 @@ describe('TrainerClientsScreen', () => {
         email: 'pat@example.com',
         status: 'invited',
         source: 'managed',
-        displayName: 'Pat',
+        awaitingClaim: false,
+        displayName: null,
         birthday: null,
         heightValue: null,
         heightUnit: 'cm',
@@ -96,6 +115,7 @@ describe('TrainerClientsScreen', () => {
     renderScreen();
 
     const invite = await screen.findByTestId('trainer-invite-invite-1');
+    expect(invite).toHaveTextContent(/pat@example\.com/);
     expect(invite).toHaveTextContent(/Invite sent/);
     fireEvent.press(invite);
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -118,15 +138,124 @@ describe('TrainerClientsScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('TrainerClientForm');
   });
 
-  it('shows the error and retries on request when loading fails', async () => {
+  it('shows placeholders, then the error and a retry when loading fails', async () => {
     mockGetTrainerStatus.mockRejectedValueOnce(new Error('Network down'));
     mockGetTrainerStatus.mockResolvedValueOnce({ isTrainer: true });
     mockListTrainerClients.mockResolvedValue([managed]);
     renderScreen();
 
+    expect(screen.getByTestId('trainer-clients-loading')).toBeTruthy();
     expect(await screen.findByTestId('trainer-clients-error')).toHaveTextContent(/Network down/);
     fireEvent.press(screen.getByText('Retry'));
     await waitFor(() => expect(screen.getByTestId('trainer-client-client-1')).toBeTruthy());
+  });
+});
+
+describe('TrainerClientsScreen roster', () => {
+  it("shows each client's picture in their rank frame, and just the picture without one", async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([
+      { ...managed, avatarUrl: 'https://img/sam.jpg', rankPeak: 2400 },
+      { ...managed, clientId: 'client-2', displayName: 'Ana', avatarUrl: null },
+    ]);
+    renderScreen();
+
+    // 2,400 AP at its peak is Gold. The picture is decoration: the row says who it is.
+    const hidden = { includeHiddenElements: true };
+    const framed = await screen.findByTestId('trainer-client-client-1-avatar', hidden);
+    expect(within(framed).getByTestId(/gold/, hidden)).toBeTruthy();
+    const plain = screen.getByTestId('trainer-client-client-2-avatar', hidden);
+    expect(within(plain).queryByTestId(/gold|bronze|silver/, hidden)).toBeNull();
+  });
+
+  it("lights each client's week, says when they last trained, and leads with who's trained", async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([
+      managed,
+      { ...managed, clientId: 'client-2', displayName: 'Ana' },
+    ]);
+    const today = new Date().toISOString();
+    jest.mocked(fetchClientsTraining).mockResolvedValue(
+      new Map([
+        [
+          'client-1',
+          {
+            week: [true, false, true, false, false, false, false],
+            thisWeek: 2,
+            last30: 9,
+            lastTrainedAt: today,
+          },
+        ],
+        ['client-2', quiet],
+      ]),
+    );
+    renderScreen();
+
+    expect(await screen.findByTestId('trainer-client-client-1-last')).toHaveTextContent('Today');
+    expect(screen.getByTestId('trainer-client-client-1-week-0-lit')).toBeTruthy();
+    expect(screen.getByTestId('trainer-client-client-1-week-2-lit')).toBeTruthy();
+    expect(screen.getByTestId('trainer-client-client-2-last')).toHaveTextContent('Not in 90 days');
+    expect(screen.getByTestId('trainer-clients-hero')).toHaveTextContent(/1\s*of 2/);
+    expect(screen.getByTestId('trainer-clients-count-workouts')).toHaveTextContent(/2/);
+    expect(screen.getByTestId('trainer-clients-count-month')).toHaveTextContent(/9/);
+    expect(fetchClientsTraining).toHaveBeenCalledWith(['client-1', 'client-2']);
+  });
+
+  it("filters the roster by this week's training, and finds a client by name", async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    const names = ['Sam', 'Ana', 'Lee', 'Kai', 'Mo', 'Rae'];
+    mockListTrainerClients.mockResolvedValue(
+      names.map((displayName, i) => ({ ...managed, clientId: `client-${i + 1}`, displayName })),
+    );
+    jest
+      .mocked(fetchClientsTraining)
+      .mockResolvedValue(
+        new Map(
+          names.map((_, i) => [
+            `client-${i + 1}`,
+            i === 0 ? { ...quiet, thisWeek: 1, week: [true, ...Array(6).fill(false)] } : quiet,
+          ]),
+        ),
+      );
+    renderScreen();
+
+    fireEvent.press(await screen.findByText('Trained This Week'));
+    expect(screen.getByTestId('trainer-client-client-1')).toBeTruthy();
+    expect(screen.queryByTestId('trainer-client-client-2')).toBeNull();
+
+    fireEvent.press(screen.getByText('Not Yet This Week'));
+    expect(screen.queryByTestId('trainer-client-client-1')).toBeNull();
+    expect(screen.getByTestId('trainer-client-client-2')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('All'));
+    fireEvent.changeText(screen.getByTestId('trainer-clients-search'), 'ra');
+    expect(screen.getByTestId('trainer-client-client-6')).toBeTruthy();
+    expect(screen.queryByTestId('trainer-client-client-1')).toBeNull();
+
+    fireEvent.changeText(screen.getByTestId('trainer-clients-search'), 'zed');
+    expect(screen.getByTestId('trainer-clients-none-match')).toHaveTextContent(/No clients match/);
+  });
+
+  it("marks the client whose live workout you're running", async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([
+      managed,
+      { ...managed, clientId: 'client-2', displayName: 'Ana' },
+    ]);
+    jest
+      .mocked(fetchMyOpenLiveSessions)
+      .mockResolvedValue([
+        {
+          workoutId: 'w1',
+          clientId: 'client-2',
+          clientName: 'Ana',
+          startedAt: '2026-12-05T10:00:00Z',
+        },
+      ]);
+    renderScreen();
+
+    expect(await screen.findByTestId('trainer-client-client-2-live')).toHaveTextContent('Live');
+    expect(screen.queryByTestId('trainer-client-client-1-live')).toBeNull();
   });
 });
 
@@ -172,7 +301,6 @@ describe('TrainerClientsScreen grouping', () => {
     expect(screen.getByTestId('trainer-clients-pending')).toHaveTextContent(/Ana/);
     expect(screen.getByTestId('trainer-clients-invited')).toHaveTextContent(/Pat/);
     expect(screen.getByTestId('trainer-clients-active')).toHaveTextContent(/Sam/);
-    expect(screen.getByTestId('trainer-clients-count-active')).toHaveTextContent(/1s*Active/);
-    expect(screen.getByTestId('trainer-clients-count-waiting')).toHaveTextContent(/2s*Waiting/);
+    expect(screen.getByTestId('trainer-clients-count-waiting')).toHaveTextContent(/2\s*Waiting/);
   });
 });
