@@ -733,19 +733,117 @@ describe('GroupsService: a trainer adds their clients', () => {
     expect(workout?.args[0]).toMatchObject({ user_id: CLIENT, group_id: GROUP });
   });
 
-  it('invites a client who has their own account, and they accept', async () => {
-    const { mock, service } = setup();
-    mock.queue('workout_groups', ok({ status: 'live' }));
-    mock.queue('workout_group_members', joined(HOST, 'host'), ok(null), ok());
+  // Harbir's call, 2026-12-04: a client's trainer link is their say-so -- they're never asked.
+  it('brings a client with their own account straight in too, never asking them', async () => {
+    const { mock, push, service } = setup();
+    mock.queue('workout_groups', ok({ status: 'live' }), ok({ name: 'Thursday legs' }));
+    mock.queue('workout_group_members', joined(HOST, 'host'), ok(null), ok({ id: 'm1' }));
     mock.queue('subscriptions', ok({ id: 'sub' }));
     mock.queue('trainer_clients', ok({ id: 'l1' }));
     mock.queue('trainer_placeholder_clients', ok(null));
+    // No live workout of their own going.
+    mock.queue('workouts', ok(null), ok());
+
+    await expect(service.addClient(HOST, GROUP, CLIENT)).resolves.toEqual({
+      userId: CLIENT,
+      status: 'joined',
+    });
+    const member = mock.calls.find(
+      (c) => c.target === 'workout_group_members' && c.method === 'insert',
+    );
+    expect(member?.args[0]).toMatchObject({ user_id: CLIENT, status: 'joined', invited_at: null });
+    const workout = mock.calls.find((c) => c.target === 'workouts' && c.method === 'insert');
+    expect(workout?.args[0]).toMatchObject({ user_id: CLIENT, group_id: GROUP });
+    await settle();
+    expect(push.record).not.toHaveBeenCalled();
+  });
+
+  it('invites a client already in a live workout of their own, to come over once it’s done', async () => {
+    const { mock, push, service } = setup();
+    mock.queue('workout_groups', ok({ status: 'live' }));
+    mock.queue('workout_group_members', joined(HOST, 'host'), ok(null), ok({ id: 'm1' }));
+    mock.queue('subscriptions', ok({ id: 'sub' }));
+    mock.queue('trainer_clients', ok({ id: 'l1' }));
+    mock.queue('trainer_placeholder_clients', ok(null));
+    mock.queue('workouts', ok({ id: 'their-own' }));
 
     await expect(service.addClient(HOST, GROUP, CLIENT)).resolves.toEqual({
       userId: CLIENT,
       status: 'invited',
     });
     expect(mock.calls.some((c) => c.target === 'workouts' && c.method === 'insert')).toBe(false);
+    await settle();
+    expect(push.record).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'workout_invite', recipientId: CLIENT, inviteId: 'm1' }),
+    );
+  });
+
+  it('invites them instead when they started a workout of their own meanwhile', async () => {
+    const { mock, service } = setup();
+    mock.queue('workout_groups', ok({ status: 'live' }), ok({ name: 'Thursday legs' }));
+    mock.queue(
+      'workout_group_members',
+      joined(HOST, 'host'),
+      ok(null),
+      ok({ id: 'm1' }),
+      ok({ id: 'm1' }),
+    );
+    mock.queue('subscriptions', ok({ id: 'sub' }));
+    mock.queue('trainer_clients', ok({ id: 'l1' }));
+    mock.queue('trainer_placeholder_clients', ok(null));
+    mock.queue('workouts', ok(null), {
+      data: null,
+      error: {
+        message: 'duplicate key value violates unique constraint "workouts_one_live_per_user"',
+      },
+    });
+
+    await expect(service.addClient(HOST, GROUP, CLIENT)).resolves.toEqual({
+      userId: CLIENT,
+      status: 'invited',
+    });
+    const placed = mock.calls.filter(
+      (c) => c.target === 'workout_group_members' && c.method === 'update',
+    );
+    expect(placed.at(-1)?.args[0]).toMatchObject({ status: 'invited' });
+  });
+
+  it('adds your own client straight in when they’re picked as a friend too', async () => {
+    const { mock, service } = setup();
+    // Invited as a friend: in the group, theirs, connected -- and you train them.
+    mock.queue('workout_groups', ok({ status: 'live' }));
+    mock.queue('workout_group_members', joined(HOST, 'host'));
+    mock.queue('users', ok({ id: CLIENT }));
+    mock.queue('follows', ok({ id: 'f1' }), ok(null));
+    mock.queue('trainer_clients', ok({ id: 'l1' }), ok(null));
+    mock.queue('subscriptions', ok({ id: 'sub' }));
+    // Then added as your client.
+    mock.queue('workout_groups', ok({ status: 'live' }), ok({ name: 'Thursday legs' }));
+    mock.queue('workout_group_members', joined(HOST, 'host'), ok(null), ok({ id: 'm1' }));
+    mock.queue('subscriptions', ok({ id: 'sub' }));
+    mock.queue('trainer_clients', ok({ id: 'l1' }));
+    mock.queue('trainer_placeholder_clients', ok(null));
+    mock.queue('workouts', ok(null), ok());
+
+    await expect(service.inviteUser(HOST, GROUP, CLIENT)).resolves.toEqual({
+      userId: CLIENT,
+      status: 'joined',
+    });
+  });
+
+  it('only invites a client as a friend once the trainer entitlement has lapsed', async () => {
+    const { mock, service } = setup();
+    mock.queue('workout_groups', ok({ status: 'live' }));
+    mock.queue('workout_group_members', joined(HOST, 'host'), ok(null), ok({ id: 'm1' }));
+    mock.queue('users', ok({ id: CLIENT }), ok({ id: CLIENT }));
+    mock.queue('follows', ok({ id: 'f1' }), ok(null));
+    mock.queue('trainer_clients', ok({ id: 'l1' }), ok(null));
+    mock.queue('subscriptions', ok(null));
+
+    await expect(service.inviteUser(HOST, GROUP, CLIENT)).resolves.toEqual({
+      userId: CLIENT,
+      status: 'invited',
+    });
   });
 });
 

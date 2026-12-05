@@ -406,6 +406,10 @@ export class GroupsService {
    * the invitee accepts or declines, with no code to type. Never twice: someone invited already,
    * or in the group, is as they are. Someone who declined, or whose invite was cancelled, can be
    * invited again -- a new invite. A new one is pushed to them (when they want it).
+   *
+   * Your own client is never asked (Harbir's call, 2026-12-04 -- their trainer link is their
+   * say-so): whoever you train, with the Trainer entitlement, is added as addClient adds them,
+   * however they were picked.
    */
   async inviteUser(
     userId: string,
@@ -429,8 +433,14 @@ export class GroupsService {
 
     // A block in either direction reads exactly like not being connected.
     const blocks = await loadBlocks(client, userId);
-    if (isBlockedEitherWay(blocks, targetId) || !(await this.areConnected(userId, targetId))) {
+    const connection = isBlockedEitherWay(blocks, targetId)
+      ? null
+      : await this.connectionWith(userId, targetId);
+    if (!connection?.connected) {
       throw new ForbiddenException('You can invite your friends and your clients');
+    }
+    if (connection.trainsThem && (await this.hasTrainerEntitlement(userId))) {
+      return this.addClient(userId, groupId, targetId);
     }
 
     const existing = await this.findMember(groupId, targetId);
@@ -700,9 +710,10 @@ export class GroupsService {
   }
 
   /**
-   * Adds one of the caller's active clients. A tracked client (one with no account of
-   * their own) joins straight away, because the trainer is bringing them. A client with
-   * an account is invited and accepts, as anyone else does.
+   * Adds one of the caller's active clients, straight into the group with their workout -- never
+   * asked: a tracked client (one with no account of their own) because the trainer is bringing
+   * them, and one with an account because their trainer link is their say-so (Harbir's call,
+   * 2026-12-04). One already in a live workout of their own is invited instead.
    */
   async addClient(
     userId: string,
@@ -738,22 +749,41 @@ export class GroupsService {
       .maybeSingle();
     if (trackedError) throw new InternalServerErrorException('Failed to check your clients');
 
-    const joinsNow = tracked !== null;
+    // Every client joins straight off (Harbir's call, 2026-12-04): a tracked one has no account to
+    // answer with, and one with an account said yes already -- their trainer link is their say-so.
+    // Only a client in a live workout of their own is invited instead, to come over once it's done:
+    // a person has one live workout at a time.
+    const joinsNow = tracked !== null || !(await this.hasOpenWorkout(clientId));
+    return this.placeClient(userId, groupId, clientId, existing?.id ?? null, joinsNow);
+  }
+
+  /**
+   * Writes a client's place in a group -- joined, with their workout, or invited (pushed to them)
+   * -- over a place they had before (declined, cancelled, left) or as a new one. Should their
+   * workout not be made because they started one of their own meanwhile, they're invited instead.
+   */
+  private async placeClient(
+    userId: string,
+    groupId: string,
+    clientId: string,
+    existingId: string | null,
+    joinsNow: boolean,
+  ): Promise<{ userId: string; status: 'invited' | 'joined' }> {
+    const client = this.supabaseService.getClient();
     const status = joinsNow ? 'joined' : 'invited';
     const row = {
       role: 'member' as const,
       status,
       is_guest: false,
       added_by: userId,
-      // A client with an account is invited, as a friend is; a tracked client joins straight off.
       invited_at: joinsNow ? null : new Date().toISOString(),
       responded_at: null,
     };
-    const { data: written, error: writeError } = existing
+    const { data: written, error: writeError } = existingId
       ? await client
           .from('workout_group_members')
           .update(row)
-          .eq('id', existing.id)
+          .eq('id', existingId)
           .select('id')
           .maybeSingle()
       : await client
@@ -762,14 +792,34 @@ export class GroupsService {
           .select('id')
           .maybeSingle();
     if (writeError) throw new InternalServerErrorException('Failed to add the client');
-    const inviteId = (written as { id: string } | null)?.id ?? existing?.id;
+    const inviteId = (written as { id: string } | null)?.id ?? existingId;
     if (!joinsNow && inviteId) void this.pushInvite(userId, clientId, groupId, inviteId);
 
     if (joinsNow) {
       const name = await this.loadGroupName(groupId);
-      await this.createMemberWorkout(clientId, groupId, name);
+      try {
+        await this.createMemberWorkout(clientId, groupId, name);
+      } catch (err) {
+        if (!(err instanceof ConflictException) || !inviteId) throw err;
+        return this.placeClient(userId, groupId, clientId, inviteId, false);
+      }
     }
     return { userId: clientId, status };
+  }
+
+  /** Whether someone has a live workout of their own going (solo, group or a trainer's). */
+  private async hasOpenWorkout(userId: string): Promise<boolean> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('workouts')
+      .select('id')
+      .eq('user_id', userId)
+      .is('completed_at', null)
+      .is('deleted_at', null)
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new InternalServerErrorException('Failed to check their workouts');
+    return data !== null;
   }
 
   /** The caller picks which day of their split their group workout is, or clears it. */
@@ -813,6 +863,12 @@ export class GroupsService {
 
   /** Trainer actions need the Trainer entitlement, as they do everywhere else in trainer mode. */
   private async assertTrainerEntitlement(userId: string): Promise<void> {
+    if (!(await this.hasTrainerEntitlement(userId))) {
+      throw new ForbiddenException('A Trainer subscription is required to add clients');
+    }
+  }
+
+  private async hasTrainerEntitlement(userId: string): Promise<boolean> {
     const { data, error } = await this.supabaseService
       .getClient()
       .from('subscriptions')
@@ -823,7 +879,7 @@ export class GroupsService {
       .gt('current_period_ends_at', new Date().toISOString())
       .maybeSingle();
     if (error) throw new InternalServerErrorException('Failed to check your subscription');
-    if (!data) throw new ForbiddenException('A Trainer subscription is required to add clients');
+    return data !== null;
   }
 
   /**
@@ -997,9 +1053,13 @@ export class GroupsService {
 
   /**
    * Friends (an accepted follow, either way) and clients (an active trainer link,
-   * either way). Only these can be invited, so a group is never open to strangers.
+   * either way). Only these can be invited, so a group is never open to strangers. `trainsThem`:
+   * `a` is `b`'s trainer, an active link (whether `a` still has the entitlement is checked apart).
    */
-  private async areConnected(a: string, b: string): Promise<boolean> {
+  private async connectionWith(
+    a: string,
+    b: string,
+  ): Promise<{ connected: boolean; trainsThem: boolean }> {
     const client = this.supabaseService.getClient();
     const [followOut, followIn, linkOut, linkIn] = await Promise.all([
       client
@@ -1034,6 +1094,6 @@ export class GroupsService {
     const results = [followOut, followIn, linkOut, linkIn];
     if (results.some((r) => r.error))
       throw new InternalServerErrorException('Failed to check your connections');
-    return results.some((r) => r.data !== null);
+    return { connected: results.some((r) => r.data !== null), trainsThem: linkOut.data !== null };
   }
 }
