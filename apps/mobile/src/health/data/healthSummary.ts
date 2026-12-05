@@ -278,7 +278,6 @@ export interface MetricReading {
   name: string;
   short: string;
   unit: string;
-  icon: (typeof METRICS)[MetricKey]['icon'];
   better: Better;
   /** The figure as shown; null where there's none on or before the day. */
   value: string | null;
@@ -337,7 +336,6 @@ export function readingFor(key: MetricKey, summary: HealthSummary, i: number): M
     name: info.name,
     short: info.short,
     unit: info.unit,
-    icon: info.icon,
     better: info.better,
     sentence: info.sentence ?? null,
   };

@@ -7,6 +7,7 @@ import {
   type Usual,
   type UsualSpec,
 } from '../data/baselines';
+import { averageOf } from '../data/healthSummary';
 import { capitalised } from '../data/recovery';
 import type { IPhoneHealthRead } from './iphoneHealthRead';
 
@@ -29,41 +30,36 @@ export interface MetricInfo {
   /** One short line on what it is -- mobility only, where the name alone doesn't say. */
   what?: string;
   unit: string;
-  icon: 'activity' | 'map-pin' | 'trending-up' | 'navigation' | 'anchor' | 'git-commit' | 'pause';
   /** Decimal places shown. */
   digits: number;
 }
 
 export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
-  steps: { name: 'Steps', unit: 'steps', icon: 'activity', digits: 0 },
-  distance: { name: 'Walking + Running', unit: 'km', icon: 'map-pin', digits: 1 },
-  flights: { name: 'Flights Climbed', unit: 'flights', icon: 'trending-up', digits: 0 },
+  steps: { name: 'Steps', unit: 'steps', digits: 0 },
+  distance: { name: 'Walking + Running', unit: 'km', digits: 1 },
+  flights: { name: 'Flights Climbed', unit: 'flights', digits: 0 },
   walkingSpeed: {
     name: 'Walking Speed',
     what: 'Your usual pace on flat ground',
     unit: 'km/h',
-    icon: 'navigation',
     digits: 1,
   },
   steadiness: {
     name: 'Walking Steadiness',
     what: 'Your balance as you walk',
     unit: '%',
-    icon: 'anchor',
     digits: 0,
   },
   asymmetry: {
     name: 'Walking Asymmetry',
     what: 'Steps faster on one side',
     unit: '%',
-    icon: 'git-commit',
     digits: 1,
   },
   doubleSupport: {
     name: 'Double Support Time',
     what: 'Time with both feet down',
     unit: '%',
-    icon: 'pause',
     digits: 1,
   },
 };
@@ -109,11 +105,6 @@ export const RATIO_LABEL: Record<HealthPeriod, string> = {
 };
 
 const PERIOD_DAYS: Record<Exclude<HealthPeriod, 'day'>, number> = { week: 7, month: 30 };
-
-function average(values: (number | null)[]): number | null {
-  const present = values.filter((v): v is number => v !== null);
-  return present.length > 0 ? present.reduce((sum, v) => sum + v, 0) / present.length : null;
-}
 
 function round(value: number, digits: number): number {
   const scale = 10 ** digits;
@@ -225,7 +216,7 @@ export function figuresFor(
             : [];
     // A count isn't over until the day is: against the typical day, never yet "below your usual".
     const compared =
-      (counted ? usual?.typical : undefined) ?? average(series.slice(last - 7, last));
+      (counted ? usual?.typical : undefined) ?? averageOf(series.slice(last - 7, last));
     const hourCount = Math.max(1, hours.length);
     const change =
       value === null
@@ -259,8 +250,8 @@ export function figuresFor(
   const days = PERIOD_DAYS[period];
   const these = series.slice(series.length - days);
   const before = series.slice(series.length - days * 2, series.length - days);
-  const value = average(these);
-  const compared = average(before);
+  const value = averageOf(these);
+  const compared = averageOf(before);
   const total = counted ? these.reduce<number>((sum, v) => sum + (v ?? 0), 0) : undefined;
   return {
     value,
