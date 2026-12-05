@@ -49,8 +49,16 @@ const rendered: ExerciseDemo = { ...unrendered, video: 42, poster: 43, seconds: 
 beforeEach(() => jest.mocked(createVideoPlayer).mockClear());
 
 describe('the guide data', () => {
-  it('lists the pilot, and only the pilot, until it is approved', () => {
-    expect(Object.keys(EXERCISE_DEMOS)).toEqual([SLUG]);
+  it('lists the pilot and the exercises Harbir sent a video for, each video bundled', () => {
+    expect(Object.keys(EXERCISE_DEMOS)).toEqual([SLUG, 'cb-pushdown-single-arm', 'mc-pec-deck']);
+    // His videos (2026-12-04): square, a few seconds a loop, silent, with a first frame to show
+    // while each loads.
+    for (const slug of ['cb-pushdown-single-arm', 'mc-pec-deck']) {
+      expect(EXERCISE_DEMOS[slug]).toMatchObject({ aspect: 1, audio: false, steps: [] });
+      expect(EXERCISE_DEMOS[slug]!.video).not.toBeNull();
+      expect(EXERCISE_DEMOS[slug]!.poster).not.toBeNull();
+      expect(EXERCISE_DEMOS[slug]!.seconds).toBeGreaterThan(1);
+    }
   });
 
   it('splits a name into its title and its variation', () => {
@@ -121,6 +129,7 @@ describe('ExerciseDemoGuide', () => {
     // No machine picture until one is added; its grip and setup pictures (Technique & Setup).
     expect(screen.queryByTestId('exercise-guide-equipment-picture')).toBeNull();
     expect(screen.getByTestId('exercise-guide-setup-1')).toHaveTextContent(/Overhand Grip/);
+    expect(screen.getByTestId('exercise-guide-setup-1-picture')).toBeTruthy();
 
     expect(screen.getByTestId('exercise-guide-step-1')).toHaveTextContent(/Set Up/);
     expect(screen.getByTestId('exercise-guide-step-4')).toHaveTextContent(
@@ -150,6 +159,12 @@ describe('ExerciseDemoGuide', () => {
     expect(screen.getByTestId('exercise-guide-hero-still')).toBeTruthy();
     expect(createVideoPlayer).not.toHaveBeenCalled();
     expect(screen.queryByTestId('exercise-guide-full-demo')).toBeNull();
+  });
+
+  it('shows its setup in words alone once it has a video: the old pictures give way to it', () => {
+    render(<ExerciseDemoGuide guide={pilot} demo={rendered} accent="#D99A50" />);
+    expect(screen.getByTestId('exercise-guide-setup-1')).toHaveTextContent(/Overhand Grip/);
+    expect(screen.queryByTestId('exercise-guide-setup-1-picture')).toBeNull();
   });
 
   it('plays a rendered demonstration muted on a loop, and full screen from Watch Full Demonstration', () => {

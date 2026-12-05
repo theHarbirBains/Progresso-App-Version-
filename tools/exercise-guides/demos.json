@@ -1,4 +1,4 @@
 {
-  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug. The pilot only, until Harbir approves it; publish.py reads this.",
-  "exercises": ["pl-t-bar-row-upper"]
+  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug: the pilot, then those Harbir has sent a demonstration video for (2026-12-04). publish.py reads this.",
+  "exercises": ["pl-t-bar-row-upper", "cb-pushdown-single-arm", "mc-pec-deck"]
 }

@@ -503,7 +503,8 @@ function SectionHeader({ title }: { title: string }) {
 /**
  * Equipment & Details: the machine alone, set up as this exercise uses it (once rendered), beside
  * what it is -- the equipment, how it's loaded, the movement, the grip, the handles and what it
- * targets -- then its grip and setup pictures with a line each (its Technique & Setup).
+ * targets -- then its grip and setup with a line each (its Technique & Setup), each with its
+ * picture until the exercise has a demonstration video.
  */
 function EquipmentCard({
   guide,
@@ -575,7 +576,17 @@ function EquipmentCard({
         <View style={styles.technique}>
           {technique.map((card, i) => (
             <View key={card.title} testID={`${testID}-setup-${i}`} style={styles.techniqueRow}>
-              <TechniqueVisual slug={guide.slug!} visual={card.visual} accent={accent} size={72} />
+              {/* Its old pictures (the drawing's or render's close looks) give way to a
+                  demonstration video: the video shows it (Harbir's call, 2026-12-04). */}
+              {demo.video ? null : (
+                <TechniqueVisual
+                  slug={guide.slug!}
+                  visual={card.visual}
+                  accent={accent}
+                  size={72}
+                  testID={`${testID}-setup-${i}-picture`}
+                />
+              )}
               <View style={styles.techniqueText}>
                 <Text style={styles.stepTitle}>{card.title}</Text>
                 <Text style={styles.stepBody}>{card.text}</Text>

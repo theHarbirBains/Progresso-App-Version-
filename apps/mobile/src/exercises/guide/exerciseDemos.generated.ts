@@ -28,4 +28,22 @@ export const EXERCISE_DEMOS: Record<string, ExerciseDemo> = {
     steps: [],
     equipment: null,
   },
+  'cb-pushdown-single-arm': {
+    video: require('../../../assets/exercise-guides/cb-pushdown-single-arm/demo.mp4'),
+    poster: require('../../../assets/exercise-guides/cb-pushdown-single-arm/poster.webp'),
+    seconds: 2.45,
+    aspect: 1.0,
+    audio: false,
+    steps: [],
+    equipment: null,
+  },
+  'mc-pec-deck': {
+    video: require('../../../assets/exercise-guides/mc-pec-deck/demo.mp4'),
+    poster: require('../../../assets/exercise-guides/mc-pec-deck/poster.webp'),
+    seconds: 3.3,
+    aspect: 1.0,
+    audio: false,
+    steps: [],
+    equipment: null,
+  },
 };
