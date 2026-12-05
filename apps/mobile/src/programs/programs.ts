@@ -304,7 +304,7 @@ export function daysLabel(program: WorkoutProgram): string {
 
 /** Every program's variations by how many days a week they take, fewest first -- Browse Splits'
  * only categories (Harbir's call, 2026-12-04: "only categories should be split by days, for
- * now"). Within one, the catalogue's order. */
+ * now"), shown one days a week at a time. Within one, the catalogue's order. */
 export function programsByDays(
   programs: readonly WorkoutProgram[],
 ): { daysPerWeek: number; entries: { program: WorkoutProgram; variation: ProgramVariation }[] }[] {
@@ -321,9 +321,12 @@ export function programsByDays(
     .map(([daysPerWeek, entries]) => ({ daysPerWeek, entries }));
 }
 
-/** "3 Days a Week", "1 Day a Week". */
-export function daysAWeekTitle(daysPerWeek: number): string {
-  return `${daysPerWeek} ${daysPerWeek === 1 ? 'Day' : 'Days'} a Week`;
+/** Which days a week Browse Splits opens on: the person's own, else the nearest a split has (1 opens
+ * on 2, 7 on 6 -- the fewer on a tie), else, with none saved, the fewest. Null with no splits. */
+export function openingDays(counts: readonly number[], ownDays: number | null): number | null {
+  if (counts.length === 0) return null;
+  if (ownDays === null) return Math.min(...counts);
+  return [...counts].sort((a, b) => Math.abs(a - ownDays) - Math.abs(b - ownDays) || a - b)[0]!;
 }
 
 /** How many exercises a workout holds ("5–6 exercises a workout", "1 exercise a workout"). */

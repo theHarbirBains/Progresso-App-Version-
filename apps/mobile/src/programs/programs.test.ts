@@ -2,7 +2,6 @@ import { SECOND_PROGRAM, TEST_PROGRAM } from './__fixtures__/programs';
 import { assemblePrograms } from './programAssembly';
 import {
   catalogProblems,
-  daysAWeekTitle,
   daysLabel,
   defaultVariation,
   equipmentFits,
@@ -16,6 +15,7 @@ import {
   matchesFilters,
   matchingVariations,
   NO_FILTERS,
+  openingDays,
   prescription,
   priorityFull,
   programLevels,
@@ -50,9 +50,18 @@ describe('Browse Splits: every split by days a week', () => {
     expect(programsByDays([])).toEqual([]);
   });
 
-  it('names a group, and how many exercises a workout holds', () => {
-    expect(daysAWeekTitle(3)).toBe('3 Days a Week');
-    expect(daysAWeekTitle(1)).toBe('1 Day a Week');
+  it("opens on the person's own days a week, else the nearest a split has", () => {
+    expect(openingDays([2, 3, 4, 5, 6], 4)).toBe(4);
+    expect(openingDays([2, 3, 4, 5, 6], 1)).toBe(2);
+    expect(openingDays([2, 3, 4, 5, 6], 7)).toBe(6);
+    // A tie goes to the fewer days.
+    expect(openingDays([3, 5], 4)).toBe(3);
+    // Nothing saved: the fewest.
+    expect(openingDays([3, 4, 6], null)).toBe(3);
+    expect(openingDays([], 3)).toBeNull();
+  });
+
+  it('says how many exercises a workout holds', () => {
     expect(exercisesPerWorkout(TEST_PROGRAM.variations[0]!)).toBe('1–2 exercises a workout');
     expect(exercisesPerWorkout(SECOND_PROGRAM.variations[0]!)).toBe('1 exercise a workout');
     expect(exercisesPerWorkout({ days: [] })).toBeNull();

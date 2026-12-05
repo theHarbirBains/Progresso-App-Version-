@@ -1,20 +1,18 @@
 import { Feather } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
+import { CrossFade } from '../design/CrossFade';
 import { EmptyState } from '../design/EmptyState';
-import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
+import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, fonts, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
+import { useProfile } from '../profile/ProfileProvider';
 import { WORKOUT_PROGRAMS } from '../programs/programCatalog';
-import {
-  daysAWeekTitle,
-  exercisesPerWorkout,
-  programsByDays,
-  weekText,
-} from '../programs/programs';
+import { exercisesPerWorkout, openingDays, programsByDays, weekText } from '../programs/programs';
 import { PROGRAMS_OPEN } from '../programs/programsAvailability';
 import type { ProgramVariation, WorkoutProgram } from '../programs/programTypes';
 import { useAppTheme } from '../theme/appThemeContext';
@@ -89,56 +87,117 @@ function SplitCard({
 /**
  * Browse Splits, off Workout Splits (Harbir's call, 2026-12-04: "really simplify" it): only the
  * complete splits he has written -- every program's variations whose days and exercises are all in
- * (programs/programAssembly.ts) -- grouped by how many days a week they take, and nothing else: no
- * filters, sections or ready-made splits. A split opens its program's page on that variation.
+ * (programs/programAssembly.ts) -- by how many days a week they take, and nothing else: no
+ * filters, sections or ready-made splits. One days a week at a time (his ask, 2026-12-04: a more
+ * user-friendly way to view them by days than one long list): a Days per Week switch held under
+ * the header -- the Split Library's -- opening on the person's own days (`openingDays`), and that
+ * many days' splits under it, how many there are first. A split opens its program's page on that
+ * variation.
  */
 export function BrowseSplitsScreen({ navigation }: Props) {
-  const groups = PROGRAMS_OPEN ? programsByDays(WORKOUT_PROGRAMS) : [];
+  const { profile } = useProfile();
+  const groups = useMemo(() => (PROGRAMS_OPEN ? programsByDays(WORKOUT_PROGRAMS) : []), []);
+  const counts = groups.map((group) => group.daysPerWeek);
+  // What they picked here, and the side it came in from; until then, their own days.
+  const [picked, setPicked] = useState<{ days: number; from: 'left' | 'right' } | null>(null);
+  const days =
+    picked && counts.includes(picked.days)
+      ? picked.days
+      : openingDays(counts, profile?.workoutFrequencyDays ?? null);
+  const group = groups.find((entry) => entry.daysPerWeek === days);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
+  const pick = (next: number) => {
+    if (days === null || next === days) return;
+    setPicked({ days: next, from: next > days ? 'right' : 'left' });
+    // Each days a week starts from its first split.
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
 
   return (
     <Screen
       testID="browse-splits"
-      contentContainerStyle={[splitStyles.page, styles.content]}
-      header={<AppHeader title="Browse Splits" onBack={() => navigation.goBack()} />}
+      scrollRef={scrollRef}
+      contentContainerStyle={splitStyles.page}
+      header={
+        <View>
+          <AppHeader title="Browse Splits" onBack={() => navigation.goBack()} />
+          {/* Held under the header, so another days a week is always a tap away. */}
+          {group ? (
+            <View style={[splitStyles.page, styles.picker]}>
+              <Text style={styles.kicker}>DAYS PER WEEK</Text>
+              <SegmentedControl
+                testID="browse-splits-picker"
+                sliding
+                stretch
+                options={counts.map((count) => ({
+                  value: `${count}`,
+                  label: String(count),
+                  accessibilityLabel: `${count} days a week`,
+                }))}
+                value={`${days}`}
+                onChange={(value) => pick(Number(value))}
+              />
+            </View>
+          ) : null}
+        </View>
+      }
     >
-      {groups.length === 0 ? (
+      {!group ? (
         <EmptyState
           testID="browse-splits-empty"
           title="Workout programs are on their way"
           description="Each program is listed here once its workouts are written."
         />
       ) : (
-        groups.map(({ daysPerWeek, entries }, i) => (
-          <Part
-            key={daysPerWeek}
-            first={i === 0}
-            title={daysAWeekTitle(daysPerWeek)}
-            testID={`browse-splits-days-${daysPerWeek}`}
-          >
-            {entries.map(({ program, variation }) => (
-              <SplitCard
-                key={`${program.id}/${variation.id}`}
-                testID={`browse-splits-split-${program.id}-${variation.id}`}
-                program={program}
-                variation={variation}
-                onPress={() =>
-                  navigation.navigate('ProgramDetail', {
-                    programId: program.id,
-                    variationId: variation.id,
-                  })
-                }
-              />
-            ))}
-          </Part>
-        ))
+        <CrossFade
+          swapKey={`${group.daysPerWeek}`}
+          from={picked?.from}
+          testID={`browse-splits-days-${group.daysPerWeek}`}
+          style={styles.group}
+        >
+          <Text testID="browse-splits-count" accessibilityRole="header" style={styles.count}>
+            {`${group.entries.length} ${group.entries.length === 1 ? 'split' : 'splits'} for ${
+              group.daysPerWeek
+            } ${group.daysPerWeek === 1 ? 'day' : 'days'} a week`}
+          </Text>
+          {group.entries.map(({ program, variation }) => (
+            <SplitCard
+              key={`${program.id}/${variation.id}`}
+              testID={`browse-splits-split-${program.id}-${variation.id}`}
+              program={program}
+              variation={variation}
+              onPress={() =>
+                navigation.navigate('ProgramDetail', {
+                  programId: program.id,
+                  variationId: variation.id,
+                })
+              }
+            />
+          ))}
+        </CrossFade>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.xl,
+  picker: {
+    gap: spacing.sm,
+    paddingBottom: spacing.lg,
+  },
+  kicker: {
+    ...typeScale.caption,
+    fontFamily: fonts.semibold,
+    color: colors.textMuted,
+    letterSpacing: 0.8,
+  },
+  group: {
+    gap: spacing.md,
+  },
+  count: {
+    ...typeScale.callout,
+    color: colors.textSecondary,
   },
   card: {
     gap: spacing.md,
