@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { useAuth } from '../auth/AuthProvider';
 import { createGroup, getTrainerStatus, listFollowing, listTrainerClients } from '../lib/api';
 import { GroupStartScreen } from './GroupStartScreen';
+import { swipeRight } from '../testUtils/swipeRight';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -183,5 +184,18 @@ describe('GroupStartScreen', () => {
 
     expect(await screen.findByTestId('group-start-guests')).toBeTruthy();
     expect(screen.getByTestId('group-start-friend-f1')).toBeTruthy();
+  });
+
+  it('goes back to who is training with a swipe right', async () => {
+    render(<GroupStartScreen navigation={navigation} route={{} as never} />);
+
+    fireEvent.press(await screen.findByTestId('group-start-friend-f1'));
+    expect(swipeRight(screen.getByTestId('group-start-swipe'))).toBe(false);
+    await continueToWorkout();
+    expect(swipeRight(screen.getByTestId('group-start-swipe'))).toBe(true);
+
+    expect(await screen.findByTestId('group-start-guests', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByTestId('group-start-friend-f1')).toBeTruthy();
+    expect(navigation.goBack).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { colors, spacing } from '../../design/theme';
+import { colors } from '../../design/theme';
 import { projectedRest } from '../../design/momentum';
+import { isSwipeBack } from '../../design/SwipeBack';
 import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 
 // Critically damped, about 0.35s -- a page sliding in or away, no bounce (Meet Day's springs).
@@ -11,9 +12,10 @@ const PUSH = { stiffness: 322, damping: 36, mass: 1, useNativeDriver: true } as 
  * A page over everything, as if pushed onto the stack -- the Exercise Guide's, which opens from
  * places that are themselves over the app (a live workout's sheets, the exercise picker), where a
  * real push would land behind them. It slides in from the right; Back (`back`, handed to its
- * children) slides it away the way it came, and so does a swipe from the left edge, following the
- * finger and carrying on as far as the flick would (or springing back). Under Reduce Motion it
- * fades. `onClosed` once it's gone.
+ * children) slides it away the way it came, and so does a swipe right anywhere on it -- as iPhone's
+ * own pages go back (Harbir's ask, 2026-12-05) -- following the finger and carrying on as far as
+ * the flick would (or springing back); its Muscle Groups / Setup pager keeps its own swipes. Under
+ * Reduce Motion it fades. `onClosed` once it's gone.
  */
 export function PushedPage({
   visible,
@@ -66,12 +68,12 @@ export function PushedPage({
     [reduceMotion, shown, width, x],
   );
 
-  // A swipe from the left edge: the page follows the finger 1:1, and is let go to where the flick
-  // would carry it -- past halfway, away; otherwise back.
-  const edge = useMemo(
+  // A swipe right: the page follows the finger 1:1, and is let go to where the flick would carry
+  // it -- past halfway, away; otherwise back.
+  const swipe = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => g.dx > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+        onMoveShouldSetPanResponder: (_, g) => isSwipeBack(g.dx, g.dy),
         onPanResponderGrant: () => x.stopAnimation(),
         onPanResponderMove: (_, g) => x.setValue(Math.max(0, g.dx)),
         onPanResponderRelease: (_, g) => {
@@ -97,14 +99,13 @@ export function PushedPage({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.under, { opacity: reduceMotion ? 0 : under }]}
       />
-      <Animated.View style={[styles.page, { opacity: shown, transform: [{ translateX: x }] }]}>
+      <Animated.View
+        testID={testID ? `${testID}-swipe` : undefined}
+        style={[styles.page, { opacity: shown, transform: [{ translateX: x }] }]}
+        onAccessibilityEscape={() => back()}
+        {...swipe.panHandlers}
+      >
         {children(() => back())}
-        {/* The left edge, where a swipe takes it back (narrow, clear of Back itself). */}
-        <View
-          testID={testID ? `${testID}-edge` : undefined}
-          style={styles.edge}
-          {...edge.panHandlers}
-        />
       </Animated.View>
     </View>
   );
@@ -121,12 +122,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 12,
     shadowOffset: { width: -4, height: 0 },
-  },
-  edge: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: spacing.md,
   },
 });

@@ -11,6 +11,7 @@ import { ListRow } from '../design/ListRow';
 import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
 import { SkeletonRows } from '../design/Skeleton';
+import { SwipeBack } from '../design/SwipeBack';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors, spacing, typeScale } from '../design/theme';
@@ -219,201 +220,209 @@ export function GroupStartScreen({ navigation, route }: Props) {
   }
 
   return (
-    <Screen
-      scrollTestID="group-start-scroll"
-      contentContainerStyle={styles.content}
-      header={
-        <AppHeader
-          title="Working Out as a Group"
-          subtitle={step === 'people' ? "Who's working out today?" : 'What are you doing?'}
-          onBack={() => (step === 'workout' ? setStep('people') : navigation.goBack())}
-          testID="group-start-header"
-        />
-      }
+    // On What are you doing?, a swipe right goes back to who's working out, as Back does.
+    <SwipeBack
+      onBack={step === 'workout' ? () => setStep('people') : null}
+      testID="group-start-swipe"
     >
-      {error ? <ErrorState testID="group-start-error" message={error} /> : null}
-      {!loaded ? <SkeletonRows testID="group-start-loading" count={6} /> : null}
+      <Screen
+        scrollTestID="group-start-scroll"
+        contentContainerStyle={styles.content}
+        header={
+          <AppHeader
+            title="Working Out as a Group"
+            subtitle={step === 'people' ? "Who's working out today?" : 'What are you doing?'}
+            onBack={() => (step === 'workout' ? setStep('people') : navigation.goBack())}
+            testID="group-start-header"
+          />
+        }
+      >
+        {error ? <ErrorState testID="group-start-error" message={error} /> : null}
+        {!loaded ? <SkeletonRows testID="group-start-loading" count={6} /> : null}
 
-      {loaded && step === 'people' ? (
-        <>
-          {friends.length > 0 ? (
-            <Part testID="group-start-friends" title="Friends" first>
-              <View>
-                {friends.map((friend, index) => {
-                  const name = friend.displayName ?? friend.username ?? 'Friend';
-                  return (
-                    <ListRow
-                      key={friend.id}
-                      testID={`group-start-friend-${friend.id}`}
-                      style={[styles.row, index > 0 && styles.divider]}
-                      leading={
-                        <Avatar
-                          uri={friend.avatarUrl}
-                          initial={nameInitial(name)}
-                          size={40}
-                          iconSize={18}
-                          iconColor={colors.textSecondary}
-                        />
-                      }
-                      title={name}
-                      subtitle={friend.username ? `@${friend.username}` : undefined}
-                      trailing={check(pickedFriends.has(friend.id))}
-                      onPress={() => pick(pickedFriends, friend.id, setPickedFriends)}
-                    />
-                  );
-                })}
-              </View>
-            </Part>
-          ) : null}
-
-          {pickableClientList.length > 0 ? (
-            <Part testID="group-start-clients" title="Clients" first={friends.length === 0}>
-              <View>
-                {pickableClientList.map((client, index) => (
-                  <ListRow
-                    key={client.clientId ?? clientName(client)}
-                    testID={`group-start-client-${client.clientId}`}
-                    style={[styles.row, index > 0 && styles.divider]}
-                    title={clientName(client)}
-                    trailing={check(pickedClients.has(client.clientId as string))}
-                    onPress={() => pick(pickedClients, client.clientId as string, setPickedClients)}
-                  />
-                ))}
-              </View>
-            </Part>
-          ) : null}
-
-          <Part
-            testID="group-start-guests"
-            title="Guests"
-            first={friends.length === 0 && pickableClientList.length === 0}
-          >
-            <Text style={styles.hint}>Guests need no account. Add them by name.</Text>
-            {guests.length > 0 ? (
-              <View>
-                {guests.map((name, index) => (
-                  <ListRow
-                    key={`${name}-${index}`}
-                    testID={`group-start-guest-${index}`}
-                    style={[styles.row, index > 0 && styles.divider]}
-                    title={name}
-                    subtitle="No account needed"
-                    trailing={check(true)}
-                    onPress={() => {
-                      haptic('selection');
-                      setGuests((prev) => prev.filter((_, i) => i !== index));
-                    }}
-                  />
-                ))}
-              </View>
+        {loaded && step === 'people' ? (
+          <>
+            {friends.length > 0 ? (
+              <Part testID="group-start-friends" title="Friends" first>
+                <View>
+                  {friends.map((friend, index) => {
+                    const name = friend.displayName ?? friend.username ?? 'Friend';
+                    return (
+                      <ListRow
+                        key={friend.id}
+                        testID={`group-start-friend-${friend.id}`}
+                        style={[styles.row, index > 0 && styles.divider]}
+                        leading={
+                          <Avatar
+                            uri={friend.avatarUrl}
+                            initial={nameInitial(name)}
+                            size={40}
+                            iconSize={18}
+                            iconColor={colors.textSecondary}
+                          />
+                        }
+                        title={name}
+                        subtitle={friend.username ? `@${friend.username}` : undefined}
+                        trailing={check(pickedFriends.has(friend.id))}
+                        onPress={() => pick(pickedFriends, friend.id, setPickedFriends)}
+                      />
+                    );
+                  })}
+                </View>
+              </Part>
             ) : null}
-            <View style={styles.guestRow}>
-              <View style={styles.guestField}>
-                <TextInput
-                  testID="group-start-guest-name"
-                  label="Add a guest"
-                  value={guestName}
-                  onChangeText={setGuestName}
-                  placeholder="Their name"
+
+            {pickableClientList.length > 0 ? (
+              <Part testID="group-start-clients" title="Clients" first={friends.length === 0}>
+                <View>
+                  {pickableClientList.map((client, index) => (
+                    <ListRow
+                      key={client.clientId ?? clientName(client)}
+                      testID={`group-start-client-${client.clientId}`}
+                      style={[styles.row, index > 0 && styles.divider]}
+                      title={clientName(client)}
+                      trailing={check(pickedClients.has(client.clientId as string))}
+                      onPress={() =>
+                        pick(pickedClients, client.clientId as string, setPickedClients)
+                      }
+                    />
+                  ))}
+                </View>
+              </Part>
+            ) : null}
+
+            <Part
+              testID="group-start-guests"
+              title="Guests"
+              first={friends.length === 0 && pickableClientList.length === 0}
+            >
+              <Text style={styles.hint}>Guests need no account. Add them by name.</Text>
+              {guests.length > 0 ? (
+                <View>
+                  {guests.map((name, index) => (
+                    <ListRow
+                      key={`${name}-${index}`}
+                      testID={`group-start-guest-${index}`}
+                      style={[styles.row, index > 0 && styles.divider]}
+                      title={name}
+                      subtitle="No account needed"
+                      trailing={check(true)}
+                      onPress={() => {
+                        haptic('selection');
+                        setGuests((prev) => prev.filter((_, i) => i !== index));
+                      }}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              <View style={styles.guestRow}>
+                <View style={styles.guestField}>
+                  <TextInput
+                    testID="group-start-guest-name"
+                    label="Add a guest"
+                    value={guestName}
+                    onChangeText={setGuestName}
+                    placeholder="Their name"
+                  />
+                </View>
+                <SecondaryButton
+                  testID="group-start-guest-add"
+                  label="Add"
+                  size="sm"
+                  disabled={guestName.trim() === ''}
+                  onPress={() => {
+                    haptic('selection');
+                    addGuest();
+                  }}
                 />
               </View>
-              <SecondaryButton
-                testID="group-start-guest-add"
-                label="Add"
-                size="sm"
-                disabled={guestName.trim() === ''}
-                onPress={() => {
-                  haptic('selection');
-                  addGuest();
-                }}
+            </Part>
+
+            <View style={styles.footer}>
+              <CrewStack members={crew} summary={summary} testID="group-start-crew" />
+              <PrimaryButton
+                testID="group-start-continue"
+                label="Continue"
+                accentColor={theme.accent}
+                onAccentColor={theme.onAccent}
+                onPress={() => setStep('workout')}
               />
             </View>
-          </Part>
+          </>
+        ) : null}
 
-          <View style={styles.footer}>
-            <CrewStack members={crew} summary={summary} testID="group-start-crew" />
-            <PrimaryButton
-              testID="group-start-continue"
-              label="Continue"
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-              onPress={() => setStep('workout')}
-            />
-          </View>
-        </>
-      ) : null}
-
-      {loaded && step === 'workout' ? (
-        <>
-          <Part testID="group-start-workout" title="Create your own" first>
-            <ListRow
-              testID="group-start-own"
-              style={styles.row}
-              title="Create my own workout"
-              subtitle="Name it, then add exercises as you go"
-              trailing={check(workout === OWN)}
-              onPress={() => {
-                haptic('selection');
-                setWorkout(OWN);
-              }}
-            />
-            {workout === OWN ? (
-              <TextInput
-                testID="group-start-own-name"
-                label="Workout name"
-                value={ownName}
-                onChangeText={setOwnName}
-                placeholder="e.g. Arms and abs"
+        {loaded && step === 'workout' ? (
+          <>
+            <Part testID="group-start-workout" title="Create your own" first>
+              <ListRow
+                testID="group-start-own"
+                style={styles.row}
+                title="Create my own workout"
+                subtitle="Name it, then add exercises as you go"
+                trailing={check(workout === OWN)}
+                onPress={() => {
+                  haptic('selection');
+                  setWorkout(OWN);
+                }}
               />
-            ) : null}
-          </Part>
+              {workout === OWN ? (
+                <TextInput
+                  testID="group-start-own-name"
+                  label="Workout name"
+                  value={ownName}
+                  onChangeText={setOwnName}
+                  placeholder="e.g. Arms and abs"
+                />
+              ) : null}
+            </Part>
 
-          <Part testID="group-start-split" title="From your split">
-            {days.length === 0 ? (
-              <Text style={styles.hint}>You have no active split yet.</Text>
-            ) : (
-              <View>
-                {days.map((day, index) => (
-                  <ListRow
-                    key={day.id}
-                    testID={`group-start-day-${day.id}`}
-                    style={[styles.row, index > 0 && styles.divider]}
-                    title={day.name}
-                    trailing={check(workout === day.id)}
-                    onPress={() => {
-                      haptic('selection');
-                      setWorkout(day.id);
-                    }}
-                  />
-                ))}
-              </View>
-            )}
-          </Part>
+            <Part testID="group-start-split" title="From your split">
+              {days.length === 0 ? (
+                <Text style={styles.hint}>You have no active split yet.</Text>
+              ) : (
+                <View>
+                  {days.map((day, index) => (
+                    <ListRow
+                      key={day.id}
+                      testID={`group-start-day-${day.id}`}
+                      style={[styles.row, index > 0 && styles.divider]}
+                      title={day.name}
+                      trailing={check(workout === day.id)}
+                      onPress={() => {
+                        haptic('selection');
+                        setWorkout(day.id);
+                      }}
+                    />
+                  ))}
+                </View>
+              )}
+            </Part>
 
-          <View style={styles.footer}>
-            <CrewStack
-              members={crew}
-              summary={`${workoutName ? workoutName : 'No workout chosen'} · ${summary}`}
-              testID="group-start-crew"
-            />
-            <PrimaryButton
-              testID="group-start-submit"
-              label={starting ? 'Starting…' : 'Start Workout'}
-              onPress={() => void start()}
-              disabled={!canStart}
-              loading={starting}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-            />
-            <TextButton
-              testID="group-start-back-people"
-              label="Change who's training"
-              onPress={() => setStep('people')}
-            />
-          </View>
-        </>
-      ) : null}
-    </Screen>
+            <View style={styles.footer}>
+              <CrewStack
+                members={crew}
+                summary={`${workoutName ? workoutName : 'No workout chosen'} · ${summary}`}
+                testID="group-start-crew"
+              />
+              <PrimaryButton
+                testID="group-start-submit"
+                label={starting ? 'Starting…' : 'Start Workout'}
+                onPress={() => void start()}
+                disabled={!canStart}
+                loading={starting}
+                accentColor={theme.accent}
+                onAccentColor={theme.onAccent}
+              />
+              <TextButton
+                testID="group-start-back-people"
+                label="Change who's training"
+                onPress={() => setStep('people')}
+              />
+            </View>
+          </>
+        ) : null}
+      </Screen>
+    </SwipeBack>
   );
 }
 

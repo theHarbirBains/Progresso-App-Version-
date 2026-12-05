@@ -6,6 +6,7 @@ import { colors, spacing } from '../design/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glow } from '../design/Glow';
 import { IconButton } from '../design/IconButton';
+import { SwipeBack } from '../design/SwipeBack';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { BirthdayStep } from '../onboarding/BirthdayStep';
 import { CheckYourEmail } from '../onboarding/CheckYourEmail';
@@ -849,24 +850,27 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {intro !== 'showing' ? (
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoiding}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          {isNoScrollStep ? (
-            <View style={styles.scrollContent}>{content}</View>
-          ) : (
-            <ScrollView
-              keyboardDismissMode="on-drag"
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              testID="onboarding-scroll"
-            >
-              {content}
-            </ScrollView>
-          )}
-        </KeyboardAvoidingView>
+        // A swipe right goes back a question, wherever Back is offered.
+        <SwipeBack onBack={stepIndex > 0 ? goBackStep : null} testID="onboarding-swipe">
+          <KeyboardAvoidingView
+            style={styles.keyboardAvoiding}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            {isNoScrollStep ? (
+              <View style={styles.scrollContent}>{content}</View>
+            ) : (
+              <ScrollView
+                keyboardDismissMode="on-drag"
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                testID="onboarding-scroll"
+              >
+                {content}
+              </ScrollView>
+            )}
+          </KeyboardAvoidingView>
+        </SwipeBack>
       ) : null}
       {intro !== 'done' ? (
         <GetStartedIntro

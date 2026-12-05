@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
+import { swipeRight } from '../testUtils/swipeRight';
 import { useFoodLog } from './FoodLogProvider';
 import { LogFoodStep, type LoggableFood } from './LogFoodStep';
 
@@ -37,6 +38,7 @@ beforeEach(() => {
 
 function renderStep(food: LoggableFood = rice, initialQuantity?: number) {
   const onDone = jest.fn();
+  const onCancel = jest.fn();
   render(
     <LogFoodStep
       food={food}
@@ -44,10 +46,10 @@ function renderStep(food: LoggableFood = rice, initialQuantity?: number) {
       accentColor="#3DDC97"
       onAccentColor="#000000"
       onDone={onDone}
-      onCancel={jest.fn()}
+      onCancel={onCancel}
     />,
   );
-  return { onDone };
+  return { onDone, onCancel };
 }
 
 async function submit() {
@@ -57,6 +59,14 @@ async function submit() {
 }
 
 describe('LogFoodStep', () => {
+  it('goes back to the food it came from with a swipe right, as Back does', async () => {
+    const { onCancel } = renderStep();
+
+    expect(swipeRight(screen.getByTestId('log-food-swipe'))).toBe(true);
+
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1), { timeout: 3000 });
+  });
+
   it('starts at one serving', () => {
     renderStep();
 

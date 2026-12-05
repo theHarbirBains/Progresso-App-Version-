@@ -7,6 +7,7 @@ import { activateProgram } from '../programs/programActivation';
 import { ProgramFigure } from '../programs/ProgramFigure';
 import { materializeWorkoutSplitPreset } from '../workouts/workoutSplitQueries';
 import { FindSplitScreen } from './FindSplitScreen';
+import { swipeRight } from '../testUtils/swipeRight';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -309,6 +310,22 @@ describe('Find My Split', () => {
     );
     fireEvent.press(screen.getByTestId('app-header-back'));
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('goes back a question with a swipe right, leaving the first to the page', async () => {
+    await renderScreen();
+    expect(swipeRight(await screen.findByTestId('find-split-swipe'))).toBe(false);
+    fireEvent.press(await screen.findByTestId('find-split-frequency-4'));
+    expect(await screen.findByText('What are your fitness goals?')).toBeTruthy();
+
+    expect(swipeRight(screen.getByTestId('find-split-swipe'))).toBe(true);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('find-split-title')).toHaveTextContent(
+        'How often do you usually want to train?',
+      ),
+    );
+    expect(navigation.goBack).not.toHaveBeenCalled();
   });
 
   it('still shows the split when the answers can’t be saved, with Try Again', async () => {

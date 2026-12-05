@@ -5,6 +5,7 @@ import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
+import { SwipeBack } from '../design/SwipeBack';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import type { FitnessGoal, ProfileResponse, TrainingComfort } from '../lib/api';
@@ -405,118 +406,125 @@ export function FindSplitScreen({ navigation }: Props) {
 
   const text = TEXT[question];
   return (
-    <Screen
-      testID="find-split"
-      contentContainerStyle={local.content}
-      header={header}
-      rollout={false}
-    >
-      <View style={local.progress}>
-        <OnboardingProgress
-          testID="find-split-progress"
-          sections={[{ steps: QUESTIONS.length, done: index + 1 }]}
-        />
-      </View>
-      <Text
-        testID="find-split-section"
-        style={onboardingStyles.sectionLabel}
-        accessibilityLabel={`Find My Split, ${index + 1} of ${QUESTIONS.length}`}
+    // From the second question on, a swipe right goes back a question, as Back does.
+    <SwipeBack onBack={index > 0 ? back : null} testID="find-split-swipe">
+      <Screen
+        testID="find-split"
+        contentContainerStyle={local.content}
+        header={header}
+        rollout={false}
       >
-        Find My Split · <Text style={onboardingStyles.sectionFigure}>{index + 1}</Text> of{' '}
-        <Text style={onboardingStyles.sectionFigure}>{QUESTIONS.length}</Text>
-      </Text>
-      <Text testID="find-split-title" accessibilityRole="header" style={onboardingStyles.stepTitle}>
-        {text.title}
-      </Text>
-      <Text style={onboardingStyles.stepExplanation}>
-        {text.line}
-        {question === 'fitnessGoals' && answers.fitnessGoals.length > 0
-          ? ` ${answers.fitnessGoals.length} of ${MAX_FITNESS_GOALS} picked.`
-          : ''}
-      </Text>
-
-      {question === 'workoutFrequency' ? (
-        <OnboardingAnswers
-          testID="find-split-workout-frequency"
-          answerPrefix="find-split-frequency"
-          options={WORKOUT_FREQUENCY_OPTIONS.map((option) => ({ ...option, unit: 'days' }))}
-          isSelected={(value) => answers.workoutFrequencyDays === value}
-          onPress={(workoutFrequencyDays) => answerAndMoveOn({ workoutFrequencyDays })}
-        />
-      ) : question === 'fitnessGoals' ? (
-        <GoalSelector
-          testID="find-split-goals"
-          value={answers.fitnessGoals}
-          onChange={(fitnessGoals) => {
-            touched.current = true;
-            setAnswers({ ...answers, fitnessGoals });
-          }}
-          max={MAX_FITNESS_GOALS}
-        />
-      ) : question === 'trainingPriorities' ? (
-        <PriorityTiles
-          testID="find-split-priorities"
-          tilePrefix="find-split-priority"
-          value={answers.trainingPriorities}
-          onChange={(trainingPriorities) => {
-            touched.current = true;
-            // One now prioritized is no longer one they don't care about.
-            setAnswers({
-              ...answers,
-              trainingPriorities,
-              trainingExclusions:
-                answers.trainingExclusions?.filter(
-                  (area) => !(trainingPriorities as string[]).includes(area),
-                ) ?? null,
-            });
-          }}
-        />
-      ) : question === 'trainingExclusions' ? (
-        <ExclusionTiles
-          testID="find-split-exclusions"
-          tilePrefix="find-split-exclusion"
-          value={answers.trainingExclusions}
-          priorities={answers.trainingPriorities}
-          onChange={(trainingExclusions) => {
-            touched.current = true;
-            setAnswers({ ...answers, trainingExclusions });
-          }}
-        />
-      ) : question === 'trainingComfort' ? (
-        <TrainingComfortSelector
-          testID="find-split-training-comfort"
-          value={answers.trainingComfort}
-          onChange={(trainingComfort) => answerAndMoveOn({ trainingComfort })}
-        />
-      ) : (
-        <View testID="find-split-equipment-access">
-          {EQUIPMENT_ACCESS_OPTIONS.map((option, i) => (
-            <AnswerRow
-              key={option.value}
-              testID={`find-split-equipment-${option.value}`}
-              first={i === 0}
-              edge={spacing.lg}
-              glyph={option.icon}
-              title={option.label}
-              description={option.description}
-              selected={answers.equipmentAccess === option.value}
-              onPress={() => answerAndMoveOn({ equipmentAccess: option.value })}
-            />
-          ))}
+        <View style={local.progress}>
+          <OnboardingProgress
+            testID="find-split-progress"
+            sections={[{ steps: QUESTIONS.length, done: index + 1 }]}
+          />
         </View>
-      )}
+        <Text
+          testID="find-split-section"
+          style={onboardingStyles.sectionLabel}
+          accessibilityLabel={`Find My Split, ${index + 1} of ${QUESTIONS.length}`}
+        >
+          Find My Split · <Text style={onboardingStyles.sectionFigure}>{index + 1}</Text> of{' '}
+          <Text style={onboardingStyles.sectionFigure}>{QUESTIONS.length}</Text>
+        </Text>
+        <Text
+          testID="find-split-title"
+          accessibilityRole="header"
+          style={onboardingStyles.stepTitle}
+        >
+          {text.title}
+        </Text>
+        <Text style={onboardingStyles.stepExplanation}>
+          {text.line}
+          {question === 'fitnessGoals' && answers.fitnessGoals.length > 0
+            ? ` ${answers.fitnessGoals.length} of ${MAX_FITNESS_GOALS} picked.`
+            : ''}
+        </Text>
 
-      <View style={local.next}>
-        <PrimaryButton
-          testID="find-split-next"
-          label={index === QUESTIONS.length - 1 ? 'See My Split' : 'Next'}
-          disabled={!answered(question, answers)}
-          onPress={() => moveOn(answers)}
-          accentColor={theme.accent}
-          onAccentColor={theme.onAccent}
-        />
-      </View>
-    </Screen>
+        {question === 'workoutFrequency' ? (
+          <OnboardingAnswers
+            testID="find-split-workout-frequency"
+            answerPrefix="find-split-frequency"
+            options={WORKOUT_FREQUENCY_OPTIONS.map((option) => ({ ...option, unit: 'days' }))}
+            isSelected={(value) => answers.workoutFrequencyDays === value}
+            onPress={(workoutFrequencyDays) => answerAndMoveOn({ workoutFrequencyDays })}
+          />
+        ) : question === 'fitnessGoals' ? (
+          <GoalSelector
+            testID="find-split-goals"
+            value={answers.fitnessGoals}
+            onChange={(fitnessGoals) => {
+              touched.current = true;
+              setAnswers({ ...answers, fitnessGoals });
+            }}
+            max={MAX_FITNESS_GOALS}
+          />
+        ) : question === 'trainingPriorities' ? (
+          <PriorityTiles
+            testID="find-split-priorities"
+            tilePrefix="find-split-priority"
+            value={answers.trainingPriorities}
+            onChange={(trainingPriorities) => {
+              touched.current = true;
+              // One now prioritized is no longer one they don't care about.
+              setAnswers({
+                ...answers,
+                trainingPriorities,
+                trainingExclusions:
+                  answers.trainingExclusions?.filter(
+                    (area) => !(trainingPriorities as string[]).includes(area),
+                  ) ?? null,
+              });
+            }}
+          />
+        ) : question === 'trainingExclusions' ? (
+          <ExclusionTiles
+            testID="find-split-exclusions"
+            tilePrefix="find-split-exclusion"
+            value={answers.trainingExclusions}
+            priorities={answers.trainingPriorities}
+            onChange={(trainingExclusions) => {
+              touched.current = true;
+              setAnswers({ ...answers, trainingExclusions });
+            }}
+          />
+        ) : question === 'trainingComfort' ? (
+          <TrainingComfortSelector
+            testID="find-split-training-comfort"
+            value={answers.trainingComfort}
+            onChange={(trainingComfort) => answerAndMoveOn({ trainingComfort })}
+          />
+        ) : (
+          <View testID="find-split-equipment-access">
+            {EQUIPMENT_ACCESS_OPTIONS.map((option, i) => (
+              <AnswerRow
+                key={option.value}
+                testID={`find-split-equipment-${option.value}`}
+                first={i === 0}
+                edge={spacing.lg}
+                glyph={option.icon}
+                title={option.label}
+                description={option.description}
+                selected={answers.equipmentAccess === option.value}
+                onPress={() => answerAndMoveOn({ equipmentAccess: option.value })}
+              />
+            ))}
+          </View>
+        )}
+
+        <View style={local.next}>
+          <PrimaryButton
+            testID="find-split-next"
+            label={index === QUESTIONS.length - 1 ? 'See My Split' : 'Next'}
+            disabled={!answered(question, answers)}
+            onPress={() => moveOn(answers)}
+            accentColor={theme.accent}
+            onAccentColor={theme.onAccent}
+          />
+        </View>
+      </Screen>
+    </SwipeBack>
   );
 }
 

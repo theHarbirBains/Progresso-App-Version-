@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { IconButton } from '../design/IconButton';
+import { SwipeBack } from '../design/SwipeBack';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import {
@@ -114,106 +115,109 @@ export function CatchUpQuestionsScreen({
       testID="catch-up-screen"
       style={[styles.screen, local.ground, { paddingTop: insets.top }]}
     >
-      <ScrollView
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        testID="catch-up-scroll"
-      >
-        <View style={styles.header}>
-          {index > 0 && !saving ? (
-            <IconButton
-              bare
-              testID="catch-up-back"
-              icon="arrow-left"
-              onPress={back}
-              accessibilityLabel="Back"
-            />
-          ) : null}
-          <View style={styles.progress}>
-            <OnboardingProgress
-              testID="catch-up-progress"
-              sections={[{ steps: asked.length, done: index + 1 }]}
-            />
-          </View>
-        </View>
-
-        <Text
-          testID="catch-up-section"
-          style={styles.sectionLabel}
-          accessibilityLabel={`New questions, ${index + 1} of ${asked.length}`}
+      {/* A swipe right goes back a question, wherever Back is offered. */}
+      <SwipeBack onBack={index > 0 && !saving ? back : null} testID="catch-up-swipe">
+        <ScrollView
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          testID="catch-up-scroll"
         >
-          New Questions · <Text style={styles.sectionFigure}>{index + 1}</Text> of{' '}
-          <Text style={styles.sectionFigure}>{asked.length}</Text>
-        </Text>
-
-        <View style={styles.body}>
-          <Text testID="catch-up-title" accessibilityRole="header" style={styles.stepTitle}>
-            {text.title}
-          </Text>
-          {index === 0 ? (
-            <Text testID="catch-up-intro" style={styles.stepExplanation}>
-              {asked.length === 1
-                ? "We've added a question since you joined. Answer it, or skip it."
-                : "We've added a few questions since you joined. Answer them, or skip any."}
-            </Text>
-          ) : null}
-          <Text style={styles.stepExplanation}>{text.line}</Text>
-
-          <View pointerEvents={saving ? 'none' : 'auto'}>
-            {question === 'trainingComfort' ? (
-              <TrainingComfortSelector
-                testID="catch-up-training-comfort"
-                value={answers.trainingComfort ?? null}
-                onChange={(trainingComfort) => answer({ trainingComfort })}
+          <View style={styles.header}>
+            {index > 0 && !saving ? (
+              <IconButton
+                bare
+                testID="catch-up-back"
+                icon="arrow-left"
+                onPress={back}
+                accessibilityLabel="Back"
               />
-            ) : question === 'workoutFrequency' ? (
-              <OnboardingAnswers
-                testID="catch-up-workout-frequency"
-                answerPrefix="catch-up-frequency"
-                options={WORKOUT_FREQUENCY_OPTIONS.map((option) => ({ ...option, unit: 'days' }))}
-                isSelected={(value) => answers.workoutFrequencyDays === value}
-                onPress={(workoutFrequencyDays) => answer({ workoutFrequencyDays })}
+            ) : null}
+            <View style={styles.progress}>
+              <OnboardingProgress
+                testID="catch-up-progress"
+                sections={[{ steps: asked.length, done: index + 1 }]}
+              />
+            </View>
+          </View>
+
+          <Text
+            testID="catch-up-section"
+            style={styles.sectionLabel}
+            accessibilityLabel={`New questions, ${index + 1} of ${asked.length}`}
+          >
+            New Questions · <Text style={styles.sectionFigure}>{index + 1}</Text> of{' '}
+            <Text style={styles.sectionFigure}>{asked.length}</Text>
+          </Text>
+
+          <View style={styles.body}>
+            <Text testID="catch-up-title" accessibilityRole="header" style={styles.stepTitle}>
+              {text.title}
+            </Text>
+            {index === 0 ? (
+              <Text testID="catch-up-intro" style={styles.stepExplanation}>
+                {asked.length === 1
+                  ? "We've added a question since you joined. Answer it, or skip it."
+                  : "We've added a few questions since you joined. Answer them, or skip any."}
+              </Text>
+            ) : null}
+            <Text style={styles.stepExplanation}>{text.line}</Text>
+
+            <View pointerEvents={saving ? 'none' : 'auto'}>
+              {question === 'trainingComfort' ? (
+                <TrainingComfortSelector
+                  testID="catch-up-training-comfort"
+                  value={answers.trainingComfort ?? null}
+                  onChange={(trainingComfort) => answer({ trainingComfort })}
+                />
+              ) : question === 'workoutFrequency' ? (
+                <OnboardingAnswers
+                  testID="catch-up-workout-frequency"
+                  answerPrefix="catch-up-frequency"
+                  options={WORKOUT_FREQUENCY_OPTIONS.map((option) => ({ ...option, unit: 'days' }))}
+                  isSelected={(value) => answers.workoutFrequencyDays === value}
+                  onPress={(workoutFrequencyDays) => answer({ workoutFrequencyDays })}
+                />
+              ) : (
+                <OnboardingAnswers
+                  testID="catch-up-workout-length"
+                  answerPrefix="catch-up-workout-length"
+                  options={AVERAGE_WORKOUT_LENGTH_OPTIONS.map((option) => ({
+                    ...option,
+                    unit: 'minutes',
+                  }))}
+                  isSelected={(value) => answers.averageWorkoutLength === value}
+                  onPress={(averageWorkoutLength) => answer({ averageWorkoutLength })}
+                />
+              )}
+            </View>
+          </View>
+
+          <View style={styles.footer}>
+            {error ? (
+              <>
+                <Text testID="catch-up-error" style={styles.errorText}>
+                  {error}
+                </Text>
+                <PrimaryButton
+                  testID="catch-up-retry"
+                  label="Try Again"
+                  onPress={() => void save(answers)}
+                />
+                <TextButton testID="catch-up-later" label="Later" onPress={onLater} />
+              </>
+            ) : saving ? (
+              <ActivityIndicator
+                testID="catch-up-saving"
+                color={colors.textSecondary}
+                accessibilityLabel="Saving your answers"
               />
             ) : (
-              <OnboardingAnswers
-                testID="catch-up-workout-length"
-                answerPrefix="catch-up-workout-length"
-                options={AVERAGE_WORKOUT_LENGTH_OPTIONS.map((option) => ({
-                  ...option,
-                  unit: 'minutes',
-                }))}
-                isSelected={(value) => answers.averageWorkoutLength === value}
-                onPress={(averageWorkoutLength) => answer({ averageWorkoutLength })}
-              />
+              <TextButton testID="catch-up-skip" label="Skip" onPress={skip} />
             )}
           </View>
-        </View>
-
-        <View style={styles.footer}>
-          {error ? (
-            <>
-              <Text testID="catch-up-error" style={styles.errorText}>
-                {error}
-              </Text>
-              <PrimaryButton
-                testID="catch-up-retry"
-                label="Try Again"
-                onPress={() => void save(answers)}
-              />
-              <TextButton testID="catch-up-later" label="Later" onPress={onLater} />
-            </>
-          ) : saving ? (
-            <ActivityIndicator
-              testID="catch-up-saving"
-              color={colors.textSecondary}
-              accessibilityLabel="Saving your answers"
-            />
-          ) : (
-            <TextButton testID="catch-up-skip" label="Skip" onPress={skip} />
-          )}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </SwipeBack>
     </View>
   );
 }

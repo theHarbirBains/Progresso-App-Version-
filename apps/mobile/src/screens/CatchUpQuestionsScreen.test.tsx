@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { ProfileResponse } from '../lib/api';
 import { useProfile } from '../profile/ProfileProvider';
 import { CatchUpQuestionsScreen } from './CatchUpQuestionsScreen';
+import { swipeRight } from '../testUtils/swipeRight';
 
 jest.mock('../profile/ProfileProvider', () => ({ useProfile: jest.fn() }));
 
@@ -108,6 +109,26 @@ describe('CatchUpQuestionsScreen', () => {
     expect(screen.getByTestId('catch-up-frequency-3').props.accessibilityState).toMatchObject({
       selected: true,
     });
+  });
+
+  it('goes back a question with a swipe right', async () => {
+    render(
+      <CatchUpQuestionsScreen
+        questions={['workoutFrequency', 'averageWorkoutLength']}
+        onLater={jest.fn()}
+      />,
+    );
+    expect(swipeRight(screen.getByTestId('catch-up-swipe'))).toBe(false);
+    fireEvent.press(screen.getByTestId('catch-up-frequency-3'));
+    await settle();
+
+    expect(swipeRight(screen.getByTestId('catch-up-swipe'))).toBe(true);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('catch-up-title')).toHaveTextContent(
+        'How often do you usually want to train?',
+      ),
+    );
   });
 
   it('saves nothing but the questions asked when every one is skipped', async () => {

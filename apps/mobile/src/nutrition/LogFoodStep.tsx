@@ -7,6 +7,7 @@ import { Card } from '../design/Card';
 import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { HeroFigure } from '../design/StatStrip';
+import { SwipeBack } from '../design/SwipeBack';
 import { TextInput } from '../design/TextInput';
 import { colors, spacing, typeScale } from '../design/theme';
 import { FoodImage } from './FoodImage';
@@ -242,154 +243,158 @@ export function LogFoodStep({
   }
 
   return (
-    <Screen
-      keyboardAvoiding
-      contentContainerStyle={styles.content}
-      header={
-        <AppHeader
-          title={food.name}
-          subtitle={subtitle}
-          onBack={onCancel}
-          testID="log-food-header"
-        />
-      }
-    >
-      <Card hero testID="log-food-summary">
-        <View style={styles.foodRow}>
-          <FoodImage
-            testID="log-food-step-image"
-            uri={food.imageUrl}
-            name={food.name}
-            size={72}
-            zoomable
+    <SwipeBack onBack={onCancel} testID="log-food-swipe">
+      <Screen
+        keyboardAvoiding
+        contentContainerStyle={styles.content}
+        header={
+          <AppHeader
+            title={food.name}
+            subtitle={subtitle}
+            onBack={onCancel}
+            testID="log-food-header"
           />
-          <View style={styles.summaryBody}>
-            <HeroFigure
-              testID="log-food-calories"
-              value={totals ? String(wholeFigure(totals.calories)) : '—'}
-              tail={totals ? ' cal' : undefined}
-              label={
-                <Text testID="log-food-amount" style={styles.amount}>
-                  {amountText()}
-                </Text>
-              }
+        }
+      >
+        <Card hero testID="log-food-summary">
+          <View style={styles.foodRow}>
+            <FoodImage
+              testID="log-food-step-image"
+              uri={food.imageUrl}
+              name={food.name}
+              size={72}
+              zoomable
             />
+            <View style={styles.summaryBody}>
+              <HeroFigure
+                testID="log-food-calories"
+                value={totals ? String(wholeFigure(totals.calories)) : '—'}
+                tail={totals ? ' cal' : undefined}
+                label={
+                  <Text testID="log-food-amount" style={styles.amount}>
+                    {amountText()}
+                  </Text>
+                }
+              />
+            </View>
           </View>
+        </Card>
+
+        <View testID="log-food-quantity-card">
+          {unitOptions.length > 1 ? (
+            <View style={styles.unitSwitch}>
+              <SegmentedControl
+                testID="log-food-unit"
+                options={unitOptions}
+                value={unit}
+                onChange={changeUnit}
+                accentColor={accentColor}
+                onAccentColor={onAccentColor}
+              />
+            </View>
+          ) : null}
+
+          <TextInput
+            testID="log-food-quantity"
+            label={fieldLabel[unit]}
+            value={quantity}
+            onChangeText={setQuantity}
+            keyboardType="decimal-pad"
+          />
+
+          {/* By weight, for a serving with no weight of its own: what one serving weighs. */}
+          {(unit === 'g' || unit === 'oz') && knownGrams === null ? (
+            <View style={styles.servingWeight}>
+              <TextInput
+                testID="log-food-serving-weight"
+                label={`One serving (${food.servingSize} ${food.servingUnit}) weighs, in grams`}
+                value={servingWeight}
+                onChangeText={setServingWeight}
+                keyboardType="decimal-pad"
+              />
+              <Text testID="log-food-serving-weight-note" style={styles.serving}>
+                {servingMl !== null
+                  ? 'Most drinks weigh about the same in grams as in millilitres.'
+                  : 'From its label, or weigh one.'}
+              </Text>
+            </View>
+          ) : null}
+
+          <Text testID="log-food-serving" style={styles.serving}>
+            {food.recipeServings
+              ? `Recipe · makes ${food.recipeServings} ${food.recipeServings === 1 ? 'serving' : 'servings'}`
+              : `1 serving: ${food.servingLabel?.trim() || `${food.servingSize} ${food.servingUnit}`}`}
+          </Text>
         </View>
-      </Card>
 
-      <View testID="log-food-quantity-card">
-        {unitOptions.length > 1 ? (
-          <View style={styles.unitSwitch}>
-            <SegmentedControl
-              testID="log-food-unit"
-              options={unitOptions}
-              value={unit}
-              onChange={changeUnit}
-              accentColor={accentColor}
-              onAccentColor={onAccentColor}
-            />
-          </View>
-        ) : null}
-
-        <TextInput
-          testID="log-food-quantity"
-          label={fieldLabel[unit]}
-          value={quantity}
-          onChangeText={setQuantity}
-          keyboardType="decimal-pad"
+        <FoodMacros
+          testID="log-food-macros"
+          proteinG={totals ? totals.proteinG : null}
+          carbsG={totals ? totals.carbsG : null}
+          fatG={totals ? totals.fatG : null}
+          testIDs={{ protein: 'log-food-protein', carbs: 'log-food-carbs', fat: 'log-food-fat' }}
         />
 
-        {/* By weight, for a serving with no weight of its own: what one serving weighs. */}
-        {(unit === 'g' || unit === 'oz') && knownGrams === null ? (
-          <View style={styles.servingWeight}>
-            <TextInput
-              testID="log-food-serving-weight"
-              label={`One serving (${food.servingSize} ${food.servingUnit}) weighs, in grams`}
-              value={servingWeight}
-              onChangeText={setServingWeight}
-              keyboardType="decimal-pad"
-            />
-            <Text testID="log-food-serving-weight-note" style={styles.serving}>
-              {servingMl !== null
-                ? 'Most drinks weigh about the same in grams as in millilitres.'
-                : 'From its label, or weigh one.'}
-            </Text>
-          </View>
+        {/* Its vitamins and minerals for the amount being logged, as they'll count. */}
+        <FoodNutrients
+          testID="log-food-nutrients"
+          foodId={food.id}
+          perServing={food.micronutrients}
+          servings={validAmount ? servings : null}
+          accentColor={accentColor}
+        />
+
+        {showAttribution ? (
+          <Text testID="log-food-attribution" style={styles.attribution}>
+            Data from Open Food Facts
+          </Text>
+        ) : source ? (
+          <Text testID="log-food-source" style={styles.attribution}>
+            Source: {source}
+            {photoCredit(food.imageUrl) ? ` · ${photoCredit(food.imageUrl)}` : ''}
+          </Text>
         ) : null}
 
-        <Text testID="log-food-serving" style={styles.serving}>
-          {food.recipeServings
-            ? `Recipe · makes ${food.recipeServings} ${food.recipeServings === 1 ? 'serving' : 'servings'}`
-            : `1 serving: ${food.servingLabel?.trim() || `${food.servingSize} ${food.servingUnit}`}`}
-        </Text>
-      </View>
+        {error ? (
+          <Text testID="log-food-error" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
 
-      <FoodMacros
-        testID="log-food-macros"
-        proteinG={totals ? totals.proteinG : null}
-        carbsG={totals ? totals.carbsG : null}
-        fatG={totals ? totals.fatG : null}
-        testIDs={{ protein: 'log-food-protein', carbs: 'log-food-carbs', fat: 'log-food-fat' }}
-      />
+        <PrimaryButton
+          testID="log-food-submit"
+          label={onChoose ? chooseLabel : 'Log Food'}
+          onPress={handleLog}
+          loading={saving}
+          disabled={!canLog && !saving}
+          accentColor={accentColor}
+          onAccentColor={onAccentColor}
+        />
 
-      {/* Its vitamins and minerals for the amount being logged, as they'll count. */}
-      <FoodNutrients
-        testID="log-food-nutrients"
-        foodId={food.id}
-        perServing={food.micronutrients}
-        servings={validAmount ? servings : null}
-        accentColor={accentColor}
-      />
-
-      {showAttribution ? (
-        <Text testID="log-food-attribution" style={styles.attribution}>
-          Data from Open Food Facts
-        </Text>
-      ) : source ? (
-        <Text testID="log-food-source" style={styles.attribution}>
-          Source: {source}
-          {photoCredit(food.imageUrl) ? ` · ${photoCredit(food.imageUrl)}` : ''}
-        </Text>
-      ) : null}
-
-      {error ? (
-        <Text testID="log-food-error" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-
-      <PrimaryButton
-        testID="log-food-submit"
-        label={onChoose ? chooseLabel : 'Log Food'}
-        onPress={handleLog}
-        loading={saving}
-        disabled={!canLog && !saving}
-        accentColor={accentColor}
-        onAccentColor={onAccentColor}
-      />
-
-      {/* Figures that look wrong: another entry for the food, the person's own copy, or a report. */}
-      {onOtherMatches || onEdit || onReportProblem ? (
-        <View testID="log-food-actions" style={styles.actions}>
-          {onOtherMatches ? (
-            <TextButton
-              testID="log-food-other-matches"
-              label="Other Matches"
-              onPress={onOtherMatches}
-            />
-          ) : null}
-          {onEdit ? <TextButton testID="log-food-edit" label="Edit Food" onPress={onEdit} /> : null}
-          {onReportProblem ? (
-            <TextButton
-              testID="log-food-report"
-              label="Report a Problem"
-              onPress={onReportProblem}
-            />
-          ) : null}
-        </View>
-      ) : null}
-    </Screen>
+        {/* Figures that look wrong: another entry for the food, the person's own copy, or a report. */}
+        {onOtherMatches || onEdit || onReportProblem ? (
+          <View testID="log-food-actions" style={styles.actions}>
+            {onOtherMatches ? (
+              <TextButton
+                testID="log-food-other-matches"
+                label="Other Matches"
+                onPress={onOtherMatches}
+              />
+            ) : null}
+            {onEdit ? (
+              <TextButton testID="log-food-edit" label="Edit Food" onPress={onEdit} />
+            ) : null}
+            {onReportProblem ? (
+              <TextButton
+                testID="log-food-report"
+                label="Report a Problem"
+                onPress={onReportProblem}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </Screen>
+    </SwipeBack>
   );
 }
 

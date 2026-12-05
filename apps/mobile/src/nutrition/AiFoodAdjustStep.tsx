@@ -4,6 +4,7 @@ import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
 import { Screen } from '../design/Screen';
 import { Part } from '../design/Part';
+import { SwipeBack } from '../design/SwipeBack';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors, spacing, typeScale } from '../design/theme';
@@ -80,67 +81,69 @@ export function AiFoodAdjustStep({
   const canContinue = name.trim().length > 0 && invalid.length === 0 && !busy;
 
   return (
-    <Screen
-      keyboardAvoiding
-      contentContainerStyle={styles.content}
-      header={<AppHeader title="Check the Numbers" onBack={onBack} testID="ai-adjust-header" />}
-    >
-      <Part title="Food" first>
-        <View style={styles.group}>
-          <TextInput testID="ai-adjust-name" label="Name" value={name} onChangeText={setName} />
-          <Text testID="ai-adjust-serving" style={styles.serving}>
-            For {input.servingSize} {input.servingUnit}. You set how much you had next.
+    <SwipeBack onBack={onBack} testID="ai-adjust-swipe">
+      <Screen
+        keyboardAvoiding
+        contentContainerStyle={styles.content}
+        header={<AppHeader title="Check the Numbers" onBack={onBack} testID="ai-adjust-header" />}
+      >
+        <Part title="Food" first>
+          <View style={styles.group}>
+            <TextInput testID="ai-adjust-name" label="Name" value={name} onChangeText={setName} />
+            <Text testID="ai-adjust-serving" style={styles.serving}>
+              For {input.servingSize} {input.servingUnit}. You set how much you had next.
+            </Text>
+          </View>
+        </Part>
+
+        <Part title="Nutrition">
+          <View style={styles.group}>
+            <Text testID="ai-adjust-source" style={styles.source}>
+              {adjusted ? 'Adjusted by you.' : sourceText(input)}
+            </Text>
+            {FIGURES.map(({ key, label, testID }) => (
+              <TextInput
+                key={key}
+                testID={testID}
+                label={label}
+                keyboardType="decimal-pad"
+                value={figures[key]}
+                onChangeText={(text) => setFigures((prev) => ({ ...prev, [key]: text }))}
+                error={invalid.includes(key) ? 'Enter a number, 0 or more' : undefined}
+              />
+            ))}
+          </View>
+        </Part>
+
+        {error ? (
+          <Text testID="ai-adjust-error" style={styles.error}>
+            {error}
           </Text>
-        </View>
-      </Part>
+        ) : null}
 
-      <Part title="Nutrition">
-        <View style={styles.group}>
-          <Text testID="ai-adjust-source" style={styles.source}>
-            {adjusted ? 'Adjusted by you.' : sourceText(input)}
-          </Text>
-          {FIGURES.map(({ key, label, testID }) => (
-            <TextInput
-              key={key}
-              testID={testID}
-              label={label}
-              keyboardType="decimal-pad"
-              value={figures[key]}
-              onChangeText={(text) => setFigures((prev) => ({ ...prev, [key]: text }))}
-              error={invalid.includes(key) ? 'Enter a number, 0 or more' : undefined}
-            />
-          ))}
-        </View>
-      </Part>
-
-      {error ? (
-        <Text testID="ai-adjust-error" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-
-      <PrimaryButton
-        testID="ai-adjust-continue"
-        label="Continue"
-        loading={busy}
-        disabled={!canContinue && !busy}
-        onPress={() =>
-          onContinue(
-            {
-              ...input,
-              name: name.trim(),
-              calories: parsed.calories,
-              proteinG: parsed.proteinG,
-              carbsG: parsed.carbsG,
-              fatG: parsed.fatG,
-            },
-            adjusted,
-          )
-        }
-        accentColor={accentColor}
-        onAccentColor={onAccentColor}
-      />
-    </Screen>
+        <PrimaryButton
+          testID="ai-adjust-continue"
+          label="Continue"
+          loading={busy}
+          disabled={!canContinue && !busy}
+          onPress={() =>
+            onContinue(
+              {
+                ...input,
+                name: name.trim(),
+                calories: parsed.calories,
+                proteinG: parsed.proteinG,
+                carbsG: parsed.carbsG,
+                fatG: parsed.fatG,
+              },
+              adjusted,
+            )
+          }
+          accentColor={accentColor}
+          onAccentColor={onAccentColor}
+        />
+      </Screen>
+    </SwipeBack>
   );
 }
 
