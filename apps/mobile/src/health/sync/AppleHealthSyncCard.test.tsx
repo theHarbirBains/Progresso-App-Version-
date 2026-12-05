@@ -5,7 +5,8 @@ import {
   isHealthDataAvailable,
 } from '@kingstinct/react-native-healthkit';
 import { disconnectAppleHealth, importAppleHealth } from '../../lib/healthDataApi';
-import { AppleHealthSyncCard, syncedAgo } from './AppleHealthSyncCard';
+import { AppleHealthSyncCard } from './AppleHealthSyncCard';
+import { syncedAgo } from './syncCardParts';
 import { refreshAppleHealth, setAppleHealthAuth } from './appleHealthSyncStore';
 
 jest.mock('../../lib/healthDataApi', () => ({

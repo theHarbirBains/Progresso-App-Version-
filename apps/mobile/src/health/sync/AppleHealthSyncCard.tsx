@@ -1,14 +1,12 @@
 import { Feather } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { AppCard } from '../../design/AppCard';
-import { PrimaryButton, SecondaryButton, TextButton } from '../../design/Button';
+import { PrimaryButton } from '../../design/Button';
 import { Text } from '../../design/Text';
-import { colors, fonts, radii, spacing, typeScale } from '../../design/theme';
+import { radii } from '../../design/theme';
 import { withAlpha } from '../../theme/accentColor';
-import { StatusPill } from '../preview/healthParts';
 import type { ConnectionState } from '../preview/healthCatalog';
-import { appleHealthMetricName, formatHealthValue } from './appleHealthMetrics';
+import { appleHealthMetricName } from './appleHealthMetrics';
 import {
   connectedHere,
   disconnectAppleHealthSync,
@@ -16,7 +14,13 @@ import {
   useAppleHealthSync,
   type AppleHealthSyncState,
 } from './appleHealthSyncStore';
-import { localDayKey } from './sleepNights';
+import {
+  LatestReadings,
+  SyncActions,
+  SyncCard,
+  syncCardStyles as styles,
+  syncedAgo,
+} from './syncCardParts';
 import { SyncHistory } from './SyncHistory';
 
 // Apple Health as it really is -- the connection, its sync and what came in -- on Health's Devices
@@ -29,28 +33,6 @@ export function appleHealthState(sync: AppleHealthSyncState): ConnectionState {
   if (sync.asked === false) return 'permission';
   if (sync.error || sync.connection.status === 'error') return 'issue';
   return 'connected';
-}
-
-/** "just now", "5 min ago", "3 h ago", else the day. */
-export function syncedAgo(at: string, now = new Date()): string {
-  const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-function dayName(day: string, now = new Date()): string {
-  const today = localDayKey(now);
-  const yesterday = localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  if (day === today) return 'Today';
-  if (day === yesterday) return 'Yesterday';
-  const [y = 0, m = 1, d = 1] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 function confirmDisconnect(): void {
@@ -137,150 +119,57 @@ export function AppleHealthSyncCard({
           ) : null}
         </View>
 
-        <View testID="apple-health-sync-latest">
-          <Text style={styles.kicker}>WHAT CAME IN</Text>
-          {sync.latest.length === 0 ? (
-            <Text style={styles.note}>Nothing from the last week yet.</Text>
-          ) : (
-            sync.latest.map((row, i) => (
-              <View
-                key={row.metric}
-                testID={`apple-health-sync-value-${row.metric}`}
-                style={[styles.row, i > 0 && styles.divider]}
-              >
-                <Text style={styles.rowName}>{appleHealthMetricName(row.metric)}</Text>
-                <Text style={styles.rowValue}>{formatHealthValue(row.metric, row.value)}</Text>
-                <Text style={styles.rowDay}>{dayName(row.day)}</Text>
-              </View>
-            ))
-          )}
-        </View>
+        <LatestReadings
+          testID="apple-health-sync-latest"
+          rowTestIDPrefix="apple-health-sync-value"
+          rows={sync.latest}
+          nameOf={appleHealthMetricName}
+          empty="Nothing from the last week yet."
+        />
 
         <SyncHistory
           provider="apple_health"
           refreshKey={sync.lastSync?.at ?? connection.lastSyncedAt}
         />
 
-        <View style={styles.actions}>
-          <SecondaryButton
-            testID="apple-health-sync-now"
-            label="Sync Now"
-            icon="refresh-cw"
-            size="md"
-            loading={sync.phase === 'syncing'}
-            onPress={() => void syncAppleHealth('manual')}
-          />
-          <TextButton
-            testID="apple-health-sync-disconnect"
-            label="Disconnect"
-            destructive
-            disabled={sync.phase !== 'idle'}
-            onPress={confirmDisconnect}
-          />
-        </View>
+        <SyncActions
+          syncTestID="apple-health-sync-now"
+          disconnectTestID="apple-health-sync-disconnect"
+          syncing={sync.phase === 'syncing'}
+          disconnectDisabled={sync.phase !== 'idle'}
+          onSync={() => void syncAppleHealth('manual')}
+          onDisconnect={confirmDisconnect}
+        />
       </>
     );
   }
 
   return (
-    <AppCard testID="apple-health-sync">
-      <View style={styles.block}>
-        <View style={styles.head}>
-          <View style={[styles.icon, { backgroundColor: withAlpha(accent, 0.14) }]}>
-            <Feather name="heart" size={16} color={accent} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.title}>Apple Health</Text>
-            <Text style={styles.note}>Your real data</Text>
-          </View>
-          <StatusPill state={state} accent={accent} />
+    <SyncCard
+      testID="apple-health-sync"
+      icon={
+        <View style={[local.icon, { backgroundColor: withAlpha(accent, 0.14) }]}>
+          <Feather name="heart" size={16} color={accent} />
         </View>
-        {error ? (
-          <Text testID="apple-health-sync-error" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        {body}
-      </View>
-    </AppCard>
+      }
+      title="Apple Health"
+      subtitle="Your real data"
+      state={state}
+      accent={accent}
+      error={error}
+      errorTestID="apple-health-sync-error"
+    >
+      {body}
+    </SyncCard>
   );
 }
 
-const styles = StyleSheet.create({
-  block: {
-    gap: spacing.md,
-  },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
+const local = StyleSheet.create({
   icon: {
     width: 32,
     height: 32,
     borderRadius: radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  flex: {
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-  },
-  note: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  error: {
-    ...typeScale.secondary,
-    color: colors.destructive,
-  },
-  facts: {
-    gap: 2,
-  },
-  fact: {
-    ...typeScale.label,
-    color: colors.textPrimary,
-  },
-  kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    letterSpacing: 1,
-    marginBottom: spacing.xs,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  divider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  rowName: {
-    ...typeScale.callout,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  rowValue: {
-    ...typeScale.statSmall,
-    color: colors.textPrimary,
-  },
-  rowDay: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-    width: 84,
-    textAlign: 'right',
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
   },
 });

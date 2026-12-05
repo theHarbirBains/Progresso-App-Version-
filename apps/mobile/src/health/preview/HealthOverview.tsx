@@ -20,7 +20,7 @@ import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
 import { useHealthData } from '../data/useHealthData';
 import { useHealthSetup } from '../data/useHealthSetup';
 import { IPhoneHealth } from '../iphone/IPhoneHealth';
-import { syncedAgo } from '../sync/AppleHealthSyncCard';
+import { syncedAgo } from '../sync/syncCardParts';
 import { askToConnectOura } from '../oura/OuraCard';
 import { OURA_OPEN } from '../oura/ouraAvailability';
 import { ouraConnected, syncOura, useOura } from '../oura/ouraStore';

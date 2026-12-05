@@ -5,6 +5,7 @@ import { Text } from '../../design/Text';
 import { colors, fonts, spacing, typeScale } from '../../design/theme';
 import { supabase } from '../../lib/supabase';
 import { localDayKey } from './sleepNights';
+import { nearDayName } from './syncCardParts';
 
 // The last few syncs of a connection (Phase 7), on Devices under its card: when each ran, what
 // started it and what it saved -- so a sync that's failing is seen, never silent. Read from
@@ -39,10 +40,8 @@ export function triggerName(trigger: string): string {
 export function whenRan(at: string, now = new Date()): string {
   const date = new Date(at);
   const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  const day = localDayKey(date);
-  if (day === localDayKey(now)) return `Today ${time}`;
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (day === localDayKey(yesterday)) return `Yesterday ${time}`;
+  const near = nearDayName(localDayKey(date), now);
+  if (near) return `${near} ${time}`;
   return `${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${time}`;
 }
 

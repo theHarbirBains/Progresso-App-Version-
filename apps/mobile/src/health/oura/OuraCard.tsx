@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { AppCard } from '../../design/AppCard';
-import { PrimaryButton, SecondaryButton, TextButton } from '../../design/Button';
+import { Alert, View } from 'react-native';
+import { PrimaryButton } from '../../design/Button';
 import { Text } from '../../design/Text';
-import { colors, fonts, spacing, typeScale } from '../../design/theme';
 import { useHealthSetup } from '../data/useHealthSetup';
 import { DeviceIcon } from '../preview/DeviceChoices';
 import { NO_DEVICES, type ConnectionState } from '../preview/healthCatalog';
-import { StatusPill } from '../preview/healthParts';
-import { syncedAgo } from '../sync/AppleHealthSyncCard';
-import { formatHealthValue } from '../sync/appleHealthMetrics';
-import { localDayKey } from '../sync/sleepNights';
+import {
+  LatestReadings,
+  SyncActions,
+  SyncCard,
+  syncCardStyles as styles,
+  syncedAgo,
+} from '../sync/syncCardParts';
 import { SyncHistory } from '../sync/SyncHistory';
 import {
   connectOura,
@@ -83,19 +84,6 @@ function confirmDisconnect(): void {
   );
 }
 
-function dayName(day: string, now = new Date()): string {
-  const today = localDayKey(now);
-  const yesterday = localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  if (day === today) return 'Today';
-  if (day === yesterday) return 'Yesterday';
-  const [y = 0, m = 1, d = 1] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
 export function OuraCard({ accent }: { accent: string }) {
   const oura = useOura();
   const health = useHealthSetup();
@@ -162,144 +150,44 @@ export function OuraCard({ accent }: { accent: string }) {
           ) : null}
         </View>
 
-        <View testID="oura-latest">
-          <Text style={styles.kicker}>WHAT CAME IN</Text>
-          {latest.length === 0 ? (
-            <Text style={styles.note}>
-              Nothing from the last week yet. Open the Oura app to sync your ring.
-            </Text>
-          ) : (
-            latest.map((row, i) => (
-              <View
-                key={row.metric}
-                testID={`oura-value-${row.metric}`}
-                style={[styles.row, i > 0 && styles.divider]}
-              >
-                <Text style={styles.rowName}>{NAMES[row.metric] ?? row.metric}</Text>
-                <Text style={styles.rowValue}>{formatHealthValue(row.metric, row.value)}</Text>
-                <Text style={styles.rowDay}>{dayName(row.day)}</Text>
-              </View>
-            ))
-          )}
-        </View>
+        <LatestReadings
+          testID="oura-latest"
+          rowTestIDPrefix="oura-value"
+          rows={latest}
+          nameOf={(metric) => NAMES[metric] ?? metric}
+          empty="Nothing from the last week yet. Open the Oura app to sync your ring."
+        />
 
         <SyncHistory
           provider="oura"
           refreshKey={`${oura.lastSyncAt ?? ''}|${connection!.lastSyncedAt ?? ''}|${connection!.status}`}
         />
 
-        <View style={styles.actions}>
-          <SecondaryButton
-            testID="oura-sync-now"
-            label="Sync Now"
-            icon="refresh-cw"
-            size="md"
-            loading={oura.phase === 'syncing'}
-            disabled={busy || firstSync}
-            onPress={() => void syncOura('manual')}
-          />
-          <TextButton
-            testID="oura-disconnect"
-            label="Disconnect"
-            destructive
-            disabled={busy}
-            onPress={confirmDisconnect}
-          />
-        </View>
+        <SyncActions
+          syncTestID="oura-sync-now"
+          disconnectTestID="oura-disconnect"
+          syncing={oura.phase === 'syncing'}
+          syncDisabled={busy || firstSync}
+          disconnectDisabled={busy}
+          onSync={() => void syncOura('manual')}
+          onDisconnect={confirmDisconnect}
+        />
       </>
     );
   }
 
   return (
-    <AppCard testID="health-device-oura">
-      <View style={styles.block}>
-        <View style={styles.head}>
-          <DeviceIcon device="oura" accent={accent} size={36} />
-          <View style={styles.flex}>
-            <Text style={styles.title}>Oura Ring</Text>
-            <Text style={styles.note}>Through Oura, read by Progresso’s server</Text>
-          </View>
-          <StatusPill state={state} accent={accent} />
-        </View>
-        {problem ? (
-          <Text testID="oura-error" style={styles.error}>
-            {problem}
-          </Text>
-        ) : null}
-        {body}
-      </View>
-    </AppCard>
+    <SyncCard
+      testID="health-device-oura"
+      icon={<DeviceIcon device="oura" accent={accent} size={36} />}
+      title="Oura Ring"
+      subtitle="Through Oura, read by Progresso’s server"
+      state={state}
+      accent={accent}
+      error={problem}
+      errorTestID="oura-error"
+    >
+      {body}
+    </SyncCard>
   );
 }
-
-const styles = StyleSheet.create({
-  block: {
-    gap: spacing.md,
-  },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  flex: {
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-  },
-  note: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  error: {
-    ...typeScale.secondary,
-    color: colors.destructive,
-  },
-  facts: {
-    gap: 2,
-  },
-  fact: {
-    ...typeScale.label,
-    color: colors.textPrimary,
-  },
-  kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    letterSpacing: 1,
-    marginBottom: spacing.xs,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  divider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  rowName: {
-    ...typeScale.callout,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  rowValue: {
-    ...typeScale.statSmall,
-    color: colors.textPrimary,
-  },
-  rowDay: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-    width: 84,
-    textAlign: 'right',
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-});
