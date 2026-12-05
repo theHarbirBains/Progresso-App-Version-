@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Animated, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { Animated, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { colors } from '../../design/theme';
 import { projectedRest } from '../../design/momentum';
-import { isSwipeBack } from '../../design/SwipeBack';
 import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 
 // Critically damped, about 0.35s -- a page sliding in or away, no bounce (Meet Day's springs).
 const PUSH = { stiffness: 322, damping: 36, mass: 1, useNativeDriver: true } as const;
+// How far right the finger goes before the page takes it; up or down (or left) that far first and
+// it's the page's own scroll (or its pager) instead.
+const TAKE_AFTER = 12;
 
 /**
  * A page over everything, as if pushed onto the stack -- the Exercise Guide's, which opens from
@@ -14,8 +17,14 @@ const PUSH = { stiffness: 322, damping: 36, mass: 1, useNativeDriver: true } as 
  * real push would land behind them. It slides in from the right; Back (`back`, handed to its
  * children) slides it away the way it came, and so does a swipe right anywhere on it -- as iPhone's
  * own pages go back (Harbir's ask, 2026-12-05) -- following the finger and carrying on as far as
- * the flick would (or springing back); its Muscle Groups / Setup pager keeps its own swipes. Under
- * Reduce Motion it fades. `onClosed` once it's gone.
+ * the flick would (or springing back); a drag up or down is the page's scroll, and left its
+ * Muscle Groups / Setup pager's. Under Reduce Motion it fades. `onClosed` once it's gone.
+ *
+ * The swipe is Gesture Handler's native pan, not PanResponder: the guide's page is one native
+ * scroll view, which on an iPhone takes the finger before JavaScript is ever asked -- so a
+ * PanResponder swipe never came (Harbir, 2026-12-05: "I still can't swipe back"). Its callbacks
+ * run on JS (`runOnJS`) to drive the page's own Animated values. It sits in a Modal, outside the
+ * app's gesture root, so whoever opens it gives the Modal one (ExerciseGuideSheet).
  */
 export function PushedPage({
   visible,
@@ -69,22 +78,25 @@ export function PushedPage({
   );
 
   // A swipe right: the page follows the finger 1:1, and is let go to where the flick would carry
-  // it -- past halfway, away; otherwise back.
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => isSwipeBack(g.dx, g.dy),
-        onPanResponderGrant: () => x.stopAnimation(),
-        onPanResponderMove: (_, g) => x.setValue(Math.max(0, g.dx)),
-        onPanResponderRelease: (_, g) => {
-          // PanResponder's speed is in points a millisecond.
-          if (projectedRest(g.dx, g.vx * 1000) > width / 2) back(g.vx);
-          else Animated.spring(x, { ...PUSH, toValue: 0, velocity: g.vx }).start();
-        },
-        onPanResponderTerminate: () => Animated.spring(x, { ...PUSH, toValue: 0 }).start(),
-      }),
-    [back, width, x],
-  );
+  // it -- past halfway, away; otherwise back. Gesture Handler's speed is in points a second;
+  // Animated's springs take points a millisecond.
+  const swipe = usePanGesture({
+    testID: testID ? `${testID}-pan` : undefined,
+    runOnJS: true,
+    activeOffsetX: TAKE_AFTER,
+    failOffsetX: -TAKE_AFTER,
+    failOffsetY: [-TAKE_AFTER, TAKE_AFTER],
+    onActivate: () => x.stopAnimation(),
+    onUpdate: (event) => x.setValue(Math.max(0, event.translationX)),
+    onDeactivate: (event) => {
+      const velocity = event.velocityX / 1000;
+      if (!event.canceled && projectedRest(event.translationX, event.velocityX) > width / 2) {
+        back(velocity);
+      } else {
+        Animated.spring(x, { ...PUSH, toValue: 0, velocity }).start();
+      }
+    },
+  });
 
   // What's under it dims as it covers it, and brightens as it's swiped away.
   const under = x.interpolate({
@@ -99,14 +111,15 @@ export function PushedPage({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.under, { opacity: reduceMotion ? 0 : under }]}
       />
-      <Animated.View
-        testID={testID ? `${testID}-swipe` : undefined}
-        style={[styles.page, { opacity: shown, transform: [{ translateX: x }] }]}
-        onAccessibilityEscape={() => back()}
-        {...swipe.panHandlers}
-      >
-        {children(() => back())}
-      </Animated.View>
+      <GestureDetector gesture={swipe}>
+        <Animated.View
+          testID={testID ? `${testID}-swipe` : undefined}
+          style={[styles.page, { opacity: shown, transform: [{ translateX: x }] }]}
+          onAccessibilityEscape={() => back()}
+        >
+          {children(() => back())}
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 }

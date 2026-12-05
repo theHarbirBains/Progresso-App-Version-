@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Modal } from 'react-native';
+import { Modal, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { readExerciseGuide, useBuiltinExtras, type ExerciseGuide } from './builtinExtras';
 import { ExerciseDemoGuide } from './guide/ExerciseDemoGuide';
 import { EXERCISE_DEMOS } from './guide/exerciseDemos.generated';
@@ -71,24 +72,33 @@ export function ExerciseGuideSheet({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <PushedPage visible={visible} onClosed={onClose} testID={`${testID}-page`}>
-        {(back) => (
-          <ExerciseDemoGuide
-            exerciseId={exerciseId}
-            exerciseName={exerciseName}
-            slug={slug}
-            demo={demo}
-            guide={state.guide}
-            guideError={state.error}
-            onRetry={state.retry}
-            onBack={back}
-            testID={testID}
-          />
-        )}
-      </PushedPage>
+      {/* A Modal is outside the app's gesture root: the page's swipe back needs one of its own. */}
+      <GestureHandlerRootView style={styles.root}>
+        <PushedPage visible={visible} onClosed={onClose} testID={`${testID}-page`}>
+          {(back) => (
+            <ExerciseDemoGuide
+              exerciseId={exerciseId}
+              exerciseName={exerciseName}
+              slug={slug}
+              demo={demo}
+              guide={state.guide}
+              guideError={state.error}
+              onRetry={state.retry}
+              onBack={back}
+              testID={testID}
+            />
+          )}
+        </PushedPage>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});
 
 /**
  * The guide inline, filling the room it's given -- an exercise page's How To tab: the Exercise
