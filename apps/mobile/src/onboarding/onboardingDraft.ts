@@ -606,7 +606,6 @@ async function setUpProgram(
       program,
       variationById(program, choice.variationId),
       {
-        swaps: choice.swaps,
         // Their range as the account starts it (onboarding's confidence question, else 8-12).
         repRange: defaultRepRange(trainingComfort),
       },

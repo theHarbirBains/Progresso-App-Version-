@@ -101,19 +101,6 @@ describe('activateProgram', () => {
     expect(deleteWorkoutSplit).not.toHaveBeenCalled();
   });
 
-  it('puts in the alternative swapped in on its pages, in its place', async () => {
-    builtinsAre(SLUG_IDS);
-
-    await activateProgram('user-1', TEST_PROGRAM, variationById(TEST_PROGRAM, 'three-balanced'), {
-      swaps: { '0.0': 'db-bench-press' },
-    });
-
-    expect(addPlannedExercises).toHaveBeenCalledWith('day-1', [
-      { exerciseId: 'ex-db-bench', targetSets: 3 },
-      { exerciseId: 'ex-raise', targetSets: 3 },
-    ]);
-  });
-
   it("gives its exercises the program's reps as their own range where theirs differs, never over one they set", async () => {
     const builtins = builtinsAre(SLUG_IDS);
     const upsert = jest.fn(() => Promise.resolve({ error: null }));

@@ -4,14 +4,12 @@ import { useProfile } from '../profile/ProfileProvider';
 import { activateProgram } from './programActivation';
 import { preferencesFromProfile } from './programPreferences';
 import { programById, variationById } from './programs';
-import { forgetSwaps, type ProgramSwaps } from './programSwaps';
 import type { ProgramPreferences } from './recommendations';
 
-/** A program, the variation of it chosen, and any of its exercises swapped for an alternative. */
+/** A program, and the variation of it chosen. */
 export interface ProgramChoice {
   programId: string;
   variationId: string;
-  swaps?: ProgramSwaps;
 }
 
 /**
@@ -58,16 +56,14 @@ export function useProgramHost(): ProgramHost {
     mode: 'app',
     chosen: null,
     preferences,
-    use: async ({ programId, variationId, swaps }) => {
+    use: async ({ programId, variationId }) => {
       const program = programById(programId);
       if (!program || !user) throw new Error("That program couldn't be found.");
       const variation = variationById(program, variationId);
       const split = await activateProgram(user.id, program, variation, {
-        swaps,
         repRange: profile ? { min: profile.repRangeMin, max: profile.repRangeMax } : null,
       });
       await updateProfile({ activeWorkoutSplitId: split.id });
-      forgetSwaps(program.id, variation.id);
       return split.id;
     },
   };

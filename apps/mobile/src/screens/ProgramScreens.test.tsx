@@ -4,7 +4,6 @@ import { useAuth } from '../auth/AuthProvider';
 import { SECOND_PROGRAM, TEST_PROGRAM } from '../programs/__fixtures__/programs';
 import { activateProgram } from '../programs/programActivation';
 import { ProgramHostProvider, type ProgramHost } from '../programs/programHost';
-import { forgetSwaps, setSwap } from '../programs/programSwaps';
 import type { WorkoutProgram } from '../programs/programTypes';
 import { NO_PREFERENCES, type ProgramPreferences } from '../programs/recommendations';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
@@ -423,7 +422,7 @@ describe('ProgramDetailScreen', () => {
       'user-1',
       TEST_PROGRAM,
       expect.objectContaining({ id: 'six' }),
-      { swaps: {}, repRange: null },
+      { repRange: null },
     );
     expect(mockUpdateProfile).toHaveBeenCalledWith({ activeWorkoutSplitId: 'split-9' });
     expect(navigation.navigate).toHaveBeenCalledWith('ProgramAdded', {
@@ -450,7 +449,6 @@ describe('ProgramDetailScreen', () => {
     expect(use).toHaveBeenCalledWith({
       programId: 'test-split',
       variationId: 'three-balanced',
-      swaps: {},
     });
     expect(activateProgram).not.toHaveBeenCalled();
     expect(navigation.navigate).toHaveBeenCalledWith('ProgramAdded', {
@@ -462,8 +460,6 @@ describe('ProgramDetailScreen', () => {
 });
 
 describe("A program's exercises and their alternatives", () => {
-  afterEach(() => forgetSwaps());
-
   it("shows each exercise's alternatives by name, with no Swap to pick one (Harbir's call)", () => {
     render(
       <ProgramDetailScreen
@@ -492,39 +488,15 @@ describe("A program's exercises and their alternatives", () => {
     expectNoBareText();
   });
 
-  it('uses the program with what was picked, and asks to use it again once a pick changes', async () => {
-    const use = jest.fn().mockResolvedValue(null);
-    const host = (chosen: ProgramHost['chosen']): ProgramHost => ({
-      mode: 'onboarding',
-      chosen,
-      preferences: NO_PREFERENCES,
-      use,
-    });
-    setSwap(TEST_PROGRAM, TEST_PROGRAM.variations[0]!, 0, 0, 'db-bench-press');
-    const { rerender } = render(
-      <ProgramHostProvider host={host(null)}>
-        <ProgramDetailScreen
-          {...props({ programId: 'test-split', variationId: 'three-balanced' })}
-        />
-      </ProgramHostProvider>,
-    );
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('program-detail-use'));
-    });
-    expect(use).toHaveBeenCalledWith({
-      programId: 'test-split',
-      variationId: 'three-balanced',
-      swaps: { '0.0': 'db-bench-press' },
-    });
-
-    // Chosen with those picks; a pick changed since, it's offered again.
-    rerender(
+  it('marks the variation already chosen in onboarding', () => {
+    render(
       <ProgramHostProvider
-        host={host({
-          programId: 'test-split',
-          variationId: 'three-balanced',
-          swaps: { '0.0': 'db-bench-press' },
-        })}
+        host={{
+          mode: 'onboarding',
+          chosen: { programId: 'test-split', variationId: 'three-balanced' },
+          preferences: NO_PREFERENCES,
+          use: jest.fn(),
+        }}
       >
         <ProgramDetailScreen
           {...props({ programId: 'test-split', variationId: 'three-balanced' })}
@@ -532,8 +504,7 @@ describe("A program's exercises and their alternatives", () => {
       </ProgramHostProvider>,
     );
     expect(screen.getByTestId('program-detail-chosen')).toBeTruthy();
-    act(() => setSwap(TEST_PROGRAM, TEST_PROGRAM.variations[0]!, 0, 0, 'bb-bench-press'));
-    expect(screen.getByTestId('program-detail-use')).toBeTruthy();
+    expect(screen.queryByTestId('program-detail-use')).toBeNull();
   });
 
   it("says how the Men's Push / Pull / Legs runs its week on 6 days", () => {

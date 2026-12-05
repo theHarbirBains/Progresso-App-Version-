@@ -27,7 +27,6 @@ import {
   variationsOn,
   weekText,
 } from '../programs/programs';
-import { sameSwaps, useProgramSwaps } from '../programs/programSwaps';
 import type { ProgramDay, WorkoutProgram } from '../programs/programTypes';
 import { useAppTheme } from '../theme/appThemeContext';
 import { SPLITS_GUTTER, workoutSplitStyles as splitStyles } from './workoutSplitStyles';
@@ -85,11 +84,7 @@ function ProgramDetail({ program, navigation, route }: Props & { program: Workou
   const onSchedule = variationsOn(program, variation.schedule);
   // The program as written: its pages show each exercise's alternatives, never a Swap (Harbir's
   // call, 2026-12-04) -- once it's theirs, a split day's plan offers them in its place.
-  const swaps = useProgramSwaps(program.id, variation.id);
-  const chosen =
-    host.chosen?.programId === program.id &&
-    host.chosen.variationId === variation.id &&
-    sameSwaps(host.chosen.swaps, swaps);
+  const chosen = host.chosen?.programId === program.id && host.chosen.variationId === variation.id;
   // A home program: the equipment its exercises need, and which of it they haven't said they have.
   const home = program.setting === 'home';
   const owned = host.preferences.homeEquipment;
@@ -119,7 +114,7 @@ function ProgramDetail({ program, navigation, route }: Props & { program: Workou
   async function applyProgram() {
     setUsing(true);
     try {
-      const splitId = await host.use({ programId: program.id, variationId: variation.id, swaps });
+      const splitId = await host.use({ programId: program.id, variationId: variation.id });
       navigation.navigate('ProgramAdded', {
         programId: program.id,
         variationId: variation.id,

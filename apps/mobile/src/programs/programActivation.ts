@@ -10,7 +10,6 @@ import {
   type WorkoutSplitSummary,
 } from '../workouts/workoutSplitQueries';
 import { splitNameFor } from './programs';
-import { pickedSlug, type ProgramSwaps } from './programSwaps';
 import type { Amount, ProgramVariation, WorkoutProgram } from './programTypes';
 
 /** The built-ins' ids, by slug -- every slug asked for, or it says which aren't there. */
@@ -71,9 +70,8 @@ export async function setPlannedRepRanges(
  * Makes a program's variation an ordinary split of the person's own -- named for the program,
  * with each day's name, muscle groups and planned exercises (each with its sets) -- exactly as
  * if they'd built it themselves, so it works everywhere a split does (Start Workout, the guided
- * workout, Next Workout) and can be changed like any other. Each exercise is the one picked on
- * the program's pages (`swaps`: an alternative swapped in), else its first choice. With their own
- * rep range given, its exercises get the program's reps as their own range where those differ
+ * workout, Next Workout) and can be changed like any other. Each exercise is its first choice, as
+ * written. With their own rep range given, its exercises get the program's reps as their own range where those differ
  * (setPlannedRepRanges). Nothing else they have is touched. A split half made when something fails
  * is taken away again. Making it the active split is the caller's (a profile change).
  */
@@ -81,15 +79,9 @@ export async function activateProgram(
   userId: string,
   program: WorkoutProgram,
   variation: ProgramVariation,
-  { swaps = {}, repRange = null }: { swaps?: ProgramSwaps; repRange?: RepRange | null } = {},
+  { repRange = null }: { repRange?: RepRange | null } = {},
 ): Promise<WorkoutSplitSummary> {
-  const days = variation.days.map((day, d) => ({
-    ...day,
-    exercises: day.exercises.map((exercise, e) => ({
-      ...exercise,
-      slug: pickedSlug(exercise, swaps, d, e),
-    })),
-  }));
+  const days = variation.days;
   const slugs = [...new Set(days.flatMap((day) => day.exercises.map((e) => e.slug)))];
   const ids = await builtinIds(slugs);
   const split = await createWorkoutSplit(userId, splitNameFor(program, variation));

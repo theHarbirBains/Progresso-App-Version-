@@ -540,7 +540,7 @@ describe('submitOnboardingDraft -- a workout program', () => {
       expect.objectContaining({ id: 'test-split' }),
       expect.objectContaining({ id: 'six' }),
       // Their range as the account starts it: 8-12 with no confidence answer.
-      { swaps: undefined, repRange: { min: 8, max: 12 } },
+      { repRange: { min: 8, max: 12 } },
     );
     expect(mockUpdateMyProfile).toHaveBeenCalledWith(
       'token-123',

@@ -1,14 +1,6 @@
 import { WORKOUT_PROGRAMS } from './programCatalog';
 import { programById, schedulesOf, variationById, weekText } from './programs';
-import {
-  forgetSwaps,
-  pickedSlug,
-  programOptionsFor,
-  sameSwaps,
-  setSwap,
-  slotOptions,
-  swapsFor,
-} from './programSwaps';
+import { programOptionsFor, slotOptions } from './programSwaps';
 import { NO_PREFERENCES, recommendPrograms, type ProgramPreferences } from './recommendations';
 
 // Harbir's Men's Push / Pull / Legs (2026-12-04): the catalogue's Push / Pull / Legs, 3-Day and
@@ -17,8 +9,6 @@ import { NO_PREFERENCES, recommendPrograms, type ProgramPreferences } from './re
 const ppl = programById('push-pull-legs')!;
 const threeDay = variationById(ppl, '3-day');
 const sixDay = variationById(ppl, '6-day');
-
-afterEach(() => forgetSwaps());
 
 describe("the Men's Push / Pull / Legs", () => {
   it('is written, on 3 and 6 days a week', () => {
@@ -89,33 +79,6 @@ describe('who it is recommended to', () => {
 });
 
 describe('swapping an exercise before it is used', () => {
-  const pecDeck = threeDay.days[0]!.exercises[1]!;
-
-  it('picks one of its alternatives, and puts its first choice back', () => {
-    expect(pickedSlug(pecDeck, swapsFor(ppl.id, '3-day'), 0, 1)).toBe('mc-pec-deck');
-
-    setSwap(ppl, threeDay, 0, 1, 'cb-fly-mid');
-    expect(swapsFor(ppl.id, '3-day')).toEqual({ '0.1': 'cb-fly-mid' });
-    expect(pickedSlug(pecDeck, swapsFor(ppl.id, '3-day'), 0, 1)).toBe('cb-fly-mid');
-    // Each variation keeps its own.
-    expect(swapsFor(ppl.id, '6-day')).toEqual({});
-
-    setSwap(ppl, threeDay, 0, 1, 'mc-pec-deck');
-    expect(swapsFor(ppl.id, '3-day')).toEqual({});
-  });
-
-  it('never takes an exercise that is not one of its choices', () => {
-    setSwap(ppl, threeDay, 0, 1, 'bb-back-squat');
-    expect(swapsFor(ppl.id, '3-day')).toEqual({});
-    expect(pickedSlug(pecDeck, { '0.1': 'bb-back-squat' }, 0, 1)).toBe('mc-pec-deck');
-  });
-
-  it('compares two sets of swaps by what they pick', () => {
-    expect(sameSwaps(undefined, {})).toBe(true);
-    expect(sameSwaps({ '0.1': 'cb-fly-mid' }, { '0.1': 'cb-fly-mid' })).toBe(true);
-    expect(sameSwaps({ '0.1': 'cb-fly-mid' }, {})).toBe(false);
-  });
-
   it("offers a split's exercise the program's choices for its place, and what it's for", () => {
     expect(programOptionsFor('cb-fly-mid')).toEqual({
       options: [
