@@ -66,6 +66,10 @@ function unavailableMessage(item: AppNotification): string | null {
       return 'This live workout has finished.';
     case 'follow_request':
       return 'This follow request was withdrawn.';
+    case 'client_workout':
+    case 'client_accepted':
+    case 'client_joined':
+      return 'This client is no longer on Progresso.';
     default:
       return 'This account is no longer on Progresso.';
   }
@@ -238,6 +242,17 @@ export function NotificationsScreen({ navigation }: Props) {
         return;
       case 'invite_answer':
         if (item.groupId) navigation.navigate('GroupSession', { groupId: item.groupId });
+        return;
+      // About a client: their page in the Trainer Workspace.
+      case 'client_workout':
+      case 'client_accepted':
+      case 'client_joined':
+        if (item.actor) {
+          navigation.navigate('TrainerClientDetail', {
+            clientId: item.actor.id,
+            clientName: item.actor.displayName ?? undefined,
+          });
+        }
         return;
       default:
         if (item.actor) navigation.navigate('PersonProfile', { userId: item.actor.id });

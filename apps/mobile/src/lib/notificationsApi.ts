@@ -34,7 +34,11 @@ export type SocialNotificationType =
   | 'workout_invite'
   | 'invite_answer'
   | 'workout_like'
-  | 'workout_comment';
+  | 'workout_comment'
+  // A trainer's, about their clients (Harbir's ask, 2026-12-05).
+  | 'client_workout'
+  | 'client_accepted'
+  | 'client_joined';
 
 /**
  * One notification in the Notifications screen -- the same words as its push, whether it's been
@@ -88,4 +92,18 @@ export function markNotificationsRead(
     method: 'POST',
     body: JSON.stringify(ids ? { ids } : {}),
   });
+}
+
+/**
+ * A workout of yours just finished (live or logged): your trainers hear of it -- the server checks
+ * it's yours and finished, and tells only trainers you have (POST /notifications/workout-finished).
+ * Workouts are saved straight to the database, so nothing else tells it. Fire and forget: it never
+ * holds up or fails a finish, and an older server, without it, simply says no.
+ */
+export function announceWorkoutFinished(accessToken: string | undefined, workoutId: string): void {
+  if (!accessToken) return;
+  request('/api/v1/notifications/workout-finished', accessToken, {
+    method: 'POST',
+    body: JSON.stringify({ workoutId }),
+  }).catch(() => undefined);
 }

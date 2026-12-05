@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
+import { useAuth } from '../auth/AuthProvider';
+import { announceWorkoutFinished } from '../lib/notificationsApi';
 import { forgetLiveWorkout } from './liveWorkoutSession';
 import {
   cancelWorkout,
@@ -43,6 +45,7 @@ export function useEndLiveWorkout({
   /** Cancelled (or discarded with nothing in it): where it goes next. */
   onCancelled: () => void;
 }) {
+  const { session } = useAuth();
   const [completing, setCompleting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
@@ -89,6 +92,8 @@ export function useEndLiveWorkout({
       } else {
         await completeWorkout(workout.id);
         forgetLiveWorkout(userId, workout.id, activeWorkoutSplitId);
+        // Your trainers hear of it (a trainer's own session for you, endVia, they ran).
+        announceWorkoutFinished(session?.access_token, workout.id);
       }
       onFinished(workout.id);
     } catch (err) {

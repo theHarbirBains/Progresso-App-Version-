@@ -8,6 +8,7 @@ import { RiseInStack } from '../design/RiseIn';
 import { Screen } from '../design/Screen';
 import type { ExerciseRow } from '../exercises/exerciseQueries';
 import { logWorkoutForClient } from '../lib/api';
+import { announceWorkoutFinished } from '../lib/notificationsApi';
 import { draftValues } from '../workouts/setInputDrafts';
 import type { RootStackScreenProps } from '../navigation/types';
 import { addCardio } from '../cardio/cardioQueries';
@@ -282,6 +283,8 @@ export function LogPastWorkoutScreen({ navigation, route }: Props) {
         await addCardio(workout.id, entry, { id: keys.cardio[index] });
       }
       saveKeys.current = null;
+      // Your trainers hear of it, as of a live one.
+      announceWorkoutFinished(session?.access_token, workout.id);
 
       // As finishing a live workout does: the split's next day may have moved on.
       if (dayId) void refreshNextWorkout(userId, activeWorkoutSplitId);

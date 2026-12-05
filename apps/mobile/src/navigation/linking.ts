@@ -26,6 +26,8 @@ export const LINK_CONFIG: NonNullable<LinkingOptions<RootStackParamList>['config
     Groups: 'groups',
     GroupSession: 'groups/:groupId',
     PersonProfile: 'people/:userId',
+    // A trainer's push about a client opens their page.
+    TrainerClientDetail: 'trainer/clients/:clientId',
     Notifications: 'notifications',
   },
 };

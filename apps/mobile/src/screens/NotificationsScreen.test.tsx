@@ -523,6 +523,30 @@ describe('NotificationsScreen -- opening one', () => {
     expect(mockNavigate).toHaveBeenCalledWith('PersonProfile', { userId: 'user-2' });
   });
 
+  it("opens a trainer's client's page from a notification about them", async () => {
+    mockListNotifications.mockResolvedValue(
+      listed([
+        note({
+          id: 'n-client',
+          type: 'client_workout',
+          title: 'Client workout',
+          body: 'Jane Doe just finished a workout: 18 sets.',
+          workoutId: 'w9',
+          path: 'trainer/clients/user-2',
+        }),
+      ]),
+    );
+    renderScreen();
+
+    const row = await screen.findByTestId('notifications-activity-n-client');
+    expect(row).toHaveTextContent(/Jane Doe just finished a workout: 18 sets/);
+    fireEvent.press(row);
+    expect(mockNavigate).toHaveBeenCalledWith('TrainerClientDetail', {
+      clientId: 'user-2',
+      clientName: 'Jane Doe',
+    });
+  });
+
   it('opens Groups for an invitation, to accept or decline it', async () => {
     mockListNotifications.mockResolvedValue(
       listed([

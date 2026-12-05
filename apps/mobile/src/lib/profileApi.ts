@@ -155,6 +155,8 @@ export interface UpdateProfileInput {
   notifyFollows?: boolean;
   notifyLikes?: boolean;
   notifyComments?: boolean;
+  /** A trainer's pushes about their clients (Client Activity). */
+  notifyClients?: boolean;
   findableByEmail?: boolean;
   /** E.164 (lib/phoneNumbers.ts). Changed, never cleared. */
   phoneNumber?: string;

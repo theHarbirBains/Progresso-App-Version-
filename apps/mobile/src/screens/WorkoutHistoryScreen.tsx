@@ -8,6 +8,7 @@ import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercis
 import { Pressable, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
+import { announceWorkoutFinished } from '../lib/notificationsApi';
 import { AppHeader } from '../design/AppHeader';
 import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { CalendarLegend } from '../design/CalendarLegend';
@@ -150,7 +151,7 @@ export function WorkoutRow({ workout, divider, onPress, gymName }: WorkoutRowPro
 }
 
 export function WorkoutHistoryScreen({ navigation }: Props) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const userId = user?.id ?? '';
   const { theme, activeWorkoutSplitId, themeLoading } = useProgressTheme();
   // The shared history: its first workout is where rest days start.
@@ -285,6 +286,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
     setFinishingSuggested(true);
     try {
       await completeWorkout(activeWorkout.id, activeAssessment.suggestedEndAt);
+      announceWorkoutFinished(session?.access_token, activeWorkout.id);
       // Same stats refresh as a live Finish in ActiveWorkoutScreen.
       void refetchAllTimeStats();
       navigation.reset({

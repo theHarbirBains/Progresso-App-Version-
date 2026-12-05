@@ -24,6 +24,8 @@ import { useMembership } from '../membership/useMembership';
 import { useReminders } from '../notifications/remindersContext';
 import { timeLabel, type ReminderSettings } from '../notifications/reminderSettings';
 import { TimeChoiceSheet } from '../notifications/TimeChoiceSheet';
+import { useClientActivitySetting } from '../notifications/useClientActivitySetting';
+import { useWorkspace } from '../workspace/WorkspaceContext';
 
 type TimedReminder = 'meals' | 'checkIn' | 'weekly';
 
@@ -44,7 +46,10 @@ type Props = RootStackScreenProps<'SettingsNotifications'>;
  * Social notifications are still a visible "Coming Soon" row, never a toggle that does nothing.
  */
 export function SettingsNotificationsScreen({ navigation }: Props) {
-  const { session } = useAuth();
+  const { session, user } = useAuth();
+  // A trainer's pushes about their clients (only trainers have any).
+  const trainer = useWorkspace()?.isTrainer === true;
+  const clientActivity = useClientActivitySetting(user?.id, trainer);
   const accessToken = session?.access_token;
   const { theme } = useProgressTheme();
   const { profile, loading, updateProfile } = useProfile();
@@ -368,6 +373,28 @@ export function SettingsNotificationsScreen({ navigation }: Props) {
           }
         />
       </SettingsGroup>
+
+      {/* A trainer's, about their clients -- only where the account has the switch. */}
+      {trainer && clientActivity.value !== null ? (
+        <SettingsGroup title="Coaching">
+          <SettingsRow
+            first
+            testID="notif-clients"
+            glyph="briefcase"
+            title="Client Activity"
+            subtitle="When a client finishes a workout, accepts your request or joins Progresso."
+            trailing={
+              <Toggle
+                testID="notif-clients-toggle"
+                value={clientActivity.value}
+                onValueChange={(value) => void clientActivity.change(value)}
+                accentColor={theme.accent}
+                accessibilityLabel="Client Activity"
+              />
+            }
+          />
+        </SettingsGroup>
+      ) : null}
 
       <TimeChoiceSheet
         title={choosingTime ? TIME_TITLES[choosingTime] : null}
