@@ -56,6 +56,7 @@ export interface UserProfile {
   notifyFollows: boolean;
   notifyLikes: boolean;
   notifyComments: boolean;
+  notifyClients: boolean;
   /** Whether people with this person's email in their contacts can find them. */
   findableByEmail: boolean;
   /** Their phone number (E.164) -- only ever their own; null for an account from before it was asked. */
@@ -88,7 +89,7 @@ const PROFILE_COLUMNS =
   'apple_health_preference, onboarding_completed_at, activity_level, ' +
   'referral_source, country, average_workout_length, training_comfort, rep_range_min, ' +
   'rep_range_max, progression_cues_enabled, fitness_goals, membership_tier, ' +
-  'notify_follows, notify_likes, notify_comments, findable_by_email, bio, show_rank, ' +
+  'notify_follows, notify_likes, notify_comments, notify_clients, findable_by_email, bio, show_rank, ' +
   'phone_e164, findable_by_phone, training_priorities, equipment_access, training_exclusions, ' +
   'profile_visibility, notify_group_invites, notify_follow_accepted, home_equipment, ' +
   'profile_title';
@@ -135,6 +136,7 @@ function toProfile(data: any): UserProfile {
     notifyFollows: data.notify_follows,
     notifyLikes: data.notify_likes,
     notifyComments: data.notify_comments,
+    notifyClients: data.notify_clients,
     findableByEmail: data.findable_by_email,
     phoneNumber: data.phone_e164,
     findableByPhone: data.findable_by_phone,
@@ -253,6 +255,7 @@ export class UsersService {
     if (dto.notifyFollows !== undefined) updatePayload.notify_follows = dto.notifyFollows;
     if (dto.notifyLikes !== undefined) updatePayload.notify_likes = dto.notifyLikes;
     if (dto.notifyComments !== undefined) updatePayload.notify_comments = dto.notifyComments;
+    if (dto.notifyClients !== undefined) updatePayload.notify_clients = dto.notifyClients;
     if (dto.notifyGroupInvites !== undefined) {
       updatePayload.notify_group_invites = dto.notifyGroupInvites;
     }

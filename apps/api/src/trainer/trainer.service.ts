@@ -7,9 +7,11 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { isBlockedEitherWay, loadBlocks } from '../safety/blocks';
+import { SocialPushService } from '../notifications/social-push.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { AddClientDto } from './dto/add-client.dto';
 import type { TrackClientDto } from './dto/track-client.dto';
@@ -95,6 +97,8 @@ export interface TrainerClientSummary {
    * frame, as everywhere. Absent for anyone else.
    */
   rankPeak?: number;
+  /** When the link became active ("Your client since"): an active client's, else null. */
+  clientSince: string | null;
   birthday: string | null;
   heightValue: number | null;
   heightUnit: 'cm' | 'ft_in';
@@ -196,7 +200,11 @@ export class TrainerService {
   /** Recent claim attempts per user, for the limit in claimHistory. */
   private readonly claimAttempts = new Map<string, number[]>();
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    // Tells a trainer when someone accepts, or a client they tracked joins (Client Activity).
+    @Optional() private readonly socialPush?: SocialPushService,
+  ) {}
 
   async getStatus(userId: string): Promise<{ isTrainer: boolean }> {
     return { isTrainer: await this.hasTrainerEntitlement(userId) };
@@ -209,7 +217,7 @@ export class TrainerService {
     const [linksResult, invitesResult, trackedResult] = await Promise.all([
       client
         .from('trainer_clients')
-        .select('client_id, status, source')
+        .select('client_id, status, source, activated_at, created_at')
         .eq('trainer_id', trainerId)
         .in('status', ['pending', 'active']),
       client
@@ -233,6 +241,8 @@ export class TrainerService {
       client_id: string;
       status: 'pending' | 'active';
       source: TrainerLinkSource;
+      activated_at?: string | null;
+      created_at?: string;
     }[];
     const awaiting = new Set(
       ((trackedResult.data ?? []) as { placeholder_user_id: string }[]).map(
@@ -269,6 +279,7 @@ export class TrainerService {
         avatarUrl: profile?.avatar_url ?? null,
         gender: profile?.gender ?? null,
         ...(peak === undefined ? {} : { rankPeak: peak }),
+        clientSince: row.status === 'active' ? (row.activated_at ?? row.created_at ?? null) : null,
         birthday: profile?.birthday ?? null,
         heightValue: profile?.height_value ?? null,
         heightUnit: profile?.height_unit ?? 'cm',
@@ -289,6 +300,7 @@ export class TrainerService {
         username: null,
         avatarUrl: null,
         gender: null,
+        clientSince: null,
         birthday: row.birthday,
         heightValue: row.height_value,
         heightUnit: row.height_unit,
@@ -505,8 +517,15 @@ export class TrainerService {
   ): Promise<void> {
     await this.assertTrainer(trainerId);
     const link = await this.assertActiveLink(trainerId, clientId);
+    // A client with an account of their own keeps their name, birthday and units; their trainer
+    // can keep their height and weight up to date (Harbir's ask, 2026-12-05), in their own units.
     if (link.source !== 'managed') {
-      throw new ForbiddenException('Only a client you created can be edited here');
+      const others = (Object.keys(dto) as (keyof UpdateClientProfileDto)[]).filter(
+        (key) => dto[key] !== undefined && key !== 'heightValue' && key !== 'weightValue',
+      );
+      if (others.length > 0) {
+        throw new ForbiddenException('Only their height and weight can be changed here');
+      }
     }
 
     const changed = Object.keys(dto).filter(
@@ -636,6 +655,14 @@ export class TrainerService {
       link.id,
       {},
     );
+    // Their trainer hears they're a client now (never of a decline).
+    if (action === 'accept') {
+      void this.socialPush?.record({
+        type: 'client_accepted',
+        recipientId: trainerId,
+        actorId: clientId,
+      });
+    }
   }
 
   /**
@@ -838,6 +865,12 @@ export class TrainerService {
     const workouts = Number(moved ?? 0);
     // There's no trainer to record it against once their account is gone.
     if (!placeholder.trainer_id) return { workouts };
+    // Their trainer hears they've joined and taken their history.
+    void this.socialPush?.record({
+      type: 'client_joined',
+      recipientId: placeholder.trainer_id,
+      actorId: userId,
+    });
     await this.audit(
       placeholder.trainer_id,
       userId,

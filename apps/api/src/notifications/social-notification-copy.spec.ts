@@ -1,4 +1,5 @@
 import {
+  clientWorkoutPreview,
   commentPreview,
   notificationCopy,
   notificationName,
@@ -75,6 +76,26 @@ describe('social notification copy', () => {
     );
     expect(notificationPath({ type: 'workout_comment', actorId: 'u1', workoutId: 'w1' })).toBe(
       'workouts/w1?focusComments=true',
+    );
+    for (const type of ['client_workout', 'client_accepted', 'client_joined'] as const) {
+      expect(notificationPath({ type, actorId: 'c1', workoutId: 'w1' })).toBe('trainer/clients/c1');
+    }
+  });
+
+  it("tells a trainer about their clients -- a workout's sets, never its name", () => {
+    expect(copy('client_workout', { preview: clientWorkoutPreview(18) })).toEqual({
+      title: 'Client workout',
+      body: 'Sam just finished a workout: 18 sets.',
+    });
+    expect(copy('client_workout', { preview: clientWorkoutPreview(0) }).body).toBe(
+      'Sam just finished a workout.',
+    );
+    expect(clientWorkoutPreview(1)).toBe('1 set');
+    expect(copy('client_accepted').body).toBe(
+      'Sam accepted your trainer request. You can log their workouts now.',
+    );
+    expect(copy('client_joined').body).toBe(
+      'Sam joined Progresso and claimed the history you tracked for them.',
     );
   });
 });

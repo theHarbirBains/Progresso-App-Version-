@@ -7,6 +7,7 @@ import {
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { AddClientDto } from './dto/add-client.dto';
 import type { LogWorkoutDto } from './dto/log-workout.dto';
+import type { SocialPushService } from '../notifications/social-push.service';
 import { TrainerService } from './trainer.service';
 
 interface Result {
@@ -125,7 +126,13 @@ const NEW_CLIENT = '33333333-3333-4333-8333-333333333333';
 function setup() {
   const mock = createMockClient();
   const supabase = { getClient: () => mock.client } as unknown as SupabaseService;
-  return { mock, service: new TrainerService(supabase) };
+  // Client Activity pushes: what was recorded, by whom, for whom.
+  const push = { record: jest.fn(async () => undefined) };
+  return {
+    mock,
+    push,
+    service: new TrainerService(supabase, push as unknown as SocialPushService),
+  };
 }
 
 /** A subscription row that makes the caller a Trainer. */
@@ -423,7 +430,15 @@ describe('TrainerService', () => {
       mock.queue('subscriptions', activeTrainer());
       mock.queue(
         'trainer_clients',
-        ok([{ client_id: CLIENT, status: 'active', source: 'managed' }]),
+        ok([
+          {
+            client_id: CLIENT,
+            status: 'active',
+            source: 'managed',
+            activated_at: null,
+            created_at: '2026-03-01T00:00:00.000Z',
+          },
+        ]),
       );
       mock.queue('trainer_placeholder_clients', ok([]));
       mock.queue(
@@ -461,6 +476,9 @@ describe('TrainerService', () => {
 
       expect(clients).toHaveLength(2);
       expect(clients[0]).toMatchObject({ clientId: CLIENT, status: 'active', displayName: 'Sam' });
+      // Without when it became active (a link from before that was kept), when it was made.
+      expect(clients[0]?.clientSince).toBe('2026-03-01T00:00:00.000Z');
+      expect(clients[1]?.clientSince).toBeNull();
       expect(clients[1]).toMatchObject({
         clientId: null,
         inviteId: 'inv-1',
@@ -549,13 +567,39 @@ describe('TrainerService', () => {
   });
 
   describe('updateManagedProfile', () => {
-    it('refuses to edit a linked account, which its owner controls', async () => {
+    it("refuses to change a linked account's name, birthday or units, which its owner controls", async () => {
+      const { mock, service } = setup();
+      mock.queue('subscriptions', activeTrainer(), activeTrainer());
+      mock.queue(
+        'trainer_clients',
+        ok({ id: 'l1', status: 'active', source: 'linked' }),
+        ok({ id: 'l1', status: 'active', source: 'linked' }),
+      );
+      await expect(
+        service.updateManagedProfile(TRAINER, CLIENT, { displayName: 'New name' }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.updateManagedProfile(TRAINER, CLIENT, { weightValue: 90, weightUnit: 'lb' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mock.calls.some((c) => c.target === 'users' && c.method === 'update')).toBe(false);
+    });
+
+    it("keeps a linked client's height and weight up to date, in their own units, and records it", async () => {
       const { mock, service } = setup();
       mock.queue('subscriptions', activeTrainer());
       mock.queue('trainer_clients', ok({ id: 'l1', status: 'active', source: 'linked' }));
-      await expect(
-        service.updateManagedProfile(TRAINER, CLIENT, { weightValue: 90 }),
-      ).rejects.toThrow(ForbiddenException);
+      mock.queue('users', ok());
+      mock.queue('trainer_actions', ok());
+
+      await service.updateManagedProfile(TRAINER, CLIENT, { heightValue: 183, weightValue: 81.6 });
+
+      const profile = mock.calls.find((c) => c.target === 'users' && c.method === 'update');
+      expect(profile?.args[0]).toEqual({ height_value: 183, weight_value: 81.6 });
+      const audit = mock.calls.find((c) => c.target === 'trainer_actions' && c.method === 'insert');
+      expect(audit?.args[0]).toMatchObject({
+        action: 'client.profile_updated',
+        details: { fields: ['heightValue', 'weightValue'] },
+      });
     });
 
     it("edits a managed client's profile and records which fields changed", async () => {
@@ -727,8 +771,8 @@ describe('TrainerService', () => {
   });
 
   describe('links', () => {
-    it('lets a client accept a pending request', async () => {
-      const { mock, service } = setup();
+    it('lets a client accept a pending request, and tells their trainer', async () => {
+      const { mock, service, push } = setup();
       mock.queue('trainer_clients', ok({ id: 'l1', status: 'pending', source: 'linked' }));
       mock.queue('trainer_clients', ok());
       mock.queue('trainer_actions', ok());
@@ -739,6 +783,21 @@ describe('TrainerService', () => {
         (c) => c.target === 'trainer_clients' && c.method === 'update',
       );
       expect(update?.args[0]).toMatchObject({ status: 'active', ended_at: null });
+      expect(push.record).toHaveBeenCalledWith({
+        type: 'client_accepted',
+        recipientId: TRAINER,
+        actorId: CLIENT,
+      });
+    });
+
+    it('never tells a trainer of a decline', async () => {
+      const { mock, service, push } = setup();
+      mock.queue('trainer_clients', ok({ id: 'l1', status: 'pending', source: 'linked' }));
+      mock.queue('trainer_clients', ok());
+      mock.queue('trainer_actions', ok());
+
+      await service.respondToRequest(CLIENT, TRAINER, 'decline');
+      expect(push.record).not.toHaveBeenCalled();
     });
 
     it("lists a client's active trainers, with their display names", async () => {
@@ -874,7 +933,7 @@ describe('TrainerService: clients without an account', () => {
 
   describe('claimHistory', () => {
     it('moves the history to the client, deletes the placeholder, and records the claim', async () => {
-      const { mock, service } = setup();
+      const { mock, service, push } = setup();
       mock.queue(
         'trainer_placeholder_clients',
         ok({ trainer_id: TRAINER, placeholder_user_id: PLACEHOLDER, code_expires_at: future() }),
@@ -885,6 +944,12 @@ describe('TrainerService: clients without an account', () => {
       mock.queue('trainer_actions', ok());
 
       await expect(service.claimHistory(CLIENT, 'abcd-2345')).resolves.toEqual({ workouts: 3 });
+      // Their trainer hears they've joined.
+      expect(push.record).toHaveBeenCalledWith({
+        type: 'client_joined',
+        recipientId: TRAINER,
+        actorId: CLIENT,
+      });
 
       // Their achievements count the claimed history at once, in their own time zone.
       const award = mock.calls.find((c) => c.target === 'rpc:award_achievements');

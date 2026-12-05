@@ -3,6 +3,7 @@ import { isBlockedEitherWay, loadBlocks } from '../safety/blocks';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ExpoPushProvider } from './providers/expo-push.provider';
 import {
+  clientWorkoutPreview,
   commentPreview,
   notificationCopy,
   notificationName,
@@ -44,7 +45,17 @@ export type SocialEvent =
       workoutId: string;
       commentId: string;
       text: string;
-    };
+    }
+  // A trainer's, about a client (the actor): a workout finished, a request accepted, history claimed.
+  | {
+      type: 'client_workout';
+      recipientId: string;
+      actorId: string;
+      workoutId: string;
+      sets: number;
+    }
+  | { type: 'client_accepted'; recipientId: string; actorId: string }
+  | { type: 'client_joined'; recipientId: string; actorId: string };
 
 /** Which Settings > Notifications > Social switch each kind of push falls under. */
 const SWITCH_COLUMN: Record<SocialNotificationType, string> = {
@@ -55,6 +66,9 @@ const SWITCH_COLUMN: Record<SocialNotificationType, string> = {
   invite_answer: 'notify_group_invites',
   workout_like: 'notify_likes',
   workout_comment: 'notify_comments',
+  client_workout: 'notify_clients',
+  client_accepted: 'notify_clients',
+  client_joined: 'notify_clients',
 };
 
 interface RecordRule {
@@ -99,6 +113,19 @@ export function recordRule(event: SocialEvent): RecordRule {
         cooldown: '2 minutes',
         repeat: false,
       };
+    // One record a workout (a retry never pushes twice); one client's pushes at most every 5 minutes.
+    case 'client_workout':
+      return {
+        dedupeKey: `client_workout:${event.workoutId}`,
+        throttleKey: `client_workout:${event.actorId}`,
+        cooldown: '5 minutes',
+        repeat: false,
+      };
+    case 'client_accepted':
+    case 'client_joined': {
+      const key = `${event.type}:${event.actorId}`;
+      return { dedupeKey: key, throttleKey: key, cooldown: '24 hours', repeat: true };
+    }
   }
 }
 
@@ -112,6 +139,20 @@ function idsOf(event: SocialEvent): string[] {
   return ids;
 }
 
+/** What a record keeps of what happened: a comment's opening words, an answer, a workout's sets. */
+function previewOf(event: SocialEvent): string | null {
+  switch (event.type) {
+    case 'workout_comment':
+      return commentPreview(event.text);
+    case 'invite_answer':
+      return event.answer;
+    case 'client_workout':
+      return clientWorkoutPreview(event.sets);
+    default:
+      return null;
+  }
+}
+
 interface Recorded {
   notification_id: string;
   should_push: boolean;
@@ -121,7 +162,8 @@ interface Recorded {
 
 /**
  * Social notifications -- a follow request, a request accepted, a new follower, a live workout
- * invitation and its answer, a like, a comment. Each event the server has just carried out (never
+ * invitation and its answer, a like, a comment -- and a trainer's about their clients (a workout
+ * finished, a trainer request accepted, tracked history claimed). Each event the server has just carried out (never
  * one a phone asks for) is recorded once (`record_social_notification`: idempotent, grouped,
  * spaced) -- the in-app Notifications screen's record -- and pushed through Expo when the record
  * says it's due, to every device the person registered, if they said yes to notifications and
@@ -164,12 +206,7 @@ export class SocialPushService {
         p_comment_id: 'commentId' in event ? event.commentId : null,
         p_group_id: 'groupId' in event ? event.groupId : null,
         p_invite_id: 'inviteId' in event ? event.inviteId : null,
-        p_preview:
-          event.type === 'workout_comment'
-            ? commentPreview(event.text)
-            : event.type === 'invite_answer'
-              ? event.answer
-              : null,
+        p_preview: previewOf(event),
       });
       if (error) throw new Error(error.message);
       const recorded = (Array.isArray(data) ? data[0] : data) as Recorded | undefined;
@@ -213,12 +250,7 @@ export class SocialPushService {
       type: event.type,
       actorName,
       actorCount: recorded.actor_count,
-      preview:
-        event.type === 'workout_comment'
-          ? commentPreview(event.text)
-          : event.type === 'invite_answer'
-            ? event.answer
-            : null,
+      preview: previewOf(event),
       groupName: event.type === 'invite_answer' ? event.groupName : null,
     });
     const path = notificationPath({
