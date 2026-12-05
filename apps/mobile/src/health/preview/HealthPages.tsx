@@ -1,13 +1,13 @@
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppCard } from '../../design/AppCard';
 import { Badge } from '../../design/Badge';
 import { PrimaryButton, SecondaryButton, TextButton } from '../../design/Button';
+import { FigureLine, inlineFigure } from '../../design/FigureLine';
+import { Glyph } from '../../design/Glyph';
 import { SegmentedControl } from '../../design/SegmentedControl';
-import { StatBlock } from '../../design/StatBlock';
+import { HeroFigure, StatStrip } from '../../design/StatStrip';
 import { Text } from '../../design/Text';
-import { colors, fonts, radii, spacing, typeScale, widgetGap } from '../../design/theme';
+import { colors, fonts, radii, spacing, typeScale } from '../../design/theme';
 import { addDays, dayFromKey, dayKey } from '../../lib/dayKey';
 import { fromKg } from '../../lib/units';
 import { useAllTimeStats } from '../../progress/AllTimeStatsProvider';
@@ -18,7 +18,6 @@ import {
 } from '../../progress/trainingOverTime';
 import { useProgressTheme } from '../../progress/useProgressTheme';
 import { StepsSection } from '../../progress/StepsSection';
-import { withAlpha } from '../../theme/accentColor';
 import {
   averageBefore,
   averageBetween,
@@ -45,7 +44,14 @@ import { ouraConnected, useOura } from '../oura/ouraStore';
 import { AppleHealthSyncCard } from '../sync/AppleHealthSyncCard';
 import { APPLE_HEALTH_SYNC_ENABLED } from '../sync/appleHealthSyncAvailability';
 import { useAppleHealthSync } from '../sync/appleHealthSyncStore';
-import { Columns, SleepWindows, StackedBar, STAGE_COLORS, stageParts } from './healthCharts';
+import {
+  CHALK_BAR,
+  Columns,
+  SleepWindows,
+  StackedBar,
+  STAGE_COLORS,
+  stageParts,
+} from './healthCharts';
 import {
   anyDevice,
   clockTime,
@@ -64,21 +70,22 @@ import {
 } from './healthCatalog';
 import { DeviceChoices, DeviceIcon } from './DeviceChoices';
 import {
-  BlockTitle,
+  HealthNote,
+  HealthPart,
   InsightRow,
   MetricRow,
-  MetricTile,
   SourceTag,
   StatusPill,
   TrendChip,
 } from './healthParts';
 import type { HealthPage } from './healthPreview';
 
-// Health's deeper pages (real data since Phase 5), each made for the devices someone said they use
-// -- a page never lists what their devices can't give -- and each laid out to be read at a glance:
-// one hero, a chart, the few figures behind it. A figure is read against its usual (Phase 6: the
-// 30 days before it), the 7 days before while that's learned; recovery's signals are named, never
-// scored; insights say what happened, never why or what to do.
+// Health's deeper pages (real data since Phase 5; Meet Day since 2026-12-05), each made for the
+// devices someone said they use -- a page never lists what their devices can't give -- and each
+// laid out to be read at a glance: its one figure where it has one, then sections on hairlines,
+// rows, figures in mono and bars in chalk. A figure is read against its usual (Phase 6: the 30 days
+// before it), the 7 days before while that's learned; recovery's signals are named, never scored;
+// insights say what happened, never why or what to do.
 
 export interface PageProps {
   /** What they said they use; null if they've never set Health up. */
@@ -93,37 +100,16 @@ export interface PageProps {
   reload?: () => void;
 }
 
-/** A card's title and what's in it. */
-function Block({
-  title,
-  children,
-  accent,
-  action,
-  onAction,
-  testID,
-}: {
-  title?: string;
-  children: ReactNode;
-  accent: string;
-  action?: string;
-  onAction?: () => void;
-  testID?: string;
-}) {
+/** A page with nothing to show yet: a plain heading and one line on it. */
+function Empty({ title, note, testID }: { title: string; note?: string; testID: string }) {
   return (
-    <AppCard testID={testID}>
-      <View style={styles.block}>
-        {title ? (
-          <BlockTitle title={title} action={action} onAction={onAction} accent={accent} />
-        ) : null}
-        {children}
-      </View>
-    </AppCard>
+    <View testID={testID} style={styles.empty}>
+      <Text style={styles.emptyTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {note ? <Text style={styles.emptyNote}>{note}</Text> : null}
+    </View>
   );
-}
-
-/** One line under a chart or a figure: quiet, never a paragraph. */
-function Note({ children }: { children: ReactNode }) {
-  return <Text style={styles.note}>{children}</Text>;
 }
 
 /** What a device brings, its own data marked. */
@@ -132,13 +118,9 @@ function DeviceData({ device, accent }: { device: DeviceKey; accent: string }) {
   return (
     <View style={styles.chips}>
       {info.unique.map((item) => (
-        <View
-          key={item}
-          style={[styles.chip, { backgroundColor: withAlpha(accent, 0.14) }]}
-          accessibilityLabel={`${item}, only from ${info.name}`}
-        >
-          <Feather name="star" size={10} color={accent} />
-          <Text style={[styles.chipText, { color: accent }]}>{item}</Text>
+        <View key={item} style={styles.chip} accessibilityLabel={`${item}, only from ${info.name}`}>
+          <Glyph icon="star" size={10} color={accent} />
+          <Text style={[styles.chipText, styles.chipOwn]}>{item}</Text>
         </View>
       ))}
       {info.provides.map((item) => (
@@ -150,25 +132,51 @@ function DeviceData({ device, accent }: { device: DeviceKey; accent: string }) {
   );
 }
 
+/** A device as a row: its glyph, its name and a line under it, and anything at its right. */
+function DeviceRow({
+  device,
+  line,
+  divider,
+  right,
+}: {
+  device: DeviceKey;
+  line: string;
+  divider?: boolean;
+  right?: ReactNode;
+}) {
+  return (
+    <View style={[styles.deviceRow, divider && styles.divider]}>
+      <DeviceIcon device={device} />
+      <View style={styles.flex}>
+        <Text style={styles.rowName}>{DEVICES[device].name}</Text>
+        <Text style={styles.footnote}>{line}</Text>
+      </View>
+      {right}
+    </View>
+  );
+}
+
 /** Where a page has nothing to show for these devices: what it needs, and the way to it. */
 function Needs({
   title,
-  accent,
   label,
   onPress,
   testID,
 }: {
   title: string;
-  accent: string;
   label: string;
   onPress: () => void;
   testID: string;
 }) {
   return (
-    <Block accent={accent} testID={testID}>
-      <Text style={styles.title}>{title}</Text>
-      <SecondaryButton label={label} onPress={onPress} />
-    </Block>
+    <View testID={testID} style={styles.empty}>
+      <Text style={styles.emptyTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      <View style={styles.action}>
+        <SecondaryButton label={label} onPress={onPress} />
+      </View>
+    </View>
   );
 }
 
@@ -200,7 +208,7 @@ export function weekChange(summary: HealthSummary, key: MetricKey): string | nul
 
 // --- Recovery ------------------------------------------------------------------------------
 
-export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
+export function RecoveryPage({ setup, summary, open }: PageProps) {
   const { allWorkouts } = useAllTimeStats();
   if (!setup || !hasWearable(setup) || !summary) {
     return (
@@ -209,7 +217,6 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
         title="Recovery signals come from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
-        accent={accent}
       />
     );
   }
@@ -232,34 +239,28 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
   return (
     <>
       {heroKeys.length > 0 ? (
-        <AppCard hero testID="health-recovery-signals">
-          <View style={styles.block}>
-            <Text style={styles.kicker}>THIS WEEK AGAINST LAST</Text>
-            <View style={styles.stats}>
-              {heroKeys.map((key) => (
-                <StatBlock
-                  key={key}
-                  value={weekChange(summary, key) ?? '—'}
-                  label={metricInfo(key, summary).short}
-                  valueColor={accent}
-                />
-              ))}
-            </View>
-            <Note>
-              The signals behind recovery, the last 7 days against the 7 before. No score: Progresso
-              doesn’t make one of its own.
-            </Note>
-          </View>
-        </AppCard>
+        <HealthPart first title="This week against last" testID="health-recovery-signals">
+          <StatStrip
+            figures={heroKeys.map((key) => ({
+              value: weekChange(summary, key) ?? '—',
+              label: metricInfo(key, summary).short,
+              testID: `health-recovery-week-${key}`,
+            }))}
+          />
+          <HealthNote>
+            The signals behind recovery, the last 7 days against the 7 before. No score: Progresso
+            doesn’t make one of its own.
+          </HealthNote>
+        </HealthPart>
       ) : null}
 
-      <Block title="Signals" accent={accent}>
+      <HealthPart first={heroKeys.length === 0} title="Signals">
         {recovery ? (
           <View style={styles.recovery}>
-            <Text testID="health-recovery-line" style={styles.secondaryBright}>
+            <Text testID="health-recovery-line" style={styles.lineBright}>
               {recovery.line}
             </Text>
-            {recovery.note ? <Note>{recovery.note}</Note> : null}
+            {recovery.note ? <HealthNote>{recovery.note}</HealthNote> : null}
           </View>
         ) : null}
         <View>
@@ -267,7 +268,6 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
             <MetricRow
               testID="health-recovery-readiness"
               reading={readiness}
-              accent={accent}
               divider={false}
               onPress={() => open('metric', 'readiness')}
             />
@@ -277,7 +277,6 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
               key={key}
               testID={`health-recovery-${key}`}
               reading={readings[i]!}
-              accent={accent}
               divider={i > 0 || readiness !== null}
               onPress={() => open('metric', key)}
             />
@@ -285,19 +284,17 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
           <View
             style={[styles.trainingRow, (keys.length > 0 || readiness !== null) && styles.divider]}
           >
-            <View style={[styles.rowIcon, { backgroundColor: withAlpha(accent, 0.12) }]}>
-              <MaterialCommunityIcons name="dumbbell" size={16} color={accent} />
-            </View>
             <View style={styles.flex}>
               <Text style={styles.rowName}>Training this week</Text>
               <SourceTag label="Progresso" />
             </View>
-            <Text testID="health-recovery-workouts" style={styles.rowValue}>
-              {workouts === 1 ? '1 workout' : `${workouts} workouts`}
+            <Text testID="health-recovery-workouts" style={styles.rowWords}>
+              <Text style={styles.rowFigure}>{workouts}</Text>
+              {workouts === 1 ? ' workout' : ' workouts'}
             </Text>
           </View>
         </View>
-      </Block>
+      </HealthPart>
     </>
   );
 }
@@ -314,7 +311,6 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
         title="Sleep comes from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
-        accent={accent}
       />
     );
   }
@@ -322,13 +318,13 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
   const night = summary.nights[summary.nights.length - 1];
   if (!night) {
     return (
-      <Block accent={accent} testID="health-sleep-empty">
-        <Text style={styles.title}>No nights yet</Text>
-        <Note>Wear your watch or ring to bed, and the night shows here once it syncs.</Note>
-      </Block>
+      <Empty
+        testID="health-sleep-empty"
+        title="No nights yet"
+        note="Wear your watch or ring to bed, and the night shows here once it syncs."
+      />
     );
   }
-  const stages = STAGE_COLORS;
   const parts = stageParts(night);
   const naps = summary.naps.filter((nap) => nap.day === night.day);
   const week = summary.days.slice(-7);
@@ -345,79 +341,49 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
     night.inBedS !== null && night.asleepS !== null
       ? Math.max(0, night.inBedS - night.asleepS)
       : null;
+  // The night's bar: its stages where its source gave them, else asleep against awake.
+  const bar =
+    parts.length > 0
+      ? parts.slice().reverse()
+      : night.asleepS !== null && awake !== null
+        ? [
+            { key: 'asleep', value: night.asleepS, color: CHALK_BAR },
+            { key: 'awake', value: awake, color: STAGE_COLORS.awake },
+          ]
+        : null;
   return (
     <>
-      <AppCard hero testID="health-sleep-hero">
-        <View style={styles.block}>
-          <Text style={styles.kicker}>
-            {night.day === today ? 'LAST NIGHT' : shortDay(night.day, today).toUpperCase()}
-          </Text>
-          <Text testID="health-sleep-asleep" style={styles.bigValue}>
-            {night.asleepS !== null ? hoursMinutes(night.asleepS) : '—'}
-          </Text>
-          {night.asleepS !== null && awake !== null ? (
-            <StackedBar
-              height={10}
-              parts={[
-                { key: 'asleep', value: night.asleepS, color: accent },
-                { key: 'awake', value: awake, color: withAlpha(accent, 0.2) },
-              ]}
-            />
-          ) : null}
-          <View style={styles.spread}>
-            <Text style={styles.caption}>
-              Asleep {night.asleepS !== null ? hoursMinutes(night.asleepS) : '—'}
-            </Text>
-            <Text style={styles.caption}>
-              In bed {night.inBedS !== null ? hoursMinutes(night.inBedS) : '—'}
-            </Text>
-          </View>
-          <View style={styles.bedWake}>
-            <Feather name="moon" size={14} color={colors.textSecondary} />
-            <Text style={styles.secondary}>{clockTime(night.start)}</Text>
-            <View style={styles.bedWakeLine} />
-            <Feather name="sun" size={14} color={colors.textSecondary} />
-            <Text style={styles.secondary}>{clockTime(night.end)}</Text>
-          </View>
-          <SourceTag label={night.source} />
-        </View>
-      </AppCard>
-
-      {naps.length > 0 ? (
-        <Block title="Naps" accent={accent} testID="health-sleep-naps">
-          <View>
-            {naps.map((nap, i) => (
-              <View
-                key={nap.start.toISOString()}
-                testID={`health-sleep-nap-${i}`}
-                style={[styles.historyRow, i > 0 && styles.divider]}
-                accessible
-                accessibilityLabel={`Nap, ${clockTime(nap.start)} to ${clockTime(nap.end)}, ${hoursMinutes(nap.asleepS ?? nap.inBedS ?? 0)}`}
-              >
-                <Text style={styles.historyDay}>
-                  {clockTime(nap.start)} – {clockTime(nap.end)}
-                </Text>
-                <Text style={styles.historyValue}>
-                  {hoursMinutes(nap.asleepS ?? nap.inBedS ?? 0)}
-                </Text>
-              </View>
-            ))}
-          </View>
-          <Note>Apart from the night: never added to its sleep.</Note>
-        </Block>
-      ) : null}
+      {/* The one big figure: the night's sleep, its time in bed and hours one line under it. */}
+      <View testID="health-sleep-hero" style={styles.hero}>
+        <HeroFigure
+          testID="health-sleep-asleep"
+          value={night.asleepS !== null ? hoursMinutes(night.asleepS) : '—'}
+          label={
+            night.day === today ? 'Asleep last night' : `Asleep · ${shortDay(night.day, today)}`
+          }
+        />
+        <FigureLine
+          figures={[
+            ...(night.inBedS !== null
+              ? [{ value: hoursMinutes(night.inBedS), words: 'in bed' }]
+              : []),
+            { value: `${clockTime(night.start)} – ${clockTime(night.end)}` },
+          ]}
+        />
+        {bar ? <StackedBar height={10} parts={bar} /> : null}
+        <SourceTag label={night.source} />
+      </View>
 
       {parts.length > 0 ? (
-        <Block title="Stages" accent={accent} testID="health-sleep-stages">
-          <StackedBar height={14} parts={parts.slice().reverse()} />
-          <View style={styles.legend}>
+        <HealthPart title="Stages" testID="health-sleep-stages">
+          <View>
             {parts
               .slice()
               .reverse()
-              .map((part) => (
-                <View key={part.key} style={styles.legendItem}>
-                  <View style={[styles.swatch, { backgroundColor: stages[part.key] }]} />
-                  <Text style={styles.legendName}>
+              .map((part, i) => (
+                <View key={part.key} style={[styles.listRow, i > 0 && styles.divider]}>
+                  <View style={[styles.swatch, { backgroundColor: STAGE_COLORS[part.key] }]} />
+                  <Text style={[styles.listLabel, styles.flex]}>
                     {/* Apple calls light sleep "Core". */}
                     {part.key === 'light'
                       ? night.source === 'Apple Watch'
@@ -425,21 +391,45 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
                         : 'Light'
                       : STAGE_NAMES[part.key]}
                   </Text>
-                  <Text style={styles.legendValue}>{hoursMinutes(part.value)}</Text>
+                  <Text style={styles.listFigure}>{hoursMinutes(part.value)}</Text>
                 </View>
               ))}
           </View>
-        </Block>
+        </HealthPart>
+      ) : null}
+
+      {naps.length > 0 ? (
+        <HealthPart title="Naps" testID="health-sleep-naps">
+          <View>
+            {naps.map((nap, i) => (
+              <View
+                key={nap.start.toISOString()}
+                testID={`health-sleep-nap-${i}`}
+                style={[styles.listRow, i > 0 && styles.divider]}
+                accessible
+                accessibilityLabel={`Nap, ${clockTime(nap.start)} to ${clockTime(nap.end)}, ${hoursMinutes(nap.asleepS ?? nap.inBedS ?? 0)}`}
+              >
+                <Text style={[styles.listLabel, styles.flex]}>
+                  {clockTime(nap.start)} – {clockTime(nap.end)}
+                </Text>
+                <Text style={styles.listFigure}>
+                  {hoursMinutes(nap.asleepS ?? nap.inBedS ?? 0)}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <HealthNote>Apart from the night: never added to its sleep.</HealthNote>
+        </HealthPart>
       ) : null}
 
       {windows.length > 1 ? (
-        <Block title="Bed and wake" accent={accent}>
+        <HealthPart title="Bed and wake">
           <SleepWindows nights={windows} color={accent} />
-          <Note>Each night from bedtime to waking, 6 PM to noon.</Note>
-        </Block>
+          <HealthNote>Each night from bedtime to waking, 6 PM to noon.</HealthNote>
+        </HealthPart>
       ) : null}
 
-      <Block title="Last 7 nights" accent={accent} testID="health-sleep-week">
+      <HealthPart title="Last 7 nights" testID="health-sleep-week">
         <Columns
           values={weekAsleep}
           labels={week.map((day) =>
@@ -450,26 +440,26 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
           color={accent}
           gap={8}
         />
-        <Note>Hours asleep. A night with nothing logged is left empty.</Note>
-      </Block>
+        <HealthNote>Hours asleep. A night with nothing logged is left empty.</HealthNote>
+      </HealthPart>
 
-      <Block title="History" accent={accent}>
+      <HealthPart title="History">
         <View>
           {summary.nights
             .slice(-5)
             .reverse()
             .map((n, i) => (
-              <View key={n.day} style={[styles.historyRow, i > 0 && styles.divider]}>
-                <Text style={styles.historyDay}>
+              <View key={n.day} style={[styles.listRow, i > 0 && styles.divider]}>
+                <Text style={[styles.listLabel, styles.flex]}>
                   {n.day === today ? 'Last night' : shortDay(n.day, today)}
                 </Text>
-                <Text style={styles.historyValue}>
+                <Text style={styles.listFigure}>
                   {n.asleepS !== null ? hoursMinutes(n.asleepS) : '—'}
                 </Text>
               </View>
             ))}
         </View>
-      </Block>
+      </HealthPart>
     </>
   );
 }
@@ -484,7 +474,6 @@ export function ActivityPage({ setup, summary, accent, open }: PageProps) {
         title="Activity comes from your phone, a watch or a ring"
         label="Set Up Health"
         onPress={() => open('setup')}
-        accent={accent}
       />
     );
   }
@@ -497,30 +486,28 @@ export function ActivityPage({ setup, summary, accent, open }: PageProps) {
   const exercise = today('exercise_min');
   return (
     <>
-      {/* Steps: Apple Health's, read on this phone. */}
-      <AppCard testID="health-activity-steps">
+      {/* Steps: Apple Health's, read on this phone -- Progress's own steps, as they are there. */}
+      <View testID="health-activity-steps">
         <StepsSection accentColor={accent} embedded />
-      </AppCard>
+      </View>
 
       {summary && hasWearable(setup) ? (
-        <Block accent={accent} title="Today" testID="health-activity-today">
-          <View style={styles.stats}>
-            <StatBlock
-              value={calories !== null ? Math.round(calories).toLocaleString('en-US') : '—'}
-              label="Active Cal"
-              valueColor={accent}
-            />
-            <StatBlock
-              value={exercise !== null ? `${Math.round(exercise)} min` : '—'}
-              label="Exercise"
-            />
-            <StatBlock
-              value={distance !== null ? `${(distance / 1000).toFixed(1)} km` : '—'}
-              label="Distance"
-            />
-          </View>
-          <Note>Active calories count all of today’s movement, not just workouts.</Note>
-        </Block>
+        <HealthPart title="Today" testID="health-activity-today">
+          <StatStrip
+            figures={[
+              {
+                value: calories !== null ? Math.round(calories).toLocaleString('en-US') : '—',
+                label: 'Active Cal',
+              },
+              { value: exercise !== null ? `${Math.round(exercise)} min` : '—', label: 'Exercise' },
+              {
+                value: distance !== null ? `${(distance / 1000).toFixed(1)} km` : '—',
+                label: 'Distance',
+              },
+            ]}
+          />
+          <HealthNote>Active calories count all of today’s movement, not just workouts.</HealthNote>
+        </HealthPart>
       ) : null}
     </>
   );
@@ -539,7 +526,7 @@ const HEART_KEYS: MetricKey[] = [
   'hrRecovery',
 ];
 
-export function HeartPage({ setup, summary, accent, open }: PageProps) {
+export function HeartPage({ setup, summary, open }: PageProps) {
   if (!setup || !hasWearable(setup) || !summary) {
     return (
       <Needs
@@ -547,7 +534,6 @@ export function HeartPage({ setup, summary, accent, open }: PageProps) {
         title="Heart data comes from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
-        accent={accent}
       />
     );
   }
@@ -558,38 +544,32 @@ export function HeartPage({ setup, summary, accent, open }: PageProps) {
   );
   if (keys.length === 0) {
     return (
-      <Block accent={accent} testID="health-heart-empty">
-        <Text style={styles.title}>Nothing from your watch or ring yet</Text>
-        <Note>Wear it through a day and a night, and it fills in as it syncs.</Note>
-      </Block>
+      <Empty
+        testID="health-heart-empty"
+        title="Nothing from your watch or ring yet"
+        note="Wear it through a day and a night, and it fills in as it syncs."
+      />
     );
   }
-  const pairs: MetricKey[][] = [];
-  for (let i = 0; i < keys.length; i += 2) pairs.push(keys.slice(i, i + 2));
   return (
     <>
-      <Block accent={accent} testID="health-heart">
-        <View style={styles.grid}>
-          {pairs.map((pair) => (
-            <View key={pair.join()} style={styles.gridRow}>
-              {pair.map((key) => (
-                <MetricTile
-                  key={key}
-                  testID={`health-heart-${key}`}
-                  reading={readingFor(key, summary, last)}
-                  accent={accent}
-                  onPress={() => open('metric', key)}
-                />
-              ))}
-              {pair.length === 1 ? <View style={styles.flex} /> : null}
-            </View>
+      <HealthPart first testID="health-heart">
+        <View>
+          {keys.map((key, i) => (
+            <MetricRow
+              key={key}
+              testID={`health-heart-${key}`}
+              reading={readingFor(key, summary, last)}
+              divider={i > 0}
+              onPress={() => open('metric', key)}
+            />
           ))}
         </View>
-      </Block>
-      <Note>
+      </HealthPart>
+      <HealthNote style={styles.pageNote}>
         Each against your usual, from the 30 days before (the 7 days before while it’s learned). For
         general fitness, not medical advice. Tap a figure for what it means.
-      </Note>
+      </HealthNote>
     </>
   );
 }
@@ -643,7 +623,17 @@ export function TrainingPage({ setup, summary, accent }: PageProps) {
   }
   return (
     <>
-      <Block title="Last 4 weeks" accent={accent} testID="health-training-weeks">
+      <HealthPart first title="This week">
+        <StatStrip
+          figures={[
+            { value: `${latest.workouts}`, label: 'Workouts' },
+            { value: volumeText(latest.volume), label: 'Volume' },
+            { value: `${latest.sets}`, label: 'Sets' },
+          ]}
+        />
+      </HealthPart>
+
+      <HealthPart title="Last 4 weeks" testID="health-training-weeks">
         <View style={styles.weekHeader}>
           <View style={styles.weekLabelCol} />
           {weeks.map((week) => (
@@ -668,20 +658,12 @@ export function TrainingPage({ setup, summary, accent }: PageProps) {
             <Text style={styles.weekLatest}>{row.latest}</Text>
           </View>
         ))}
-        <Note>
+        <HealthNote>
           {rows.length > 2
             ? 'Training from Progresso, sleep and HRV from your watch or ring, week by week from Monday.'
             : 'Your training, week by week from Monday, from Progresso.'}
-        </Note>
-      </Block>
-
-      <Block title="This week" accent={accent}>
-        <View style={styles.stats}>
-          <StatBlock value={`${latest.workouts}`} label="Workouts" valueColor={accent} />
-          <StatBlock value={volumeText(latest.volume)} label="Volume" />
-          <StatBlock value={`${latest.sets}`} label="Sets" />
-        </View>
-      </Block>
+        </HealthNote>
+      </HealthPart>
     </>
   );
 }
@@ -693,26 +675,25 @@ export function TrainingPage({ setup, summary, accent }: PageProps) {
  * Coming Soon, nothing to tap.
  */
 function OuraDevice({ accent }: { accent: string }) {
-  return OURA_OPEN ? <OuraCard accent={accent} /> : <OuraSoon accent={accent} />;
+  return OURA_OPEN ? <OuraCard accent={accent} /> : <OuraSoon />;
 }
 
-function OuraSoon({ accent }: { accent: string }) {
+function OuraSoon() {
   return (
-    <AppCard testID="health-device-oura">
-      <View style={styles.deviceHead}>
-        <DeviceIcon device="oura" accent={accent} size={36} />
-        <View style={styles.flex}>
-          <Text style={styles.rowName}>Oura Ring</Text>
-          <Text style={styles.caption}>Connecting Oura directly is on its way</Text>
-        </View>
-        <Badge
-          testID="health-device-oura-coming-soon"
-          label="Coming Soon"
-          color={colors.textMuted}
-          backgroundColor={colors.surfaceRaised}
-        />
-      </View>
-    </AppCard>
+    <HealthPart testID="health-device-oura">
+      <DeviceRow
+        device="oura"
+        line="Connecting Oura directly is on its way"
+        right={
+          <Badge
+            testID="health-device-oura-coming-soon"
+            label="Coming Soon"
+            color={colors.textMuted}
+            backgroundColor={colors.surfaceRaised}
+          />
+        }
+      />
+    </HealthPart>
   );
 }
 
@@ -720,13 +701,15 @@ export function DevicesPage({ setup, accent, open, connectAppleHealth }: PagePro
   if (!setup || !anyDevice(setup)) {
     return (
       <>
-        <AppCard hero testID="health-devices-none">
-          <View style={styles.block}>
-            <Text style={styles.title}>You don’t need a wearable</Text>
-            <Note>
-              Health starts from your training. Add your iPhone, a watch or a ring any time for
-              steps, sleep, heart and recovery.
-            </Note>
+        <View testID="health-devices-none" style={styles.empty}>
+          <Text style={styles.emptyTitle} accessibilityRole="header">
+            You don’t need a wearable
+          </Text>
+          <Text style={styles.emptyNote}>
+            Health starts from your training. Add your iPhone, a watch or a ring any time for steps,
+            sleep, heart and recovery.
+          </Text>
+          <View style={styles.action}>
             <PrimaryButton
               testID="health-devices-set-up"
               label="Set Up Health"
@@ -734,53 +717,43 @@ export function DevicesPage({ setup, accent, open, connectAppleHealth }: PagePro
               accentColor={accent}
             />
           </View>
-        </AppCard>
+        </View>
         <OuraDevice accent={accent} />
       </>
     );
   }
   const mine = DEVICE_ORDER.filter((key) => setup[key]);
+  const onConnect =
+    APPLE_HEALTH_SYNC_ENABLED && needsAppleHealthSync(setup) ? connectAppleHealth : undefined;
+  const syncs = onConnect !== undefined;
   return (
     <>
-      {APPLE_HEALTH_SYNC_ENABLED && needsAppleHealthSync(setup) && connectAppleHealth ? (
-        <AppleHealthSyncCard accent={accent} onConnect={connectAppleHealth} />
-      ) : null}
+      {onConnect ? <AppleHealthSyncCard accent={accent} onConnect={onConnect} /> : null}
       {phoneOnly(setup) ? (
-        <AppCard testID="health-device-iphone">
-          <View style={styles.block}>
-            <View style={styles.deviceHead}>
-              <DeviceIcon device="iphone" accent={accent} />
-              <View style={styles.flex}>
-                <Text style={styles.rowName}>iPhone</Text>
-                <Text style={styles.caption}>
-                  Read from Apple Health on this phone, never stored
-                </Text>
-              </View>
-            </View>
-            <DeviceData device="iphone" accent={accent} />
-          </View>
-        </AppCard>
+        <HealthPart first={!syncs} testID="health-device-iphone">
+          <DeviceRow device="iphone" line="Read from Apple Health on this phone, never stored" />
+          <DeviceData device="iphone" accent={accent} />
+        </HealthPart>
       ) : null}
 
-      <Block
+      <HealthPart
+        first={!syncs && !phoneOnly(setup)}
         title="What you use"
         action="Change"
         onAction={() => open('setup')}
-        accent={accent}
         testID="health-devices-mine"
       >
         <View>
           {mine.map((device, i) => (
-            <View key={device} style={[styles.addDevice, i > 0 && styles.divider]}>
-              <DeviceIcon device={device} accent={accent} size={36} />
-              <View style={styles.flex}>
-                <Text style={styles.rowName}>{DEVICES[device].name}</Text>
-                <Text style={styles.caption}>Through {DEVICES[device].via}</Text>
-              </View>
-            </View>
+            <DeviceRow
+              key={device}
+              device={device}
+              line={`Through ${DEVICES[device].via}`}
+              divider={i > 0}
+            />
           ))}
         </View>
-      </Block>
+      </HealthPart>
 
       <OuraDevice accent={accent} />
     </>
@@ -799,6 +772,18 @@ export function sectionsFor(setup: DeviceSetup): { name: string; on: boolean }[]
     { name: 'Sleep', on: wearable },
     { name: 'Heart', on: wearable },
   ];
+}
+
+/** A step's heading and the line under it. */
+function SetupIntro({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={styles.setupIntro}>
+      <Text style={styles.setupTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      <Text style={styles.body}>{body}</Text>
+    </View>
+  );
 }
 
 /**
@@ -852,19 +837,16 @@ export function SetupPage({
   };
 
   return (
-    <>
+    <View style={styles.setup}>
       {step === 'pick' ? (
         <>
-          <View style={styles.setupIntro}>
-            <Text style={styles.setupTitle}>What do you use?</Text>
-            <Text style={styles.secondary}>
-              Pick everything you have. Health shows only what your devices measure.
-            </Text>
-          </View>
+          <SetupIntro
+            title="What do you use?"
+            body="Pick everything you have. Health shows only what your devices measure."
+          />
           <DeviceChoices
             chosen={chosen}
             none={none}
-            accent={accent}
             onChange={(next) => {
               setChosen(next.chosen);
               setNone(next.none);
@@ -882,32 +864,28 @@ export function SetupPage({
 
       {step === 'connect' ? (
         <>
-          <View style={styles.setupIntro}>
-            <Text style={styles.setupTitle}>
-              {viaApple ? 'Connect Apple Health' : 'Connect Oura'}
-            </Text>
-            <Text style={styles.secondary}>
-              {needsAppleHealthSync(final)
+          <SetupIntro
+            title={viaApple ? 'Connect Apple Health' : 'Connect Oura'}
+            body={
+              needsAppleHealthSync(final)
                 ? 'Your watch’s data reaches Progresso through Apple Health. It’s read only, never written.'
                 : viaApple
                   ? 'Your iPhone’s steps and walking are read from Apple Health on this phone, never stored.'
-                  : 'Your ring’s data reaches Progresso from Oura, once you sign in there. It’s read only, never written.'}
-            </Text>
-          </View>
-          {picked.map((device) => (
-            <AppCard key={device} testID={`health-setup-connect-${device}`}>
-              <View style={styles.block}>
-                <View style={styles.deviceHead}>
-                  <DeviceIcon device={device} accent={accent} />
-                  <View style={styles.flex}>
-                    <Text style={styles.rowName}>{DEVICES[device].name}</Text>
-                    <Text style={styles.caption}>Through {DEVICES[device].via}</Text>
-                  </View>
-                </View>
+                  : 'Your ring’s data reaches Progresso from Oura, once you sign in there. It’s read only, never written.'
+            }
+          />
+          <View>
+            {picked.map((device, i) => (
+              <View
+                key={device}
+                testID={`health-setup-connect-${device}`}
+                style={[styles.connectDevice, i > 0 && styles.divider]}
+              >
+                <DeviceRow device={device} line={`Through ${DEVICES[device].via}`} />
                 <DeviceData device={device} accent={accent} />
               </View>
-            </AppCard>
-          ))}
+            ))}
+          </View>
           {!viaApple ? null : (needsAppleHealthSync(final) ? syncConnected : asked) ? (
             <View testID="health-setup-connected" style={styles.connectedRow}>
               <StatusPill state="connected" accent={accent} />
@@ -955,28 +933,24 @@ export function SetupPage({
 
       {step === 'done' ? (
         <>
-          <View style={styles.setupIntro}>
-            <Text style={styles.setupTitle}>Your Health page</Text>
-            <Text style={styles.secondary}>
-              Made for what you use. Change it any time in Devices.
-            </Text>
+          <SetupIntro
+            title="Your Health page"
+            body="Made for what you use. Change it any time in Devices."
+          />
+          <View testID="health-setup-summary">
+            {sectionsFor(final).map((section, i) => (
+              <View key={section.name} style={[styles.listRow, i > 0 && styles.divider]}>
+                <Text style={[styles.listLabel, styles.flex, !section.on && styles.offText]}>
+                  {section.name}
+                </Text>
+                <Glyph
+                  icon={section.on ? 'check' : 'minus'}
+                  size={18}
+                  color={section.on ? accent : colors.textMuted}
+                />
+              </View>
+            ))}
           </View>
-          <AppCard testID="health-setup-summary">
-            <View>
-              {sectionsFor(final).map((section, i) => (
-                <View key={section.name} style={[styles.historyRow, i > 0 && styles.divider]}>
-                  <Text style={[styles.historyValue, !section.on && styles.offText]}>
-                    {section.name}
-                  </Text>
-                  <Feather
-                    name={section.on ? 'check' : 'minus'}
-                    size={16}
-                    color={section.on ? accent : colors.textMuted}
-                  />
-                </View>
-              ))}
-            </View>
-          </AppCard>
           {error ? (
             <Text testID="health-setup-error" style={styles.error}>
               {error}
@@ -991,13 +965,13 @@ export function SetupPage({
           />
         </>
       ) : null}
-    </>
+    </View>
   );
 }
 
 // --- Insights ------------------------------------------------------------------------------
 
-export function InsightsPage({ setup, summary, accent, open }: PageProps) {
+export function InsightsPage({ setup, summary, open }: PageProps) {
   const { allWorkouts } = useAllTimeStats();
   const insights = useMemo(
     () =>
@@ -1011,13 +985,12 @@ export function InsightsPage({ setup, summary, accent, open }: PageProps) {
         title="Insights come from a watch or ring"
         label="Set Up a Device"
         onPress={() => open('setup')}
-        accent={accent}
       />
     );
   }
   return (
     <>
-      <Block accent={accent} testID="health-insights">
+      <HealthPart first testID="health-insights">
         {insights.length > 0 ? (
           <View>
             {insights.map((insight, i) => (
@@ -1025,20 +998,19 @@ export function InsightsPage({ setup, summary, accent, open }: PageProps) {
                 key={insight.id}
                 testID={`health-insight-${insight.id}`}
                 insight={insight}
-                accent={accent}
                 divider={i > 0}
               />
             ))}
           </View>
         ) : (
-          <Text testID="health-insights-empty" style={styles.secondary}>
+          <Text testID="health-insights-empty" style={styles.body}>
             Nothing stands out yet. Insights come once there are a few weeks of your own data.
           </Text>
         )}
-      </Block>
-      <Note>
+      </HealthPart>
+      <HealthNote style={styles.pageNote}>
         What your own data shows, never why or what to do. For general fitness, not medical advice.
-      </Note>
+      </HealthNote>
     </>
   );
 }
@@ -1096,7 +1068,7 @@ function ShownFrom({
     }
   };
   return (
-    <Block title="Shown from" accent={accent} testID="health-metric-source">
+    <HealthPart title="Shown from" testID="health-metric-source">
       <SegmentedControl
         testID="health-metric-source-choice"
         options={choice.sources.map((source) => ({ value: source, label: sourceName(source) }))}
@@ -1106,17 +1078,17 @@ function ShownFrom({
         accentColor={accent}
         stretch
       />
-      <Note>
+      <HealthNote>
         {METRICS[metric].oura
           ? 'Your watch and your ring measure this differently, so one is shown at a time, never mixed.'
           : 'More than one of your devices measured this. Health shows the one you choose, everywhere.'}
-      </Note>
+      </HealthNote>
       {error ? (
         <Text testID="health-metric-source-error" style={styles.error}>
           {error}
         </Text>
       ) : null}
-    </Block>
+    </HealthPart>
   );
 }
 
@@ -1128,11 +1100,7 @@ export function MetricPage({
 }: PageProps & { metric: MetricKey }) {
   const [period, setPeriod] = useState<'7' | '30' | '90'>('30');
   if (!summary) {
-    return (
-      <Block accent={accent} testID="health-metric-none">
-        <Text style={styles.title}>Nothing kept yet</Text>
-      </Block>
-    );
+    return <Empty testID="health-metric-none" title="Nothing kept yet" />;
   }
   const info = metricInfo(key, summary);
   const last = summary.days.length - 1;
@@ -1182,24 +1150,26 @@ export function MetricPage({
   const today = summary.days[last]!;
   return (
     <>
-      <AppCard hero testID="health-metric-hero">
-        <View style={styles.block}>
-          <View style={styles.metricHead}>
-            <Text testID="health-metric-value" style={styles.bigValue}>
-              {reading.value ?? '—'}
-              {reading.value && info.unit ? <Text style={styles.bigUnit}> {info.unit}</Text> : null}
-            </Text>
-            <TrendChip reading={reading} accent={accent} />
-          </View>
-          {lines.map((line) => (
-            <Text key={line} testID="health-metric-usual" style={styles.secondary}>
-              {line}
-            </Text>
-          ))}
-        </View>
-      </AppCard>
+      {/* The one big figure: the latest, with its usual (or how it compares) under it. */}
+      <View testID="health-metric-hero" style={styles.hero}>
+        <HeroFigure
+          testID="health-metric-value"
+          value={reading.value ?? '—'}
+          tail={reading.value && info.unit ? ` ${info.unit}` : undefined}
+          label={
+            <View style={styles.heroLines}>
+              {lines.map((line) => (
+                <Text key={line} testID="health-metric-usual" style={styles.heroLine}>
+                  {line}
+                </Text>
+              ))}
+              <TrendChip reading={reading} />
+            </View>
+          }
+        />
+      </View>
 
-      <Block accent={accent} testID="health-metric-chart">
+      <HealthPart testID="health-metric-chart">
         <SegmentedControl
           testID="health-metric-period"
           options={[...PERIODS]}
@@ -1207,6 +1177,7 @@ export function MetricPage({
           onChange={setPeriod}
           accentColor={accent}
           stretch
+          sliding
         />
         {values.some((v) => v !== null) ? (
           <Columns
@@ -1215,39 +1186,40 @@ export function MetricPage({
             height={120}
             color={accent}
             band={band}
+            bandReplay={period}
             gap={days === 30 ? 2 : 6}
             testID="health-metric-columns"
           />
         ) : (
-          <Note>Nothing in these days.</Note>
+          <HealthNote>Nothing in these days.</HealthNote>
         )}
         <View style={styles.spread}>
-          <Text style={styles.caption}>{days === 90 ? '12 weeks ago' : `${days} days ago`}</Text>
-          <Text style={styles.caption}>
+          <Text style={styles.footnote}>{days === 90 ? '12 weeks ago' : `${days} days ago`}</Text>
+          <Text style={styles.footnote}>
             {days === 90 ? 'Weekly averages' : band ? 'Each day · shaded: your usual' : 'Each day'}
           </Text>
-          <Text style={styles.caption}>Today</Text>
+          <Text style={styles.footnote}>Today</Text>
         </View>
-      </Block>
+      </HealthPart>
 
       <ShownFrom metric={key} summary={summary} accent={accent} reload={reload} />
 
-      <Block title="About" accent={accent}>
-        <Text style={styles.secondaryBright}>{info.about}</Text>
+      <HealthPart title="About">
+        <Text style={styles.lineBright}>{info.about}</Text>
         <View>
-          <View style={styles.historyRow}>
-            <Text style={styles.historyDay}>Source</Text>
+          <View style={styles.listRow}>
+            <Text style={[styles.listLabel, styles.flex]}>Source</Text>
             <SourceTag label={reading.source} />
           </View>
-          <View style={[styles.historyRow, styles.divider]}>
-            <Text style={styles.historyDay}>Last measured</Text>
-            <Text style={styles.historyValue}>
+          <View style={[styles.listRow, styles.divider]}>
+            <Text style={[styles.listLabel, styles.flex]}>Last measured</Text>
+            <Text style={styles.listFigure}>
               {at < 0 ? '—' : at === last ? 'Today' : shortDay(summary.days[at]!, today)}
             </Text>
           </View>
         </View>
-        <Note>For general fitness, not medical advice.</Note>
-      </Block>
+        <HealthNote>For general fitness, not medical advice.</HealthNote>
+      </HealthPart>
     </>
   );
 }
@@ -1257,108 +1229,69 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  block: {
-    gap: spacing.md,
+  hero: {
+    gap: spacing.sm,
+  },
+  heroLines: {
+    gap: 2,
+  },
+  heroLine: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+  },
+  empty: {
+    gap: spacing.xs,
+  },
+  emptyTitle: {
+    ...typeScale.title2,
+    color: colors.textPrimary,
+  },
+  emptyNote: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  action: {
+    marginTop: spacing.md,
   },
   recovery: {
     gap: 2,
   },
-  title: {
-    ...typeScale.cardTitle,
-    fontSize: 18,
-    color: colors.textPrimary,
-  },
-  kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    letterSpacing: 1,
-  },
-  bigValue: {
-    fontFamily: fonts.monoBold,
-    fontSize: 36,
-    color: colors.textPrimary,
-  },
-  bigUnit: {
-    ...typeScale.body,
-    fontFamily: fonts.body,
+  body: {
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
-  note: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-  },
-  caption: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-  },
-  secondary: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  secondaryBright: {
-    ...typeScale.secondary,
+  lineBright: {
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
   },
-  stats: {
-    flexDirection: 'row',
-    gap: widgetGap,
+  footnote: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  pageNote: {
+    marginTop: spacing.lg,
   },
   spread: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-  },
-  bedWake: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  bedWakeLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
-    marginHorizontal: spacing.sm,
-  },
-  legend: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: spacing.sm,
-  },
-  legendItem: {
-    width: '50%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
   },
   swatch: {
     width: 10,
     height: 10,
     borderRadius: 3,
   },
-  legendName: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  legendValue: {
-    ...typeScale.secondary,
-    fontFamily: fonts.semibold,
-    color: colors.textPrimary,
-    marginLeft: 'auto',
-    marginRight: spacing.lg,
-  },
-  historyRow: {
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 40,
+    gap: spacing.sm,
+    minHeight: 44,
   },
-  historyDay: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+  listLabel: {
+    ...typeScale.subhead,
+    color: colors.textPrimary,
   },
-  historyValue: {
-    ...typeScale.secondary,
-    fontFamily: fonts.semibold,
+  listFigure: {
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   offText: {
@@ -1366,7 +1299,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   trainingRow: {
     flexDirection: 'row',
@@ -1374,35 +1307,23 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: 56,
   },
-  rowIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   rowName: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
-  rowValue: {
-    fontFamily: fonts.monoBold,
-    fontSize: 15,
-    color: colors.textPrimary,
+  rowWords: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
   },
-  grid: {
-    gap: widgetGap,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: widgetGap,
+  rowFigure: {
+    ...inlineFigure,
+    ...typeScale.figureM,
   },
   connectedRow: {
     alignItems: 'flex-start',
   },
   error: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   weekHeader: {
@@ -1411,7 +1332,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   weekHeaderText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     flex: 1,
     textAlign: 'center',
@@ -1420,7 +1341,7 @@ const styles = StyleSheet.create({
     width: 64,
   },
   weekLatestCol: {
-    width: 56,
+    width: 60,
   },
   weekRow: {
     flexDirection: 'row',
@@ -1428,21 +1349,26 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   weekLabel: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     width: 64,
   },
   weekLatest: {
-    ...typeScale.secondary,
-    fontFamily: fonts.semibold,
+    ...typeScale.figureS,
     color: colors.textPrimary,
-    width: 56,
+    width: 60,
     textAlign: 'right',
   },
-  deviceHead: {
+  deviceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    minHeight: 56,
+    paddingVertical: spacing.xs,
+  },
+  connectDevice: {
+    gap: spacing.sm,
+    paddingBottom: spacing.md,
   },
   chips: {
     flexDirection: 'row',
@@ -1456,30 +1382,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceLift,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
   },
   chipText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  addDevice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 60,
-    paddingVertical: spacing.sm,
+  chipOwn: {
+    fontFamily: fonts.semibold,
+    color: colors.textPrimary,
   },
-  metricHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  setup: {
+    gap: spacing.lg,
   },
   setupIntro: {
     gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
   },
   setupTitle: {
-    ...typeScale.screenTitle,
+    ...typeScale.title1,
     color: colors.textPrimary,
   },
 });

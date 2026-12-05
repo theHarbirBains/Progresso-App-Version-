@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TextButton } from '../../design/Button';
 import { Text } from '../../design/Text';
-import { colors, fonts, spacing, typeScale } from '../../design/theme';
+import { colors, spacing, typeScale } from '../../design/theme';
 import { supabase } from '../../lib/supabase';
 import { localDayKey } from './sleepNights';
 import { nearDayName } from './syncCardParts';
@@ -129,18 +129,19 @@ export function SyncHistory({
 
   return (
     <View testID={`sync-history-${provider}`}>
-      <Text style={styles.kicker}>RECENT SYNCS</Text>
+      <Text style={styles.subheading} accessibilityRole="header">
+        Recent syncs
+      </Text>
       {body}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    letterSpacing: 1,
+  // A heading inside a part, as the Exercise Guide's: headline, quieter than the part's own.
+  subheading: {
+    ...typeScale.headline,
+    color: colors.textSecondary,
     marginBottom: spacing.xs,
   },
   row: {
@@ -151,22 +152,22 @@ const styles = StyleSheet.create({
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   flex: {
     flex: 1,
     minWidth: 0,
   },
   when: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   note: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   what: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textPrimary,
     textAlign: 'right',
     maxWidth: '55%',

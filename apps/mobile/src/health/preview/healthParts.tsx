@@ -1,10 +1,10 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { TextButton } from '../../design/Button';
 import { Glyph } from '../../design/Glyph';
 import { Text } from '../../design/Text';
-import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../../design/theme';
+import { colors, fonts, minTouchTarget, spacing, typeScale } from '../../design/theme';
 import { STANDING_WORDS } from '../data/baselines';
 import type { MetricReading } from '../data/healthSummary';
 import type { HealthInsight } from '../data/insights';
@@ -20,7 +20,7 @@ type FeatherName = ComponentProps<typeof Feather>['name'];
  * A metric against its usual or the days before ("Within usual", "+4 ms"), with an arrow of the way
  * it went -- never coloured as good or bad.
  */
-export function TrendChip({ reading }: { reading: MetricReading; accent?: string }) {
+export function TrendChip({ reading }: { reading: MetricReading }) {
   if (!reading.change) return null;
   const icon: FeatherName =
     reading.direction === 'up'
@@ -77,7 +77,6 @@ export function BlockTitle({
   action?: string;
   onAction?: () => void;
   actionTestID?: string;
-  accent?: string;
 }) {
   return (
     <View style={styles.blockTitle}>
@@ -128,39 +127,19 @@ export function HealthPart({
 }
 
 /** One quiet line under a part or a figure: never a paragraph. */
-export function HealthNote({ children, testID }: { children: ReactNode; testID?: string }) {
-  return (
-    <Text testID={testID} style={styles.note}>
-      {children}
-    </Text>
-  );
-}
-
-/** A raised, tappable block inside a card or page -- never a card inside a card. */
-export function Tile({
+export function HealthNote({
   children,
-  onPress,
   testID,
   style,
-  accessibilityLabel,
 }: {
   children: ReactNode;
-  onPress?: () => void;
   testID?: string;
-  style?: StyleProp<ViewStyle>;
-  accessibilityLabel?: string;
+  style?: StyleProp<TextStyle>;
 }) {
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.tile, pressed && styles.tilePressed, style]}
-    >
+    <Text testID={testID} style={[styles.note, style]}>
       {children}
-    </Pressable>
+    </Text>
   );
 }
 
@@ -190,7 +169,6 @@ export function InsightRow({
   testID,
 }: {
   insight: HealthInsight;
-  accent?: string;
   divider?: boolean;
   testID?: string;
 }) {
@@ -212,48 +190,6 @@ export function InsightRow({
   );
 }
 
-/** A metric in a small tile: its name, value and unit, the day it's from if earlier, its change. */
-export function MetricTile({
-  reading,
-  accent,
-  onPress,
-  testID,
-}: {
-  reading: MetricReading;
-  accent: string;
-  onPress?: () => void;
-  testID?: string;
-}) {
-  const measured = reading.value !== null;
-  return (
-    <Tile
-      testID={testID}
-      onPress={measured ? onPress : undefined}
-      style={styles.metricTile}
-      accessibilityLabel={readingLabel(reading)}
-    >
-      <View style={styles.metricTileTop}>
-        <Feather name={reading.icon} size={14} color={measured ? accent : colors.textMuted} />
-        <Text style={styles.metricTileName} numberOfLines={1}>
-          {reading.short}
-        </Text>
-      </View>
-      {measured ? (
-        <>
-          <Text style={styles.metricTileValue} numberOfLines={1}>
-            {reading.value}
-            {reading.unit ? <Text style={styles.unit}> {reading.unit}</Text> : null}
-          </Text>
-          <TrendChip reading={reading} />
-          {reading.asOf ? <Text style={styles.asOf}>{reading.asOf}</Text> : null}
-        </>
-      ) : (
-        <Text style={styles.unavailable}>Not measured yet</Text>
-      )}
-    </Tile>
-  );
-}
-
 /**
  * A metric as a row on a hairline (Meet Day): its name over where it's from, its figure in mono
  * over how it compares, and a chevron where it opens. Lights while pressed.
@@ -265,7 +201,6 @@ export function MetricRow({
   testID,
 }: {
   reading: MetricReading;
-  accent?: string;
   onPress?: () => void;
   divider?: boolean;
   testID?: string;
@@ -359,41 +294,7 @@ const styles = StyleSheet.create({
     ...typeScale.footnote,
     color: colors.textMuted,
   },
-  tile: {
-    padding: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceLift,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassBorder,
-  },
-  tilePressed: {
-    opacity: 0.75,
-  },
-  metricTile: {
-    flex: 1,
-    gap: 4,
-    minHeight: 92,
-  },
-  metricTileTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metricTileName: {
-    ...typeScale.caption,
-    color: colors.textSecondary,
-    flex: 1,
-  },
-  metricTileValue: {
-    fontFamily: fonts.monoBold,
-    fontSize: 20,
-    color: colors.textPrimary,
-  },
   unit: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-  },
-  asOf: {
     ...typeScale.footnote,
     color: colors.textMuted,
   },

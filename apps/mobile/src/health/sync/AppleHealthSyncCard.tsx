@@ -1,10 +1,8 @@
-import { Feather } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { PrimaryButton } from '../../design/Button';
+import { Glyph } from '../../design/Glyph';
 import { Text } from '../../design/Text';
-import { radii } from '../../design/theme';
-import { withAlpha } from '../../theme/accentColor';
 import type { ConnectionState } from '../preview/healthCatalog';
 import { appleHealthMetricName } from './appleHealthMetrics';
 import {
@@ -24,7 +22,7 @@ import {
 import { SyncHistory } from './SyncHistory';
 
 // Apple Health as it really is -- the connection, its sync and what came in -- on Health's Devices
-// page (Phase 3, development builds only), above the prototype's sample devices.
+// page (Phase 3, development builds only), the page's first part.
 
 /** The connection's state as Health shows it. */
 export function appleHealthState(sync: AppleHealthSyncState): ConnectionState {
@@ -147,11 +145,8 @@ export function AppleHealthSyncCard({
   return (
     <SyncCard
       testID="apple-health-sync"
-      icon={
-        <View style={[local.icon, { backgroundColor: withAlpha(accent, 0.14) }]}>
-          <Feather name="heart" size={16} color={accent} />
-        </View>
-      }
+      icon={<Glyph icon="heart" size={22} />}
+      first
       title="Apple Health"
       subtitle="Your real data"
       state={state}
@@ -163,13 +158,3 @@ export function AppleHealthSyncCard({
     </SyncCard>
   );
 }
-
-const local = StyleSheet.create({
-  icon: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

@@ -756,7 +756,6 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 <DeviceChoices
                   chosen={draft.healthDevices ? fromStoredDevices(draft.healthDevices) : NO_DEVICES}
                   none={draft.healthDevices?.[0] === 'none'}
-                  accent={accent.accent}
                   onChange={({ chosen, none }) => {
                     const devices = toStoredDevices(none ? NO_DEVICES : chosen);
                     updateDraft({

@@ -179,7 +179,7 @@ export function OuraCard({ accent }: { accent: string }) {
   return (
     <SyncCard
       testID="health-device-oura"
-      icon={<DeviceIcon device="oura" accent={accent} size={36} />}
+      icon={<DeviceIcon device="oura" />}
       title="Oura Ring"
       subtitle="Through Oura, read by Progresso’s server"
       state={state}

@@ -2,8 +2,9 @@ import { StyleSheet, View } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
 import { SecondaryButton } from '../design/Button';
 import { Screen } from '../design/Screen';
+import { Skeleton } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import { useHealthData } from '../health/data/useHealthData';
 import { useHealthSetup } from '../health/data/useHealthSetup';
 import {
@@ -94,8 +95,20 @@ export function HealthPreviewScreen({ navigation, route }: Props) {
           />
         </View>
       ) : waiting ? (
-        <View testID="health-page-loading" style={styles.state}>
-          <Text style={styles.stateText}>Reading your health data…</Text>
+        <View
+          testID="health-page-loading"
+          style={styles.loading}
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Reading your health data"
+        >
+          <Skeleton width={140} height={36} radius={radii.sm} />
+          <Skeleton width={220} height={14} radius={radii.sm} />
+          <View style={styles.loadingRows}>
+            <Skeleton width={120} height={20} radius={radii.sm} />
+            <Skeleton height={44} radius={radii.sm} />
+            <Skeleton height={44} radius={radii.sm} />
+          </View>
         </View>
       ) : (
         <>
@@ -117,9 +130,17 @@ export function HealthPreviewScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Each page's parts carry their own room (sections on hairlines, Meet Day).
   content: {
-    gap: spacing.md,
     paddingBottom: spacing.xxxl,
+  },
+  loading: {
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  loadingRows: {
+    gap: spacing.sm,
+    marginTop: spacing.xl,
   },
   state: {
     gap: spacing.sm,
@@ -127,7 +148,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   stateText: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
 });

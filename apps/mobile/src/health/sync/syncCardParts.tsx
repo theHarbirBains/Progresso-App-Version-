@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppCard } from '../../design/AppCard';
 import { SecondaryButton, TextButton } from '../../design/Button';
 import { Text } from '../../design/Text';
 import { colors, fonts, spacing, typeScale } from '../../design/theme';
@@ -10,9 +9,9 @@ import { formatHealthValue } from './appleHealthMetrics';
 import type { LatestHealthValue } from './appleHealthSyncStore';
 import { localDayKey } from './sleepNights';
 
-// What a connection's card on Health's Devices page is made of -- Apple Health's and the Oura
-// Ring's alike: its head (what it is, its state and any problem), what came in, its recent syncs
-// (SyncHistory) and Sync Now / Disconnect.
+// What a connection's part of Health's Devices page is made of -- Apple Health's and the Oura
+// Ring's alike (Meet Day: a section on a hairline, never a card): its head (what it is, its state
+// and any problem), what came in, its recent syncs (SyncHistory) and Sync Now / Disconnect.
 
 /** "Today" or "Yesterday" for a day (a day key, the phone's own day); null for one before. */
 export function nearDayName(day: string, now = new Date()): 'Today' | 'Yesterday' | null {
@@ -42,8 +41,10 @@ export function syncedAgo(at: string, now = new Date()): string {
   return new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-/** A connection's card: its icon, name and line, its state, a problem where there is one, then
- * what's in it. */
+/**
+ * A connection's part of the page: its glyph, name and line, its state, a problem where there is
+ * one, then what's in it -- a section on a hairline (none above the page's first, `first`).
+ */
 export function SyncCard({
   testID,
   icon,
@@ -53,6 +54,7 @@ export function SyncCard({
   accent,
   error,
   errorTestID,
+  first,
   children,
 }: {
   testID: string;
@@ -63,27 +65,28 @@ export function SyncCard({
   accent: string;
   error: string | null | undefined;
   errorTestID: string;
+  first?: boolean;
   children: ReactNode;
 }) {
   return (
-    <AppCard testID={testID}>
-      <View style={syncCardStyles.block}>
-        <View style={syncCardStyles.head}>
-          {icon}
-          <View style={syncCardStyles.flex}>
-            <Text style={syncCardStyles.title}>{title}</Text>
-            <Text style={syncCardStyles.note}>{subtitle}</Text>
-          </View>
-          <StatusPill state={state} accent={accent} />
-        </View>
-        {error ? (
-          <Text testID={errorTestID} style={syncCardStyles.error}>
-            {error}
+    <View testID={testID} style={[syncCardStyles.block, !first && syncCardStyles.rule]}>
+      <View style={syncCardStyles.head}>
+        {icon}
+        <View style={syncCardStyles.flex}>
+          <Text style={syncCardStyles.title} accessibilityRole="header">
+            {title}
           </Text>
-        ) : null}
-        {children}
+          <Text style={syncCardStyles.subtitle}>{subtitle}</Text>
+        </View>
       </View>
-    </AppCard>
+      <StatusPill state={state} accent={accent} />
+      {error ? (
+        <Text testID={errorTestID} style={syncCardStyles.error}>
+          {error}
+        </Text>
+      ) : null}
+      {children}
+    </View>
   );
 }
 
@@ -105,7 +108,9 @@ export function LatestReadings({
 }) {
   return (
     <View testID={testID}>
-      <Text style={syncCardStyles.kicker}>WHAT CAME IN</Text>
+      <Text style={syncCardStyles.subheading} accessibilityRole="header">
+        What came in
+      </Text>
       {rows.length === 0 ? (
         <Text style={syncCardStyles.note}>{empty}</Text>
       ) : (
@@ -169,6 +174,13 @@ export const syncCardStyles = StyleSheet.create({
   block: {
     gap: spacing.md,
   },
+  // A part on a hairline (Meet Day), more room above it than inside.
+  rule: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -179,29 +191,33 @@ export const syncCardStyles = StyleSheet.create({
     minWidth: 0,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
+  subtitle: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   error: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
   facts: {
     gap: 2,
   },
   fact: {
-    ...typeScale.label,
+    ...typeScale.subhead,
+    fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
-  kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    letterSpacing: 1,
+  // A heading inside a part, as the Exercise Guide's: headline, quieter than the part's own.
+  subheading: {
+    ...typeScale.headline,
+    color: colors.textSecondary,
     marginBottom: spacing.xs,
   },
   row: {
@@ -212,21 +228,21 @@ export const syncCardStyles = StyleSheet.create({
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   rowName: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flex: 1,
   },
   rowValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   rowDay: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
-    width: 84,
+    width: 88,
     textAlign: 'right',
   },
   actions: {
