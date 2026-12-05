@@ -40,7 +40,7 @@ type Step = 'photo' | 'friends' | 'health';
  * for anyone on Progresso by name or username, and with nothing typed the people in their contacts
  * already on Progresso (Harbir's call, 2026-12-03: contacts and search), each to follow -- each
  * step skippable -- then, for someone who said in onboarding they use an iPhone or a watch,
- * **Connect Apple Health** (Health, development builds only for now: Harbir's call, 2026-12-04 --
+ * **Connect Apple Health** (Health, wherever it's on -- everyone's since 2026-12-05; Harbir's call, 2026-12-04 --
  * ask in onboarding, connect once the account exists). It first reads the profile, daily targets and
  * training history again, so the app opens on everything onboarding just saved -- a trainer's
  * history claimed with their code among it (it moved after the account's first, empty read).

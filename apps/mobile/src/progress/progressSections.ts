@@ -21,7 +21,7 @@ export const PROGRESS_SECTIONS = [
   { key: 'AllTime', label: 'All Time', icon: 'calendar' },
   { key: 'Steps', label: 'Steps', icon: 'trending-up' },
   // Health: the person's Apple Health steps (what was the Steps tab -- Harbir's call, November
-  // 2026), and in development builds a way into the Health prototype (Phase 1, sample data).
+  // 2026), and Health itself while HEALTH_PREVIEW_ENABLED (everyone's since 2026-12-05).
   { key: 'Health', label: 'Health', icon: 'heart' },
 ] as const;
 

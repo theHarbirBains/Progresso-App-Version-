@@ -1,11 +1,12 @@
 import type { MetricKey } from './healthCatalog';
 
 /**
- * Health (the Health & Wearables brief, real data since Phase 5, your usual and insights since Phase 6) shows only in development builds
- * -- Expo Go and dev clients -- until Harbir switches it on for everyone; TestFlight and the App
- * Store keep the steps alone. (Its name is from Phase 1's prototype.)
+ * Health itself (the Health & Wearables brief: real data since Phase 5, your usual and insights
+ * since Phase 6) -- on for everyone since Harbir switched it on, 2026-12-05, after showing only in
+ * development builds. Turned false, Progress's Health tab is the steps alone. (Its name is from
+ * Phase 1's prototype.)
  */
-export const HEALTH_PREVIEW_ENABLED: boolean = __DEV__;
+export const HEALTH_PREVIEW_ENABLED: boolean = true;
 
 /** Health's pages beyond the overview. */
 export type HealthPage =

@@ -22,7 +22,7 @@ import {
 import { SyncHistory } from './SyncHistory';
 
 // Apple Health as it really is -- the connection, its sync and what came in -- on Health's Devices
-// page (Phase 3, development builds only), the page's first part.
+// page (Phase 3), the page's first part.
 
 /** The connection's state as Health shows it. */
 export function appleHealthState(sync: AppleHealthSyncState): ConnectionState {

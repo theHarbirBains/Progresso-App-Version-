@@ -2,7 +2,7 @@ import { request } from './apiClient';
 
 // Health data's writes go through the API (apps/api/src/health-data), which checks every value and
 // saves a sync whole; reading is straight from Supabase under RLS. Phase 3 of the Health &
-// Wearables brief: Apple Health, from a development build only for now.
+// Wearables brief: Apple Health, from every build since 2026-12-05.
 
 export type AppleHealthTrigger = 'connect' | 'app_open' | 'background' | 'manual' | 'backfill';
 

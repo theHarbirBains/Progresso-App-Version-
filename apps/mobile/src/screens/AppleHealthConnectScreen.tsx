@@ -47,8 +47,8 @@ const KEPT: { icon: FeatherName; text: string }[] = [
 ];
 
 /**
- * Connect Apple Health (Phase 3 of the Health & Wearables brief, development builds only for
- * now): what's read and how it's kept, then iPhone's own permission sheet, then the first 90 days
+ * Connect Apple Health (Phase 3 of the Health & Wearables brief, for everyone since 2026-12-05):
+ * what's read and how it's kept, then iPhone's own permission sheet, then the first 90 days
  * brought in. Meet Day: a plain title, then what's read and how it's kept as rows on hairlines,
  * each with its glyph as a plain mark -- no card, no icon in a well.
  */

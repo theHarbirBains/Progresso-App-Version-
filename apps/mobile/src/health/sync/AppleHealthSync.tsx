@@ -17,8 +17,8 @@ const CHANGE_SETTLE_MS = 3000;
 /**
  * Keeps Apple Health sync in step with the app, rendering nothing: who's signed in, a sync as the
  * app opens and comes back to the front, and one whenever HealthKit says it has something new --
- * in the background too, where HealthKit wakes Progresso (configureBackgroundTypes). Only in
- * development builds for now (APPLE_HEALTH_SYNC_ENABLED).
+ * in the background too, where HealthKit wakes Progresso (configureBackgroundTypes). Wherever
+ * APPLE_HEALTH_SYNC_ENABLED -- everyone's since 2026-12-05.
  */
 export function AppleHealthSync() {
   return APPLE_HEALTH_SYNC_ENABLED ? <AppleHealthSyncWork /> : null;

@@ -222,7 +222,7 @@ export const STEP_ORDER = [
   'howItWorks',
   'emailPreference',
   'pushNotifications',
-  // Where Apple Health is there to ask: what they use (Health, development builds only for now),
+  // Where Apple Health is there to ask: what they use (Health, while HEALTH_PREVIEW_ENABLED),
   // then whether to read their steps.
   'healthDevices',
   'appleHealth',

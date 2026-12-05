@@ -19,7 +19,7 @@ import {
 import { localDayKey } from './sleepNights';
 import { addDays, startOfDay } from '../../lib/dayKey';
 
-// Apple Health sync (Phase 3 of the Health & Wearables brief, development builds only for now --
+// Apple Health sync (Phase 3 of the Health & Wearables brief, on for everyone since 2026-12-05 --
 // APPLE_HEALTH_SYNC_ENABLED): what's read, when, and what Health shows of it. One store for the
 // app: AppleHealthSync (mounted once) keeps it in step with sign-in, the app coming to the front
 // and HealthKit's wake-ups; Connect Apple Health and Devices read it and act through it.

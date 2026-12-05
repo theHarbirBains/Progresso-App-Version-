@@ -5,7 +5,7 @@ import { dayKey } from '../lib/dayKey';
 
 // Today's steps from Apple Health, and it never writes to it. The count is read on the phone each
 // time it's shown and kept nowhere: not in Supabase, not on our server. iPhone only. (Apple Health
-// sync for Health -- sync/, Phase 3, development builds only for now -- reads more, and keeps it.)
+// sync for Health -- sync/, Phase 3, on for everyone since 2026-12-05 -- reads more, and keeps it.)
 //
 // Apple Health never tells an app whether reading was allowed: someone who said no just gets no
 // steps back. So the app can only know whether it has asked, and a count of 0 may mean either.

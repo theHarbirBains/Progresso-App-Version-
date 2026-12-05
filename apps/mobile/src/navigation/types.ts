@@ -150,9 +150,9 @@ export type RootStackParamList = {
   /** Progress, on a section (Feed's Daily Steps widget opens Steps); Overview when absent. */
   ProgressOverview: { section?: ProgressSection } | undefined;
   ProgressExerciseDetail: { exerciseId: string; exerciseName: string };
-  /** Health's deeper pages -- PHASE 1 PROTOTYPE, sample data, development builds only. */
+  /** Health's deeper pages (health/pages) -- Recovery, Sleep, Devices, a metric's page... */
   HealthPreview: HealthPreviewParams;
-  /** Connect Apple Health (Phase 3, development builds only for now): what's read, then iPhone's ask. */
+  /** Connect Apple Health (Phase 3): what's read and how it's kept, then iPhone's ask. */
   AppleHealthConnect: undefined;
   /** Workout Splits, on its My Splits or Programs tab (My Splits when absent). */
   WorkoutSplits: undefined;
