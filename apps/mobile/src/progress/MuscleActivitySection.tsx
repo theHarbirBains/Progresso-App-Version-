@@ -818,10 +818,6 @@ const styles = StyleSheet.create({
     rowGap: spacing.xs,
     marginTop: spacing.md,
   },
-  legendLead: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
-  },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',

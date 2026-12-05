@@ -412,11 +412,6 @@ export function restLabel(seconds: number): string {
 }
 
 /** Everything a variation trains, across its days, in the usual order. */
-export function variationMuscles(variation: ProgramVariation): SplitMuscleGroup[] {
-  const worked = new Set(variation.days.flatMap((day) => day.muscleGroups));
-  return SPLIT_MUSCLE_GROUPS.filter((group) => worked.has(group));
-}
-
 /** "Chest, Shoulders, Triceps". */
 export function musclesText(groups: readonly SplitMuscleGroup[]): string {
   return groups.map((group) => SPLIT_MUSCLE_GROUP_LABELS[group]).join(', ');

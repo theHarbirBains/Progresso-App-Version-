@@ -40,42 +40,11 @@ export const workoutSplitStyles = StyleSheet.create({
     gap: widgetGap,
     paddingHorizontal: SPLITS_GUTTER,
   },
-  // A heading after a widget: more room above it than between widgets, so each part of the page
-  // (the active split, the rest, finding one) reads as its own.
-  sectionGap: {
-    marginTop: spacing.lg,
-  },
-  // Create Workout Split, a little apart from the last split above it.
-  createWrap: {
-    marginTop: spacing.sm,
-  },
-  // The Browse Splits tab starts a little below the tabs, as My Splits' first heading does.
-  libraryTab: {
-    marginTop: spacing.md,
-    gap: widgetGap,
-  },
-  // My Splits' first heading, a little below the tabs.
-  firstHeading: {
-    marginTop: spacing.md,
-  },
-  // A section's cards, widgetGap apart.
-  cardStack: {
-    gap: widgetGap,
-  },
 
   // ---- Split view (read-only) ----------------------------------------------
   dayName: {
     ...typeScale.cardTitle,
     color: colors.textPrimary,
-  },
-  dayHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
-  // The day Start Workout will suggest next, on the active split.
-  nextMark: {
-    ...typeScale.label,
   },
   // A day's planned exercises, and the way into its plan.
   planLink: {
@@ -84,10 +53,6 @@ export const workoutSplitStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: spacing.sm,
-  },
-  planText: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
   },
   planAction: {
     ...typeScale.secondary,

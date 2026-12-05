@@ -1,5 +1,5 @@
 import { BUILTIN_CATALOG } from './illustrations/builtinCatalog.generated';
-import { regionsOf, sideOf } from './illustrations/muscleMap';
+import { regionsOf } from './illustrations/muscleMap';
 import { REGION_GROUP } from './illustrations/muscles';
 import { matchesExerciseSearch } from './exerciseQueries';
 import {
@@ -68,10 +68,7 @@ describe('movement categories', () => {
 });
 
 describe('a muscle group on the anatomy figure', () => {
-  it('shows each muscle group from the side it is on', () => {
-    expect(sideOf('back')).toBe('back');
-    expect(sideOf('hamstrings')).toBe('back');
-    expect(sideOf('chest')).toBe('front');
+  it('gives Other no muscles on the figure', () => {
     expect(regionsOf('other')).toEqual([]);
   });
 

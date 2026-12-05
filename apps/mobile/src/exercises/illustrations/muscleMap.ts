@@ -53,20 +53,6 @@ export function regionsOf(group: MuscleGroup): MuscleRegion[] {
   return MUSCLE_REGIONS.filter((region) => REGION_GROUP[region] === group);
 }
 
-/** Groups seen best from behind; every other is seen from the front. */
-const SEEN_FROM_BEHIND: ReadonlySet<MuscleGroup> = new Set([
-  'back',
-  'triceps',
-  'glutes',
-  'hamstrings',
-  'calves',
-]);
-
-/** The side a muscle group shows on. */
-export function sideOf(group: MuscleGroup): 'front' | 'back' {
-  return SEEN_FROM_BEHIND.has(group) ? 'back' : 'front';
-}
-
 /** The muscle groups the key names: the primary ones, then the secondary ones not already named. */
 export function legendGroups(
   highlight: MuscleHighlight,

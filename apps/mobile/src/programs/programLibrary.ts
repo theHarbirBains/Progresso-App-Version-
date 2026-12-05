@@ -329,9 +329,6 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
  */
 export const HOME_LIBRARY: readonly LibrarySection[] = [];
 
-/** The library's days-a-week choices, as the list gives them; All is beside them. */
-export const LIBRARY_FREQUENCIES: readonly number[] = [2, 3, 4, 5, 6, 7];
-
 /** How many different splits the library names: a title in two sections counts once. */
 export const LIBRARY_SPLIT_COUNT = new Set(
   PROGRAM_LIBRARY.flatMap((section) => section.entries.map((entry) => entry.title)),

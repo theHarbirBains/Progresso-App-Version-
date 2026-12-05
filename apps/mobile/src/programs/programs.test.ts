@@ -28,7 +28,6 @@ import {
   togglePriority,
   variationById,
   variationLabel,
-  variationMuscles,
   variationsOn,
   type ProgramFilters,
 } from './programs';
@@ -107,19 +106,6 @@ describe('reading a program', () => {
     expect(restLabel(90)).toBe('Rest 1 min 30 s');
     expect(restLabel(120)).toBe('Rest 2 min');
     expect(restLabel(45)).toBe('Rest 45 s');
-  });
-
-  it('gathers what a variation trains, in the usual order', () => {
-    expect(variationMuscles(defaultVariation(TEST_PROGRAM))).toEqual([
-      'chest',
-      'back',
-      'shoulders',
-      'biceps',
-      'triceps',
-      'quads',
-      'hamstrings',
-      'glutes',
-    ]);
   });
 
   it("names an exercise from the app's own catalogue", () => {

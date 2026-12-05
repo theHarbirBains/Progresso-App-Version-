@@ -6,7 +6,6 @@ import {
   entryDays,
   entryMatches,
   entryVariations,
-  LIBRARY_FREQUENCIES,
   LIBRARY_SPLIT_COUNT,
   libraryProblems,
   librarySections,
@@ -77,10 +76,6 @@ describe('the Workout Split Library', () => {
       'chest-arms-specialization',
     );
     expect(PROGRAM_CATALOG.map((p) => p.id)).toContain('back-arms-emphasis');
-  });
-
-  it('offers 2 to 7 days a week', () => {
-    expect(LIBRARY_FREQUENCIES).toEqual([2, 3, 4, 5, 6, 7]);
   });
 
   it('narrows to the titles fitting the filters, sections with none left out', () => {
