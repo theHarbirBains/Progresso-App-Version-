@@ -21,7 +21,8 @@ import { useRecentCardio } from '../cardio/useRecentCardio';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { foldSmoothly } from '../design/smoothLayout';
 import { LivePageTabs } from '../workouts/LivePageTabs';
-import { measurementTypeOf } from '../exercises/movementTypes';
+import { ExerciseRecordsSheets } from '../exercises/guide/ExerciseRecordsSheets';
+import { measurementTypeOf, type MeasurementType } from '../exercises/movementTypes';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList, RootStackScreenProps } from '../navigation/types';
 import { cancelLiveWorkout, finishLiveWorkout, resolveClientExercise } from '../lib/api';
@@ -198,6 +199,14 @@ export function LiveWorkoutView({
   // from `error`, which loading clears.
   const planError = planErrorParam ?? null;
   const [pickerOpen, setPickerOpen] = useState(false);
+  // View History's sheet (Harbir's ask, 2026-12-05 -- over the workout, never leaving it): the
+  // exercise it's for, kept while the sheet slides away, and whether it's open.
+  const [historyFor, setHistoryFor] = useState<{
+    exerciseId: string;
+    exerciseName: string;
+    measurementType: MeasurementType;
+  } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   // The cardio sheet: open on an activity to change, or on none to add one -- from scratch, or
   // from a recent one's figures (the Cardio page's Do It Again).
   const [cardioSheet, setCardioSheet] = useState<{
@@ -868,17 +877,18 @@ export function LiveWorkoutView({
           )}
           // Last time's sets, each beside today's matching set.
           lastTime={previousPerformance[exercise.exerciseId] ?? null}
-          // Exercise progress charts weights; a bodyweight or timed exercise has none to show --
-          // and the chart is your own, so a client's workout has none.
+          // Every time it was done, in a sheet over the workout -- any kind of exercise. It's your
+          // own history, so a client's workout has none.
           onViewHistory={
-            !clientId &&
-            previousPerformance[exercise.exerciseId] &&
-            measurementTypeOf(exercise) === 'weight_reps'
-              ? () =>
-                  navigation.navigate('ProgressExerciseDetail', {
+            !clientId && previousPerformance[exercise.exerciseId]
+              ? () => {
+                  setHistoryFor({
                     exerciseId: exercise.exerciseId,
                     exerciseName: exercise.exerciseName,
-                  })
+                    measurementType: measurementTypeOf(exercise),
+                  });
+                  setHistoryOpen(true);
+                }
               : undefined
           }
           sets={
@@ -1181,6 +1191,17 @@ export function LiveWorkoutView({
         }
         onClose={() => setCardioSheet(null)}
       />
+
+      {historyFor ? (
+        <ExerciseRecordsSheets
+          testID="active-workout-history"
+          exerciseId={historyFor.exerciseId}
+          exerciseName={historyFor.exerciseName}
+          measurementType={historyFor.measurementType}
+          open={historyOpen ? 'history' : null}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
     </>
   );
 }

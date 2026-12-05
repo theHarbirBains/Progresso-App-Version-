@@ -74,7 +74,7 @@ export async function saveOwnPhoto(exerciseId: string, localUri: string): Promis
   notify();
 }
 
-/** Removes the built-in's photo; its drawing shows again. */
+/** Removes the built-in's photo; its muscle figure shows again. */
 export async function removeOwnPhoto(exerciseId: string): Promise<void> {
   if (!source) throw new Error('Photos are not available.');
   await source.remove(exerciseId);

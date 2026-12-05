@@ -38,6 +38,16 @@ const extras = new Map<string, BuiltinExtras>([
       illustrationUrl: null,
     },
   ],
+  [
+    'pec-id',
+    {
+      slug: 'mc-pec-deck',
+      secondaryMuscleGroups: ['shoulders'],
+      searchAliases: [],
+      movementPattern: 'fly',
+      illustrationUrl: null,
+    },
+  ],
 ]);
 
 beforeEach(async () => {
@@ -85,6 +95,36 @@ describe('ExerciseOverview', () => {
     // The picture opens the guide.
     fireEvent.press(screen.getByTestId('exercise-overview-hero'));
     expect(onOpenGuide).toHaveBeenCalledTimes(1);
+  });
+
+  it('never shows a generated picture: Harbir’s video where it has one, else "Video demo coming soon"', async () => {
+    render(
+      <ExerciseOverview
+        details={rowDetails}
+        exerciseId="pulldown-id"
+        exerciseName="Lat Pulldown — V-Handle"
+        accentColor="#D99A50"
+      />,
+    );
+    await settle();
+    expect(screen.getByTestId('exercise-overview-coming-soon')).toHaveTextContent(
+      /Video demo coming soon/,
+    );
+    expect(screen.queryByTestId('exercise-overview-render')).toBeNull();
+    expect(screen.queryByTestId('exercise-overview-drawing')).toBeNull();
+    screen.unmount();
+
+    render(
+      <ExerciseOverview
+        details={{ ...rowDetails, muscleGroup: 'chest', equipment: 'machine' }}
+        exerciseId="pec-id"
+        exerciseName="Pec Deck"
+        accentColor="#D99A50"
+      />,
+    );
+    await settle();
+    expect(screen.getByTestId('exercise-overview-demo')).toBeTruthy();
+    expect(screen.queryByTestId('exercise-overview-coming-soon')).toBeNull();
   });
 
   it("shows a person's own exercise without a photo plainly: its name, muscle and setup", async () => {

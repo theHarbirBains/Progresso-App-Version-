@@ -68,11 +68,11 @@ function renderBrowser(over: Partial<Parameters<typeof ExerciseBrowser>[0]> = {}
 beforeAll(() => setBuiltinSources(null));
 
 describe('ExerciseBrowser and the built-in library', () => {
-  it('shows each built-in with its illustrated instructor, and a person’s own as before', () => {
+  it('shows each built-in with its muscle figure, and a person’s own as before', () => {
     renderBrowser();
-    expect(screen.getByTestId('exercise-item-kickback-photo-illustration')).toBeTruthy();
-    expect(screen.getByTestId('exercise-item-bench-photo-illustration')).toBeTruthy();
-    expect(screen.queryByTestId('exercise-item-mine-photo-illustration')).toBeNull();
+    expect(screen.getByTestId('exercise-item-kickback-photo-muscle')).toBeTruthy();
+    expect(screen.getByTestId('exercise-item-bench-photo-muscle')).toBeTruthy();
+    expect(screen.queryByTestId('exercise-item-mine-photo-muscle')).toBeNull();
   });
 
   it('opens how to do a built-in from its picture', () => {

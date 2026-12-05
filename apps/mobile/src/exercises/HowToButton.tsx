@@ -1,19 +1,22 @@
-import { useState } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Text } from '../design/Text';
-import { radii, spacing, typeScale } from '../design/theme';
+import { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { Press } from '../design/Press';
 import { withAlpha } from '../theme/accentColor';
 import { useBuiltinExtras } from './builtinExtras';
 import { ExerciseGuideSheet } from './ExerciseGuideSheet';
 import { hasIllustration } from './illustrations/exerciseArt';
 
+/** The round button's size: small beside the card's name, its touch the full 44pt. */
+const SIZE = 32;
+
 /**
- * A small pill in the accent under a built-in exercise's name -- "How to Do It" -- so it's plain
- * that its guide (how it's done, then its technique and setup) is one tap away. Nothing for a
- * person's own exercise, or a built-in without a drawing.
+ * A built-in exercise's guide, one tap away on its live card (Harbir's ask, 2026-12-05: quieter
+ * than the "How to Do It" pill it replaces, still plainly a button): a small round button in the
+ * accent's tint with a play mark -- the guide opens on its demonstration -- beside the card's
+ * menu. VoiceOver says what it opens. Nothing for a person's own exercise.
  */
-export function HowToPill({
+export function HowToButton({
   exerciseId,
   name,
   accentColor,
@@ -31,27 +34,26 @@ export function HowToPill({
   if (!exerciseId || !hasIllustration(extras?.slug)) return null;
   return (
     <>
-      <TouchableOpacity
+      <Press
         testID={testID}
         onPress={() => {
           setMade(true);
           setOpen(true);
         }}
-        hitSlop={6}
+        hitSlop={(44 - SIZE) / 2}
         accessibilityRole="button"
-        accessibilityLabel={`How to do ${name}, and its technique and setup`}
+        accessibilityLabel={`How to do ${name}`}
         style={[
-          styles.pill,
+          styles.button,
           {
-            backgroundColor: withAlpha(accentColor, 0.12),
-            borderColor: withAlpha(accentColor, 0.4),
+            backgroundColor: withAlpha(accentColor, 0.14),
+            borderColor: withAlpha(accentColor, 0.35),
           },
         ]}
       >
-        <Feather name="play-circle" size={12} color={accentColor} />
-        <Text style={[styles.label, { color: accentColor }]}>How to Do It</Text>
-        <Feather name="chevron-right" size={12} color={accentColor} />
-      </TouchableOpacity>
+        {/* The triangle's weight sits left of its box: nudged to look centred. */}
+        <Feather name="play" size={14} color={accentColor} style={styles.play} />
+      </Press>
       {made ? (
         <ExerciseGuideSheet
           testID={testID ? `${testID}-sheet` : undefined}
@@ -66,18 +68,15 @@ export function HowToPill({
 }
 
 const styles = StyleSheet.create({
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
+  button: {
+    width: SIZE,
+    height: SIZE,
+    borderRadius: SIZE / 2,
     borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  label: {
-    ...typeScale.caption,
+  play: {
+    marginLeft: 2,
   },
 });

@@ -321,7 +321,7 @@ describe('ExerciseDemoGuide', () => {
     expect(screen.getByTestId('exercise-guide-blank-stage')).toBeTruthy();
     // Saying the video's on its way.
     expect(screen.getByTestId('exercise-guide-video-coming-soon')).toHaveTextContent(
-      /Video coming soon/,
+      /Video demo coming soon/,
     );
     expect(screen.queryByTestId('exercise-guide-still')).toBeNull();
     expect(createVideoPlayer).not.toHaveBeenCalled();

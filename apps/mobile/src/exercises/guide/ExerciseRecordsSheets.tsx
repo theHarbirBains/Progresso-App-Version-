@@ -14,7 +14,7 @@ import { useAppTheme } from '../../theme/appThemeContext';
 import { useRangeFor } from '../../workouts/topSetRanges';
 import type { ExerciseLog, SetRecord } from '../../workouts/workoutQueries';
 import type { MeasurementType } from '../movementTypes';
-import { exerciseRecords, logEntries } from './exerciseLogs';
+import { exerciseRecords, logEntries, type DatedSet, type LogEntry } from './exerciseLogs';
 
 type Unit = 'kg' | 'lb';
 type WorkoutQueries = typeof import('../../workouts/workoutQueries');
@@ -49,6 +49,103 @@ function recordDate(iso: string): string {
     month: 'short',
     year: 'numeric',
   });
+}
+
+/** A set as History lists it: one figure, or a unilateral set's two sides where they differ. */
+function groupFigure(group: readonly SetRecord[], type: MeasurementType, unit: Unit): string {
+  const figures = group.map((set) => setFigure(set, type, unit));
+  return figures.every((figure) => figure === figures[0]) ? figures[0]! : figures.join(' / ');
+}
+
+/** Its PR as it stands, big in the accent, and a true 1 Rep Max where one's logged (PRs, History). */
+function Records({
+  pr,
+  oneRepMax,
+  type,
+  unit,
+  accent,
+  testID,
+}: {
+  pr: DatedSet;
+  oneRepMax: DatedSet | null;
+  type: MeasurementType;
+  unit: Unit;
+  accent: string;
+  testID: string;
+}) {
+  return (
+    <View style={styles.records}>
+      <View testID={`${testID}-pr`} style={styles.prHero}>
+        <Text style={[styles.prFigure, { color: accent }]}>{setFigure(pr.set, type, unit)}</Text>
+        <Text style={styles.meta}>Your best top set · {recordDate(pr.performedAt)}</Text>
+      </View>
+      {oneRepMax ? (
+        <View testID={`${testID}-one-rep-max`} style={styles.recordRow}>
+          <View style={styles.recordWords}>
+            <Text style={styles.recordLabel}>1 Rep Max</Text>
+            <Text style={styles.meta}>{recordDate(oneRepMax.performedAt)}</Text>
+          </View>
+          <Text style={styles.recordFigure}>
+            {`${formatWeightKg(oneRepMax.set.weightKg ?? 0, unit)}${unit}`}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * One time it was done, as History lists it: its day (PR where its top set was one), then every
+ * working set in order, the top set in chalk and the rest quieter.
+ */
+function Session({
+  entry,
+  unit,
+  divided,
+  testID,
+}: {
+  entry: LogEntry;
+  unit: Unit;
+  divided: boolean;
+  testID: string;
+}) {
+  const figures = entry.setGroups.map((group) => ({
+    figure: groupFigure(group, entry.measurementType, unit),
+    top: !!entry.topSet && group.some((set) => set.id === entry.topSet!.id),
+  }));
+  return (
+    <View
+      testID={testID}
+      style={[styles.session, divided && styles.divided]}
+      accessible
+      accessibilityLabel={[
+        logDate(entry.performedAt),
+        `${entry.sets} ${entry.sets === 1 ? 'set' : 'sets'}: ${figures
+          .map(({ figure }) => figure)
+          .join(', ')}`,
+        entry.topSet ? `top set ${setFigure(entry.topSet, entry.measurementType, unit)}` : null,
+        entry.pr ? 'a PR' : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+    >
+      <View style={styles.sessionHead}>
+        <Text style={styles.logDate}>{logDate(entry.performedAt)}</Text>
+        {entry.pr ? <Badge label="PR" testID={`${testID}-pr`} /> : null}
+      </View>
+      <View style={styles.sessionSets}>
+        {figures.map(({ figure, top }, i) => (
+          <Text
+            key={i}
+            testID={top ? `${testID}-top-set` : undefined}
+            style={[styles.setFigure, top && styles.topSetFigure]}
+          >
+            {figure}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 /**
@@ -88,6 +185,9 @@ function useExerciseLogs(exerciseId: string, wanted: boolean) {
  * never the exercise's whole page): each a sheet over it. PRs is the exercise's PR as it stands,
  * its best top set ever, and a true 1 Rep Max where one's logged; Logs is every time it was done,
  * newest first, each its top set and working sets, marked PR where it was one. Its own rows only.
+ * History is the live workout's View History (Harbir's ask, 2026-12-05 -- in place of the
+ * exercise's whole page, so the workout stays where it was): the exercise's name, its PR and 1 Rep
+ * Max held at the top, then every time it was done, newest first, each with all its working sets.
  */
 export function ExerciseRecordsSheets({
   exerciseId,
@@ -101,7 +201,7 @@ export function ExerciseRecordsSheets({
   exerciseName: string;
   /** What its sets record; until its guide's read, the latest log's. */
   measurementType?: MeasurementType;
-  open: 'prs' | 'logs' | null;
+  open: 'prs' | 'logs' | 'history' | null;
   onClose: () => void;
   testID: string;
 }) {
@@ -151,27 +251,14 @@ export function ExerciseRecordsSheets({
             description: `Log ${exerciseName} in a workout and your best set shows here.`,
           },
           records?.pr ? (
-            <View style={styles.records}>
-              <View testID={`${testID}-pr`} style={styles.prHero}>
-                <Text style={[styles.prFigure, { color: accent }]}>
-                  {setFigure(records.pr.set, type, unit)}
-                </Text>
-                <Text style={styles.meta}>
-                  Your best top set · {recordDate(records.pr.performedAt)}
-                </Text>
-              </View>
-              {records.oneRepMax ? (
-                <View testID={`${testID}-one-rep-max`} style={styles.recordRow}>
-                  <View style={styles.recordWords}>
-                    <Text style={styles.recordLabel}>1 Rep Max</Text>
-                    <Text style={styles.meta}>{recordDate(records.oneRepMax.performedAt)}</Text>
-                  </View>
-                  <Text style={styles.recordFigure}>
-                    {`${formatWeightKg(records.oneRepMax.set.weightKg ?? 0, unit)}${unit}`}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+            <Records
+              pr={records.pr}
+              oneRepMax={records.oneRepMax}
+              type={type}
+              unit={unit}
+              accent={accent}
+              testID={testID}
+            />
           ) : null,
         )}
       </BottomSheet>
@@ -237,6 +324,59 @@ export function ExerciseRecordsSheets({
           ) : null,
         )}
       </BottomSheet>
+
+      <BottomSheet
+        visible={open === 'history'}
+        onClose={onClose}
+        swipeToDismiss
+        testID={`${testID}-history`}
+      >
+        <View style={styles.head}>
+          <Text style={styles.historyTitle} numberOfLines={2} accessibilityRole="header">
+            {exerciseName}
+          </Text>
+          {entries.length > 0 ? (
+            <Text testID={`${testID}-history-count`} style={styles.meta}>
+              {entries.length} {entries.length === 1 ? 'time' : 'times'}
+            </Text>
+          ) : null}
+        </View>
+        {state(
+          {
+            title: 'No history yet',
+            description: `Each time you log ${exerciseName} in a workout, it's listed here.`,
+          },
+          entries.length > 0 ? (
+            <>
+              {records?.pr ? (
+                <Records
+                  pr={records.pr}
+                  oneRepMax={records.oneRepMax}
+                  type={type}
+                  unit={unit}
+                  accent={accent}
+                  testID={`${testID}-history`}
+                />
+              ) : null}
+              <SheetScrollView
+                testID={`${testID}-history-sessions`}
+                style={[styles.sessions, { maxHeight: Math.round(height * 0.5) }]}
+                showsVerticalScrollIndicator={false}
+              >
+                {entries.map((entry, i) => (
+                  <Session
+                    key={`${entry.workoutId}-${i}`}
+                    entry={entry}
+                    unit={unit}
+                    divided={i > 0}
+                    testID={`${testID}-history-${i}`}
+                  />
+                ))}
+              </SheetScrollView>
+            </>
+          ) : null,
+        )}
+      </BottomSheet>
     </>
   );
 }
@@ -251,6 +391,11 @@ const styles = StyleSheet.create({
   title: {
     ...typeScale.title2,
     color: colors.textPrimary,
+  },
+  historyTitle: {
+    ...typeScale.title2,
+    color: colors.textPrimary,
+    flexShrink: 1,
   },
   meta: {
     ...typeScale.footnote,
@@ -301,6 +446,35 @@ const styles = StyleSheet.create({
   },
   logFigure: {
     ...typeScale.figureM,
+    color: colors.textPrimary,
+  },
+  // History's sessions: on a hairline under its records, each its day over its sets.
+  sessions: {
+    marginTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  session: {
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+  },
+  sessionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  sessionSets: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing.lg,
+    rowGap: spacing.xs,
+  },
+  setFigure: {
+    ...typeScale.figureS,
+    color: colors.textSecondary,
+  },
+  topSetFigure: {
     color: colors.textPrimary,
   },
 });

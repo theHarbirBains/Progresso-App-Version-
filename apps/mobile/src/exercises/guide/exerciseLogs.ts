@@ -14,8 +14,21 @@ export interface LogEntry {
   topSet: SetRecord | null;
   /** Its working sets (a unilateral set's two sides one set; warm-ups and drops never). */
   sets: number;
+  /** Those working sets in order, each its one set -- or a unilateral set's two sides. */
+  setGroups: SetRecord[][];
   /** Whether its top set was a PR when it was set (topSetPRs.ts). */
   pr: boolean;
+}
+
+/** Working sets grouped by their set, in order: a unilateral set's two sides together. */
+function groupBySet(sets: readonly SetRecord[]): SetRecord[][] {
+  const groups = new Map<number, SetRecord[]>();
+  for (const set of [...sets].sort((a, b) => a.setIndex - b.setIndex)) {
+    const group = groups.get(set.setIndex);
+    if (group) group.push(set);
+    else groups.set(set.setIndex, [set]);
+  }
+  return [...groups.values()];
 }
 
 /**
@@ -46,6 +59,7 @@ export function logEntries(
       measurementType: log.measurementType,
       topSet: topSets[i] ?? null,
       sets: new Set((working[i] ?? []).map((set) => set.setIndex)).size,
+      setGroups: groupBySet(working[i] ?? []),
       pr: prAt.has(i),
     }))
     .filter((entry) => entry.sets > 0)

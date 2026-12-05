@@ -127,6 +127,7 @@ jest.mock('../workouts/workoutQueries', () => ({
   cancelWorkout: jest.fn(),
   fetchPreviousPerformance: jest.fn(),
   moveSets: jest.fn(),
+  fetchExerciseLogs: jest.fn().mockResolvedValue([]),
 }));
 
 // A workout's cardio (cardio/cardioQueries.ts): saved straight away, like sets.
@@ -2492,7 +2493,7 @@ describe('Last Workout', () => {
     expect(await screen.findByText('60×8')).toBeTruthy();
   });
 
-  it("opens this exercise's Progress detail when View History is pressed", async () => {
+  it("opens this exercise's history in a sheet over the workout when View History is pressed", async () => {
     mockFetchPreviousPerformance.mockResolvedValue({
       performedAt: '2026-01-05T00:00:00Z',
       sets: [{ id: 'prev-1', setIndex: 1, weightKg: 100, reps: 5, completedAt: '...', side: null }],
@@ -2505,13 +2506,14 @@ describe('Last Workout', () => {
 
     fireEvent.press(screen.getByTestId('exercise-card-we1-view-history'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('ProgressExerciseDetail', {
-      exerciseId: 'ex1',
-      exerciseName: 'Barbell Bench Press',
-    });
+    // Never leaving the workout for the exercise's page.
+    expect(mockNavigate).not.toHaveBeenCalledWith('ProgressExerciseDetail', expect.anything());
+    expect(await screen.findByTestId('active-workout-history-history')).toHaveTextContent(
+      /Barbell Bench Press/,
+    );
   });
 
-  it("shows a timed exercise's last session without View History, which charts weights", async () => {
+  it("shows a timed exercise's last session, with View History like any other", async () => {
     mockFetchWorkoutDetail.mockResolvedValue({
       ...baseWorkout,
       exercises: [
@@ -2544,7 +2546,7 @@ describe('Last Workout', () => {
 
     await screen.findByTestId('exercise-card-we1-previous-session');
     expect(screen.getByTestId('exercise-card-we1-set-s2-last')).toHaveTextContent('1:15');
-    expect(screen.queryByTestId('exercise-card-we1-view-history')).toBeNull();
+    expect(screen.getByTestId('exercise-card-we1-view-history')).toBeTruthy();
 
     // A new set starts empty, never from the time typed in the set before it.
     fireEvent.changeText(screen.getByTestId('exercise-card-we1-set-s2-time'), '1:20');

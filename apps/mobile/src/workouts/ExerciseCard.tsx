@@ -9,7 +9,7 @@ import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { useBuiltinExtras } from '../exercises/builtinExtras';
-import { HowToPill } from '../exercises/HowToPill';
+import { HowToButton } from '../exercises/HowToButton';
 import { changeOwnPhoto } from '../exercises/ownPhotoActions';
 import { canKeepOwnPhotos, useOwnPhoto } from '../exercises/ownPhotos';
 import { machineLine } from '../exercises/machineDetails';
@@ -94,7 +94,7 @@ export interface UnilateralExerciseCardSet {
 
 interface Props {
   exerciseName: string;
-  /** The exercise itself: a built-in shows its illustrated instructor, opening how to do it. */
+  /** The exercise itself: a built-in shows its muscle figure, opening how to do it. */
   exerciseId?: string;
   muscleGroup: MuscleGroup;
   movementType: MovementType;
@@ -305,7 +305,7 @@ function ExerciseCardComponent({
   const [menuOpen, setMenuOpen] = useState(false);
   // Shrunk to its row while a card is dragged: its header stays (so the touch does), the rest goes.
   const compact = reorder?.compact ?? false;
-  // A built-in takes a photo of the person's own machine, shown in place of its drawing.
+  // A built-in takes a photo of the person's own machine, shown in place of its muscle figure.
   const builtin = !!useBuiltinExtras(exerciseId);
   const ownPhoto = useOwnPhoto(builtin ? exerciseId : null);
   const isUnilateral = movementType === 'unilateral';
@@ -449,13 +449,6 @@ function ExerciseCardComponent({
             </Text>
             {compact ? null : (
               <>
-                {/* A built-in's guide -- how it's done, its technique and setup -- one tap away. */}
-                <HowToPill
-                  testID={id('how-to')}
-                  exerciseId={exerciseId}
-                  name={exerciseName}
-                  accentColor={accentColor}
-                />
                 {ownRangeText ? (
                   <Text testID={id('own-range')} style={[styles.ownRange, { color: accentColor }]}>
                     {ownRangeText}
@@ -470,6 +463,15 @@ function ExerciseCardComponent({
             )}
           </View>
         </DragHold>
+        {compact ? null : (
+          // A built-in's guide -- how it's done -- one tap away, beside the menu.
+          <HowToButton
+            testID={id('how-to')}
+            exerciseId={exerciseId}
+            name={exerciseName}
+            accentColor={accentColor}
+          />
+        )}
         {compact ? null : (
           <TouchableOpacity
             testID={id('menu')}

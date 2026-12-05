@@ -32,6 +32,7 @@ import { ExerciseVideo } from '../videos/ExerciseVideo';
 import type { ExerciseDemo } from './exerciseDemos.generated';
 import { ExerciseRecordsSheets } from './ExerciseRecordsSheets';
 import { Cues, Heading, MuscleGroups, Pages, Setup, Steps } from './GuidePanel';
+import { VIDEO_STAGE_WHITE, VideoComingSoon } from './VideoComingSoon';
 
 /** An exercise's name as a title over its variation: "Chest-Supported T-Bar Row" over "Upper Handles (Pronated Grip)". */
 export function guideTitle(name: string): { title: string; variant: string | null } {
@@ -76,8 +77,6 @@ function muscleGroupsOf(
 const TOP_BAR = 56;
 /** The panel's top corners, rising over the stage. */
 const PANEL_RADIUS = radii.xl;
-/** The stage behind a demonstration video: Harbir's videos' own white, so it runs edge to edge. */
-const STAGE_WHITE = '#FFFFFF';
 /** Critically damped, about 0.45s: the panel settling in (Meet Day's springs, no bounce). */
 const SETTLE = { stiffness: 195, damping: 28, mass: 1, useNativeDriver: true } as const;
 
@@ -85,7 +84,7 @@ const SETTLE = { stiffness: 195, damping: 28, mass: 1, useNativeDriver: true } a
  * The Exercise Guide (Harbir's design, 2026-12-04, after his reference -- every built-in's page since
  * 2026-12-05, his call): his demonstration video is the page's only picture, on its own white stage
  * running edge to edge, playing round and round by itself -- no Pause, no length; until an exercise
- * has its video, the stage is left blank (his call) but for a quiet "Video coming soon" (his ask,
+ * has its video, the stage is left blank (his call) but for a quiet "Video demo coming soon" (his ask,
  * 2026-12-05), the rest of the page all there. Over it, at the top, Back and (for someone signed in)
  * PRs and Logs, each a sheet over the page with just what it says. A dark panel rises over the
  * video's foot with the exercise's name and its Muscle Groups -- the group it's for, Primary, then
@@ -161,7 +160,7 @@ export function ExerciseDemoGuide({
   const panelTop = stageHeight - PANEL_RADIUS;
   // How far the panel travels until it meets the bar (or the page's top, inline).
   const travel = Math.max(1, panelTop - barBottom);
-  const stageColor = video ? STAGE_WHITE : colors.surface;
+  const stageColor = video ? VIDEO_STAGE_WHITE : colors.surface;
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -299,15 +298,10 @@ export function ExerciseDemoGuide({
         ) : (
           // Until his video's in (Harbir's ask, 2026-12-05): a quiet note that it's on its way,
           // centred in what the panel leaves of the stage.
-          <View
+          <VideoComingSoon
             testID={`${testID}-video-coming-soon`}
-            accessible
-            accessibilityLabel="Demonstration video coming soon"
-            style={[styles.soon, { width: box.width, height: videoHeight - PANEL_RADIUS }]}
-          >
-            <Feather name="video" size={26} color={colors.textMuted} />
-            <Text style={styles.soonText}>Video coming soon</Text>
-          </View>
+            style={{ width: box.width, height: videoHeight - PANEL_RADIUS }}
+          />
         )}
         <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: dim }]} />
       </Animated.View>
@@ -512,15 +506,6 @@ const styles = StyleSheet.create({
   },
   dim: {
     backgroundColor: colors.background,
-  },
-  soon: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  soonText: {
-    ...typeScale.subhead,
-    color: colors.textMuted,
   },
   scrollContent: {
     flexGrow: 1,

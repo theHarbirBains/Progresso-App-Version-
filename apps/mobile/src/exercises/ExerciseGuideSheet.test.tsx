@@ -10,7 +10,7 @@ import {
 import { ExerciseDetailsCard } from './ExerciseDetailsCard';
 import { ExerciseGuideSheet } from './ExerciseGuideSheet';
 import { ExercisePhoto } from './ExercisePhoto';
-import { HowToPill } from './HowToPill';
+import { HowToButton } from './HowToButton';
 import { illustrationFor } from './illustrations/exerciseArt';
 import { BUILTIN_GUIDES } from './illustrations/builtinGuides.generated';
 import { ExerciseThumbnail } from './illustrations/ExerciseIllustration';
@@ -65,26 +65,33 @@ beforeEach(() => {
 
 afterAll(() => setBuiltinSources(null));
 
-describe('HowToPill', () => {
-  it("offers a built-in's guide under its name, and nothing for a person's own exercise", async () => {
+describe('HowToButton', () => {
+  it("offers a built-in's guide as a small round button, and nothing for a person's own exercise", async () => {
     render(
       <>
-        <HowToPill
-          testID="pill"
+        <HowToButton
+          testID="how-to"
           exerciseId="bench-id"
           name="Dumbbell Bench Press"
           accentColor="#D99A50"
         />
-        <HowToPill testID="own-pill" exerciseId="own-id" name="My Press" accentColor="#D99A50" />
+        <HowToButton
+          testID="own-how-to"
+          exerciseId="own-id"
+          name="My Press"
+          accentColor="#D99A50"
+        />
       </>,
     );
 
-    const pill = await screen.findByTestId('pill');
-    expect(pill).toHaveTextContent(/How to Do It/);
-    expect(screen.queryByTestId('own-pill')).toBeNull();
-    fireEvent.press(pill);
-    expect(await screen.findByTestId('pill-sheet-demo-guide')).toBeTruthy();
-    expect(await screen.findByTestId('pill-sheet-steps')).toBeTruthy();
+    const button = await screen.findByTestId('how-to');
+    // No words on it -- VoiceOver still says what it opens.
+    expect(button).not.toHaveTextContent(/How to Do It/);
+    expect(button.props.accessibilityLabel).toBe('How to do Dumbbell Bench Press');
+    expect(screen.queryByTestId('own-how-to')).toBeNull();
+    fireEvent.press(button);
+    expect(await screen.findByTestId('how-to-sheet-demo-guide')).toBeTruthy();
+    expect(await screen.findByTestId('how-to-sheet-steps')).toBeTruthy();
   });
 });
 
@@ -206,7 +213,7 @@ describe('ExerciseGuideSheet', () => {
 });
 
 describe('ExercisePhoto for a built-in', () => {
-  it('shows the illustrated instructor in place of the first letter, and opens the guide when tapped', async () => {
+  it('shows its muscle figure (never a generated instructor) in place of the first letter, and opens the guide when tapped', async () => {
     render(
       <ExercisePhoto
         testID="photo"
@@ -217,7 +224,7 @@ describe('ExercisePhoto for a built-in', () => {
       />,
     );
 
-    expect(screen.getByTestId('photo-illustration')).toBeTruthy();
+    expect(screen.getByTestId('photo-muscle')).toBeTruthy();
     expect(screen.getByTestId('photo-guide').props.accessibilityLabel).toBe(
       'How to do Dumbbell Bench Press',
     );
@@ -225,11 +232,11 @@ describe('ExercisePhoto for a built-in', () => {
     expect(await screen.findByTestId('photo-guide-sheet-steps')).toBeTruthy();
   });
 
-  it("looks the illustration up by the exercise's id when it isn't given one", async () => {
+  it("looks its muscle up by the exercise's id when it isn't given one", async () => {
     render(
       <ExercisePhoto testID="photo" uri={null} name="Dumbbell Bench Press" exerciseId="bench-id" />,
     );
-    expect(await screen.findByTestId('photo-illustration')).toBeTruthy();
+    expect(await screen.findByTestId('photo-muscle')).toBeTruthy();
   });
 
   it("keeps a machine photo, and a person's own exercise its first letter", async () => {
@@ -241,14 +248,14 @@ describe('ExercisePhoto for a built-in', () => {
         exerciseId="bench-id"
       />,
     );
-    expect(screen.queryByTestId('photo-illustration')).toBeNull();
+    expect(screen.queryByTestId('photo-muscle')).toBeNull();
     expect(screen.getByTestId('photo-zoom')).toBeTruthy();
 
     render(<ExercisePhoto testID="own" uri={null} name="My Press" exerciseId="someone-elses-id" />);
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.queryByTestId('own-illustration')).toBeNull();
+    expect(screen.queryByTestId('own-muscle')).toBeNull();
     expect(screen.queryByTestId('own-guide')).toBeNull();
   });
 
@@ -257,7 +264,7 @@ describe('ExercisePhoto for a built-in', () => {
     render(
       <ExercisePhoto testID="photo" uri={null} name="Dumbbell Bench Press" exerciseId="bench-id" />,
     );
-    expect(screen.queryByTestId('photo-illustration')).toBeNull();
+    expect(screen.queryByTestId('photo-muscle')).toBeNull();
   });
 });
 
@@ -360,12 +367,12 @@ describe('a photo of your own machine for a built-in', () => {
       await saveOwnPhoto('bench-id', 'file:///picked.jpg');
     });
     expect(screen.getByTestId('card-photo-action')).toHaveTextContent('Change Photo');
-    // The drawing gives way to the photo; the guide is still a tap away.
-    expect(screen.queryByTestId('card-photo-illustration')).toBeNull();
+    // The figure gives way to the photo; the guide is still a tap away.
+    expect(screen.queryByTestId('card-photo-muscle')).toBeNull();
     expect(screen.getByTestId('card-how-to')).toBeTruthy();
   });
 
-  it('shows in place of the drawing wherever the exercise is, until it is removed', async () => {
+  it('shows in place of the muscle figure wherever the exercise is, until it is removed', async () => {
     saved.set('bench-id', 'https://example.test/my-machine.jpg');
     render(
       <ExercisePhoto
@@ -376,12 +383,12 @@ describe('a photo of your own machine for a built-in', () => {
         slug="db-bench-press"
       />,
     );
-    await waitFor(() => expect(screen.queryByTestId('photo-illustration')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('photo-muscle')).toBeNull());
 
     await act(async () => {
       await removeOwnPhoto('bench-id');
     });
-    expect(screen.getByTestId('photo-illustration')).toBeTruthy();
+    expect(screen.getByTestId('photo-muscle')).toBeTruthy();
   });
 });
 

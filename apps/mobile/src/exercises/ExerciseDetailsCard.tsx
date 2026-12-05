@@ -49,8 +49,8 @@ export function useExerciseDetails(exerciseId: string): ExerciseDetails | null {
 /**
  * The top of an exercise's own pages, as its row in the Exercise Library shows it: its photo
  * (tap to see it full size; its first letter when it has none) and "Muscle · Movement · Gym ·
- * Handle", so it's clear which machine the figures below are for. A built-in shows its
- * illustrated instructor instead, with How to Do It under the line. Nothing until it's read.
+ * Handle", so it's clear which machine the figures below are for. A built-in shows Harbir's
+ * figure of its muscle instead, with How to Do It under the line. Nothing until it's read.
  */
 export function ExerciseDetailsCard({
   details,

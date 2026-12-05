@@ -3,8 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { Text } from '../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
-import { ExerciseThumbnail } from '../exercises/illustrations/ExerciseIllustration';
-import { hasIllustration } from '../exercises/illustrations/exerciseArt';
+import { ExerciseMuscleThumb, thumbMuscleFor } from '../exercises/ExerciseMuscleThumb';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import {
@@ -96,11 +95,15 @@ export function Badge({ label }: { label: string }) {
   );
 }
 
-/** An exercise's picture in a list row: its render's end position, in a rounded square. */
+/**
+ * An exercise's picture in a list row, in a rounded square: Harbir's figure of its muscle group
+ * (never a generated instructor -- his call, 2026-12-05).
+ */
 export function ExerciseThumb({ slug, size = 48 }: { slug: string; size?: number }) {
+  const muscle = thumbMuscleFor(slug);
   return (
     <View style={[styles.thumb, { width: size, height: size }]}>
-      {hasIllustration(slug) ? <ExerciseThumbnail slug={slug} size={size} /> : null}
+      {muscle ? <ExerciseMuscleThumb muscle={muscle} size={size} /> : null}
     </View>
   );
 }

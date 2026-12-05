@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { TextButton } from '../design/Button';
 import { PhotoLightbox } from '../design/PhotoLightbox';
@@ -9,9 +9,8 @@ import { useBuiltinExtras } from './builtinExtras';
 import { EQUIPMENT_LABELS } from './equipment';
 import type { BuiltinExtras } from './builtinExtras';
 import type { ExerciseDetails } from './exerciseQueries';
-import { hasIllustration, illustrationFor } from './illustrations/exerciseArt';
-import { Frame, usePrefix } from './illustrations/ExerciseIllustration';
-import { EXERCISE_RENDERS } from './illustrations/renders.generated';
+import { EXERCISE_DEMOS } from './guide/exerciseDemos.generated';
+import { VIDEO_STAGE_WHITE, VideoComingSoon } from './guide/VideoComingSoon';
 import { ExerciseVideo } from './videos/ExerciseVideo';
 import { exerciseVideoFor } from './videos/exerciseVideoSource';
 import { LOAD_TYPE_LABELS, pulleyPositionText, pulleyText } from './machineLoad';
@@ -31,8 +30,10 @@ const HERO_MAX = 300;
 /**
  * The picture at the top of an exercise's page, as large as the card allows: the person's own
  * photo of the machine (a built-in) or the exercise's photo (their own exercise), else a
- * built-in's movement -- its 3D render's last frame, or its drawing's -- and nothing for one of
- * their own without a photo. A built-in's opens How to Do It; a photo opens full screen.
+ * built-in's demonstration -- Harbir's video on its white, round and round, or until it's in,
+ * "Video demo coming soon" in the same room (never a generated picture: his call, 2026-12-05) --
+ * and nothing for one of their own without a photo. A built-in's opens How to Do It; a photo
+ * opens full screen.
  */
 function Hero({
   slug,
@@ -40,16 +41,17 @@ function Hero({
   width,
   onOpenGuide,
   exerciseName,
+  accentColor,
   testID,
 }: {
   slug: string | null;
   photoUri: string | null;
   width: number;
+  accentColor: string;
   onOpenGuide?: () => void;
   exerciseName: string;
   testID: string;
 }) {
-  const prefix = usePrefix();
   const [photoOpen, setPhotoOpen] = useState(false);
   const side = Math.min(Math.round(width * 0.8), HERO_MAX);
   if (photoUri) {
@@ -80,35 +82,9 @@ function Hero({
       </>
     );
   }
-  const rendered = slug ? EXERCISE_RENDERS[slug] : undefined;
-  const drawn = rendered ? null : illustrationFor(slug);
-  if (!rendered && !drawn) return null;
-  let art: ReactNode;
-  if (rendered) {
-    art = (
-      <Image
-        testID={`${testID}-render`}
-        source={rendered.frames[rendered.frames.length - 1]}
-        style={{ width: side, height: side }}
-        contentFit="contain"
-        accessibilityIgnoresInvertColors
-      />
-    );
-  } else if (drawn) {
-    const vb = drawn.viewBox;
-    const scale = Math.min(side / vb.width, side / vb.height);
-    art = (
-      <View testID={`${testID}-drawing`}>
-        <Frame
-          frame={drawn.frames[drawn.frames.length - 1]}
-          viewBox={vb}
-          width={Math.round(vb.width * scale)}
-          height={Math.round(vb.height * scale)}
-          prefix={prefix}
-        />
-      </View>
-    );
-  }
+  if (!slug) return null;
+  const demo = EXERCISE_DEMOS[slug];
+  const video = demo?.video ?? null;
   return (
     <TouchableOpacity
       testID={`${testID}-hero`}
@@ -116,10 +92,30 @@ function Hero({
       disabled={!onOpenGuide}
       activeOpacity={0.85}
       accessibilityRole={onOpenGuide ? 'button' : 'image'}
-      accessibilityLabel={`${exerciseName}${onOpenGuide ? '. How to Do It' : ''}`}
-      style={[styles.hero, styles.heroArt, { width, height: side }]}
+      accessibilityLabel={`${exerciseName}${video ? ' demonstration' : ''}${
+        onOpenGuide ? '. How to Do It' : ''
+      }`}
+      style={[
+        styles.hero,
+        styles.heroArt,
+        { width, height: side },
+        video ? { backgroundColor: VIDEO_STAGE_WHITE } : null,
+      ]}
     >
-      {art}
+      {video ? (
+        <ExerciseVideo
+          testID={`${testID}-demo`}
+          urls={{ video, poster: demo?.poster ?? null }}
+          width={Math.min(width, Math.round(side * (demo?.aspect ?? 1)))}
+          height={side}
+          accentColor={accentColor}
+          exerciseName={exerciseName}
+          loop
+          bare
+        />
+      ) : (
+        <VideoComingSoon testID={`${testID}-coming-soon`} />
+      )}
     </TouchableOpacity>
   );
 }
@@ -208,7 +204,7 @@ export function ExerciseOverview({
   const photoUri = own ?? details.photoUrl ?? null;
   // A built-in's demonstration video, where it has one and a provider's on (exerciseVideoSource).
   const video = exerciseVideoFor(slug);
-  const hasHero = !!video || !!photoUri || (!!slug && hasIllustration(slug));
+  const hasHero = !!video || !!photoUri || !!slug;
   // The muscles it also works: read with it (a custom exercise's, as its owner chose), else a
   // built-in's from its extras.
   const secondary = (
@@ -239,6 +235,7 @@ export function ExerciseOverview({
           width={width}
           onOpenGuide={onOpenGuide}
           exerciseName={exerciseName}
+          accentColor={accentColor}
           testID={testID}
         />
       ) : null}
