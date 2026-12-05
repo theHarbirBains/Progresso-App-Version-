@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { HOME_EQUIPMENT_LABELS, type HomeEquipment } from '../programs/homeEquipment';
 import { useAuth } from '../auth/AuthProvider';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { Text } from '../design/Text';
 import { AppHeader } from '../design/AppHeader';
 import { BottomSheet } from '../design/BottomSheet';
@@ -315,7 +316,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
             divider={index > 0}
             trailing={
               option.value === profile?.workoutFrequencyDays ? (
-                <Text style={{ color: colors.textSecondary }}>✓</Text>
+                <Feather name="check" size={18} color={accent.accent} />
               ) : undefined
             }
             onPress={() => void handleSelect(option.value)}
@@ -391,7 +392,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
             divider={index > 0}
             trailing={
               option.value === profile?.equipmentAccess ? (
-                <Text style={{ color: colors.textSecondary }}>✓</Text>
+                <Feather name="check" size={18} color={accent.accent} />
               ) : undefined
             }
             onPress={() => void handleSelectEquipment(option.value)}
