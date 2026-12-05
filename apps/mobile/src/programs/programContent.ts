@@ -453,131 +453,334 @@ const GLUTE_PRIORITY_DAYS: ProgramDay[] = [
   },
 ];
 
-// Harbir's Chest & Arms Priority (Upper / Lower) (2026-12-04), written for men: Upper A (chest
-// and triceps), Lower A (quads first), a rest day, Upper B (back and biceps), Lower B (hamstrings
-// and glutes first), a rest day. Every exercise 2 sets of 8–12 (his). His alternatives, matched as
-// his other programs' were: "Dumbbell Shoulder Press" the seated one; Cable Leg Extension isn't in
-// the library, and "Calf Raise Machine" is the Standing Calf Raise again -- each left out.
-const CAP = {
+// Harbir's men's Upper / Lower splits (2026-12-04): Chest & Arms, Back & Shoulder, Chest & Back,
+// Arms & Shoulders, Back & Biceps and Chest Priority -- each four days, Upper A, Lower A, a rest
+// day, Upper B, Lower B, a rest day; every exercise 2 sets of 8–12. They share their exercises
+// (here, once each, with his alternatives, matched as his other programs' were) and their lower
+// days: Lower A quads first, Lower B hamstrings first. Every exercise has 2-3 alternatives (his
+// ask), but Leg Extension and Hip Adduction, which the library has only one other of, and the
+// Low-to-High Cable Fly: his Incline Cable Fly isn't in the library, so his first alternative
+// stands in for it, with Incline Dumbbell Fly. "Calf Raise Machine" is the Standing Calf Raise
+// again, so the calf raise takes the Chest & Quad Priority's alternatives; "Overhead Tricep Machine
+// Extension" is the Machine Triceps Extension, the library's one triceps machine.
+const UL = {
   inclinePress: planned(
     'mc-incline-chest-press',
     'Upper chest',
     ['sm-incline-bench-press', 'db-incline-bench-press'],
     { sets: 2 },
   ),
-  upperBack: planned(
+  pecDeck: planned('mc-pec-deck', 'Mid chest', ['cb-fly-mid', 'mc-chest-press', 'db-bench-press'], {
+    sets: 2,
+  }),
+  flatPress: planned(
+    'mc-chest-press',
+    'Mid chest',
+    ['mc-pec-deck', 'db-bench-press', 'bb-bench-press'],
+    { sets: 2 },
+  ),
+  upperChestFly: planned('cb-fly-low-to-high', 'Upper chest', ['db-incline-chest-fly'], {
+    sets: 2,
+  }),
+  tBarRow: planned(
     'pl-t-bar-row-upper',
     'Upper back · elbows flared',
     ['mc-seated-row-wide', 'cb-seated-row-wide-bar'],
     { sets: 2 },
   ),
-  lats: planned(
+  machineRow: planned(
+    'mc-seated-row-wide',
+    'Upper back · elbows flared',
+    ['pl-t-bar-row-upper', 'cb-seated-row-wide-bar'],
+    { sets: 2 },
+  ),
+  cableRow: planned(
+    'cb-seated-row-v-handle',
+    'Mid back · elbows tucked',
+    ['mc-seated-row-neutral', 'cb-seated-row-single-arm'],
+    { sets: 2 },
+  ),
+  pulldown: planned(
     'cb-lat-pulldown-wide',
     'Lats',
     ['cb-lat-pulldown-neutral', 'mc-assisted-pull-up'],
-    {
-      sets: 2,
-    },
-  ),
-  sideDelts: planned('mc-lateral-raise', 'Side delts', ['cb-lateral-raise', 'db-lateral-raise'], {
-    sets: 2,
-  }),
-  rdl: planned(
-    'bb-romanian-deadlift',
-    'Hamstrings and glutes',
-    ['sm-romanian-deadlift', 'db-romanian-deadlift'],
     { sets: 2 },
   ),
+  // The neutral grip first: with the machine pulldown too where he named it.
+  neutralPulldown: planned(
+    'cb-lat-pulldown-neutral',
+    'Lats',
+    ['cb-lat-pulldown-wide', 'mc-assisted-pull-up', 'pl-lat-pulldown'],
+    { sets: 2 },
+  ),
+  neutralPulldownNoMachine: planned(
+    'cb-lat-pulldown-neutral',
+    'Lats',
+    ['cb-lat-pulldown-wide', 'mc-assisted-pull-up'],
+    { sets: 2 },
+  ),
+  shoulderPress: planned(
+    'mc-shoulder-press',
+    'Front delts',
+    ['sm-shoulder-press', 'db-seated-shoulder-press'],
+    { sets: 2 },
+  ),
+  lateralRaise: planned(
+    'mc-lateral-raise',
+    'Side delts',
+    ['cb-lateral-raise', 'db-lateral-raise'],
+    { sets: 2 },
+  ),
+  reversePecDeck: planned(
+    'mc-reverse-pec-deck',
+    'Rear delts',
+    ['cb-rear-delt-fly', 'db-rear-delt-fly'],
+    { sets: 2 },
+  ),
+  preacherCurl: planned(
+    'mc-preacher-curl',
+    'Biceps · supinated',
+    ['bb-preacher-curl', 'db-incline-curl'],
+    { sets: 2 },
+  ),
+  hammerCurl: planned(
+    'cb-curl-rope',
+    'Biceps · hammer grip',
+    ['db-hammer-curl', 'db-cross-body-hammer-curl'],
+    { sets: 2 },
+  ),
+  pushdown: planned(
+    'cb-pushdown-straight-bar',
+    'Triceps',
+    ['mc-triceps-extension', 'cb-overhead-extension-rope'],
+    { sets: 2 },
+  ),
+  overheadExtension: planned(
+    'cb-overhead-extension-rope',
+    'Triceps · overhead',
+    ['db-overhead-triceps-extension', 'mc-triceps-extension'],
+    { sets: 2 },
+  ),
+  hackSquat: planned('pl-hack-squat', 'Quads', ['pl-leg-press', 'sm-squat'], {
+    sets: 2,
+    tips: QUAD_BIASED_TIP,
+  }),
+  legPress: planned('pl-leg-press', 'Quads', ['pl-hack-squat', 'sm-squat'], { sets: 2 }),
+  legExtension: planned('mc-leg-extension', 'Quads', ['mc-single-leg-extension'], { sets: 2 }),
   legCurl: planned(
     'mc-seated-leg-curl',
     'Hamstrings',
     ['mc-lying-leg-curl', 'mc-standing-leg-curl'],
     { sets: 2 },
   ),
-  calves: planned('mc-standing-calf-raise', 'Calves', ['sm-calf-raise'], { sets: 2 }),
+  rdl: planned(
+    'bb-romanian-deadlift',
+    'Hamstrings',
+    ['sm-romanian-deadlift', 'db-romanian-deadlift'],
+    { sets: 2 },
+  ),
+  adduction: planned('mc-hip-adduction', 'Adductors', ['cb-hip-adduction'], { sets: 2 }),
+  calves: planned(
+    'mc-standing-calf-raise',
+    'Calves',
+    ['sm-calf-raise', 'pl-leg-press-calf-raise', 'db-standing-calf-raise'],
+    { sets: 2 },
+  ),
 };
 
-const CHEST_ARMS_PRIORITY_DAYS: ProgramDay[] = [
+/** Lower A: the quads first. */
+const QUAD_PRIORITY_DAY: ProgramDay = {
+  name: 'Lower A – Quad Priority',
+  muscleGroups: ['quads', 'hamstrings', 'adductors', 'calves'],
+  exercises: [UL.hackSquat, UL.legExtension, UL.legCurl, UL.rdl, UL.adduction, UL.calves],
+};
+
+/** Lower B: the hamstrings first. */
+const HAMSTRING_PRIORITY_DAY: ProgramDay = {
+  name: 'Lower B – Hamstring Priority',
+  muscleGroups: ['hamstrings', 'quads', 'adductors', 'calves'],
+  exercises: [UL.rdl, UL.legCurl, UL.legPress, UL.legExtension, UL.adduction, UL.calves],
+};
+
+/** A men's Upper / Lower split's four days: its two upper days round the shared lower ones. */
+function upperLowerDays(upperA: ProgramDay, upperB: ProgramDay): ProgramDay[] {
+  return [upperA, QUAD_PRIORITY_DAY, upperB, HAMSTRING_PRIORITY_DAY];
+}
+
+const CHEST_ARMS_PRIORITY_DAYS = upperLowerDays(
   {
     name: 'Upper A – Chest & Triceps',
     muscleGroups: ['chest', 'back', 'shoulders', 'triceps'],
     exercises: [
-      CAP.inclinePress,
-      planned('mc-pec-deck', 'Mid chest', ['cb-fly-mid', 'mc-chest-press', 'db-bench-press'], {
-        sets: 2,
-      }),
-      CAP.upperBack,
-      CAP.lats,
-      planned(
-        'mc-shoulder-press',
-        'Front delts',
-        ['sm-shoulder-press', 'db-seated-shoulder-press'],
-        {
-          sets: 2,
-        },
-      ),
-      CAP.sideDelts,
-      planned(
-        'cb-pushdown-straight-bar',
-        'Triceps',
-        ['mc-triceps-extension', 'cb-overhead-extension-rope'],
-        { sets: 2 },
-      ),
-    ],
-  },
-  {
-    name: 'Lower A – Quad Focus',
-    muscleGroups: ['quads', 'hamstrings', 'adductors', 'calves'],
-    exercises: [
-      planned('pl-hack-squat', 'Quads', ['pl-leg-press', 'sm-squat'], {
-        sets: 2,
-        tips: QUAD_BIASED_TIP,
-      }),
-      planned('mc-leg-extension', 'Quads', ['mc-single-leg-extension'], { sets: 2 }),
-      CAP.legCurl,
-      CAP.rdl,
-      planned('mc-hip-adduction', 'Adductors', ['cb-hip-adduction'], { sets: 2 }),
-      CAP.calves,
+      UL.inclinePress,
+      UL.pecDeck,
+      UL.tBarRow,
+      UL.pulldown,
+      UL.shoulderPress,
+      UL.lateralRaise,
+      UL.pushdown,
     ],
   },
   {
     name: 'Upper B – Back & Biceps',
     muscleGroups: ['chest', 'back', 'shoulders', 'biceps'],
     exercises: [
-      CAP.inclinePress,
-      CAP.upperBack,
-      CAP.lats,
-      planned(
-        'cb-seated-row-v-handle',
-        'Mid back · elbows tucked',
-        ['mc-seated-row-neutral', 'cb-seated-row-single-arm'],
-        { sets: 2 },
-      ),
-      CAP.sideDelts,
-      planned('mc-preacher-curl', 'Biceps · supinated', ['bb-preacher-curl', 'db-incline-curl'], {
-        sets: 2,
-      }),
-      planned(
-        'cb-curl-rope',
-        'Biceps · hammer grip',
-        ['db-hammer-curl', 'db-cross-body-hammer-curl'],
-        { sets: 2 },
-      ),
+      UL.inclinePress,
+      UL.tBarRow,
+      UL.pulldown,
+      UL.cableRow,
+      UL.lateralRaise,
+      UL.preacherCurl,
+      UL.hammerCurl,
+    ],
+  },
+);
+
+const BACK_SHOULDER_PRIORITY_DAYS = upperLowerDays(
+  {
+    name: 'Upper A – Back Width & Shoulders',
+    muscleGroups: ['back', 'chest', 'shoulders', 'biceps', 'triceps'],
+    exercises: [
+      UL.neutralPulldown,
+      UL.tBarRow,
+      UL.inclinePress,
+      UL.shoulderPress,
+      UL.lateralRaise,
+      UL.preacherCurl,
+      UL.pushdown,
     ],
   },
   {
-    name: 'Lower B – Hamstring & Glute Focus',
-    muscleGroups: ['glutes', 'hamstrings', 'quads', 'calves'],
+    name: 'Upper B – Back Thickness & Arms',
+    muscleGroups: ['back', 'chest', 'shoulders', 'biceps', 'triceps'],
     exercises: [
-      planned('mc-hip-thrust', 'Glutes', ['sm-hip-thrust', 'bb-hip-thrust'], { sets: 2 }),
-      CAP.rdl,
-      CAP.legCurl,
-      planned('pl-leg-press', 'Quads', ['pl-hack-squat', 'sm-squat'], { sets: 2 }),
-      planned('mc-hip-abduction', 'Glutes', ['cb-hip-abduction'], { sets: 2 }),
-      CAP.calves,
+      UL.cableRow,
+      UL.machineRow,
+      UL.pulldown,
+      UL.pecDeck,
+      UL.lateralRaise,
+      UL.reversePecDeck,
+      UL.hammerCurl,
+      UL.pushdown,
     ],
   },
-];
+);
+
+const CHEST_BACK_PRIORITY_DAYS = upperLowerDays(
+  {
+    name: 'Upper A – Chest Emphasis',
+    muscleGroups: ['chest', 'back', 'shoulders', 'triceps'],
+    exercises: [
+      UL.inclinePress,
+      UL.flatPress,
+      UL.tBarRow,
+      UL.pulldown,
+      UL.lateralRaise,
+      UL.pushdown,
+    ],
+  },
+  {
+    name: 'Upper B – Back Emphasis',
+    muscleGroups: ['chest', 'back', 'biceps'],
+    exercises: [
+      UL.inclinePress,
+      UL.pecDeck,
+      UL.tBarRow,
+      UL.neutralPulldownNoMachine,
+      UL.cableRow,
+      UL.preacherCurl,
+      UL.hammerCurl,
+    ],
+  },
+);
+
+const ARMS_SHOULDERS_PRIORITY_DAYS = upperLowerDays(
+  {
+    name: 'Upper A – Shoulders & Triceps',
+    muscleGroups: ['shoulders', 'triceps', 'chest', 'back'],
+    exercises: [
+      UL.shoulderPress,
+      UL.lateralRaise,
+      UL.reversePecDeck,
+      UL.pushdown,
+      UL.inclinePress,
+      UL.tBarRow,
+    ],
+  },
+  {
+    name: 'Upper B – Biceps & Triceps',
+    muscleGroups: ['biceps', 'triceps', 'shoulders', 'chest', 'back'],
+    exercises: [
+      UL.preacherCurl,
+      UL.hammerCurl,
+      UL.pushdown,
+      UL.overheadExtension,
+      UL.lateralRaise,
+      UL.pecDeck,
+      UL.pulldown,
+    ],
+  },
+);
+
+const BACK_BICEPS_PRIORITY_DAYS = upperLowerDays(
+  {
+    name: 'Upper A – Back Width & Biceps',
+    muscleGroups: ['back', 'biceps', 'chest', 'shoulders'],
+    exercises: [
+      UL.neutralPulldown,
+      UL.tBarRow,
+      UL.preacherCurl,
+      UL.hammerCurl,
+      UL.inclinePress,
+      UL.lateralRaise,
+    ],
+  },
+  {
+    name: 'Upper B – Back Thickness & Arms',
+    muscleGroups: ['back', 'biceps', 'triceps', 'shoulders'],
+    exercises: [
+      UL.cableRow,
+      UL.machineRow,
+      UL.pulldown,
+      UL.preacherCurl,
+      UL.hammerCurl,
+      UL.pushdown,
+      UL.reversePecDeck,
+    ],
+  },
+);
+
+const CHEST_PRIORITY_DAYS = upperLowerDays(
+  {
+    name: 'Upper A – Chest & Triceps',
+    muscleGroups: ['chest', 'triceps', 'shoulders', 'back'],
+    exercises: [
+      UL.inclinePress,
+      UL.pecDeck,
+      UL.upperChestFly,
+      UL.pushdown,
+      UL.shoulderPress,
+      UL.tBarRow,
+    ],
+  },
+  {
+    name: 'Upper B – Chest & Back',
+    muscleGroups: ['chest', 'back', 'shoulders', 'biceps'],
+    exercises: [
+      UL.inclinePress,
+      UL.flatPress,
+      UL.tBarRow,
+      UL.pulldown,
+      UL.cableRow,
+      UL.lateralRaise,
+      UL.preacherCurl,
+    ],
+  },
+);
+
+/** His week for each: two days on, a rest day, two more, a rest day. */
+const UL_REST_DAYS_NOTE =
+  'Upper A, Lower A, a rest day, then Upper B, Lower B and another rest day.';
 
 // What each split is, in a few lines (Harbir asked for them, 2026-12-04): what it focuses on, who
 // it suits, and what it puts first or leaves out -- each said only from the programming above.
@@ -588,7 +791,17 @@ const MENS_ARNOLD_DESCRIPTION =
 const GLUTE_PRIORITY_DESCRIPTION =
   'Four days built around your glutes, back, shoulders and arms: one lower day leads with the glutes, the other with the quads, and the upper days train your back, shoulders, arms and abs. There’s no direct chest work, so it suits lifters who’d rather leave chest out and want their glutes to lead. Stable and machine-based throughout.';
 const CHEST_ARMS_PRIORITY_DESCRIPTION =
-  'Upper and lower days, each twice a week, built to bring up your chest and arms: chest on both upper days, triceps on Upper A and two biceps exercises on Upper B, with a quad-first and a hamstring-and-glute lower day between. Two sets of each exercise on stable machines, for lifters training 4 days a week who want their chest and arms to lead.';
+  'Upper and lower days, each twice a week, built to bring up your chest and arms: chest on both upper days, triceps on Upper A and two biceps exercises on Upper B, with a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week who want their chest and arms to lead.';
+const BACK_SHOULDER_PRIORITY_DESCRIPTION =
+  'Upper and lower days, each twice a week, built for a wider back and bigger shoulders: lat width with your front and side delts on Upper A, back thickness, rear delts and arms on Upper B, and a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters chasing a V-taper on 4 days a week.';
+const CHEST_BACK_PRIORITY_DESCRIPTION =
+  'Upper and lower days, each twice a week, for a bigger chest and a thicker back: two chest exercises on each upper day, back work on both and the most of it on Upper B, with a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
+const ARMS_SHOULDERS_PRIORITY_DESCRIPTION =
+  'Upper and lower days, each twice a week, built around your arms and shoulders: every head of the delts with triceps on Upper A, a full arm day of biceps and triceps on Upper B, chest and back kept ticking over, and a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
+const BACK_BICEPS_PRIORITY_DESCRIPTION =
+  'Upper and lower days, each twice a week, for a wider, thicker back and bigger biceps: back width and two curls on Upper A, back thickness, two more curls and rear delts on Upper B, and a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
+const CHEST_PRIORITY_DESCRIPTION =
+  'Upper and lower days, each twice a week, with your chest first: three chest exercises on Upper A and two more on Upper B, upper and mid chest both, with your back, shoulders and arms kept up and a quad-first and a hamstring-first lower day. Two sets of each exercise on stable machines, for lifters training 4 days a week.';
 const CHEST_QUAD_PRIORITY_DESCRIPTION =
   'Upper and lower days, each twice a week, built to bring up your chest and quads: chest on both upper days and two quad exercises on every lower day. Hamstrings are trained too, but there’s no exercise just for the glutes. Stable and machine-based, for lifters who train 4 days a week.';
 
@@ -599,7 +812,13 @@ const TAGLINES = {
   arnold: 'Old-school volume for golden-era pump chasers 🏆',
   chestQuad: 'A shelf of a chest, and quads that test your jeans’ seams 👖',
   glute: 'Peach first, everything else second 🍑',
-  chestArms: 'Because sleeve-stretching arms don’t build themselves 💪',
+  chestArms: 'Bigger pecs and sleeve-stretching arms. The mirror will notice 💪',
+  backShoulder:
+    'Built for the V-taper chasers: wider lats, bigger delts, a back that fills the shirt.',
+  chestBack: 'A chest that pops and a back that fills the shirt. Both sides covered.',
+  armsShoulders: 'Shoulders that fill the shirt, arms that refuse to fit the sleeves.',
+  backBiceps: 'Wider lats, thicker back, and biceps that show up before you do.',
+  chest: 'All chest, all week (well, mostly): upper, mid and plenty of pressing 🏋️',
 } as const;
 
 export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
@@ -641,8 +860,37 @@ export const PROGRAM_CONTENT: Readonly<Record<string, ProgramContent>> = {
         days: CHEST_ARMS_PRIORITY_DAYS,
         description: CHEST_ARMS_PRIORITY_DESCRIPTION,
         tagline: TAGLINES.chestArms,
-        // His week: two days on, a rest day, two more, a rest day.
-        note: 'Upper A, Lower A, a rest day, then Upper B, Lower B and another rest day.',
+        note: UL_REST_DAYS_NOTE,
+      },
+      'back-shoulder-priority': {
+        days: BACK_SHOULDER_PRIORITY_DAYS,
+        description: BACK_SHOULDER_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.backShoulder,
+        note: UL_REST_DAYS_NOTE,
+      },
+      'chest-back-priority': {
+        days: CHEST_BACK_PRIORITY_DAYS,
+        description: CHEST_BACK_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.chestBack,
+        note: UL_REST_DAYS_NOTE,
+      },
+      'arms-shoulders-priority': {
+        days: ARMS_SHOULDERS_PRIORITY_DAYS,
+        description: ARMS_SHOULDERS_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.armsShoulders,
+        note: UL_REST_DAYS_NOTE,
+      },
+      'back-biceps-priority': {
+        days: BACK_BICEPS_PRIORITY_DAYS,
+        description: BACK_BICEPS_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.backBiceps,
+        note: UL_REST_DAYS_NOTE,
+      },
+      'chest-priority': {
+        days: CHEST_PRIORITY_DAYS,
+        description: CHEST_PRIORITY_DESCRIPTION,
+        tagline: TAGLINES.chest,
+        note: UL_REST_DAYS_NOTE,
       },
     },
   },

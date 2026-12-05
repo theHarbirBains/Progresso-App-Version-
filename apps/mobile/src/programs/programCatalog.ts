@@ -196,16 +196,19 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
       ).map(([id, label, emphasis, excludes]) =>
         v(id, 4, focus(label, { emphasis, excludes, categories: ['upper_lower'] })),
       ),
-      // Harbir's Chest & Arms Priority (2026-12-04): chest and arms first, written for men -- so
-      // recommended to men only, as his Push / Pull / Legs is.
-      v(
-        'chest-arms-priority',
-        4,
-        focus('Chest & Arms Priority', {
-          emphasis: ['chest', 'arms'],
-          categories: ['upper_lower'],
-          audience: 'men',
-        }),
+      // Harbir's men's Upper / Lower splits (2026-12-04): each puts its areas first, written for
+      // men -- so recommended to men only, as his Push / Pull / Legs is.
+      ...(
+        [
+          ['chest-arms-priority', 'Chest & Arms Priority', ['chest', 'arms']],
+          ['back-shoulder-priority', 'Back & Shoulder Priority', ['back', 'shoulders']],
+          ['chest-back-priority', 'Chest & Back Priority', ['chest', 'back']],
+          ['arms-shoulders-priority', 'Arms & Shoulders Priority', ['arms', 'shoulders']],
+          ['back-biceps-priority', 'Back & Biceps Priority', ['back', 'arms']],
+          ['chest-priority', 'Chest Priority', ['chest']],
+        ] as [string, string, PriorityArea[]][]
+      ).map(([id, label, emphasis]) =>
+        v(id, 4, focus(label, { emphasis, categories: ['upper_lower'], audience: 'men' })),
       ),
       v('strength', 4, asStrength()),
       v('powerbuilding', 4, focus('Powerbuilding', POWERBUILDING)),
