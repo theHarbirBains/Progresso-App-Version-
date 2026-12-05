@@ -48,6 +48,7 @@ import { useAppleHealthSync } from '../sync/appleHealthSyncStore';
 import { Columns, SleepWindows, StackedBar, STAGE_COLORS, stageParts } from './healthCharts';
 import {
   anyDevice,
+  clockTime,
   DEVICE_ORDER,
   DEVICES,
   hasWearable,
@@ -302,10 +303,6 @@ export function RecoveryPage({ setup, summary, accent, open }: PageProps) {
 }
 
 // --- Sleep ---------------------------------------------------------------------------------
-
-function clockTime(date: Date): string {
-  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-}
 
 const STAGE_NAMES: Record<string, string> = { deep: 'Deep', rem: 'REM', awake: 'Awake' };
 

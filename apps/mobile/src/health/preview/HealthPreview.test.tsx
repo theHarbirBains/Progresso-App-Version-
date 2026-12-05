@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert, Platform } from 'react-native';
+import { haptic } from '../../design/haptics';
 import { CLIENT_PROGRESS_SECTIONS, ownProgressSections } from '../../progress/progressSections';
 import { HealthPreviewScreen } from '../../screens/HealthPreviewScreen';
 import { buildHealthSummary, healthWindow, type HealthSummary } from '../data/healthSummary';
@@ -21,6 +22,7 @@ import { connectOura, type OuraState } from '../oura/ouraStore';
 import { saveHealthPreference } from '../data/healthQueries';
 
 jest.mock('../../lib/supabase', () => ({ supabase: {} }));
+jest.mock('../../design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('../data/useHealthSetup', () => ({ useHealthSetup: jest.fn() }));
 jest.mock('../data/useHealthData', () => ({ useHealthData: jest.fn() }));
 jest.mock('../data/healthQueries', () => ({
@@ -291,7 +293,10 @@ describe('Health’s overview, made for each person’s devices', () => {
 
     expect(screen.getByTestId('health-signal-hrv')).toHaveTextContent(/62.*ms.*\+4 ms/);
     expect(screen.getByTestId('health-signal-restingHr')).toHaveTextContent(/54.*Same/);
+    // Last night leads (Harbir's pick): asleep, then the time in bed and the night's hours.
     expect(screen.getByTestId('health-sleep-value')).toHaveTextContent('7h 30m');
+    expect(screen.getByTestId('health-day')).toHaveTextContent('Today');
+    expect(screen.getByTestId('health-sleep-night')).toHaveTextContent(/8h 0m in bed · .+ – .+/);
     expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('8,412 steps');
     expect(screen.getByTestId('health-activity-source')).toHaveTextContent('Apple Watch');
     // VO₂ Max is from two days ago: shown, with its day.
@@ -337,7 +342,9 @@ describe('Health’s overview, made for each person’s devices', () => {
     given({ setup: setups.watch, summary: watchSummary() });
     renderOverview();
 
+    jest.mocked(haptic).mockClear();
     fireEvent.press(screen.getByTestId('health-day-back'));
+    expect(haptic).toHaveBeenCalledWith('selection');
     expect(screen.getByTestId('health-day')).toHaveTextContent('Yesterday');
     expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('8,000 steps');
     // Last night ended today; yesterday's morning has no night kept.

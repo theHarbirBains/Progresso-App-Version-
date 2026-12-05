@@ -1,12 +1,17 @@
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PrimaryButton, SecondaryButton } from '../../design/Button';
+import { FigureLine, inlineFigure } from '../../design/FigureLine';
+import { Glyph } from '../../design/Glyph';
+import { haptic } from '../../design/haptics';
+import { IconButton } from '../../design/IconButton';
+import { Skeleton } from '../../design/Skeleton';
+import { HeroFigure } from '../../design/StatStrip';
 import { Text } from '../../design/Text';
-import { colors, fonts, radii, spacing, typeScale, widgetGap } from '../../design/theme';
+import { colors, fonts, radii, spacing, typeScale } from '../../design/theme';
+import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 import { useAllTimeStats } from '../../progress/AllTimeStatsProvider';
 import { computeWeeklyVolumeKg, computeWeeklyWorkoutCounts } from '../../progress/trainingOverTime';
-import { withAlpha } from '../../theme/accentColor';
 import {
   hasData,
   metricInfo,
@@ -14,6 +19,7 @@ import {
   readingFor,
   seriesOf,
   type HealthSummary,
+  type MetricReading,
 } from '../data/healthSummary';
 import { insightsFor, trainingDaysOf } from '../data/insights';
 import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
@@ -28,6 +34,7 @@ import { syncAppleHealth, useAppleHealthSync } from '../sync/appleHealthSyncStor
 import { Columns, StackedBar, stageParts } from './healthCharts';
 import {
   anyDevice,
+  clockTime,
   hasWearable,
   hoursMinutes,
   metricsFor,
@@ -37,10 +44,14 @@ import {
   type DeviceSetup,
   type MetricKey,
 } from './healthCatalog';
-import { BlockTitle, InsightRow, MetricTile, readingLabel, Tile } from './healthParts';
+import { HealthPart, InsightRow, MetricRow, readingLabel } from './healthParts';
 import type { HealthPage } from './healthPreview';
 
 type Open = (page: HealthPage, metric?: MetricKey, onboarding?: boolean) => void;
+
+/** Stepping to another day: its figures fade up from where they were (Harbir's pick). */
+const DAY_FADE_FROM = 0.25;
+const DAY_FADE_MS = 260;
 
 /** "Today", "Yesterday", or "Tue, Nov 25". */
 function dayLabel(offset: number, now = new Date()): string {
@@ -64,16 +75,58 @@ export function heartHighlights(setup: DeviceSetup, summary: HealthSummary): Met
 }
 
 /**
+ * A part of the overview that opens a page: a section on a hairline, its heading plain with a
+ * chevron, the whole of it one button that lights while pressed.
+ */
+function OpenPart({
+  title,
+  onPress,
+  first,
+  testID,
+  accessibilityLabel,
+  children,
+}: {
+  title: string;
+  onPress: () => void;
+  first?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [
+        styles.openPart,
+        !first && styles.partRule,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.openHead}>
+        <Text style={styles.partTitle}>{title}</Text>
+        <Glyph icon="chevron-right" size={18} color={colors.textMuted} />
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
+/**
  * Training, Progresso's own and always here: this week's workouts over the last 4 weeks' volume.
  * Read from the all-time history already loaded for the app.
  */
-function TrainingTile({
+function TrainingPart({
   accent,
   wearable,
+  first,
   onOpen,
 }: {
   accent: string;
   wearable: boolean;
+  first?: boolean;
   onOpen: () => void;
 }) {
   const { allWorkouts, allSetHistory } = useAllTimeStats();
@@ -84,16 +137,16 @@ function TrainingTile({
   );
   const anyVolume = weeks.some((week) => week.value > 0);
   return (
-    <Tile testID="health-training" onPress={onOpen} style={styles.training}>
-      <View style={styles.trainingHead}>
-        <View style={styles.trainingWords}>
-          <Text style={styles.kicker}>{wearable ? 'TRAINING & RECOVERY' : 'TRAINING'}</Text>
-          <Text testID="health-training-title" style={styles.trainingTitle}>
-            {workouts === 1 ? '1 workout this week' : `${workouts} workouts this week`}
-          </Text>
-        </View>
-        <Feather name="chevron-right" size={16} color={colors.textMuted} />
-      </View>
+    <OpenPart
+      testID="health-training"
+      title={wearable ? 'Training & Recovery' : 'Training'}
+      first={first}
+      onPress={onOpen}
+    >
+      <Text testID="health-training-title" style={styles.line}>
+        <Text style={inlineFigure}>{workouts}</Text>
+        {workouts === 1 ? ' workout this week' : ' workouts this week'}
+      </Text>
       {anyVolume ? (
         <Columns
           values={weeks.map((week) => week.value)}
@@ -104,49 +157,58 @@ function TrainingTile({
             }),
           )}
           highlight={weeks.length - 1}
-          height={46}
+          height={44}
           color={accent}
           gap={10}
         />
       ) : (
-        <Text style={styles.caption}>Your weekly volume shows here once you’ve trained.</Text>
+        <Text style={styles.note}>Your weekly volume shows here once you’ve trained.</Text>
       )}
-    </Tile>
+    </OpenPart>
   );
 }
 
-/** A plain card: an icon, what it is, and what to do. */
+/** What to do first: a plain heading, a line on it, and its buttons -- no card, no icon. */
 function Prompt({
   testID,
-  icon,
   title,
   body,
-  accent,
   children,
 }: {
   testID: string;
-  icon: 'heart-pulse' | 'watch' | 'ring' | 'cloud-sync-outline';
   title: string;
   body: string;
-  accent: string;
   children?: ReactNode;
 }) {
   return (
-    <Tile testID={testID} style={styles.setUp}>
-      <View style={[styles.setUpIcon, { backgroundColor: withAlpha(accent, 0.12) }]}>
-        <MaterialCommunityIcons name={icon} size={24} color={accent} />
-      </View>
-      <Text style={styles.heroTitle}>{title}</Text>
-      <Text style={styles.secondary}>{body}</Text>
-      {children}
-    </Tile>
+    <View testID={testID} style={styles.prompt}>
+      <Text style={styles.promptTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      <Text style={styles.promptBody}>{body}</Text>
+      {children ? <View style={styles.promptActions}>{children}</View> : null}
+    </View>
   );
 }
 
+/** Placeholders shaped like the page, shimmering while it's read. */
 function Loading({ testID }: { testID: string }) {
   return (
-    <View testID={testID} style={styles.loading}>
-      <Text style={styles.caption}>Reading your health data…</Text>
+    <View
+      testID={testID}
+      style={styles.loading}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Reading your health data"
+    >
+      <Skeleton width={140} height={36} radius={radii.sm} />
+      <Skeleton width={200} height={14} radius={radii.sm} />
+      <Skeleton height={8} radius={radii.pill} />
+      <View style={styles.loadingRows}>
+        <Skeleton width={120} height={20} radius={radii.sm} />
+        <Skeleton height={44} radius={radii.sm} />
+        <Skeleton height={44} radius={radii.sm} />
+      </View>
     </View>
   );
 }
@@ -162,7 +224,7 @@ function Failed({
 }) {
   return (
     <View testID={testID} style={styles.failed}>
-      <Text style={styles.secondary}>{message}</Text>
+      <Text style={styles.promptBody}>{message}</Text>
       <SecondaryButton label="Try Again" size="md" onPress={onRetry} />
     </View>
   );
@@ -182,12 +244,29 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
+/** A recovery signal in its part: its name, and its figure over how it compares. */
+function SignalRow({ reading, divider }: { reading: MetricReading; divider: boolean }) {
+  return (
+    <View testID={`health-signal-${reading.key}`} style={[styles.signal, divider && styles.rule]}>
+      <Text style={styles.signalName}>{reading.short}</Text>
+      <View style={styles.signalFigures}>
+        <Text style={styles.signalValue}>
+          {reading.value ?? '—'}
+          {reading.value && reading.unit ? <Text style={styles.unit}> {reading.unit}</Text> : null}
+        </Text>
+        {reading.change ? <Text style={styles.signalChange}>{reading.change}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
 /**
- * Health's overview (Phase 5: real data), made for each person's devices -- what they said they
- * use (Set Up Health): only what those devices give is shown, never a list of "not available". A
- * watch brings recovery signals, sleep and the heart, from what Apple Health sync keeps; a phone
- * alone is iPhone-only Health, read on the phone; with nothing set up, Health starts from their
- * own training with Set Up Health a tap away. A setup can always be changed (Devices).
+ * Health's overview (Phase 5: real data; Meet Day since 2026-12-05), made for each person's
+ * devices -- what they said they use (Set Up Health): only what those devices give is shown, never
+ * a list of "not available". A watch brings recovery signals, sleep and the heart, from what Apple
+ * Health sync keeps; a phone alone is iPhone-only Health, read on the phone; with nothing set up,
+ * Health starts from their own training with Set Up Health a tap away. A setup can always be
+ * changed (Devices).
  */
 export function HealthOverview({
   accent,
@@ -243,10 +322,8 @@ export function HealthOverview({
       {setup === null ? (
         <Prompt
           testID="health-set-up"
-          icon="heart-pulse"
           title="Bring in your health data"
           body="Tell Health what you use -- your iPhone, a watch or ring, or nothing at all. Your training is already here."
-          accent={accent}
         >
           <PrimaryButton
             testID="health-set-up-button"
@@ -256,16 +333,21 @@ export function HealthOverview({
           />
         </Prompt>
       ) : null}
-      <TrainingTile accent={accent} wearable={false} onOpen={() => open('training')} />
+      <TrainingPart
+        accent={accent}
+        wearable={false}
+        first={setup !== null}
+        onOpen={() => open('training')}
+      />
       {setup !== null && !anyDevice(setup) ? (
         <Pressable
           testID="health-add-wearable"
           onPress={() => open('setup')}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.addRow, pressed && styles.faded]}
+          style={({ pressed }) => [styles.footRow, pressed && styles.pressed]}
         >
-          <Feather name="plus-circle" size={16} color={accent} />
-          <Text style={styles.addText}>Add your iPhone, a watch or a ring</Text>
+          <Glyph icon="plus-circle" size={16} color={accent} />
+          <Text style={styles.footText}>Add your iPhone, a watch or a ring</Text>
         </Pressable>
       ) : null}
     </Page>
@@ -293,6 +375,8 @@ function WearableOverview({
   const data = useHealthData(connected);
   const [dayOffset, setDayOffset] = useState(0);
   const { allWorkouts } = useAllTimeStats();
+  const reduceMotion = useReduceMotionPreference();
+  const dayFade = useRef(new Animated.Value(1)).current;
   const insights = useMemo(
     () =>
       data.summary ? insightsFor(data.summary, trainingDaysOf(allWorkouts), metricsFor(setup)) : [],
@@ -315,10 +399,8 @@ function WearableOverview({
         {ringOnly ? (
           <Prompt
             testID="health-connect"
-            icon="ring"
             title="Bring in your ring’s data"
             body="Connect Oura for your sleep, readiness and heart. It’s read only, never written."
-            accent={accent}
           >
             <PrimaryButton
               testID="health-connect-oura"
@@ -331,10 +413,8 @@ function WearableOverview({
         ) : (
           <Prompt
             testID="health-connect"
-            icon="watch"
             title="Bring in your watch’s data"
             body="Connect Apple Health for your sleep, heart and activity. It’s read only, never written."
-            accent={accent}
           >
             <PrimaryButton
               testID="health-connect-button"
@@ -351,7 +431,7 @@ function WearableOverview({
             ) : null}
           </Prompt>
         )}
-        <TrainingTile accent={accent} wearable onOpen={() => open('training')} />
+        <TrainingPart accent={accent} wearable onOpen={() => open('training')} />
       </Page>
     );
   }
@@ -383,6 +463,8 @@ function WearableOverview({
   const steps = readingFor('steps', summary, i);
   const stepsWeek = seriesOf(summary, 'steps').slice(Math.max(0, i - 6), i + 1);
   const heart = heartHighlights(setup, summary);
+  // Last night leads (Harbir's pick); with no sleep from these devices at all, the day's steps.
+  const sleepLeads = hasData(summary, 'sleep_asleep_s');
   // The latest either brought in.
   const lastSynced =
     [
@@ -393,6 +475,59 @@ function WearableOverview({
       .sort()
       .at(-1) ?? null;
 
+  // Another day: a selection tick, and its figures fade up from where they were.
+  const stepTo = (offset: number) => {
+    if (offset === dayOffset) return;
+    haptic('selection');
+    setDayOffset(offset);
+    if (reduceMotion) return;
+    dayFade.setValue(DAY_FADE_FROM);
+    Animated.timing(dayFade, {
+      toValue: 1,
+      duration: DAY_FADE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const day = dayLabel(dayOffset);
+  const dayWords = <Text testID="health-day">{day}</Text>;
+  const arrows = (
+    <View style={styles.arrows}>
+      <IconButton
+        bare
+        testID="health-day-back"
+        icon="chevron-left"
+        onPress={() => stepTo(Math.min(last, dayOffset + 1))}
+        disabled={dayOffset >= last}
+        accessibilityLabel="Previous day"
+      />
+      <IconButton
+        bare
+        testID="health-day-forward"
+        icon="chevron-right"
+        onPress={() => stepTo(Math.max(0, dayOffset - 1))}
+        disabled={dayOffset === 0}
+        accessibilityLabel="Next day"
+      />
+    </View>
+  );
+  const stepsValue = steps.value !== null && !steps.asOf ? steps.value : '—';
+  const stepsColumns = stepsWeek.some((v) => v !== null) ? (
+    <Columns
+      values={stepsWeek}
+      highlight={stepsWeek.length - 1}
+      height={32}
+      color={accent}
+      gap={3}
+    />
+  ) : null;
+  const stepsSource = (
+    <Text testID="health-activity-source" style={styles.note}>
+      {steps.source ?? 'From Apple Health'}
+    </Text>
+  );
+
   return (
     <Page>
       {data.error ? (
@@ -402,14 +537,12 @@ function WearableOverview({
       {nothing ? (
         <Prompt
           testID="health-nothing"
-          icon="cloud-sync-outline"
           title={appleConnected ? 'Nothing from your watch yet' : 'Nothing from your ring yet'}
           body={
             appleConnected
               ? 'Wear it through a day and a night, and Health fills in as Apple Health syncs.'
               : 'Wear it through a night and open the Oura app, and Health fills in as it syncs.'
           }
-          accent={accent}
         >
           {appleConnected ? (
             <SecondaryButton
@@ -428,41 +561,75 @@ function WearableOverview({
           )}
         </Prompt>
       ) : (
-        <>
-          <View style={styles.dateRow}>
-            <Pressable
-              testID="health-day-back"
-              onPress={() => setDayOffset((d) => Math.min(last, d + 1))}
-              disabled={dayOffset >= last}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Previous day"
-              style={[styles.dateArrow, dayOffset >= last && styles.faded]}
-            >
-              <Feather name="chevron-left" size={18} color={colors.textSecondary} />
-            </Pressable>
-            <Text testID="health-day" style={styles.dateText}>
-              {dayLabel(dayOffset)}
-            </Text>
-            <Pressable
-              testID="health-day-forward"
-              onPress={() => setDayOffset((d) => Math.max(0, d - 1))}
-              disabled={dayOffset === 0}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Next day"
-              style={[styles.dateArrow, dayOffset === 0 && styles.faded]}
-            >
-              <Feather name="chevron-right" size={18} color={colors.textSecondary} />
-            </Pressable>
-          </View>
+        <Animated.View style={{ opacity: dayFade }}>
+          {/* The one big figure: last night's sleep, opening Sleep -- the day's arrows beside it. */}
+          {sleepLeads ? (
+            <View style={styles.hero}>
+              <View style={styles.heroRow}>
+                <Pressable
+                  testID="health-sleep"
+                  onPress={() => open('sleep')}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    night?.asleepS != null
+                      ? `Sleep ${hoursMinutes(night.asleepS)}, ${day}`
+                      : `Sleep, nothing that night, ${day}`
+                  }
+                  style={({ pressed }) => [styles.heroPress, pressed && styles.faded]}
+                >
+                  <HeroFigure
+                    testID="health-sleep-value"
+                    value={night?.asleepS != null ? hoursMinutes(night.asleepS) : '—'}
+                    label={<Text style={styles.heroLabel}>Asleep · {dayWords}</Text>}
+                  />
+                  {night?.inBedS != null ? (
+                    <FigureLine
+                      testID="health-sleep-night"
+                      figures={[
+                        { value: hoursMinutes(night.inBedS), words: 'in bed' },
+                        { value: `${clockTime(night.start)} – ${clockTime(night.end)}` },
+                      ]}
+                    />
+                  ) : (
+                    <Text style={styles.line}>No night logged</Text>
+                  )}
+                </Pressable>
+                {arrows}
+              </View>
+              {night && stageParts(night).length > 0 ? (
+                <StackedBar height={8} parts={stageParts(night).reverse()} />
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.hero}>
+              <View style={styles.heroRow}>
+                <Pressable
+                  testID="health-activity"
+                  onPress={() => open('activity')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Activity. ${readingLabel(steps)}, ${day}`}
+                  style={({ pressed }) => [styles.heroPress, pressed && styles.faded]}
+                >
+                  <HeroFigure
+                    testID="health-activity-steps"
+                    value={stepsValue}
+                    tail=" steps"
+                    label={<Text style={styles.heroLabel}>{dayWords}</Text>}
+                  />
+                  {stepsSource}
+                </Pressable>
+                {arrows}
+              </View>
+              {stepsColumns}
+            </View>
+          )}
 
           {/* Recovery: the signals behind it, each against its usual, named and never scored. */}
           {signals.length > 0 ? (
-            <Tile
+            <OpenPart
               testID="health-recovery-signals"
+              title="Recovery"
               onPress={() => open('recovery')}
-              style={styles.signals}
               accessibilityLabel={[
                 'Recovery signals',
                 recovery?.line,
@@ -472,173 +639,101 @@ function WearableOverview({
                 .filter(Boolean)
                 .join('. ')}
             >
-              <View style={styles.signalsHead}>
-                <Text style={styles.kicker}>RECOVERY SIGNALS</Text>
-                <Feather name="chevron-right" size={16} color={colors.textMuted} />
-              </View>
-              <View style={styles.pair}>
-                {signals.map((reading) => (
-                  <View
-                    key={reading.key}
-                    testID={`health-signal-${reading.key}`}
-                    style={styles.signal}
-                  >
-                    <Text style={styles.signalValue}>
-                      {reading.value ?? '—'}
-                      {reading.value && reading.unit ? (
-                        <Text style={styles.tileUnit}> {reading.unit}</Text>
-                      ) : null}
-                    </Text>
-                    <Text style={styles.caption}>{reading.short}</Text>
-                    {reading.change ? (
-                      <Text style={[styles.signalChange, { color: accent }]}>{reading.change}</Text>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
               {recovery ? (
                 <View style={styles.recovery}>
-                  <Text testID="health-recovery-line" style={styles.recoveryLine}>
+                  <Text testID="health-recovery-line" style={styles.lineBright}>
                     {recovery.line}
                   </Text>
                   {recovery.note ? (
-                    <Text testID="health-recovery-note" style={styles.caption}>
+                    <Text testID="health-recovery-note" style={styles.note}>
                       {recovery.note}
                     </Text>
                   ) : null}
                 </View>
               ) : null}
-            </Tile>
+              <View>
+                {signals.map((reading, n) => (
+                  <SignalRow key={reading.key} reading={reading} divider={n > 0} />
+                ))}
+              </View>
+            </OpenPart>
           ) : null}
 
-          <View style={styles.pair}>
-            {hasData(summary, 'sleep_asleep_s') ? (
-              <Tile
-                testID="health-sleep"
-                onPress={() => open('sleep')}
-                style={styles.half}
-                accessibilityLabel={
-                  night?.asleepS != null
-                    ? `Sleep ${hoursMinutes(night.asleepS)}`
-                    : 'Sleep, nothing that night'
-                }
-              >
-                <View style={styles.tileHead}>
-                  <Feather name="moon" size={14} color={accent} />
-                  <Text style={styles.tileName}>Sleep</Text>
-                </View>
-                <Text testID="health-sleep-value" style={styles.tileValue}>
-                  {night?.asleepS != null ? hoursMinutes(night.asleepS) : '—'}
-                </Text>
-                {night && stageParts(night).length > 0 ? (
-                  <StackedBar height={8} parts={stageParts(night).reverse()} />
-                ) : null}
-                <Text style={styles.caption}>
-                  {night?.inBedS != null
-                    ? `In bed ${hoursMinutes(night.inBedS)}`
-                    : 'No night logged'}
-                </Text>
-              </Tile>
-            ) : null}
-            <Tile
+          {sleepLeads ? (
+            <OpenPart
               testID="health-activity"
+              title="Activity"
               onPress={() => open('activity')}
-              style={styles.half}
               accessibilityLabel={`Activity. ${readingLabel(steps)}`}
             >
-              <View style={styles.tileHead}>
-                <Feather name="trending-up" size={14} color={accent} />
-                <Text style={styles.tileName}>Activity</Text>
-              </View>
-              <Text testID="health-activity-steps" style={styles.tileValue}>
-                {steps.value !== null && !steps.asOf ? steps.value : '—'}
-                <Text style={styles.tileUnit}> steps</Text>
+              <Text testID="health-activity-steps" style={styles.partFigure}>
+                {stepsValue}
+                <Text style={styles.unit}> steps</Text>
               </Text>
-              {stepsWeek.some((v) => v !== null) ? (
-                <Columns
-                  values={stepsWeek}
-                  highlight={stepsWeek.length - 1}
-                  height={22}
-                  color={accent}
-                  gap={2}
-                />
-              ) : null}
-              <Text testID="health-activity-source" style={styles.caption}>
-                {steps.source ?? 'From Apple Health'}
-              </Text>
-            </Tile>
-          </View>
+              {stepsColumns}
+              {stepsSource}
+            </OpenPart>
+          ) : null}
 
           {heart.length > 0 ? (
-            <View style={styles.block}>
-              <BlockTitle
-                title="Heart"
-                action="All"
-                onAction={() => open('heart')}
-                accent={accent}
-              />
-              <View style={styles.pair}>
-                {heart.map((key) => (
-                  <MetricTile
+            <HealthPart title="Heart" action="All" onAction={() => open('heart')}>
+              <View>
+                {heart.map((key, n) => (
+                  <MetricRow
                     key={key}
                     testID={`health-heart-${key}`}
                     reading={readingFor(key, summary, i)}
-                    accent={accent}
+                    divider={n > 0}
                     onPress={() => open('metric', key)}
                   />
                 ))}
               </View>
-            </View>
+            </HealthPart>
           ) : null}
 
           {/* What their own data shows: at most three here, all on Insights. */}
           {insights.length > 0 ? (
-            <Tile
+            <OpenPart
               testID="health-insights"
+              title="Insights"
               onPress={() => open('insights')}
-              style={styles.signals}
               accessibilityLabel={`Insights. ${insights
                 .slice(0, 3)
                 .map((insight) => insight.title)
                 .join(' ')}`}
             >
-              <View style={styles.signalsHead}>
-                <Text style={styles.kicker}>INSIGHTS</Text>
-                <Feather name="chevron-right" size={16} color={colors.textMuted} />
-              </View>
               <View>
                 {insights.slice(0, 3).map((insight, n) => (
                   <InsightRow
                     key={insight.id}
                     testID={`health-insight-${insight.id}`}
                     insight={insight}
-                    accent={accent}
                     divider={n > 0}
                   />
                 ))}
               </View>
-            </Tile>
+            </OpenPart>
           ) : null}
-        </>
+        </Animated.View>
       )}
 
-      <TrainingTile accent={accent} wearable onOpen={() => open('training')} />
+      <TrainingPart accent={accent} wearable onOpen={() => open('training')} />
 
       <Pressable
         testID="health-devices"
         onPress={() => open('devices')}
         accessibilityRole="button"
-        style={({ pressed }) => [styles.devices, pressed && styles.faded]}
+        style={({ pressed }) => [styles.footRow, styles.partRule, pressed && styles.pressed]}
       >
-        <Feather name="link" size={14} color={colors.textMuted} />
-        <Text style={styles.devicesText} numberOfLines={1}>
+        <Glyph icon="link" size={14} color={colors.textMuted} />
+        <Text style={styles.footText} numberOfLines={1}>
           {setupNames(setup)}
           {lastSynced ? ` · synced ${syncedAgo(lastSynced)}` : ''}
         </Text>
-        <Text style={[styles.devicesManage, { color: accent }]}>Manage</Text>
+        <Text style={[styles.manage, { color: accent }]}>Manage</Text>
       </Pressable>
 
-      <Text style={styles.caption}>
+      <Text style={[styles.note, styles.closing]}>
         Against your usual, from the 30 days before (the 7 days before while it’s learned). For
         general fitness, not medical advice.
       </Text>
@@ -651,172 +746,150 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    gap: spacing.lg,
     paddingBottom: spacing.xl,
   },
   loading: {
-    paddingVertical: spacing.xl,
-    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  loadingRows: {
+    gap: spacing.sm,
+    marginTop: spacing.xl,
   },
   failed: {
     gap: spacing.sm,
     alignItems: 'flex-start',
+    marginBottom: spacing.lg,
   },
-  dateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.lg,
+  prompt: {
+    gap: spacing.xs,
   },
-  dateArrow: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceLift,
-  },
-  dateText: {
-    ...typeScale.label,
+  promptTitle: {
+    ...typeScale.title2,
     color: colors.textPrimary,
-    minWidth: 110,
-    textAlign: 'center',
+  },
+  promptBody: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  promptActions: {
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  hero: {
+    gap: spacing.md,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  heroPress: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  heroLabel: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+  },
+  arrows: {
+    flexDirection: 'row',
+    marginRight: -spacing.sm,
   },
   faded: {
-    opacity: 0.4,
+    opacity: 0.6,
   },
-  setUp: {
-    gap: spacing.md,
-    padding: spacing.lg,
+  // A part: a section on a hairline (Meet Day), more room above its heading than under it.
+  openPart: {
+    gap: spacing.sm,
+    paddingBottom: spacing.sm,
   },
-  setUpIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
+  partRule: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
-  kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    letterSpacing: 1,
+  pressed: {
+    backgroundColor: colors.surfaceRaised,
   },
-  heroTitle: {
-    ...typeScale.cardTitle,
-    color: colors.textPrimary,
-  },
-  signals: {
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-  signalsHead: {
+  openHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  signal: {
-    flex: 1,
-    gap: 2,
-  },
-  signalValue: {
-    fontFamily: fonts.monoBold,
-    fontSize: 20,
+  partTitle: {
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
-  signalChange: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
+  partFigure: {
+    ...typeScale.figureL,
+    color: colors.textPrimary,
+  },
+  line: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  lineBright: {
+    ...typeScale.subhead,
+    color: colors.textSecondaryBright,
+  },
+  note: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  closing: {
+    marginTop: spacing.lg,
+  },
+  unit: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   recovery: {
     gap: 2,
   },
-  recoveryLine: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
-  },
-  secondary: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  pair: {
-    flexDirection: 'row',
-    gap: widgetGap,
-  },
-  half: {
-    flex: 1,
-    gap: spacing.sm,
-  },
-  tileHead: {
+  signal: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  tileName: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
-    color: colors.textSecondary,
-  },
-  tileValue: {
-    fontFamily: fonts.monoBold,
-    fontSize: 22,
-    color: colors.textPrimary,
-  },
-  tileUnit: {
-    ...typeScale.caption,
-    fontFamily: fonts.body,
-    color: colors.textMuted,
-  },
-  caption: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-  },
-  block: {
-    gap: spacing.sm,
-  },
-  training: {
     gap: spacing.md,
-  },
-  trainingHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  trainingWords: {
-    flex: 1,
-    gap: 2,
-  },
-  trainingTitle: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
-    color: colors.textPrimary,
-  },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    minHeight: 52,
     paddingVertical: spacing.xs,
   },
-  addText: {
-    ...typeScale.secondary,
-    color: colors.textSecondaryBright,
+  rule: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
   },
-  devices: {
+  signalName: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  signalFigures: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  signalValue: {
+    ...typeScale.figureM,
+    color: colors.textPrimary,
+  },
+  signalChange: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+  },
+  footRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassBorder,
+    minHeight: 44,
+    paddingBottom: spacing.sm,
   },
-  devicesText: {
-    ...typeScale.secondary,
+  footText: {
+    ...typeScale.footnote,
     color: colors.textSecondary,
     flex: 1,
   },
-  devicesManage: {
-    ...typeScale.label,
+  manage: {
+    ...typeScale.footnote,
+    fontFamily: fonts.semibold,
   },
 });

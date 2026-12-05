@@ -198,6 +198,11 @@ export function hoursMinutes(seconds: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+/** A time of day as a clock says it: "11:14 PM". */
+export function clockTime(date: Date): string {
+  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
 export const METRICS: Record<MetricKey, MetricInfo> = {
   hrv: {
     key: 'hrv',
