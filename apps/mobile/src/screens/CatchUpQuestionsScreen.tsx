@@ -14,10 +14,9 @@ import { SwipeBack } from '../design/SwipeBack';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { useHealthSetup } from '../health/data/useHealthSetup';
-import { DeviceChoices } from '../health/preview/DeviceChoices';
-import { anyDevice, NO_DEVICES } from '../health/preview/healthCatalog';
 import { includesNutrition } from '../membership/membershipTiers';
-import { BirthdayStep, type WheelDate } from '../onboarding/BirthdayStep';
+import type { WheelDate } from '../onboarding/BirthdayStep';
+import { CatchUpAnswerInput } from '../onboarding/CatchUpAnswerInput';
 import {
   ANSWER_KEYS,
   catchUpProfileInput,
@@ -25,28 +24,9 @@ import {
   type CatchUpAnswers,
   type CatchUpQuestion,
 } from '../onboarding/catchUpQuestions';
-import { CountryStep } from '../onboarding/CountryStep';
-import { toDateStringUTC } from '../onboarding/dateWheelValues';
-import { GoalSelector } from '../onboarding/GoalSelector';
-import { HeightWheelPicker } from '../onboarding/HeightWheelPicker';
-import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import { OnboardingProgress } from '../onboarding/OnboardingProgress';
-import {
-  AVERAGE_WORKOUT_LENGTH_OPTIONS,
-  MAX_FITNESS_GOALS,
-  REFERRAL_SOURCE_OPTIONS,
-  WORKOUT_FREQUENCY_OPTIONS,
-} from '../onboarding/onboardingOptions';
-import {
-  ActivityAnswers,
-  EmailAnswers,
-  EquipmentAnswers,
-  SexAnswers,
-} from '../onboarding/QuestionAnswers';
-import { TrainingComfortSelector } from '../onboarding/TrainingComfortSelector';
-import { WeightField } from '../onboarding/WeightField';
+import { MAX_FITNESS_GOALS } from '../onboarding/onboardingOptions';
 import { useProfile } from '../profile/ProfileProvider';
-import { PriorityTiles } from '../programs/PriorityChoices';
 import { onboardingStyles as styles } from '../onboarding/onboardingStyles';
 
 /** How long a tapped answer shows as chosen before the next question -- onboarding's pause. */
@@ -174,7 +154,6 @@ export function CatchUpQuestionsScreen({
   }
 
   const takesContinue = CONTINUE_QUESTIONS.has(question);
-  const devices = answers.healthDevices;
 
   const content = (
     <>
@@ -227,146 +206,16 @@ export function CatchUpQuestionsScreen({
           style={NO_OUTER_SCROLL.has(question) ? local.fill : null}
           pointerEvents={saving ? 'none' : 'auto'}
         >
-          {question === 'fitnessGoal' ? (
-            <GoalSelector
-              testID="catch-up-fitness-goal"
-              value={answers.fitnessGoals ?? []}
-              onChange={(fitnessGoals) => update({ fitnessGoals })}
-              max={MAX_FITNESS_GOALS}
-            />
-          ) : null}
-          {question === 'trainingComfort' ? (
-            <TrainingComfortSelector
-              testID="catch-up-training-comfort"
-              value={answers.trainingComfort ?? null}
-              onChange={(trainingComfort) => answer({ trainingComfort })}
-            />
-          ) : null}
-          {question === 'workoutFrequency' ? (
-            <OnboardingAnswers
-              testID="catch-up-workout-frequency"
-              answerPrefix="catch-up-frequency"
-              options={WORKOUT_FREQUENCY_OPTIONS.map((option) => ({ ...option, unit: 'days' }))}
-              isSelected={(value) => answers.workoutFrequencyDays === value}
-              onPress={(workoutFrequencyDays) => answer({ workoutFrequencyDays })}
-            />
-          ) : null}
-          {question === 'averageWorkoutLength' ? (
-            <OnboardingAnswers
-              testID="catch-up-workout-length"
-              answerPrefix="catch-up-workout-length"
-              options={AVERAGE_WORKOUT_LENGTH_OPTIONS.map((option) => ({
-                ...option,
-                unit: 'minutes',
-              }))}
-              isSelected={(value) => answers.averageWorkoutLength === value}
-              onPress={(averageWorkoutLength) => answer({ averageWorkoutLength })}
-            />
-          ) : null}
-          {question === 'trainingPriorities' ? (
-            <PriorityTiles
-              testID="catch-up-training-priorities"
-              tilePrefix="catch-up-priority"
-              value={answers.trainingPriorities ?? []}
-              onChange={(trainingPriorities) => update({ trainingPriorities })}
-            />
-          ) : null}
-          {question === 'equipmentAccess' ? (
-            <EquipmentAnswers
-              testID="catch-up-equipment-access"
-              rowPrefix="catch-up-equipment"
-              value={answers.equipmentAccess ?? null}
-              onPick={(equipmentAccess) => answer({ equipmentAccess })}
-            />
-          ) : null}
-          {question === 'country' ? (
-            <CountryStep
-              testID="catch-up-country"
-              value={answers.country ?? null}
-              located={null}
-              onChange={(country) => answer({ country })}
-            />
-          ) : null}
-          {question === 'gender' ? (
-            <SexAnswers
-              testID="catch-up-gender"
-              answerPrefix="catch-up-gender"
-              value={answers.gender ?? null}
-              onPick={(gender) => answer({ gender })}
-            />
-          ) : null}
-          {question === 'birthday' ? (
-            <BirthdayStep
-              testID="catch-up-birthday"
-              heading={false}
-              wheels={wheels}
-              birthday={answers.birthday ?? null}
-              nutrition={nutrition}
-              onChange={(date) => {
-                setWheels(date);
-                update({ birthday: toDateStringUTC(date.month, date.day, date.year) });
-              }}
-            />
-          ) : null}
-          {question === 'weight' ? (
-            <WeightField
-              testID="catch-up-weight"
-              unit={answers.weightUnit ?? profile?.weightUnit ?? 'lb'}
-              weightKg={answers.weightValue ?? null}
-              onChangeUnit={(weightUnit) => update({ weightUnit })}
-              onChangeWeightKg={(weightValue) => update({ weightValue: weightValue ?? undefined })}
-            />
-          ) : null}
-          {question === 'height' ? (
-            <View style={styles.wheels}>
-              <HeightWheelPicker
-                testID="catch-up-height"
-                unit={answers.heightUnit ?? profile?.heightUnit ?? 'cm'}
-                heightCm={answers.heightValue ?? 170}
-                onChangeUnit={(heightUnit) => update({ heightUnit })}
-                onChangeHeightCm={(heightValue) => update({ heightValue })}
-              />
-            </View>
-          ) : null}
-          {question === 'activityLevel' ? (
-            <ActivityAnswers
-              testID="catch-up-activity-level"
-              rowPrefix="catch-up-activity"
-              value={answers.activityLevel ?? null}
-              onPick={(activityLevel) => answer({ activityLevel })}
-            />
-          ) : null}
-          {question === 'emailPreference' ? (
-            <EmailAnswers
-              testID="catch-up-email-preference"
-              answerPrefix="catch-up-email"
-              value={answers.emailOptIn ?? null}
-              onPick={(emailOptIn) => answer({ emailOptIn })}
-            />
-          ) : null}
-          {question === 'healthDevices' ? (
-            <View testID="catch-up-health-devices">
-              <DeviceChoices
-                chosen={devices ?? NO_DEVICES}
-                none={devices !== undefined && !anyDevice(devices)}
-                onChange={({ chosen, none }) =>
-                  update({
-                    // None of these is an answer; nothing picked yet isn't.
-                    healthDevices: none ? NO_DEVICES : anyDevice(chosen) ? chosen : undefined,
-                  })
-                }
-              />
-            </View>
-          ) : null}
-          {question === 'referralSource' ? (
-            <OnboardingAnswers
-              testID="catch-up-referral-source"
-              answerPrefix="catch-up-referral-source"
-              options={REFERRAL_SOURCE_OPTIONS}
-              isSelected={(value) => answers.referralSource === value}
-              onPress={(referralSource) => answer({ referralSource })}
-            />
-          ) : null}
+          <CatchUpAnswerInput
+            question={question}
+            answers={answers}
+            profile={profile}
+            nutrition={nutrition}
+            wheels={wheels}
+            onWheels={setWheels}
+            update={update}
+            answer={answer}
+          />
         </View>
       </View>
 
