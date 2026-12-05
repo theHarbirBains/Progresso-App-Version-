@@ -315,10 +315,26 @@ describe('ExerciseDemoGuide', () => {
     expect(screen.getByTestId('exercise-guide-title')).toBeTruthy();
   });
 
-  it("stands the exercise's own picture on the stage until it has a video", () => {
+  it('leaves the stage blank until the exercise has its video, the rest of the page all there', () => {
     renderGuide({ slug: PILOT, demo: EXERCISE_DEMOS[PILOT]!, guide: null, exerciseName: 'Row' });
-    expect(screen.getByTestId('exercise-guide-still')).toBeTruthy();
+    expect(screen.getByTestId('exercise-guide-blank-stage')).toBeTruthy();
+    expect(screen.queryByTestId('exercise-guide-still')).toBeNull();
     expect(createVideoPlayer).not.toHaveBeenCalled();
+    expect(screen.getByTestId('exercise-guide-title')).toHaveTextContent('Row');
+    expect(screen.getByTestId('exercise-guide-muscles')).toBeTruthy();
+  });
+
+  it('takes the steps it is given, at once, where no guide is read (a program page)', () => {
+    renderGuide({
+      slug: 'db-bench-press',
+      demo: null,
+      guide: null,
+      exerciseName: 'Dumbbell Bench Press',
+      fallbackSteps: ['Lie back.', 'Press.', 'Lower.'],
+    });
+    expect(screen.getByTestId('exercise-guide-steps')).toHaveTextContent(/Lie back/);
+    expect(screen.queryByTestId('exercise-guide-loading')).toBeNull();
+    expect(screen.getByTestId('exercise-guide-blank-stage')).toBeTruthy();
   });
 
   it('offers one Play under Reduce Motion, where it never starts by itself', () => {

@@ -29,7 +29,12 @@ jest.mock('../profile/ProfileProvider', () => ({
   useProfile: () => ({ profile: null, updateProfile: mockUpdateProfile }),
   useProfileIfAny: () => null,
 }));
-jest.mock('../programs/programActivation', () => ({ activateProgram: jest.fn() }));
+jest.mock('../programs/programActivation', () => ({
+  activateProgram: jest.fn(),
+  // The built-in's id, for a signed-in person's PRs and Logs: none here, so the page is the
+  // catalogue's alone.
+  builtinIds: jest.fn(async () => new Map()),
+}));
 
 const navigation = {
   navigate: jest.fn(),
@@ -542,24 +547,29 @@ describe('ProgramExerciseScreen', () => {
     exerciseIndex: 0,
   };
 
-  it('shows how to do it, and what the program plans for it', () => {
+  it('shows it on the Exercise Guide, with what the program plans for it', () => {
     render(<ProgramExerciseScreen {...props(planned)} />);
 
+    expect(screen.getByTestId('program-exercise-guide-demo-guide')).toBeTruthy();
     expect(screen.getByTestId('program-exercise')).toHaveTextContent(/Barbell Bench Press/);
+    // No video for it yet: a blank stage.
+    expect(screen.getByTestId('program-exercise-guide-blank-stage')).toBeTruthy();
     expect(screen.getByTestId('program-exercise-plan')).toHaveTextContent(
       /3 sets · 6–8 reps.*2 min.*A note on this exercise/,
     );
-    for (const i of [0, 1, 2]) {
-      expect(screen.getByTestId(`program-exercise-step-${i}`)).toHaveTextContent(
-        new RegExp(`${i + 1}`),
+    // Its steps at once, from the catalogue -- no account needed.
+    for (const i of [1, 2, 3]) {
+      expect(screen.getByTestId(`program-exercise-guide-step-${i}`)).toHaveTextContent(
+        new RegExp(`${i}`),
       );
     }
+    fireEvent.press(screen.getByTestId('program-exercise-guide-back'));
+    expect(navigation.goBack).toHaveBeenCalled();
   });
 
   it("offers the program's alternatives, each opening its own page", () => {
     render(<ProgramExerciseScreen {...props(planned)} />);
 
-    fireEvent.press(screen.getByTestId('program-exercise-tabs-alternatives'));
     fireEvent.press(screen.getByTestId('program-exercise-alternative-db-bench-press'));
     expect(navigation.push).toHaveBeenCalledWith('ProgramExercise', { slug: 'db-bench-press' });
   });
@@ -567,18 +577,17 @@ describe('ProgramExerciseScreen', () => {
   it("gives the program's tips first, then the exercise's Key Tips", () => {
     render(<ProgramExerciseScreen {...props(planned)} />);
 
-    fireEvent.press(screen.getByTestId('program-exercise-tabs-tips'));
     expect(screen.getByTestId('program-exercise-program-tips')).toHaveTextContent(
       /A tip from the program/,
     );
-    expect(screen.getByTestId('program-exercise-key-tips')).toBeTruthy();
+    expect(screen.getByTestId('program-exercise-guide-tips')).toBeTruthy();
   });
 
   it('shows an alternative on its own, without a plan or alternatives', () => {
     render(<ProgramExerciseScreen {...props({ slug: 'db-bench-press' })} />);
 
     expect(screen.queryByTestId('program-exercise-plan')).toBeNull();
-    expect(screen.queryByTestId('program-exercise-tabs-alternatives')).toBeNull();
+    expect(screen.queryByTestId(/program-exercise-alternative-/)).toBeNull();
     expect(screen.getByTestId('program-exercise')).toHaveTextContent(/Dumbbell Bench Press/);
   });
 });

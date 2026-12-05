@@ -1,7 +1,6 @@
 import { Feather } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -26,9 +25,6 @@ import { withAlpha } from '../../theme/accentColor';
 import type { ExerciseGuide } from '../builtinExtras';
 import { BUILTIN_CATALOG } from '../illustrations/builtinCatalog.generated';
 import { BUILTIN_GUIDES } from '../illustrations/builtinGuides.generated';
-import { illustrationFor } from '../illustrations/exerciseArt';
-import { Frame, usePrefix } from '../illustrations/ExerciseIllustration';
-import { EXERCISE_RENDERS } from '../illustrations/renders.generated';
 import { LOAD_TYPE_LABELS, type LoadType } from '../machineLoad';
 import type { MuscleGroup } from '../muscleGroups';
 import { figureSexFor } from '../MuscleBrowseStrip';
@@ -67,10 +63,10 @@ export function setupFacts(
 
 /** The muscles it works: its own group, then the groups it also works, by the catalogue. */
 function muscleGroupsOf(
-  slug: string,
-  guide: ExerciseGuide | null,
+  slug: string | null,
+  guide: Pick<ExerciseGuide, 'muscleGroup' | 'secondaryMuscleGroups'> | null,
 ): { primary: MuscleGroup | null; secondary: MuscleGroup[] } {
-  const entry = BUILTIN_CATALOG[slug];
+  const entry = slug ? BUILTIN_CATALOG[slug] : undefined;
   const primary = (guide?.muscleGroup ?? entry?.muscle ?? null) as MuscleGroup | null;
   const secondary = (guide?.secondaryMuscleGroups ?? entry?.secondaryGroups ?? []) as MuscleGroup[];
   return { primary, secondary: secondary.filter((group) => group !== primary) };
@@ -86,9 +82,10 @@ const STAGE_WHITE = '#FFFFFF';
 const SETTLE = { stiffness: 195, damping: 28, mass: 1, useNativeDriver: true } as const;
 
 /**
- * The Exercise Guide (Harbir's design, 2026-12-04, after his reference): his demonstration video
- * is the page's only picture, on its own white stage running edge to edge, playing round and
- * round by itself -- no Pause, no length. Over it, at the top, Back and (for someone signed in)
+ * The Exercise Guide (Harbir's design, 2026-12-04, after his reference -- every built-in's page since
+ * 2026-12-05, his call): his demonstration video is the page's only picture, on its own white stage
+ * running edge to edge, playing round and round by itself -- no Pause, no length; until an exercise
+ * has its video, the stage is left blank (his call), the rest of the page all there. Over it, at the top, Back and (for someone signed in)
  * PRs and Logs, each a sheet over the page with just what it says. A dark panel rises over the
  * video's foot with the exercise's name and its Muscle Groups -- the group it's for, Primary, then
  * the groups it also works, Secondary, each on his figure -- and, where the exercise has a setup
@@ -97,30 +94,41 @@ const SETTLE = { stiffness: 195, damping: 28, mass: 1, useNativeDriver: true } a
  * and Common Mistakes. A chevron at the panel's top says there's more, and takes you there or back.
  *
  * Full screen (`onBack`) from wherever How to Do It opens; inline -- no bar of its own, no PRs or
- * Logs -- in an exercise page's How To tab, whose own tabs hold its records and history. Until an
- * exercise has its video, its own picture stands on the stage. Everything about the exercise is the
- * catalogue's; the video, name and muscles show at once, its steps once its guide is read.
+ * Logs -- in an exercise page's How To tab, whose own tabs hold its records and history.
+ * Everything about the exercise is the catalogue's; the video, name and muscles show at once, its
+ * steps once its guide is read (or, where it's given them, the bundled steps at once -- a program's
+ * page, before there's an account). What a page adds of its own (`children`: a program's plan)
+ * sits under the muscles.
  */
 export function ExerciseDemoGuide({
   exerciseId,
   exerciseName,
-  slug,
+  slug = null,
   demo,
   guide,
   guideError,
   onRetry,
+  fallbackSteps,
+  children,
   onBack,
   testID = 'exercise-guide',
 }: {
-  exerciseId: string;
+  /** Its id, for PRs and Logs; without one (a program's page, from the catalogue) neither shows. */
+  exerciseId?: string;
   /** Its name as it was opened with, shown at once (the guide's own once read). */
   exerciseName: string;
-  slug: string;
-  demo: ExerciseDemo;
+  /** Its catalogue slug, once known: its muscles and Key Tips at once. */
+  slug?: string | null;
+  /** Its demonstration -- null (or one without a video) leaves the stage blank. */
+  demo: ExerciseDemo | null;
   /** Its guide (steps, tips, setup), once read; null while it's read. */
   guide: ExerciseGuide | null;
   guideError: string | null;
   onRetry: () => void;
+  /** Steps to show without a guide read (a program's page: the catalogue's own, bundled). */
+  fallbackSteps?: readonly string[];
+  /** What the page adds under the muscles (a program's plan, its alternatives). */
+  children?: ReactNode;
   /** Full screen, with Back (and PRs and Logs); without it, inline in an exercise page. */
   onBack?: () => void;
   testID?: string;
@@ -139,18 +147,20 @@ export function ExerciseDemoGuide({
   const { title, variant } = guideTitle(guide?.name ?? exerciseName);
   const muscles = muscleGroupsOf(slug, guide);
   const facts = setupFacts(guide);
-  const steps = guide ? [...guide.setupSteps, ...guide.executionSteps] : [];
-  const tips = BUILTIN_GUIDES[slug]?.tips ?? [];
+  const steps = guide ? [...guide.setupSteps, ...guide.executionSteps] : (fallbackSteps ?? null);
+  const tips = (slug ? BUILTIN_GUIDES[slug]?.tips : undefined) ?? [];
   const mistakes = guide?.commonMistakes ?? [];
+  const video = demo?.video ?? null;
 
   // The stage: under the bar (full screen), then the video at the page's width and its own shape.
   const barBottom = full ? insets.top + TOP_BAR : 0;
-  const videoHeight = Math.round(box.width / demo.aspect);
+  // A blank stage keeps a video's shape, so nothing moves once the video arrives.
+  const videoHeight = Math.round(box.width / (demo?.aspect ?? 1));
   const stageHeight = barBottom + videoHeight;
   const panelTop = stageHeight - PANEL_RADIUS;
   // How far the panel travels until it meets the bar (or the page's top, inline).
   const travel = Math.max(1, panelTop - barBottom);
-  const stageColor = demo.video ? STAGE_WHITE : colors.surfaceRaised;
+  const stageColor = video ? STAGE_WHITE : colors.surface;
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -162,7 +172,7 @@ export function ExerciseDemoGuide({
   const [sheet, setSheet] = useState<'prs' | 'logs' | null>(null);
   // Under Reduce Motion it never starts by itself: one Play over it, until it's tapped.
   const [played, setPlayed] = useState(false);
-  const offerPlay = !!demo.video && reduceMotion && !played;
+  const offerPlay = !!video && reduceMotion && !played;
 
   const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
     useNativeDriver: true,
@@ -253,14 +263,15 @@ export function ExerciseDemoGuide({
         if (width !== box.width || height !== box.height) setBox({ width, height });
       }}
     >
-      {full ? <StatusBar style={overStage && demo.video ? 'dark' : 'light'} animated /> : null}
+      {full ? <StatusBar style={overStage && video ? 'dark' : 'light'} animated /> : null}
 
-      {/* The stage, behind everything: the video, or until it has one, the exercise's picture. */}
+      {/* The stage, behind everything: the video -- or, until it has one, left blank. */}
       <Animated.View
+        testID={video ? undefined : `${testID}-blank-stage`}
         pointerEvents="none"
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={`${title} demonstration`}
+        accessible={!!video}
+        accessibilityRole={video ? 'image' : undefined}
+        accessibilityLabel={video ? `${title} demonstration` : undefined}
         style={[
           styles.stage,
           {
@@ -271,9 +282,9 @@ export function ExerciseDemoGuide({
           },
         ]}
       >
-        {demo.video ? (
+        {video ? (
           <ExerciseVideo
-            urls={{ video: demo.video, poster: demo.poster }}
+            urls={{ video, poster: demo?.poster ?? null }}
             width={box.width}
             height={videoHeight}
             accentColor={accent}
@@ -284,9 +295,7 @@ export function ExerciseDemoGuide({
             active={!covered}
             testID={`${testID}-video`}
           />
-        ) : (
-          <Still slug={slug} name={title} side={Math.min(box.width, videoHeight)} testID={testID} />
-        )}
+        ) : null}
         <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: dim }]} />
       </Animated.View>
 
@@ -375,8 +384,10 @@ export function ExerciseDemoGuide({
             ]}
           />
 
+          {children}
+
           <Heading title="Instructions" testID={`${testID}-instructions-heading`} />
-          {guide ? (
+          {steps ? (
             <Steps steps={steps} testID={testID} />
           ) : guideError ? (
             <ErrorState testID={`${testID}-error`} message={guideError} onRetry={onRetry} />
@@ -384,7 +395,7 @@ export function ExerciseDemoGuide({
             <SkeletonRows testID={`${testID}-loading`} count={4} />
           )}
 
-          {guide && tips.length > 0 ? (
+          {steps && tips.length > 0 ? (
             <>
               <Heading title="Key Tips" testID={`${testID}-tips-heading`} />
               <Cues items={tips} kind="do" testID={`${testID}-tips`} />
@@ -409,7 +420,7 @@ export function ExerciseDemoGuide({
           <View style={[styles.bar, { paddingTop: insets.top }]} pointerEvents="box-none">
             <BarButton testID={`${testID}-back`} icon="arrow-left" label="Back" onPress={onBack} />
             <View style={styles.barSpacer} pointerEvents="none" />
-            {signedIn ? (
+            {signedIn && exerciseId ? (
               <>
                 <BarButton
                   testID={`${testID}-prs`}
@@ -428,7 +439,7 @@ export function ExerciseDemoGuide({
               </>
             ) : null}
           </View>
-          {signedIn ? (
+          {signedIn && exerciseId ? (
             <ExerciseRecordsSheets
               exerciseId={exerciseId}
               exerciseName={title}
@@ -473,57 +484,6 @@ function BarButton({
   );
 }
 
-/** Until an exercise has its video, its movement as the app already shows it, on the stage. */
-function Still({
-  slug,
-  name,
-  side,
-  testID,
-}: {
-  slug: string;
-  name: string;
-  side: number;
-  testID: string;
-}) {
-  const prefix = usePrefix();
-  const rendered = EXERCISE_RENDERS[slug];
-  const drawn = rendered ? null : illustrationFor(slug);
-  let art = null;
-  if (rendered) {
-    art = (
-      <Image
-        source={rendered.frames[rendered.frames.length - 1]}
-        style={{ width: side, height: side }}
-        contentFit="contain"
-        accessibilityIgnoresInvertColors
-      />
-    );
-  } else if (drawn) {
-    const vb = drawn.viewBox;
-    const scale = Math.min(side / vb.width, side / vb.height);
-    art = (
-      <Frame
-        frame={drawn.frames[drawn.frames.length - 1]}
-        viewBox={vb}
-        width={Math.round(vb.width * scale)}
-        height={Math.round(vb.height * scale)}
-        prefix={prefix}
-      />
-    );
-  }
-  return (
-    <View
-      testID={`${testID}-still`}
-      style={styles.still}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={name}
-    >
-      {art}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: {
     flex: 1,
@@ -539,12 +499,6 @@ const styles = StyleSheet.create({
   },
   dim: {
     backgroundColor: colors.background,
-  },
-  still: {
-    flex: 1,
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   scrollContent: {
     flexGrow: 1,

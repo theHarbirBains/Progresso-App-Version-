@@ -297,15 +297,14 @@ describe('ExerciseLibraryScreen', () => {
     await settle();
   });
 
-  it("opens any exercise's own page -- its top sets -- built-in or their own", async () => {
+  it('opens a built-in on its Exercise Guide, and their own exercise on its own page', async () => {
     renderScreen();
     await screen.findByTestId('exercise-item-ex-builtin');
 
+    // Every built-in is on the Exercise Guide (Harbir's call, 2026-12-05), PRs and Logs on it.
     fireEvent.press(screen.getByTestId('exercise-item-ex-builtin'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('ProgressExerciseDetail', {
-      exerciseId: 'ex-builtin',
-      exerciseName: 'Barbell Bench Press',
-    });
+    expect(screen.getByTestId('exercise-library-guide-page')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('exercise-item-ex-mine'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ProgressExerciseDetail', {
       exerciseId: 'ex-mine',
@@ -479,7 +478,7 @@ describe('ExerciseLibraryScreen -- one page, the sources, New Exercise in the he
     });
     fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'info' } });
 
-    expect(screen.getByTestId('exercise-library-guide')).toBeTruthy();
+    expect(screen.getByTestId('exercise-library-guide-page')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
     await settle();
   });
@@ -489,7 +488,7 @@ describe('ExerciseLibraryScreen -- one page, the sources, New Exercise in the he
     await screen.findByTestId('exercise-item-ex-builtin');
 
     fireEvent.press(screen.getByTestId('exercise-info-ex-builtin'));
-    expect(screen.getByTestId('exercise-library-guide')).toBeTruthy();
+    expect(screen.getByTestId('exercise-library-guide-page')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
     await settle();
   });

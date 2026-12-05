@@ -77,7 +77,7 @@ describe('ExerciseBrowser and the built-in library', () => {
   it('opens how to do a built-in from its picture', () => {
     renderBrowser();
     fireEvent.press(screen.getByTestId('exercise-item-kickback-photo-guide'));
-    expect(screen.getByTestId('exercise-item-kickback-photo-guide-sheet')).toBeTruthy();
+    expect(screen.getByTestId('exercise-item-kickback-photo-guide-sheet-page')).toBeTruthy();
   });
 
   it('offers equipment to filter by when the caller can change it, each with what it finds', () => {
