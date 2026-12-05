@@ -67,6 +67,34 @@ const CURL_MISTAKES = [
 ];
 
 export default [
+  // Harbir's video (2026-12-04): a rope rowed from the low pulley, kneeling.
+  row({
+    slug: 'cb-kneeling-row',
+    name: 'Kneeling Cable Row',
+    attachment: 'Rope',
+    grip: 'Neutral',
+    highlight: {
+      primary: ['lats', 'upperBack'],
+      secondary: ['rearDelts', 'biceps', 'traps', 'forearms'],
+    },
+    aliases: ['kneeling row', 'kneeling rope row', 'kneeling low cable row'],
+    summary:
+      'Kneeling in front of a low pulley and rowing a rope to the stomach, with no seat or foot plate to brace against.',
+    setup: [
+      'Set the pulley at the bottom of the column, clip on a rope and kneel facing it, a little more than arm’s length away.',
+      'Hold the ends of the rope, palms facing in, arms straight and chest up.',
+    ],
+    steps: [
+      'Row the rope to your stomach, driving your elbows back close to your sides.',
+      'Squeeze your shoulder blades together at the end.',
+      'Let your arms straighten under control, keeping your torso still.',
+    ],
+    mistakes: [
+      'Leaning back to heave the weight.',
+      'Shrugging your shoulders up.',
+      'Cutting the stretch short.',
+    ],
+  }),
   // ------------------------------------------------------------------ Seated cable rows
   row({
     slug: 'cb-seated-row-v-handle',

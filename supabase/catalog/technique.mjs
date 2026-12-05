@@ -403,6 +403,14 @@ const OWN = {
       closeup('knee', 1, 'angle'),
     ),
   ],
+  'bb-thruster': [
+    card(
+      'Front Rack',
+      'Start each rep with the bar on the fronts of your shoulders, elbows forward.',
+      closeup('hands', 0),
+    ),
+    SQUAT_DEPTH,
+  ],
   'db-arnold-press': [
     card(
       'Palms Turn',
@@ -436,6 +444,13 @@ const OWN = {
       'Elbows Lead',
       'Sit tall on the end of a bench and lead with your elbows.',
       closeup('hands', 1),
+    ),
+  ],
+  'db-side-lying-lateral-raise': [
+    card(
+      'Top Arm',
+      'Lie on your side with your head on your lower arm, and raise with the top arm alone.',
+      closeup('torso', 0),
     ),
   ],
   'db-y-raise': [
@@ -705,6 +720,14 @@ const OWN = {
     ),
     SQUAT_DEPTH,
   ],
+  'sm-front-squat': [
+    card(
+      'Elbows High',
+      'Keep your elbows up so the bar rests on your shoulders, not in your hands.',
+      closeup('hands', 0),
+    ),
+    SQUAT_DEPTH,
+  ],
   'bb-sumo-squat': [
     card(
       'Wide Stance',
@@ -723,6 +746,13 @@ const OWN = {
     card(
       'One Leg',
       'Stand on one leg with your heel down; sit back to a box if you need a target.',
+      closeup('knee', 1, 'angle'),
+    ),
+  ],
+  'bw-single-leg-box-squat': [
+    card(
+      'To the Box',
+      'Stand on one leg in front of the box, the other straight out, and sit back until you touch it.',
       closeup('knee', 1, 'angle'),
     ),
   ],

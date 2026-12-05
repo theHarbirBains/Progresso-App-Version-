@@ -648,6 +648,36 @@ export default [
       'Pressing the bar forward.',
     ],
   },
+  // Harbir's video (2026-12-04): a front squat straight into an overhead press.
+  {
+    slug: 'bb-thruster',
+    name: 'Thruster',
+    equipment: 'barbell',
+    muscle: 'quadriceps',
+    highlight: {
+      primary: ['quads', 'glutes', 'frontDelts'],
+      secondary: ['sideDelts', 'triceps', 'abs'],
+    },
+    pattern: 'squat',
+    action: ['Start', 'Squat', 'Press'],
+    aliases: ['barbell thruster', 'squat to press', 'front squat to press'],
+    summary:
+      'A front squat straight into an overhead press, the drive out of the squat sending the bar up.',
+    setup: [
+      'Hold the bar on the fronts of your shoulders, hands just outside them.',
+      'Stand with your feet shoulder-width apart.',
+    ],
+    steps: [
+      'Squat down, keeping your chest up and your elbows forward.',
+      'Drive up hard and, as you stand, press the bar straight overhead.',
+      'Lower the bar to your shoulders and go straight into the next squat.',
+    ],
+    mistakes: [
+      'Pressing before your legs have finished driving.',
+      'Letting the elbows drop at the bottom of the squat.',
+      'Pressing the bar forward instead of straight up.',
+    ],
+  },
   {
     slug: 'bb-behind-the-neck-press',
     name: 'Behind-the-Neck Press',

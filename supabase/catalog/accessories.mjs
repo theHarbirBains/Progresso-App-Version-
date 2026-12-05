@@ -485,6 +485,33 @@ export default [
     mistakes: ['Over-arching past straight.', 'Jerking up.', 'Pad set too high to hinge.'],
   },
 
+  // Harbir's video (2026-12-04): down to a box on one leg, the other out in front.
+  bw({
+    slug: 'bw-single-leg-box-squat',
+    name: 'Single-Leg Box Squat',
+    muscle: 'quadriceps',
+    pattern: 'squat',
+    sides: 'single_side',
+    highlight: { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'adductors', 'abs'] },
+    aliases: ['single leg box squat', 'one-leg box squat', 'single-leg squat to a box'],
+    summary:
+      'Sitting back to a box on one leg, the other held out in front, then standing back up: a step toward the pistol squat.',
+    setup: [
+      'Stand a short step in front of a box at about knee height, on one leg.',
+      'Hold your other leg straight out in front and reach your arms forward for balance.',
+    ],
+    steps: [
+      'Sit back and down slowly until you touch the box.',
+      'Drive up through your standing foot without bouncing off the box.',
+      'Stand tall before the next rep.',
+    ],
+    mistakes: [
+      'Dropping onto the box.',
+      'Letting the knee cave in.',
+      'Lifting the heel of your standing foot.',
+    ],
+  }),
+
   // ------------------------------------------------------------------ Bodyweight: core
   bw({
     slug: 'bw-crunch',

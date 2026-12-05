@@ -5,6 +5,7 @@ import {
   barOnBack,
   FACING,
   feet,
+  frontRack,
   hands,
   LYING,
   motion,
@@ -27,6 +28,13 @@ const BACK_TOE: V3 = [0.55, -0.83, 0];
 function hipsUnder(x: number, pelvis: V3, pitch: number): V3 {
   const bar = backBarPoint(pelvis, pitch);
   return [pelvis[0] + (x - bar[0]), pelvis[1], pelvis[2]];
+}
+
+/** A pose with the bar racked on the fronts of the shoulders, the hips moved so the bar is at `x`. */
+function barFront(x: number, pelvis: V3, pitch: number, legs: Record<Side, FootTarget>): PoseSpec {
+  const bar = frontRack(pelvis, pitch).r.at;
+  const hips: V3 = [pelvis[0] + (x - bar[0]), pelvis[1], pelvis[2]];
+  return { pelvis: hips, pitch, feet: legs, hands: frontRack(hips, pitch) };
 }
 
 /** A pose with the bar across the upper back, the hips moved so the bar is at `x`. */
@@ -168,6 +176,11 @@ export const SMITH_ART: Record<string, SceneSpec> = {
   'sm-incline-bench-press': lyingPress('incline', 'normal'),
   'sm-close-grip-bench': lyingPress('flat', 'close'),
   'sm-shoulder-press': seatedPress(),
+  // Harbir's video (2026-12-04): the bar racked on the fronts of the shoulders, feet under it.
+  'sm-front-squat': scene(
+    [barFront(10, [0, 93, 0], 4, SQUAT_LEGS), barFront(10, [-20, 54, 0], 22, SQUAT_LEGS)],
+    { view: THREE_QUARTER, props: [smith(10)], motion: motion.hips },
+  ),
   'sm-squat': onBack(-6, [
     [[0, 93, 0], 4, SQUAT_LEGS],
     [[-20, 58, 0], 28, SQUAT_LEGS],

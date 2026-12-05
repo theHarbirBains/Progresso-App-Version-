@@ -89,6 +89,20 @@ function seatedCableRow(
   ]);
 }
 
+/** Kneeling tall before the low pulley, the rope rowed to the stomach (Harbir's video, 2026-12-04). */
+function kneelingRow(): SceneSpec {
+  const kneel = feet({ at: [-40, 7, 11], pole: [0.3, -1, 0], toe: [-1, -0.05, 0] });
+  const pose = (h: V3, pole: V3, pitch: number): PoseSpec => ({
+    pelvis: [0, 56, 0],
+    pitch,
+    feet: kneel,
+    hands: hands({ at: h, pole }),
+  });
+  return two(pose([45, 62, 8], REACH, 10), pose([12, 70, 18], BACK, -2), [
+    cable({ column: front(12, 92), attachment: 'rope' }),
+  ]);
+}
+
 // ---------------------------------------------------------------------------------- Lat pulldowns
 
 const PULLDOWN_SEAT = {
@@ -568,6 +582,7 @@ function pallofPress(): SceneSpec {
 export const CABLE_ART: Record<string, SceneSpec> = {
   // Seated rows
   'cb-seated-row-v-handle': seatedCableRow('v-handle', 6),
+  'cb-kneeling-row': kneelingRow(),
   'cb-seated-row-wide-bar': seatedCableRow('lat-bar', 34, 32, { flare: true, to: [12, 94, 32] }),
   'cb-seated-row-narrow-neutral': seatedCableRow('narrow-neutral', 9),
   'cb-seated-row-wide-neutral': seatedCableRow('wide-neutral', 26, 26, { to: [10, 84, 26] }),

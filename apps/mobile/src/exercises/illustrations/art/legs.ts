@@ -17,6 +17,7 @@ import {
   feet,
   FRONT,
   FACING,
+  frontRack,
   hands,
   hanging,
   motion,
@@ -58,7 +59,7 @@ function holdHands(hold: Hold, pelvis: V3, pitch: number): Record<Side, LimbTarg
     case 'lowBack':
       return barOnBack(pelvis, pitch, 28, true);
     case 'front':
-      return hands({ at: at(1, 12, 19), pole: [1, 0.3, 0.6] });
+      return frontRack(pelvis, pitch);
     case 'goblet':
       return hands({ at: at(-14, 17, 5), pole: [0.2, -1, 0.6] });
     case 'shoulders':
@@ -311,6 +312,38 @@ function singleLegSquat(): SceneSpec {
           () => [0, 0, 0],
         ),
       ],
+      motion: motion.hips,
+    },
+  );
+}
+
+/** Down to a box on one leg, the other held out in front and the arms reaching forward (Harbir's
+ * video, 2026-12-04). */
+function singleLegBoxSquat(): SceneSpec {
+  const free = (x: number, y: number): FootTarget => ({
+    at: [x, y, -9],
+    toe: [0.9, 0.35, 0],
+    pole: [0, 1, 0],
+  });
+  const reach = (at: V3) => hands({ at, pole: [0, -1, 0.4] });
+  return scene(
+    [
+      {
+        pelvis: [0, 93, 3],
+        pitch: 4,
+        feet: { r: { at: [0, 8, 11] }, l: free(56, 28) },
+        hands: reach([60, 132, 15]),
+      },
+      {
+        pelvis: [-30, 56, 3],
+        pitch: 32,
+        feet: { r: { at: [0, 8, 11] }, l: free(52, 36) },
+        hands: reach([54, 98, 15]),
+      },
+    ],
+    {
+      view: SIDE,
+      props: [plyoBox([-46, 46, 0], { x: 40, z: 44 })],
       motion: motion.hips,
     },
   );
@@ -570,6 +603,7 @@ export const LEGS_ART: Record<string, SceneSpec> = {
     { legs: NARROW_HEELS_UP, extra: [heelWedge] },
   ),
   'db-single-leg-squat': singleLegSquat(),
+  'bw-single-leg-box-squat': singleLegBoxSquat(),
 
   // Lunges and split stances
   'db-forward-lunge': lunge('dumbbells', [standTogether, lungeBottom]),

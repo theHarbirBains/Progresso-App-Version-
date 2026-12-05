@@ -686,6 +686,33 @@ export default [
       'Letting the dumbbells rest on the bench between reps.',
     ],
   },
+  // Harbir's video (2026-12-04): one arm at a time, lying on the side.
+  {
+    slug: 'db-side-lying-lateral-raise',
+    name: 'Side-Lying Dumbbell Lateral Raise',
+    equipment: 'dumbbell',
+    muscle: 'shoulders',
+    sides: 'single_side',
+    highlight: { primary: ['sideDelts'], secondary: ['traps', 'frontDelts'] },
+    pattern: 'raise',
+    aliases: ['side lying lateral raise', 'side-lying lateral raise', 'lying lateral raise'],
+    summary:
+      'Lying on your side on a flat bench and raising a dumbbell with your top arm, so the side delt works from the very start.',
+    setup: [
+      'Lie on your side along a flat bench, your head resting on your lower arm.',
+      'Hold a dumbbell in your top hand, hanging down in front of your hips, elbow slightly bent.',
+    ],
+    steps: [
+      'Raise the dumbbell up and out until your arm points toward the ceiling.',
+      'Pause for a moment at the top.',
+      'Lower it slowly back to the start.',
+    ],
+    mistakes: [
+      'Rolling your body back to swing the weight up.',
+      'Bending the elbow more as you lift.',
+      'Dropping the dumbbell back down fast.',
+    ],
+  },
   {
     slug: 'db-front-raise',
     name: 'Dumbbell Front Raise',

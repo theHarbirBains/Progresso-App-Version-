@@ -50,10 +50,20 @@ beforeEach(() => jest.mocked(createVideoPlayer).mockClear());
 
 describe('the guide data', () => {
   it('lists the pilot and the exercises Harbir sent a video for, each video bundled', () => {
-    expect(Object.keys(EXERCISE_DEMOS)).toEqual([SLUG, 'cb-pushdown-single-arm', 'mc-pec-deck']);
-    // His videos (2026-12-04): square, a few seconds a loop, silent, with a first frame to show
-    // while each loads.
-    for (const slug of ['cb-pushdown-single-arm', 'mc-pec-deck']) {
+    // His videos (2026-12-04): two for exercises the library had, five for new built-ins made for
+    // them.
+    const videos = [
+      'cb-pushdown-single-arm',
+      'mc-pec-deck',
+      'bb-thruster',
+      'sm-front-squat',
+      'bw-single-leg-box-squat',
+      'db-side-lying-lateral-raise',
+      'cb-kneeling-row',
+    ];
+    expect(Object.keys(EXERCISE_DEMOS)).toEqual([SLUG, ...videos]);
+    // Square, a few seconds a loop, silent, with a first frame to show while each loads.
+    for (const slug of videos) {
       expect(EXERCISE_DEMOS[slug]).toMatchObject({ aspect: 1, audio: false, steps: [] });
       expect(EXERCISE_DEMOS[slug]!.video).not.toBeNull();
       expect(EXERCISE_DEMOS[slug]!.poster).not.toBeNull();

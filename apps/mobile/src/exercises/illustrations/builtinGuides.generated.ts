@@ -608,6 +608,30 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
       },
     ],
   },
+  'db-side-lying-lateral-raise': {
+    rows: [
+      'Lie on your side along a flat bench, your head resting on your lower arm. Hold a dumbbell in your top hand, hanging down in front of your hips, elbow slightly bent.',
+      'Raise the dumbbell up and out until your arm points toward the ceiling. Pause for a moment at the top.',
+      'Lower it slowly back to the start.',
+    ],
+    tips: [
+      'Keep a slight, fixed bend in your elbows.',
+      'Keep your torso still; no swinging the weight up.',
+      'Lower slowly: the way down counts too.',
+    ],
+    technique: [
+      {
+        title: 'Top Arm',
+        text: 'Lie on your side with your head on your lower arm, and raise with the top arm alone.',
+        visual: { kind: 'closeup', focus: 'torso', frame: 0 },
+      },
+      {
+        title: 'Elbows Lead',
+        text: 'A slight bend in your elbows, hands never higher than them.',
+        visual: { kind: 'closeup', focus: 'hands', frame: 1 },
+      },
+    ],
+  },
   'db-front-raise': {
     rows: [
       'Stand tall with the dumbbells in front of your thighs, palms facing your legs. Keep a slight bend in your elbows.',
@@ -2451,6 +2475,35 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
       },
     ],
   },
+  'bb-thruster': {
+    rows: [
+      'Hold the bar on the fronts of your shoulders, hands just outside them. Stand with your feet shoulder-width apart.',
+      'Squat down, keeping your chest up and your elbows forward.',
+      'Drive up hard and, as you stand, press the bar straight overhead. Lower the bar to your shoulders and go straight into the next squat.',
+    ],
+    tips: [
+      'Keep your elbows high so the bar stays put.',
+      'Drive with your legs first, then finish with your arms.',
+      'Keep your chest up and your back flat.',
+    ],
+    technique: [
+      {
+        title: 'Front Rack',
+        text: 'Start each rep with the bar on the fronts of your shoulders, elbows forward.',
+        visual: { kind: 'closeup', focus: 'hands', frame: 0 },
+      },
+      {
+        title: 'Depth',
+        text: 'Sit down until your thighs are at least level with the floor, keeping your back flat.',
+        visual: { kind: 'closeup', focus: 'knee', frame: 1, mark: 'angle' },
+      },
+      {
+        title: 'Stance',
+        text: 'Feet about shoulder-width, toes turned out a little. Your knees follow your toes all the way down.',
+        visual: { kind: 'stance', stance: 'shoulder' },
+      },
+    ],
+  },
   'bb-upright-row': {
     rows: [
       'Stand tall holding the bar at your thighs with an overhand grip about shoulder-width. Keep the bar close to your body.',
@@ -3659,6 +3712,25 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
         title: 'Hips Tucked',
         text: 'Squeeze your glutes and keep your hips tucked so your lower back can’t sag.',
         visual: { kind: 'closeup', focus: 'torso', frame: 1, mark: 'line' },
+      },
+    ],
+  },
+  'cb-kneeling-row': {
+    rows: [
+      'Set the pulley at the bottom of the column, clip on a rope and kneel facing it, a little more than arm’s length away. Hold the ends of the rope, palms facing in, arms straight and chest up.',
+      'Row the rope to your stomach, driving your elbows back close to your sides. Squeeze your shoulder blades together at the end.',
+      'Let your arms straighten under control, keeping your torso still.',
+    ],
+    tips: [
+      'Keep your elbows close to your sides.',
+      'Keep your torso upright.',
+      'Let your arms straighten fully between reps.',
+    ],
+    technique: [
+      {
+        title: 'Rope',
+        text: 'Clip it to a low pulley. Hold the rope just above the knots and pull the ends apart as you finish.',
+        visual: { kind: 'closeup', focus: 'hands', frame: 0 },
       },
     ],
   },
@@ -6306,6 +6378,35 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
       },
     ],
   },
+  'sm-front-squat': {
+    rows: [
+      'Step under the bar so it rests on the fronts of your shoulders, hands just outside them and elbows high. Set your feet shoulder-width, under the bar. Turn the bar to unhook it from the rails.',
+      'Squat down, keeping your elbows high and your chest up.',
+      'Drive back up through your whole foot. Turn the bar to hook it back on when you finish.',
+    ],
+    tips: [
+      'Keep your elbows high so the bar stays put.',
+      'Keep your chest up and your back flat.',
+      'Keep your knees in line with your toes.',
+    ],
+    technique: [
+      {
+        title: 'Elbows High',
+        text: 'Keep your elbows up so the bar rests on your shoulders, not in your hands.',
+        visual: { kind: 'closeup', focus: 'hands', frame: 0 },
+      },
+      {
+        title: 'Depth',
+        text: 'Sit down until your thighs are at least level with the floor, keeping your back flat.',
+        visual: { kind: 'closeup', focus: 'knee', frame: 1, mark: 'angle' },
+      },
+      {
+        title: 'Stance',
+        text: 'Feet about shoulder-width, toes turned out a little. Your knees follow your toes all the way down.',
+        visual: { kind: 'stance', stance: 'shoulder' },
+      },
+    ],
+  },
   'sm-split-squat': {
     rows: [
       'With the bar on your upper back, step one foot forward and one back. Turn the bar to unhook it from the rails.',
@@ -7119,6 +7220,25 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
         title: 'Pad Height',
         text: 'Set the pad just below your hips so you can hinge freely over it.',
         visual: { kind: 'closeup', focus: 'hips', frame: 0, mark: 'line' },
+      },
+    ],
+  },
+  'bw-single-leg-box-squat': {
+    rows: [
+      'Stand a short step in front of a box at about knee height, on one leg. Hold your other leg straight out in front and reach your arms forward for balance.',
+      'Sit back and down slowly until you touch the box.',
+      'Drive up through your standing foot without bouncing off the box. Stand tall before the next rep.',
+    ],
+    tips: [
+      'Keep your knees in line with your toes.',
+      'Lower slowly: the way down counts too.',
+      'Don’t bounce at the bottom.',
+    ],
+    technique: [
+      {
+        title: 'To the Box',
+        text: 'Stand on one leg in front of the box, the other straight out, and sit back until you touch it.',
+        visual: { kind: 'closeup', focus: 'knee', frame: 1, mark: 'angle' },
       },
     ],
   },

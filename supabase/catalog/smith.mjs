@@ -108,6 +108,33 @@ export default [
       'Cutting the depth short.',
     ],
   }),
+  // Harbir's video (2026-12-04): the front squat in the Smith machine.
+  smithEx({
+    slug: 'sm-front-squat',
+    name: 'Smith Machine Front Squat',
+    muscle: 'quadriceps',
+    pattern: 'squat',
+    highlight: {
+      primary: ['quads', 'glutes'],
+      secondary: ['adductors', 'abs', 'upperBack'],
+    },
+    aliases: ['smith front squat', 'front squat in the smith machine'],
+    summary: 'A front squat in the Smith machine, the bar resting on the fronts of the shoulders.',
+    setup: [
+      'Step under the bar so it rests on the fronts of your shoulders, hands just outside them and elbows high.',
+      'Set your feet shoulder-width, under the bar. ' + UNRACK,
+    ],
+    steps: [
+      'Squat down, keeping your elbows high and your chest up.',
+      'Drive back up through your whole foot.',
+      RERACK,
+    ],
+    mistakes: [
+      'Letting the elbows drop, so the bar rolls forward.',
+      'Rounding the upper back.',
+      'Cutting the depth short.',
+    ],
+  }),
   smithEx({
     slug: 'sm-split-squat',
     name: 'Smith Machine Split Squat',

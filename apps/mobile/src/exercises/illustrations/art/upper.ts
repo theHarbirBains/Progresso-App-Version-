@@ -5,6 +5,7 @@ import type { PoseSpec, Skeleton } from '../rig';
 import {
   FRONT,
   FACING,
+  frontRack,
   hands,
   motion,
   scene,
@@ -257,6 +258,30 @@ function pushPress(): SceneSpec {
         pelvis: [0, 95, 0],
         feet: feet({ at: [0, 10, 13], toe: [0.8, -0.5, 0.15] }),
         hands: hands({ at: [-1, 201, 24], pole }),
+      },
+    ],
+    { view: SIDE, props: [barbell()], motion: motion.hands },
+  );
+}
+
+/** A front squat straight into a press overhead (Harbir's video, 2026-12-04): racked, squatted,
+ * pressed. */
+function thruster(): SceneSpec {
+  const legs = stance(16, 0, 18);
+  const racked = (pelvis: V3, pitch: number): PoseSpec => ({
+    pelvis,
+    pitch,
+    feet: legs,
+    hands: frontRack(pelvis, pitch, 22),
+  });
+  return scene(
+    [
+      racked([0, 93, 0], 4),
+      racked([-20, 48, 0], 20),
+      {
+        pelvis: [0, 95, 0],
+        feet: legs,
+        hands: hands({ at: [-1, 201, 24], pole: [0.5, -1, 0.4] }),
       },
     ],
     { view: SIDE, props: [barbell()], motion: motion.hands },
@@ -562,6 +587,7 @@ export const UPPER_ART: Record<string, SceneSpec> = {
   'bb-seated-shoulder-press': press(barbell(), 24, { bar: true, seated: true }),
   'bb-behind-the-neck-press': press(barbell(), 27, { bar: true, behind: true }),
   'bb-push-press': pushPress(),
+  'bb-thruster': thruster(),
   'bb-bradford-press': bradford(),
 
   // Raises, rows and shrugs

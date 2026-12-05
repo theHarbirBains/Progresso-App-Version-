@@ -2,7 +2,7 @@ import { add, lerp3, normalize, sub, type V3 } from '../geometry';
 import { barbell, bench, dumbbells, heldDumbbell, legRoller, mat } from '../props';
 import type { PropBuilder, SceneSpec } from '../render';
 import type { PoseSpec, Side, Skeleton } from '../rig';
-import { feet, hands, LYING, motion, scene, shoulderAt } from '../poseKit';
+import { feet, FRONT, hands, LYING, motion, scene, shoulderAt } from '../poseKit';
 
 // Exercises lying on a bench or the floor: presses, flies, pullovers and lying triceps work.
 
@@ -185,7 +185,32 @@ function pushUp(): SceneSpec {
   return scene([top, bottom], { view: { yaw: -22, tilt: 14 }, motion: motion.hips });
 }
 
+/**
+ * Lying on the left side along a flat bench, head resting on the lower arm, raising a dumbbell with
+ * the top arm from hanging below the bench up toward the ceiling (Harbir's video, 2026-12-04).
+ */
+function sideLyingLateralRaise(): SceneSpec {
+  const pose = (hand: V3): PoseSpec => ({
+    pelvis: [0, 64, 0],
+    lean: -84,
+    feet: {
+      r: { at: [3, 58, 74], toe: [1, 0, 0], pole: [1, 0, 0] },
+      l: { at: [0, 50, 76], toe: [1, 0, 0], pole: [1, 0, 0] },
+    },
+    hands: {
+      r: { at: hand, pole: [-1, 0, 0.3] },
+      l: { at: [10, 54, -72], pole: [0.2, 0.2, -1] },
+    },
+  });
+  return scene([pose([14, 34, -42]), pose([2, 136, -46])], {
+    view: FRONT,
+    props: [bench({ at: [0, 44, 4], across: true, length: 150 }), dumbbells('lr', ['r'])],
+    motion: motion.hand,
+  });
+}
+
 export const LYING_ART: Record<string, SceneSpec> = {
+  'db-side-lying-lateral-raise': sideLyingLateralRaise(),
   'db-bench-press': press('flat', 'dumbbell'),
   'db-incline-bench-press': press('incline', 'dumbbell'),
   'db-decline-bench-press': press('decline', 'dumbbell'),

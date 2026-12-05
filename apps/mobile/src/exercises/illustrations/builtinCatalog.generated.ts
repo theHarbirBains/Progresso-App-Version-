@@ -235,6 +235,14 @@ export const BUILTIN_CATALOG: Record<string, BuiltinCatalogEntry> = {
     secondaryGroups: ['back'],
     pattern: 'raise',
   },
+  'db-side-lying-lateral-raise': {
+    name: 'Side-Lying Dumbbell Lateral Raise',
+    muscle: 'shoulders',
+    equipment: 'dumbbell',
+    highlight: { primary: ['sideDelts'], secondary: ['traps', 'frontDelts'] },
+    secondaryGroups: ['back'],
+    pattern: 'raise',
+  },
   'db-front-raise': {
     name: 'Dumbbell Front Raise',
     muscle: 'shoulders',
@@ -1030,6 +1038,18 @@ export const BUILTIN_CATALOG: Record<string, BuiltinCatalogEntry> = {
     secondaryGroups: ['back', 'triceps', 'quadriceps', 'glutes'],
     pattern: 'vertical_push',
   },
+  'bb-thruster': {
+    name: 'Thruster',
+    muscle: 'quadriceps',
+    equipment: 'barbell',
+    highlight: {
+      primary: ['quads', 'glutes', 'frontDelts'],
+      secondary: ['sideDelts', 'triceps', 'abs'],
+    },
+    secondaryGroups: ['shoulders', 'triceps', 'glutes', 'core'],
+    pattern: 'squat',
+    action: ['Start', 'Squat', 'Press'],
+  },
   'bb-behind-the-neck-press': {
     name: 'Behind-the-Neck Press',
     muscle: 'shoulders',
@@ -1636,6 +1656,17 @@ export const BUILTIN_CATALOG: Record<string, BuiltinCatalogEntry> = {
     highlight: { primary: ['abs'], secondary: ['lats', 'obliques', 'triceps'] },
     secondaryGroups: ['back', 'triceps'],
     pattern: 'anti_extension',
+  },
+  'cb-kneeling-row': {
+    name: 'Kneeling Cable Row',
+    muscle: 'back',
+    equipment: 'cable',
+    highlight: {
+      primary: ['lats', 'upperBack'],
+      secondary: ['rearDelts', 'biceps', 'traps', 'forearms'],
+    },
+    secondaryGroups: ['shoulders', 'biceps', 'forearms'],
+    pattern: 'horizontal_pull',
   },
   'cb-seated-row-v-handle': {
     name: 'Seated Cable Row — Close-Grip V-Handle',
@@ -2622,6 +2653,14 @@ export const BUILTIN_CATALOG: Record<string, BuiltinCatalogEntry> = {
     secondaryGroups: ['back', 'hamstrings', 'adductors', 'glutes'],
     pattern: 'squat',
   },
+  'sm-front-squat': {
+    name: 'Smith Machine Front Squat',
+    muscle: 'quadriceps',
+    equipment: 'machine',
+    highlight: { primary: ['quads', 'glutes'], secondary: ['adductors', 'abs', 'upperBack'] },
+    secondaryGroups: ['back', 'adductors', 'glutes', 'core'],
+    pattern: 'squat',
+  },
   'sm-split-squat': {
     name: 'Smith Machine Split Squat',
     muscle: 'quadriceps',
@@ -3013,6 +3052,14 @@ export const BUILTIN_CATALOG: Record<string, BuiltinCatalogEntry> = {
     secondaryGroups: ['hamstrings', 'glutes'],
     pattern: 'hip_extension',
     action: 'Extend',
+  },
+  'bw-single-leg-box-squat': {
+    name: 'Single-Leg Box Squat',
+    muscle: 'quadriceps',
+    equipment: 'bodyweight',
+    highlight: { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'adductors', 'abs'] },
+    secondaryGroups: ['hamstrings', 'adductors', 'glutes', 'core'],
+    pattern: 'squat',
   },
   'bw-crunch': {
     name: 'Crunch',

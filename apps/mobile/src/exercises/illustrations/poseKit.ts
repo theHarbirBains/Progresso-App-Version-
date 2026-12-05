@@ -122,6 +122,19 @@ export function barOnBack(
   return hands({ at: [bar[0], bar[1], halfGrip], pole: [-0.2, -1, 0.5] });
 }
 
+/** Hands holding a bar racked on the fronts of the shoulders (a front squat's), `halfGrip` either
+ * side of the middle, elbows high. */
+export function frontRack(pelvis: V3, pitch = 0, halfGrip = 19): Record<Side, LimbTarget> {
+  const p = rad(pitch);
+  const up: V3 = [Math.sin(p), Math.cos(p), 0];
+  const fwd: V3 = [Math.cos(p), -Math.sin(p), 0];
+  const s = shoulderAt(pelvis, pitch);
+  return hands({
+    at: [s[0] + up[0] + fwd[0] * 12, s[1] + up[1] + fwd[1] * 12, halfGrip],
+    pole: [1, 0.3, 0.6],
+  });
+}
+
 /** The solved shoulders (and torso frame) for a hip position and bend, lean or twist -- exact, from the rig. */
 export function torsoOf(
   pose: Pick<PoseSpec, 'pelvis' | 'pitch' | 'lean' | 'twist' | 'shrug'>,

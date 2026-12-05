@@ -23,7 +23,7 @@ import { EXERCISE_TIPS, PHASE_TEXT, PHASES, TIPS } from './howto.mjs';
 import { techniqueFor } from './technique.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const MIGRATION = join(here, '..', 'migrations', '20261222100000_t_bar_row_handles.sql');
+const MIGRATION = join(here, '..', 'migrations', '20270112100000_demo_video_exercises.sql');
 const APP_FILE = join(
   here,
   '..',
