@@ -9,6 +9,7 @@ import { fetchMyProfile } from '../profile/profileQueries';
 import { MembershipContext } from '../membership/useMembership';
 import { RemindersContext, type RemindersContextValue } from '../notifications/remindersContext';
 import { defaultReminderSettings } from '../notifications/reminderSettings';
+import { WorkspaceContext } from '../workspace/WorkspaceContext';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: jest.fn(),
@@ -18,6 +19,14 @@ jest.mock('../lib/api', () => ({
   updateMyProfile: jest.fn(),
   registerPushToken: jest.fn(),
   unregisterPushToken: jest.fn(),
+}));
+
+// A trainer's Client Activity switch is read for itself (useClientActivitySetting).
+const mockClientsSwitch = jest.fn();
+jest.mock('../lib/supabase', () => ({
+  supabase: {
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockClientsSwitch }) }) }),
+  },
 }));
 
 jest.mock('../profile/profileQueries', () => ({
@@ -68,17 +77,41 @@ function reminders(overrides: Partial<RemindersContextValue> = {}): RemindersCon
 function renderScreen(
   remindersValue: RemindersContextValue = reminders(),
   tier: 'workouts' | 'workouts_nutrition' | 'everything' = 'everything',
+  isTrainer = false,
 ) {
   return render(
     <ProfileProvider>
-      <MembershipContext.Provider value={tier}>
-        <RemindersContext.Provider value={remindersValue}>
-          <SettingsNotificationsScreen navigation={navigation} route={{} as never} />
-        </RemindersContext.Provider>
-      </MembershipContext.Provider>
+      <WorkspaceContext.Provider value={{ workspace: 'personal', isTrainer, switchTo: jest.fn() }}>
+        <MembershipContext.Provider value={tier}>
+          <RemindersContext.Provider value={remindersValue}>
+            <SettingsNotificationsScreen navigation={navigation} route={{} as never} />
+          </RemindersContext.Provider>
+        </MembershipContext.Provider>
+      </WorkspaceContext.Provider>
     </ProfileProvider>,
   );
 }
+
+describe('SettingsNotificationsScreen -- a trainer', () => {
+  it('offers Client Activity to a trainer, read for itself, and saves it like the others', async () => {
+    mockClientsSwitch.mockResolvedValue({ data: { notify_clients: true }, error: null });
+    renderScreen(reminders(), 'everything', true);
+
+    const toggle = await screen.findByTestId('notif-clients-toggle');
+    fireEvent(toggle, 'valueChange', false);
+    await waitFor(() =>
+      expect(updateMyProfile).toHaveBeenCalledWith(expect.anything(), { notifyClients: false }),
+    );
+  });
+
+  it('shows no Coaching to someone who is not a trainer', async () => {
+    mockClientsSwitch.mockClear();
+    renderScreen();
+    await screen.findByTestId('settings-notifications-screen');
+    expect(screen.queryByTestId('notif-clients')).toBeNull();
+    expect(mockClientsSwitch).not.toHaveBeenCalled();
+  });
+});
 
 describe('SettingsNotificationsScreen', () => {
   it('goes back when the header back button is pressed', async () => {
