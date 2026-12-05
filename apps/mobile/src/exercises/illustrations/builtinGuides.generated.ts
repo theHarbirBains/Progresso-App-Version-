@@ -2687,7 +2687,7 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
   },
   'bb-spider-curl': {
     rows: [
-      'Lie face-down on a bench set to about 45 degrees with your chest at the top of the pad. Hold a barbell or EZ bar underhand with your arms hanging straight down.',
+      'Lean your chest on the upright side of a preacher bench, or lie face-down on a bench set to about 45 degrees, with your chest at the top of the pad. Hold a barbell or EZ bar underhand with your arms hanging straight down.',
       'Curl the bar up without moving your upper arms. Squeeze hard at the top.',
       'Lower slowly.',
     ],
@@ -2698,8 +2698,8 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
     ],
     technique: [
       {
-        title: 'Chest on the Bench',
-        text: 'Lie chest-down on an incline bench so your arms hang straight down.',
+        title: 'Chest on the Pad',
+        text: 'Lean your chest on the upright side of a preacher bench, or an incline bench, so your arms hang straight down.',
         visual: { kind: 'bench', angle: 45 },
       },
       {
@@ -6744,7 +6744,7 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
   },
   'kb-row': {
     rows: [
-      'Stagger your feet and hinge forward, one hand on your front thigh. Hold the kettlebell in the other hand, arm straight.',
+      'Hinge forward with your free hand braced on a bench (or your front thigh), back flat. Hold the kettlebell in the other hand, arm straight.',
       'Row the bell to your hip, elbow driving back. Squeeze your back.',
       'Lower it slowly. Do every rep, then switch arms.',
     ],
@@ -7396,6 +7396,30 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
         title: 'Back Down',
         text: 'Press your lower back into the floor; arms and legs reach long.',
         visual: { kind: 'closeup', focus: 'hips', frame: 1 },
+      },
+    ],
+  },
+  'bw-mountain-climber': {
+    rows: [
+      'Start at the top of a push-up, hands under your shoulders. Body in a straight line.',
+      'Drive one knee toward your chest.',
+      'Switch legs quickly, like running.',
+    ],
+    tips: [
+      'Keep your hips level.',
+      'Keep your shoulders over your hands.',
+      'Squeeze your glutes and brace your abs.',
+    ],
+    technique: [
+      {
+        title: 'Shoulders Over Hands',
+        text: 'Keep your shoulders right over your hands, arms straight, as your legs drive.',
+        visual: { kind: 'closeup', focus: 'hands', frame: 0 },
+      },
+      {
+        title: 'Hips Level',
+        text: 'Keep your hips level with your shoulders -- never bouncing up -- as each knee comes in.',
+        visual: { kind: 'closeup', focus: 'torso', frame: 1, mark: 'line' },
       },
     ],
   },

@@ -542,8 +542,8 @@ const OWN = {
   ],
   'bb-spider-curl': [
     card(
-      'Chest on the Bench',
-      'Lie chest-down on an incline bench so your arms hang straight down.',
+      'Chest on the Pad',
+      'Lean your chest on the upright side of a preacher bench, or an incline bench, so your arms hang straight down.',
       bench(45),
     ),
   ],
@@ -1052,6 +1052,18 @@ const OWN = {
   ],
   // Core and carries
   'bw-plank': [BODY_LINE],
+  'bw-mountain-climber': [
+    card(
+      'Shoulders Over Hands',
+      'Keep your shoulders right over your hands, arms straight, as your legs drive.',
+      closeup('hands', 0),
+    ),
+    card(
+      'Hips Level',
+      'Keep your hips level with your shoulders -- never bouncing up -- as each knee comes in.',
+      closeup('torso', 1, 'line'),
+    ),
+  ],
   'bw-side-plank': [
     card(
       'Stack',

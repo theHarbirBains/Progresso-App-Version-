@@ -179,9 +179,9 @@ export default [
     sides: 'single_side',
     highlight: { primary: ['lats', 'upperBack'], secondary: ['biceps', 'rearDelts', 'forearms'] },
     aliases: ['kettlebell row', 'kb row', 'one arm kettlebell row'],
-    summary: 'Rowing a kettlebell to the hip in a staggered, hinged stance.',
+    summary: 'Rowing a kettlebell to the hip, hinged forward with the free hand braced.',
     setup: [
-      'Stagger your feet and hinge forward, one hand on your front thigh.',
+      'Hinge forward with your free hand braced on a bench (or your front thigh), back flat.',
       'Hold the kettlebell in the other hand, arm straight.',
     ],
     steps: [

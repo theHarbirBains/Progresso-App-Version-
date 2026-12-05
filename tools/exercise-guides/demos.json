@@ -1,5 +1,5 @@
 {
-  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug: the pilot, then those Harbir has sent a demonstration video for (2026-12-04 -- the last six new built-ins made for his videos). publish.py reads this.",
+  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug: the pilot, then those Harbir has sent a demonstration video for (2026-12-04 -- six new built-ins made for his videos; 2026-12-05 -- eleven more, existing built-ins, Mountain Climber brought back for its). publish.py reads this.",
   "exercises": [
     "pl-t-bar-row-upper",
     "cb-pushdown-single-arm",
@@ -9,6 +9,17 @@
     "bw-single-leg-box-squat",
     "db-side-lying-lateral-raise",
     "cb-kneeling-row",
-    "mc-rowing-machine"
+    "mc-rowing-machine",
+    "db-incline-bench-press",
+    "bb-spider-curl",
+    "kb-row",
+    "bw-glute-bridge",
+    "db-decline-chest-fly",
+    "cb-lat-pulldown-underhand",
+    "bb-upright-row",
+    "db-incline-curl",
+    "bb-front-squat",
+    "bw-pull-up",
+    "bw-mountain-climber"
   ]
 }

@@ -638,7 +638,6 @@ export default [
   bw({
     slug: 'bw-mountain-climber',
     name: 'Mountain Climber',
-    retired: true,
     muscle: 'core',
     pattern: 'conditioning',
     measure: 'timed',

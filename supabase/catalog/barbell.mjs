@@ -740,7 +740,7 @@ export default [
     muscle: 'shoulders',
     highlight: { primary: ['sideDelts', 'traps'], secondary: ['frontDelts', 'biceps'] },
     pattern: 'vertical_pull',
-    aliases: ['upright row'],
+    aliases: ['upright row', 'ez bar upright row'],
     summary: 'Pulling the bar up the front of the body to shoulder height, elbows leading.',
     setup: [
       'Stand tall holding the bar at your thighs with an overhand grip about shoulder-width.',
@@ -1013,9 +1013,9 @@ export default [
     pattern: 'curl',
     aliases: ['ez bar spider curl'],
     summary:
-      'A barbell curl lying face-down on an incline bench with the arms hanging straight down.',
+      'A barbell curl with the chest on a pad -- the upright side of a preacher bench, or an incline bench -- and the arms hanging straight down.',
     setup: [
-      'Lie face-down on a bench set to about 45 degrees with your chest at the top of the pad.',
+      'Lean your chest on the upright side of a preacher bench, or lie face-down on a bench set to about 45 degrees, with your chest at the top of the pad.',
       'Hold a barbell or EZ bar underhand with your arms hanging straight down.',
     ],
     steps: [
