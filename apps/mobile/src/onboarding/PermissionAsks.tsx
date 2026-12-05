@@ -86,11 +86,11 @@ export function AppleHealthAsk({ onAnswer }: AskProps) {
       testID="onboarding-step-apple-health"
       icon="heart"
       title="Count your steps"
-      description="Allow Apple Health so Progresso can show your steps. Progresso only reads your steps -- it never changes anything in Apple Health or keeps them."
+      description="Allow Apple Health so Progresso can show your steps. Progresso never changes anything in Apple Health."
       points={[
         { icon: 'activity', text: "Today's steps on Feed" },
         { icon: 'bar-chart-2', text: 'Your last four weeks in Progress' },
-        { icon: 'shield', text: 'Read on your phone, never kept' },
+        { icon: 'shield', text: 'Read only, never written to Apple Health' },
       ]}
       connectLabel="Allow"
       skipLabel="Not Now"
