@@ -99,8 +99,9 @@ export function ChooseWorkoutSplitScreen({ navigation }: Props) {
       contentContainerStyle={styles.content}
       header={
         <AppHeader
+          // No subtitle: the title says what the page is for (the no-AI-slop critique,
+          // 2026-12-05 -- a line repeating it is filler).
           title="Choose Your Split"
-          subtitle="Pick a split that matches your goals and schedule."
           // Picking a split slides up as a short task (navigationTransitions.ts),
           // so it closes rather than going back.
           leftAction={{

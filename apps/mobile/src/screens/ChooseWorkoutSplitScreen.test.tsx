@@ -351,7 +351,8 @@ describe('ChooseWorkoutSplitScreen -- plain rows, one secondary action', () => {
     expect(screen.getByTestId('choose-split-settings').props.accessibilityLabel).toBe(
       'Manage workout splits',
     );
-    expect(screen.getByText('Pick a split that matches your goals and schedule.')).toBeTruthy();
+    // The title says it all: no subtitle repeating it.
+    expect(screen.queryByText(/Pick a split that matches/)).toBeNull();
   });
 
   it('gives every preset row at least a 44pt target', () => {
