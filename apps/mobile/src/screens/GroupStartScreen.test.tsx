@@ -190,9 +190,9 @@ describe('GroupStartScreen', () => {
     render(<GroupStartScreen navigation={navigation} route={{} as never} />);
 
     fireEvent.press(await screen.findByTestId('group-start-friend-f1'));
-    expect(swipeRight(screen.getByTestId('group-start-swipe'))).toBe(false);
+    expect(swipeRight('group-start-swipe')).toBe(false);
     await continueToWorkout();
-    expect(swipeRight(screen.getByTestId('group-start-swipe'))).toBe(true);
+    expect(swipeRight('group-start-swipe')).toBe(true);
 
     expect(await screen.findByTestId('group-start-guests', {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByTestId('group-start-friend-f1')).toBeTruthy();

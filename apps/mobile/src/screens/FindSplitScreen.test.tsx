@@ -314,11 +314,11 @@ describe('Find My Split', () => {
 
   it('goes back a question with a swipe right, leaving the first to the page', async () => {
     await renderScreen();
-    expect(swipeRight(await screen.findByTestId('find-split-swipe'))).toBe(false);
+    expect(swipeRight('find-split-swipe')).toBe(false);
     fireEvent.press(await screen.findByTestId('find-split-frequency-4'));
     expect(await screen.findByText('What are your fitness goals?')).toBeTruthy();
 
-    expect(swipeRight(screen.getByTestId('find-split-swipe'))).toBe(true);
+    expect(swipeRight('find-split-swipe')).toBe(true);
 
     await waitFor(() =>
       expect(screen.getByTestId('find-split-title')).toHaveTextContent(

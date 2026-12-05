@@ -1,18 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
-import { State } from 'react-native-gesture-handler';
-import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as navigationTransitions from '../../navigation/navigationTransitions';
+import { swipeRight } from '../../testUtils/swipeRight';
 import { PushedPage } from './PushedPage';
 
 /** A drag right to `to` (points), let go there at `velocityX` (points a second). */
 async function swipe(to: number, velocityX = 0) {
-  fireGestureHandler(getByGestureTestId('pushed-pan'), [
-    { state: State.BEGAN, translationX: 0 },
-    { state: State.ACTIVE, translationX: 20 },
-    { state: State.ACTIVE, translationX: to },
-    { state: State.END, translationX: to, velocityX },
-  ]);
+  swipeRight('pushed', { distance: to, velocityX });
   await act(async () => {});
 }
 

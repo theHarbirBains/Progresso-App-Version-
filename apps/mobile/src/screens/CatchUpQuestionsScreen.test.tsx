@@ -118,11 +118,11 @@ describe('CatchUpQuestionsScreen', () => {
         onLater={jest.fn()}
       />,
     );
-    expect(swipeRight(screen.getByTestId('catch-up-swipe'))).toBe(false);
+    expect(swipeRight('catch-up-swipe')).toBe(false);
     fireEvent.press(screen.getByTestId('catch-up-frequency-3'));
     await settle();
 
-    expect(swipeRight(screen.getByTestId('catch-up-swipe'))).toBe(true);
+    expect(swipeRight('catch-up-swipe')).toBe(true);
 
     await waitFor(() =>
       expect(screen.getByTestId('catch-up-title')).toHaveTextContent(

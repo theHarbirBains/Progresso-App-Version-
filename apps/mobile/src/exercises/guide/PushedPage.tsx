@@ -3,13 +3,11 @@ import { Animated, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { colors } from '../../design/theme';
 import { projectedRest } from '../../design/momentum';
+import { SWIPE_BACK_SLOP } from '../../design/SwipeBack';
 import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 
 // Critically damped, about 0.35s -- a page sliding in or away, no bounce (Meet Day's springs).
 const PUSH = { stiffness: 322, damping: 36, mass: 1, useNativeDriver: true } as const;
-// How far right the finger goes before the page takes it; up or down (or left) that far first and
-// it's the page's own scroll (or its pager) instead.
-const TAKE_AFTER = 12;
 
 /**
  * A page over everything, as if pushed onto the stack -- the Exercise Guide's, which opens from
@@ -83,9 +81,9 @@ export function PushedPage({
   const swipe = usePanGesture({
     testID: testID ? `${testID}-pan` : undefined,
     runOnJS: true,
-    activeOffsetX: TAKE_AFTER,
-    failOffsetX: -TAKE_AFTER,
-    failOffsetY: [-TAKE_AFTER, TAKE_AFTER],
+    activeOffsetX: SWIPE_BACK_SLOP,
+    failOffsetX: -SWIPE_BACK_SLOP,
+    failOffsetY: [-SWIPE_BACK_SLOP, SWIPE_BACK_SLOP],
     onActivate: () => x.stopAnimation(),
     onUpdate: (event) => x.setValue(Math.max(0, event.translationX)),
     onDeactivate: (event) => {

@@ -62,7 +62,7 @@ describe('LogFoodStep', () => {
   it('goes back to the food it came from with a swipe right, as Back does', async () => {
     const { onCancel } = renderStep();
 
-    expect(swipeRight(screen.getByTestId('log-food-swipe'))).toBe(true);
+    expect(swipeRight('log-food-swipe')).toBe(true);
 
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });

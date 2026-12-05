@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 import * as navigationTransitions from '../navigation/navigationTransitions';
 import { swipeRight } from '../testUtils/swipeRight';
-import { isSwipeBack, SwipeBack } from './SwipeBack';
+import { SwipeBack } from './SwipeBack';
 
 function inScreen(routeName: string, setOptions: jest.Mock, children: ReactNode) {
   return (
@@ -18,15 +18,6 @@ function inScreen(routeName: string, setOptions: jest.Mock, children: ReactNode)
 
 afterEach(() => jest.restoreAllMocks());
 
-describe('isSwipeBack', () => {
-  it('is a clear drag to the right -- never a scroll, a left swipe or a tap', () => {
-    expect(isSwipeBack(20, 2)).toBe(true);
-    expect(isSwipeBack(20, 15)).toBe(false);
-    expect(isSwipeBack(-20, 0)).toBe(false);
-    expect(isSwipeBack(6, 0)).toBe(false);
-  });
-});
-
 describe('SwipeBack', () => {
   it('goes back on a swipe right, as Back does', async () => {
     const onBack = jest.fn();
@@ -36,7 +27,7 @@ describe('SwipeBack', () => {
       </SwipeBack>,
     );
 
-    expect(swipeRight(screen.getByTestId('page'))).toBe(true);
+    expect(swipeRight('page')).toBe(true);
 
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
@@ -49,7 +40,7 @@ describe('SwipeBack', () => {
       </SwipeBack>,
     );
 
-    swipeRight(screen.getByTestId('page'), { distance: 60, slow: true });
+    swipeRight('page', { distance: 60 });
 
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(onBack).not.toHaveBeenCalled();
@@ -62,7 +53,7 @@ describe('SwipeBack', () => {
       </SwipeBack>,
     );
 
-    expect(swipeRight(screen.getByTestId('page'))).toBe(false);
+    expect(swipeRight('page')).toBe(false);
   });
 
   it('goes back at once under Reduce Motion', () => {
@@ -74,7 +65,7 @@ describe('SwipeBack', () => {
       </SwipeBack>,
     );
 
-    swipeRight(screen.getByTestId('page'));
+    swipeRight('page');
 
     expect(onBack).toHaveBeenCalledTimes(1);
   });
