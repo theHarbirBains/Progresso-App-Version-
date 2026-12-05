@@ -309,6 +309,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
               key={fits.daysPerWeek}
               testID="workout-splits-fits"
               horizontal
+              keyboardDismissMode="on-drag"
               showsHorizontalScrollIndicator={false}
               style={styles.bleed}
               contentContainerStyle={[styles.bleedContent, local.cardRow]}
@@ -347,6 +348,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
             call, 2026-12-04: no reason to scroll up or down). */}
         <ScrollView
           horizontal
+          keyboardDismissMode="on-drag"
           showsHorizontalScrollIndicator={false}
           style={styles.bleed}
           contentContainerStyle={[styles.bleedContent, local.cardRow]}

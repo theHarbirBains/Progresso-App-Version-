@@ -17,8 +17,9 @@ import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useAppTheme } from '../theme/appThemeContext';
 import { readExerciseGuide, useBuiltinExtras, type ExerciseGuide } from './builtinExtras';
-import { ExerciseDemoGuide, guideTitle } from './guide/ExerciseDemoGuide';
+import { ExerciseDemoGuide } from './guide/ExerciseDemoGuide';
 import { EXERCISE_DEMOS } from './guide/exerciseDemos.generated';
+import { PushedPage } from './guide/PushedPage';
 import { BUILTIN_GUIDES, type TechniqueCard } from './illustrations/builtinGuides.generated';
 import { GUIDE_CARDS, type GuideCardPage } from './illustrations/guideCards.generated';
 import { TechniqueVisual } from './illustrations/TechniqueVisuals';
@@ -135,13 +136,37 @@ export function ExerciseGuideSheet({
 }: Props) {
   const state = useExerciseGuide(exerciseId, visible);
   const { slug, cards } = useGuideCards(exerciseId, state.guide);
-  // An exercise in the Exercise Guide: its header names the guide, then the exercise once its
-  // name has scrolled away.
   const demo = slug ? EXERCISE_DEMOS[slug] : undefined;
-  const [nameAway, setNameAway] = useState(false);
-  useEffect(() => {
-    if (!visible) setNameAway(false);
-  }, [visible]);
+
+  // An exercise in the Exercise Guide (Harbir's design, 2026-12-04): its own page over everything,
+  // pushed in from the right with Back -- the video, name and muscles at once, its steps once read.
+  if (demo && slug) {
+    return (
+      <Modal
+        visible={visible}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={onClose}
+      >
+        <PushedPage visible={visible} onClosed={onClose} testID={`${testID}-page`}>
+          {(back) => (
+            <ExerciseDemoGuide
+              exerciseId={exerciseId}
+              exerciseName={exerciseName}
+              slug={slug}
+              demo={demo}
+              guide={state.guide}
+              guideError={state.error}
+              onRetry={state.retry}
+              onBack={back}
+              testID={testID}
+            />
+          )}
+        </PushedPage>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -154,16 +179,7 @@ export function ExerciseGuideSheet({
         <View style={styles.header}>
           {/* A card has the title in its own picture. */}
           <View style={styles.headerTitle}>
-            {demo ? (
-              <Text
-                testID={`${testID}-header-title`}
-                style={styles.guideHeaderText}
-                numberOfLines={1}
-                accessibilityRole="header"
-              >
-                {nameAway && state.guide ? guideTitle(state.guide.name).title : 'Exercise Guide'}
-              </Text>
-            ) : cards ? null : (
+            {cards ? null : (
               <Text style={styles.guideHeaderText} accessibilityRole="header">
                 How to Do It
               </Text>
@@ -184,7 +200,6 @@ export function ExerciseGuideSheet({
           exerciseId={exerciseId}
           exerciseName={exerciseName}
           state={state}
-          onNameScrolledAway={setNameAway}
           testID={testID}
         />
       </View>
@@ -202,14 +217,11 @@ export function ExerciseGuideBody({
   exerciseId,
   exerciseName,
   state,
-  onNameScrolledAway,
   testID = 'exercise-guide',
 }: {
   exerciseId: string;
   exerciseName: string;
   state: ReturnType<typeof useExerciseGuide>;
-  /** The Exercise Guide's: told when its name scrolls out of view and back. */
-  onNameScrolledAway?: (away: boolean) => void;
   testID?: string;
 }) {
   const accent = useAppTheme().accent.accent;
@@ -227,14 +239,18 @@ export function ExerciseGuideBody({
     cards && slug ? cardLabels(slug, shown?.name ?? exerciseName, shown?.commonMistakes ?? []) : [];
   const demo = slug ? EXERCISE_DEMOS[slug] : undefined;
 
-  // An exercise in the Exercise Guide (tools/exercise-guides/demos.json) shows that, once read.
-  if (demo && shown && !error) {
+  // An exercise in the Exercise Guide (tools/exercise-guides/demos.json) shows that, inline --
+  // its video, name and muscles at once, its steps once read.
+  if (demo && slug) {
     return (
       <ExerciseDemoGuide
-        guide={shown}
+        exerciseId={exerciseId}
+        exerciseName={exerciseName}
+        slug={slug}
         demo={demo}
-        accent={accent}
-        onNameScrolledAway={onNameScrolledAway}
+        guide={shown}
+        guideError={error}
+        onRetry={retry}
         testID={testID}
       />
     );

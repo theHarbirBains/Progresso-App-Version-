@@ -33,6 +33,8 @@ export function ExerciseVideo({
   active = true,
   loop = false,
   sound = false,
+  bare = false,
+  playAnyway = false,
   testID = 'exercise-video',
 }: {
   urls: ExerciseVideoUrls;
@@ -47,6 +49,13 @@ export function ExerciseVideo({
   loop?: boolean;
   /** A Sound control beside Pause: it starts muted, and a tap turns the sound on or off. */
   sound?: boolean;
+  /**
+   * No controls and no frame of its own: the Exercise Guide's stage, where it simply plays round
+   * and round (Harbir's call, 2026-12-04 -- no Pause, no length).
+   */
+  bare?: boolean;
+  /** Asked to play by the person themselves -- where Reduce Motion keeps it from starting by itself. */
+  playAnyway?: boolean;
   testID?: string;
 }) {
   const reduceMotion = useReduceMotionPreference();
@@ -115,11 +124,11 @@ export function ExerciseVideo({
       player.play();
       return;
     }
-    if (!started.current && autoPlay && !reduceMotion) {
+    if (!started.current && autoPlay && (!reduceMotion || playAnyway)) {
       started.current = true;
       player.play();
     }
-  }, [player, status, active, autoPlay, reduceMotion]);
+  }, [player, status, active, autoPlay, reduceMotion, playAnyway]);
 
   // In the background, it pauses.
   useEffect(() => {
@@ -152,7 +161,7 @@ export function ExerciseVideo({
   const icon = ended ? 'rotate-ccw' : playing ? 'pause' : 'play';
 
   return (
-    <View testID={testID} style={[styles.frame, { width, height }]}>
+    <View testID={testID} style={[styles.frame, bare && styles.bareFrame, { width, height }]}>
       {player ? (
         <VideoView
           testID={`${testID}-view`}
@@ -190,7 +199,7 @@ export function ExerciseVideo({
         </View>
       ) : null}
 
-      {status === 'ready' ? (
+      {status === 'ready' && !bare ? (
         <>
           <Pressable
             testID={`${testID}-surface`}
@@ -238,6 +247,11 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     overflow: 'hidden',
     backgroundColor: colors.surfaceRaised,
+  },
+  // The guide's stage draws its own ground round it.
+  bareFrame: {
+    borderRadius: 0,
+    backgroundColor: 'transparent',
   },
   center: {
     ...StyleSheet.absoluteFill,

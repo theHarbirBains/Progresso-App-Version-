@@ -1,4 +1,5 @@
 import { fetchCardioFor, type CardioEntry } from '../cardio/cardioQueries';
+import { fetchAllRows, fetchAllRowsForIds } from '../lib/fetchAllRows';
 import { alreadySaved } from '../lib/idempotency';
 import { supabase } from '../lib/supabase';
 import { MACHINE_COLUMNS, machineDetailsOf } from '../exercises/machineDetails';
@@ -729,6 +730,88 @@ export async function deleteSet(setId: string): Promise<void> {
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', setId);
   if (error) throw new Error(error.message);
+}
+
+/** One time an exercise was done: its workout, when, what its sets recorded and the sets. */
+export interface ExerciseLog {
+  workoutId: string;
+  workoutExerciseId: string;
+  performedAt: string;
+  /** What its sets recorded then (snapshotted with the exercise, so it never changes). */
+  measurementType: MeasurementType;
+  /** Its completed sets in order -- warm-ups and drops marked, for the rules to leave out. */
+  sets: SetRecord[];
+}
+
+/**
+ * Every time the person did this exercise in a finished workout, oldest first, with its completed
+ * sets -- of every kind (weight and reps, reps alone, or a time), unlike fetchExerciseSetHistory's
+ * weighted sets. The Exercise Guide's PRs and Logs (their own rows under RLS). Paged, so years of
+ * it are read whole.
+ */
+export async function fetchExerciseLogs(
+  userId: string,
+  exerciseId: string,
+): Promise<ExerciseLog[]> {
+  type Candidate = {
+    id: string;
+    workout_id: string;
+    measurement_type: MeasurementType;
+    workouts: {
+      performed_at: string;
+      completed_at: string | null;
+      deleted_at: string | null;
+    } | null;
+  };
+  const candidates = await fetchAllRows<Candidate>((from, to) =>
+    supabase
+      .from('workout_exercises')
+      .select(
+        'id, workout_id, measurement_type, workouts(performed_at, completed_at, deleted_at)',
+        {
+          count: 'exact',
+        },
+      )
+      .eq('exercise_id', exerciseId)
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .order('id')
+      .range(from, to),
+  );
+  const done = candidates.filter(
+    (c) => c.workouts && c.workouts.deleted_at === null && c.workouts.completed_at !== null,
+  );
+  if (done.length === 0) return [];
+  type SetRow = Parameters<typeof toSetRecord>[0] & { workout_exercise_id: string };
+  const rows = await fetchAllRowsForIds<SetRow>(
+    done.map((c) => c.id),
+    (ids, from, to) =>
+      supabase
+        .from('sets')
+        .select(`${SET_COLUMNS}, workout_exercise_id`, { count: 'exact' })
+        .in('workout_exercise_id', ids)
+        .is('deleted_at', null)
+        .not('completed_at', 'is', null)
+        .order('id')
+        .range(from, to),
+  );
+  const setsOf = new Map<string, SetRecord[]>();
+  for (const row of rows) {
+    setsOf.set(row.workout_exercise_id, [
+      ...(setsOf.get(row.workout_exercise_id) ?? []),
+      toSetRecord(row),
+    ]);
+  }
+  return done
+    .map((c) => ({
+      workoutId: c.workout_id,
+      workoutExerciseId: c.id,
+      performedAt: c.workouts!.performed_at,
+      measurementType: c.measurement_type,
+      sets: (setsOf.get(c.id) ?? []).sort((a, b) => a.setIndex - b.setIndex),
+    }))
+    .filter((log) => log.sets.length > 0)
+    .sort((a, b) => new Date(a.performedAt).getTime() - new Date(b.performedAt).getTime());
 }
 
 /**

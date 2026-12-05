@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createVideoPlayer } from 'expo-video';
+import * as navigationTransitions from '../../navigation/navigationTransitions';
 import { ExerciseVideo } from './ExerciseVideo';
 
 const urls = {
@@ -101,5 +102,35 @@ describe('ExerciseVideo', () => {
     const player = latestPlayer();
     unmount();
     expect(player.release).toHaveBeenCalled();
+  });
+  it("bare, the Exercise Guide's: no controls, round and round by itself", () => {
+    renderVideo({ bare: true, loop: true });
+    const player = latestPlayer();
+    act(() => player.listeners.statusChange!({ status: 'readyToPlay' }));
+    expect(player.play).toHaveBeenCalled();
+    expect(screen.queryByTestId('exercise-video-control')).toBeNull();
+    expect(screen.queryByTestId('exercise-video-surface')).toBeNull();
+  });
+
+  it('under Reduce Motion, plays only once asked to by the person', () => {
+    jest.spyOn(navigationTransitions, 'useReduceMotionPreference').mockReturnValue(true);
+    const { rerender } = renderVideo({ bare: true, loop: true });
+    const player = latestPlayer();
+    act(() => player.listeners.statusChange!({ status: 'readyToPlay' }));
+    expect(player.play).not.toHaveBeenCalled();
+    rerender(
+      <ExerciseVideo
+        urls={urls}
+        width={300}
+        height={240}
+        accentColor="#D99A50"
+        exerciseName="Barbell Curl"
+        bare
+        loop
+        playAnyway
+      />,
+    );
+    expect(player.play).toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 });

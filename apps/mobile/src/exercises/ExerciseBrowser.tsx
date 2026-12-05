@@ -42,6 +42,7 @@ import { FriendPicker } from './FriendPicker';
 import { gripKindOf, handleTypeOf, type GripKind, type HandleType } from './gripAndHandle';
 import { matchesMovement, movementCategoryOf, type MovementCategory } from './movementCategories';
 import { MuscleBrowseSkeleton, MuscleBrowseStrip } from './MuscleBrowseStrip';
+import { EXERCISE_DEMOS } from './guide/exerciseDemos.generated';
 import type { SharingFriend } from './sharingFriends';
 import { machineLine } from './machineDetails';
 import { sidesLabel } from './movementTypes';
@@ -347,10 +348,17 @@ export function ExerciseBrowser({
       const isMine = item.createdBy != null && !shared;
       const deletable = isMine && onDeleteMine !== undefined;
       const disabled = isRowDisabled?.(item) ?? false;
+      // A built-in with Harbir's demonstration video opens on its Exercise Guide (his call,
+      // 2026-12-04: tapping an exercise shows its demonstration and how it's done; PRs and Logs
+      // are on it).
+      const demonstrated =
+        item.createdBy === null && !!item.slug && !!EXERCISE_DEMOS[item.slug]?.video;
       const onRowPress = onSelectRow
         ? () => onSelectRow(item)
         : onOpenExercise && !shared
-          ? () => onOpenExercise(item)
+          ? demonstrated
+            ? () => openInfo(item)
+            : () => onOpenExercise(item)
           : isMine && onOpenMine
             ? () => onOpenMine(item)
             : undefined;

@@ -1,52 +1,117 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createVideoPlayer } from 'expo-video';
+import * as navigationTransitions from '../../navigation/navigationTransitions';
+import { fetchExerciseLogs, type ExerciseLog } from '../../workouts/workoutQueries';
 import { forgetBuiltinExtras, setBuiltinSources, type ExerciseGuide } from '../builtinExtras';
 import { ExerciseGuideSheet } from '../ExerciseGuideSheet';
 import { BUILTIN_GUIDES } from '../illustrations/builtinGuides.generated';
-import { guidePhases } from '../illustrations/exerciseArt';
-import { clockText, ExerciseDemoGuide, guideSteps, guideTitle } from './ExerciseDemoGuide';
-import { EXERCISE_DEMOS, type ExerciseDemo } from './exerciseDemos.generated';
+import { ExerciseDemoGuide, guideTitle, setupFacts } from './ExerciseDemoGuide';
+import { EXERCISE_DEMOS } from './exerciseDemos.generated';
 
+let mockProfile: { id: string; weightUnit: 'kg'; gender: null } | null = null;
+jest.mock('../../profile/profileContext', () => ({
+  ...jest.requireActual('../../profile/profileContext'),
+  useProfileIfAny: () => mockProfile,
+}));
 jest.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
 jest.mock('../../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('../../workouts/topSetRanges', () => ({
+  useRangeFor: () => () => ({ min: 8, max: 12 }),
+}));
+jest.mock('../../workouts/workoutQueries', () => ({
+  ...jest.requireActual('../../workouts/workoutQueries'),
+  fetchExerciseLogs: jest.fn(),
+}));
 
-const SLUG = 'pl-t-bar-row-upper';
+const SLUG = 'mc-pec-deck';
+const PILOT = 'pl-t-bar-row-upper';
 
-const pilot: ExerciseGuide = {
-  name: 'Chest-Supported T-Bar Row — Upper Handles (Pronated Grip)',
-  muscleGroup: 'back',
+const pecDeck: ExerciseGuide = {
+  name: 'Pec Deck',
+  muscleGroup: 'chest',
   equipment: 'machine',
   movementType: 'bilateral',
   measurementType: 'weight_reps',
   slug: SLUG,
-  secondaryMuscleGroups: ['shoulders', 'biceps', 'forearms'],
-  movementPattern: 'horizontal_pull',
-  summary:
-    "Lying chest-down on a T-bar row machine's pad and rowing its upper handles up with an overhand grip, elbows out.",
+  secondaryMuscleGroups: ['shoulders'],
+  movementPattern: 'fly',
+  summary: 'Bringing the pads together in front of the chest.',
   setupSteps: [
-    'Lie chest-down on the angled pad with your feet on the platform.',
-    'Take the upper handles, palms facing down, with straight arms.',
+    'Set the seat so the handles are level with your chest.',
+    'Sit back and take the handles.',
   ],
   executionSteps: [
-    'Row the handles up toward your upper chest, elbows out wide.',
-    'Squeeze your shoulder blades together and back.',
-    'Lower slowly to straight arms.',
+    'Bring the handles together in front of your chest.',
+    'Squeeze your chest.',
+    'Open slowly back to the start.',
   ],
-  commonMistakes: [
-    'Lifting the chest off the pad to heave the weight.',
-    'Shrugging the shoulders up to the ears.',
-    'Cutting the stretch short at the bottom.',
-  ],
+  commonMistakes: ['Bending the elbows more as you squeeze.', 'Letting the weight slam.'],
   illustrationUrl: null,
-  grip: 'Pronated',
-  attachment: 'Upper handles',
-  loadType: 'plate_loaded',
+  grip: 'Vertical handles',
+  attachment: null,
+  loadType: 'single_stack',
 };
 
-const unrendered: ExerciseDemo = EXERCISE_DEMOS[SLUG];
-const rendered: ExerciseDemo = { ...unrendered, video: 42, poster: 43, seconds: 18 };
+const set = (id: string, weightKg: number, reps: number, setIndex = 0) => ({
+  id,
+  setIndex,
+  side: null,
+  weightKg,
+  reps,
+  durationSeconds: null,
+  completedAt: '2026-11-01T10:00:00Z',
+});
+const logs: ExerciseLog[] = [
+  {
+    workoutId: 'w1',
+    workoutExerciseId: 'we1',
+    performedAt: '2026-11-01T10:00:00Z',
+    measurementType: 'weight_reps',
+    sets: [set('a', 50, 10), set('b', 55, 8, 1)],
+  },
+  {
+    workoutId: 'w2',
+    workoutExerciseId: 'we2',
+    performedAt: '2026-11-08T10:00:00Z',
+    measurementType: 'weight_reps',
+    sets: [set('c', 55, 10)],
+  },
+];
 
-beforeEach(() => jest.mocked(createVideoPlayer).mockClear());
+function renderGuide(props: Partial<Parameters<typeof ExerciseDemoGuide>[0]> = {}) {
+  const onBack = jest.fn();
+  const onRetry = jest.fn();
+  render(
+    <ExerciseDemoGuide
+      exerciseId="pec-id"
+      exerciseName="Pec Deck"
+      slug={SLUG}
+      demo={EXERCISE_DEMOS[SLUG]!}
+      guide={pecDeck}
+      guideError={null}
+      onRetry={onRetry}
+      onBack={onBack}
+      {...props}
+    />,
+  );
+  return { onBack, onRetry };
+}
+
+function latestPlayer() {
+  const made = jest.mocked(createVideoPlayer).mock.results;
+  return made[made.length - 1]!.value as {
+    loop: boolean;
+    muted: boolean;
+    play: jest.Mock;
+    listeners: Record<string, (event?: unknown) => void>;
+  };
+}
+
+beforeEach(() => {
+  mockProfile = { id: 'user-1', weightUnit: 'kg', gender: null };
+  jest.mocked(createVideoPlayer).mockClear();
+  jest.mocked(fetchExerciseLogs).mockReset().mockResolvedValue(logs);
+});
 
 describe('the guide data', () => {
   it('lists the pilot and the exercises Harbir sent a video for, each video bundled', () => {
@@ -62,7 +127,7 @@ describe('the guide data', () => {
       'cb-kneeling-row',
       'mc-rowing-machine',
     ];
-    expect(Object.keys(EXERCISE_DEMOS)).toEqual([SLUG, ...videos]);
+    expect(Object.keys(EXERCISE_DEMOS)).toEqual([PILOT, ...videos]);
     // Square, a few seconds a loop, silent, with a first frame to show while each loads.
     for (const slug of videos) {
       expect(EXERCISE_DEMOS[slug]).toMatchObject({ aspect: 1, audio: false, steps: [] });
@@ -73,183 +138,176 @@ describe('the guide data', () => {
   });
 
   it('splits a name into its title and its variation', () => {
-    expect(guideTitle(pilot.name)).toEqual({
+    expect(guideTitle('Chest-Supported T-Bar Row — Upper Handles (Pronated Grip)')).toEqual({
       title: 'Chest-Supported T-Bar Row',
       variant: 'Upper Handles (Pronated Grip)',
     });
     expect(guideTitle('Leg Press')).toEqual({ title: 'Leg Press', variant: null });
   });
 
-  it('makes Step-by-Step from the guide: set up, starting position, the movement, the return', () => {
-    expect(guideSteps(pilot)).toEqual([
-      { title: 'Set Up', text: pilot.setupSteps[0] },
-      { title: 'Starting Position', text: pilot.setupSteps[1] },
-      {
-        title: guidePhases(SLUG)[1].label,
-        text: 'Row the handles up toward your upper chest, elbows out wide. Squeeze your shoulder blades together and back.',
-      },
-      { title: 'Control & Return', text: 'Lower slowly to straight arms.' },
+  it('tells a setup only where there is one worth telling: two details or more', () => {
+    expect(setupFacts(pecDeck)).toEqual([
+      { label: 'Grip', value: 'Vertical handles' },
+      { label: 'Loading', value: 'Single stack' },
     ]);
-  });
-
-  it('leaves out a step with nothing to say', () => {
-    const steps = guideSteps({
-      slug: null,
-      setupSteps: ['Stand tall.'],
-      executionSteps: ['Hold it.'],
-    });
-    expect(steps).toEqual([
-      { title: 'Set Up', text: 'Stand tall.' },
-      { title: 'Movement', text: 'Hold it.' },
-    ]);
-  });
-
-  it('shows a length as a clock', () => {
-    expect(clockText(18)).toBe('0:18');
-    expect(clockText(59.6)).toBe('1:00');
-    expect(clockText(125)).toBe('2:05');
+    expect(setupFacts({ grip: 'Overhand', attachment: null, loadType: null })).toEqual([]);
+    expect(setupFacts(null)).toEqual([]);
   });
 });
 
+// Harbir's design (2026-12-04): his video the only picture, playing round and round; Back, PRs
+// and Logs over it; the name and Muscle Groups on a panel rising over it; Instructions below.
 describe('ExerciseDemoGuide', () => {
-  it('lays the guide out from the exercise: name, chips, details, steps, muscles, do and avoid', () => {
-    render(<ExerciseDemoGuide guide={pilot} demo={unrendered} accent="#D99A50" />);
-    expect(screen.getByTestId('exercise-guide-title')).toHaveTextContent(
-      'Chest-Supported T-Bar Row',
-    );
-    expect(screen.getByTestId('exercise-guide-variant')).toHaveTextContent(
-      'Upper Handles (Pronated Grip)',
-    );
-    expect(screen.getByTestId('exercise-guide-chip-Upper Back')).toBeTruthy();
-    expect(screen.getByTestId('exercise-guide-chip-Rear Delts')).toBeTruthy();
-    expect(screen.getByTestId('exercise-guide-summary')).toHaveTextContent(pilot.summary!);
-
-    expect(screen.getByTestId('exercise-guide-fact-equipment')).toHaveTextContent(
-      /EquipmentMachine/,
-    );
-    expect(screen.getByTestId('exercise-guide-fact-loading')).toHaveTextContent(
-      /LoadingPlate loaded/,
-    );
-    expect(screen.getByTestId('exercise-guide-fact-movement')).toHaveTextContent(
-      /MovementHorizontal Pull/,
-    );
-    expect(screen.getByTestId('exercise-guide-fact-grip')).toHaveTextContent(/GripPronated/);
-    expect(screen.getByTestId('exercise-guide-fact-handles')).toHaveTextContent(
-      /HandlesUpper handles/,
-    );
-    // No machine picture until one is added; its grip and setup pictures (Technique & Setup).
-    expect(screen.queryByTestId('exercise-guide-equipment-picture')).toBeNull();
-    expect(screen.getByTestId('exercise-guide-setup-1')).toHaveTextContent(/Overhand Grip/);
-    expect(screen.getByTestId('exercise-guide-setup-1-picture')).toBeTruthy();
-
-    expect(screen.getByTestId('exercise-guide-step-1')).toHaveTextContent(/Set Up/);
-    expect(screen.getByTestId('exercise-guide-step-4')).toHaveTextContent(
-      /Control & ReturnLower slowly to straight arms\./,
-    );
-
-    expect(screen.getByTestId('exercise-guide-primary')).toHaveTextContent(
-      'Primary MusclesUpper Back, Rear Delts',
-    );
-    expect(screen.getByTestId('exercise-guide-secondary')).toHaveTextContent(/Biceps/);
-    // Seen from behind: the back and shoulders in coral, the forearms in amber (the biceps are in
-    // front).
-    expect(screen.getByTestId('exercise-guide-muscle-figure-back')).toBeTruthy();
-    expect(screen.getByTestId('exercise-guide-muscle-figure-forearms')).toBeTruthy();
-    expect(screen.queryByTestId('exercise-guide-muscle-figure-chest')).toBeNull();
-
-    for (const tip of BUILTIN_GUIDES[SLUG].tips) {
-      expect(screen.getByTestId('exercise-guide-do')).toHaveTextContent(new RegExp(tip));
-    }
-    expect(screen.getByTestId('exercise-guide-avoid')).toHaveTextContent(
-      /Shrugging the shoulders up to the ears\./,
-    );
-  });
-
-  it('shows the exercise as drawn until it has a video', () => {
-    render(<ExerciseDemoGuide guide={pilot} demo={unrendered} accent="#D99A50" />);
-    expect(screen.getByTestId('exercise-guide-hero-still')).toBeTruthy();
-    expect(createVideoPlayer).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('exercise-guide-full-demo')).toBeNull();
-  });
-
-  it('shows its setup in words alone once it has a video: the old pictures give way to it', () => {
-    render(<ExerciseDemoGuide guide={pilot} demo={rendered} accent="#D99A50" />);
-    expect(screen.getByTestId('exercise-guide-setup-1')).toHaveTextContent(/Overhand Grip/);
-    expect(screen.queryByTestId('exercise-guide-setup-1-picture')).toBeNull();
-  });
-
-  it('plays a rendered demonstration muted on a loop, and full screen from Watch Full Demonstration', () => {
-    render(<ExerciseDemoGuide guide={pilot} demo={rendered} accent="#D99A50" />);
-    expect(createVideoPlayer).toHaveBeenCalledWith(42);
-    const player = jest.mocked(createVideoPlayer).mock.results[0].value;
-    expect(player.muted).toBe(true);
-    expect(player.loop).toBe(true);
-    expect(screen.getByTestId('exercise-guide-duration')).toHaveTextContent('0:18');
-
-    fireEvent.press(screen.getByTestId('exercise-guide-full-demo'));
-    expect(screen.getByTestId('exercise-guide-full-demo')).toHaveTextContent(
-      /Watch Full Demonstration \(0:18\)/,
-    );
-    expect(screen.getByTestId('exercise-guide-full')).toBeTruthy();
-    expect(createVideoPlayer).toHaveBeenCalledTimes(2);
-    fireEvent.press(screen.getByTestId('exercise-guide-full-close'));
-    expect(screen.queryByTestId('exercise-guide-full')).toBeNull();
-  });
-
-  it('offers Sound only for a demonstration with a sound track', () => {
-    const { rerender } = render(
-      <ExerciseDemoGuide guide={pilot} demo={rendered} accent="#D99A50" />,
-    );
-    const ready = (index: number) => {
-      const player = jest.mocked(createVideoPlayer).mock.results[index].value;
-      act(() => player.listeners.statusChange!({ status: 'readyToPlay' }));
-    };
-    ready(0);
-    expect(screen.queryByTestId('exercise-guide-video-sound')).toBeNull();
-    rerender(
-      <ExerciseDemoGuide
-        guide={pilot}
-        demo={{ ...rendered, video: 44, audio: true }}
-        accent="#D99A50"
-      />,
-    );
-    ready(1);
-    fireEvent.press(screen.getByTestId('exercise-guide-video-sound'));
-    expect(jest.mocked(createVideoPlayer).mock.results[1].value.muted).toBe(false);
-  });
-
-  it('moves its tabs to the section tapped', () => {
-    render(<ExerciseDemoGuide guide={pilot} demo={unrendered} accent="#D99A50" />);
-    expect(screen.getByTestId('exercise-guide-tabs-howto')).toBeSelected();
-    fireEvent.press(screen.getByTestId('exercise-guide-tabs-tips'));
-    expect(screen.getByTestId('exercise-guide-tabs-tips')).toBeSelected();
-  });
-
-  it('says when its name has scrolled away, and when it is back', () => {
-    const away = jest.fn();
-    render(
-      <ExerciseDemoGuide
-        guide={pilot}
-        demo={unrendered}
-        accent="#D99A50"
-        onNameScrolledAway={away}
-      />,
-    );
-    fireEvent(screen.getByTestId('exercise-guide-top'), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 420 } },
+  it('plays his video by itself, round and round, with no controls and no length', () => {
+    renderGuide();
+    const player = latestPlayer();
+    expect(jest.mocked(createVideoPlayer).mock.calls[0]![0]).toMatchObject({
+      uri: EXERCISE_DEMOS[SLUG]!.video,
     });
-    const scrollTo = (y: number) =>
-      fireEvent.scroll(screen.getByTestId('exercise-guide-scroll'), {
-        nativeEvent: {
-          contentOffset: { y },
-          layoutMeasurement: { height: 800 },
-          contentSize: { height: 3000 },
-        },
-      });
-    scrollTo(500);
-    expect(away).toHaveBeenLastCalledWith(true);
-    scrollTo(100);
-    expect(away).toHaveBeenLastCalledWith(false);
+    expect(player.loop).toBe(true);
+    expect(player.muted).toBe(true);
+    act(() => player.listeners.statusChange!({ status: 'readyToPlay' }));
+    expect(player.play).toHaveBeenCalled();
+    expect(screen.queryByTestId('exercise-guide-video-control')).toBeNull();
+    expect(screen.queryByTestId('exercise-guide-video-surface')).toBeNull();
+    expect(screen.queryByText(/^\d+:\d\d$/)).toBeNull();
+  });
+
+  it('heads its panel with the name, then its muscle groups -- primary, then secondary', () => {
+    renderGuide();
+    expect(screen.getByTestId('exercise-guide-title')).toHaveTextContent('Pec Deck');
+    expect(screen.getByText('Muscle Groups')).toBeTruthy();
+    expect(screen.getByLabelText('Chest, primary')).toBeTruthy();
+    expect(screen.getByLabelText('Shoulders, secondary')).toBeTruthy();
+    expect(screen.getByTestId('exercise-guide-muscles-chest')).toHaveTextContent('ChestPrimary');
+  });
+
+  it('numbers its own setup and steps as Instructions, then its Key Tips and Common Mistakes', () => {
+    renderGuide();
+    const steps = screen.getByTestId('exercise-guide-steps');
+    expect(within(steps).getAllByTestId(/^exercise-guide-step-\d$/)).toHaveLength(5);
+    expect(screen.getByTestId('exercise-guide-step-1')).toHaveTextContent(
+      '1.Set the seat so the handles are level with your chest.',
+    );
+    expect(screen.getByTestId('exercise-guide-step-5')).toHaveTextContent(
+      '5.Open slowly back to the start.',
+    );
+    for (const tip of BUILTIN_GUIDES[SLUG]!.tips) {
+      expect(within(screen.getByTestId('exercise-guide-tips')).getByText(tip)).toBeTruthy();
+    }
+    expect(screen.getByTestId('exercise-guide-mistakes')).toHaveTextContent(
+      /Bending the elbows more as you squeeze\..*Letting the weight slam\./,
+    );
+  });
+
+  it('has Setup a swipe away only where it says something', () => {
+    renderGuide();
+    expect(screen.getByTestId('exercise-guide-setup')).toHaveTextContent(
+      /Setup.*Grip.*Vertical handles.*Loading.*Single stack/,
+    );
+    expect(screen.getByTestId('exercise-guide-dots')).toBeTruthy();
+  });
+
+  it('has one page and no dots with no setup worth telling', () => {
+    renderGuide({ guide: { ...pecDeck, loadType: null } });
+    expect(screen.queryByTestId('exercise-guide-setup')).toBeNull();
+    expect(screen.queryByTestId('exercise-guide-dots')).toBeNull();
+  });
+
+  it('shows the video, name and muscles at once, and its steps once read', () => {
+    renderGuide({ guide: null });
+    expect(screen.getByTestId('exercise-guide-title')).toHaveTextContent('Pec Deck');
+    expect(screen.getByLabelText('Chest, primary')).toBeTruthy();
+    expect(screen.getByTestId('exercise-guide-loading')).toBeTruthy();
+    expect(screen.queryByTestId('exercise-guide-steps')).toBeNull();
+  });
+
+  it("says when its steps can't be read, with Try Again", () => {
+    const { onRetry } = renderGuide({ guide: null, guideError: "Couldn't load the guide." });
+    fireEvent.press(screen.getByTestId('exercise-guide-error-retry'));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
+  it('goes back from its bar', () => {
+    const { onBack } = renderGuide();
+    fireEvent.press(screen.getByTestId('exercise-guide-back'));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('opens PRs as a sheet with just its PR and nothing else', async () => {
+    renderGuide();
+    fireEvent.press(screen.getByTestId('exercise-guide-prs'));
+    expect(await screen.findByTestId('exercise-guide-records-pr')).toHaveTextContent(
+      /55kg × 10.*Your best top set/,
+    );
+    expect(fetchExerciseLogs).toHaveBeenCalledWith('user-1', 'pec-id');
+    // No true single logged, so no 1 Rep Max.
+    expect(screen.queryByTestId('exercise-guide-records-one-rep-max')).toBeNull();
+  });
+
+  it('opens Logs as a sheet: every time it was done, newest first, its PRs marked', async () => {
+    renderGuide();
+    fireEvent.press(screen.getByTestId('exercise-guide-logs'));
+    expect(await screen.findByTestId('exercise-guide-records-log-0')).toHaveTextContent(
+      /1 set.*PR.*55kg × 10/,
+    );
+    expect(screen.getByTestId('exercise-guide-records-log-1')).toHaveTextContent(
+      /2 sets.*55kg × 8/,
+    );
+    expect(screen.queryByTestId('exercise-guide-records-log-1-pr')).toBeNull();
+    expect(screen.getByTestId('exercise-guide-records-logs-count')).toHaveTextContent('2 times');
+  });
+
+  it('says so with nothing logged yet', async () => {
+    jest.mocked(fetchExerciseLogs).mockResolvedValue([]);
+    renderGuide();
+    fireEvent.press(screen.getByTestId('exercise-guide-prs'));
+    expect(await screen.findByTestId('exercise-guide-records-empty')).toHaveTextContent(
+      'No PR yet',
+    );
+    expect(
+      screen.getByText('Log Pec Deck in a workout and your best set shows here.'),
+    ).toBeTruthy();
+  });
+
+  it("says when its logs can't be read, and tries again", async () => {
+    jest.mocked(fetchExerciseLogs).mockRejectedValueOnce(new Error('offline'));
+    renderGuide();
+    fireEvent.press(screen.getByTestId('exercise-guide-logs'));
+    fireEvent.press(await screen.findByTestId('exercise-guide-records-error-retry'));
+    expect(await screen.findByTestId('exercise-guide-records-log-0')).toBeTruthy();
+  });
+
+  it('offers no PRs or Logs to someone signed out', () => {
+    mockProfile = null;
+    renderGuide();
+    expect(screen.getByTestId('exercise-guide-back')).toBeTruthy();
+    expect(screen.queryByTestId('exercise-guide-prs')).toBeNull();
+    expect(screen.queryByTestId('exercise-guide-logs')).toBeNull();
+  });
+
+  it('inline, on an exercise page, has no bar of its own', () => {
+    renderGuide({ onBack: undefined });
+    expect(screen.queryByTestId('exercise-guide-back')).toBeNull();
+    expect(screen.queryByTestId('exercise-guide-prs')).toBeNull();
+    expect(screen.getByTestId('exercise-guide-title')).toBeTruthy();
+  });
+
+  it("stands the exercise's own picture on the stage until it has a video", () => {
+    renderGuide({ slug: PILOT, demo: EXERCISE_DEMOS[PILOT]!, guide: null, exerciseName: 'Row' });
+    expect(screen.getByTestId('exercise-guide-still')).toBeTruthy();
+    expect(createVideoPlayer).not.toHaveBeenCalled();
+  });
+
+  it('offers one Play under Reduce Motion, where it never starts by itself', () => {
+    jest.spyOn(navigationTransitions, 'useReduceMotionPreference').mockReturnValue(true);
+    renderGuide();
+    const player = latestPlayer();
+    act(() => player.listeners.statusChange!({ status: 'readyToPlay' }));
+    expect(player.play).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('exercise-guide-play'));
+    expect(player.play).toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 });
 
@@ -260,35 +318,28 @@ describe('ExerciseGuideSheet with the Exercise Guide', () => {
       extras: async () =>
         new Map([
           [
-            'tbar-id',
+            'pec-id',
             {
               slug: SLUG,
-              secondaryMuscleGroups: ['shoulders', 'biceps', 'forearms'],
+              secondaryMuscleGroups: ['shoulders'],
               searchAliases: [],
-              movementPattern: 'horizontal_pull',
+              movementPattern: 'fly',
               illustrationUrl: null,
             },
           ],
         ]),
-      guide: async () => pilot,
+      guide: async () => pecDeck,
     });
   });
 
-  it('opens on the guide, headed Exercise Guide', async () => {
+  it('opens a demonstrated exercise on its own page, pushed in, and Back takes it away', async () => {
+    const onClose = jest.fn();
     render(
-      <ExerciseGuideSheet
-        visible
-        onClose={jest.fn()}
-        exerciseId="tbar-id"
-        exerciseName={pilot.name}
-      />,
+      <ExerciseGuideSheet visible onClose={onClose} exerciseId="pec-id" exerciseName="Pec Deck" />,
     );
-    expect(await screen.findByTestId('exercise-guide-demo-guide')).toBeTruthy();
-    expect(screen.getByTestId('exercise-guide-header-title')).toHaveTextContent('Exercise Guide');
-    await waitFor(() =>
-      expect(screen.getByTestId('exercise-guide-title')).toHaveTextContent(
-        'Chest-Supported T-Bar Row',
-      ),
-    );
+    expect(await screen.findByTestId('exercise-guide-page')).toBeTruthy();
+    expect(await screen.findByTestId('exercise-guide-steps')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('exercise-guide-back'));
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 3000 });
   });
 });

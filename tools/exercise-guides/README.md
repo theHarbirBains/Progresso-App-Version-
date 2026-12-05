@@ -1,15 +1,17 @@
 # Exercise guides: demonstration videos
 
 The Exercise Guide (`apps/mobile/src/exercises/guide/ExerciseDemoGuide.tsx`, Harbir's design,
-November 2026) plays an exercise's demonstration video at its top, muted, inline and on a loop.
+laid out after his reference on 2026-12-04) plays an exercise's demonstration video on a white
+stage at its top, edge to edge, muted and round and round with no controls -- the page's only
+picture.
 **The videos are Harbir's licensed videos, to be added later** -- nothing is rendered or generated
 here (a 3D character pipeline was started and dropped at his call, 2026-11-27). Only add a video
 whose licence covers showing it in the app.
 
 It began as a pilot of one exercise (`pl-t-bar-row-upper`) and is now every exercise Harbir sends
 a video for (his call, 2026-12-04) -- `demos.json` lists them. Until one has a video, the guide
-shows the exercise's own picture where the video goes; with one, its Technique & Setup rows are
-words alone (the video replaces the old pictures). A video for an exercise the library hasn't got
+shows the exercise's own picture where the video goes; with one, the video replaces every old
+picture. A video for an exercise the library hasn't got
 needs that exercise made first (`supabase/catalog`, its poses and a migration, applied only with
 his approval).
 
