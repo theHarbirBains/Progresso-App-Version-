@@ -1,24 +1,26 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { TextButton } from '../../design/Button';
+import { Glyph } from '../../design/Glyph';
 import { Text } from '../../design/Text';
 import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from '../../design/theme';
-import { withAlpha } from '../../theme/accentColor';
 import { STANDING_WORDS } from '../data/baselines';
 import type { MetricReading } from '../data/healthSummary';
 import type { HealthInsight } from '../data/insights';
 import type { ConnectionState } from './healthCatalog';
 
-// Health's small shared pieces: a trend, a source, a connection state, a metric's tile and row,
-// an insight, and a block's heading.
+// Health's small shared pieces (Meet Day): a part of a page on a hairline, a trend, a source, a
+// connection state, a metric's row, an insight. Rows on hairlines and figures in mono -- never
+// tiles, cards or icons in tinted wells.
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
 /**
- * A metric against its usual or the days before, its arrow coloured only where better has a
- * direction.
+ * A metric against its usual or the days before ("Within usual", "+4 ms"), with an arrow of the way
+ * it went -- never coloured as good or bad.
  */
-export function TrendChip({ reading, accent }: { reading: MetricReading; accent: string }) {
+export function TrendChip({ reading }: { reading: MetricReading; accent?: string }) {
   if (!reading.change) return null;
   const icon: FeatherName =
     reading.direction === 'up'
@@ -26,27 +28,18 @@ export function TrendChip({ reading, accent }: { reading: MetricReading; accent:
       : reading.direction === 'down'
         ? 'arrow-down-right'
         : 'minus';
-  const good =
-    (reading.better === 'higher' && reading.direction === 'up') ||
-    (reading.better === 'lower' && reading.direction === 'down');
-  const color = good ? accent : colors.textSecondary;
   return (
     <View style={styles.trend}>
-      <Feather name={icon} size={12} color={color} />
-      <Text style={[styles.trendText, { color }]}>{reading.change}</Text>
+      <Glyph icon={icon} size={12} color={colors.textSecondary} />
+      <Text style={styles.trendText}>{reading.change}</Text>
     </View>
   );
 }
 
-/** Where a figure came from: a dot and the source's name ("Apple Watch"). */
+/** Where a figure came from ("Apple Watch"), as a quiet line. */
 export function SourceTag({ label }: { label: string | null }) {
   if (!label) return null;
-  return (
-    <View style={styles.source}>
-      <View style={styles.sourceDot} />
-      <Text style={styles.sourceText}>{label}</Text>
-    </View>
-  );
+  return <Text style={styles.sourceText}>{label}</Text>;
 }
 
 const STATE_LOOK: Record<
@@ -60,36 +53,31 @@ const STATE_LOOK: Record<
   notConnected: { label: 'Not connected', icon: 'circle', tone: 'muted' },
 };
 
-/** A connection's state, as a small pill. */
+/** A connection's state as a short line: its glyph and its word, the accent only while it's working. */
 export function StatusPill({ state, accent }: { state: ConnectionState; accent: string }) {
   const look = STATE_LOOK[state];
   const color =
     look.tone === 'accent' ? accent : look.tone === 'warn' ? colors.textPrimary : colors.textMuted;
-  const fill =
-    look.tone === 'accent'
-      ? withAlpha(accent, 0.14)
-      : look.tone === 'warn'
-        ? withAlpha(colors.textPrimary, 0.08)
-        : colors.surfaceLift;
   return (
-    <View testID={`status-${state}`} style={[styles.pill, { backgroundColor: fill }]}>
-      <Feather name={look.icon} size={12} color={color} />
-      <Text style={[styles.pillText, { color }]}>{look.label}</Text>
+    <View testID={`status-${state}`} style={styles.status}>
+      <Glyph icon={look.icon} size={13} color={color} />
+      <Text style={[styles.statusText, { color }]}>{look.label}</Text>
     </View>
   );
 }
 
-/** A block's heading inside a page: a title, and a link on the right. */
+/** A part's heading: its title plain (title3, never capitals), and a quiet link on the right. */
 export function BlockTitle({
   title,
   action,
   onAction,
-  accent,
+  actionTestID,
 }: {
   title: string;
   action?: string;
   onAction?: () => void;
-  accent: string;
+  actionTestID?: string;
+  accent?: string;
 }) {
   return (
     <View style={styles.blockTitle}>
@@ -97,11 +85,54 @@ export function BlockTitle({
         {title}
       </Text>
       {action && onAction ? (
-        <Pressable onPress={onAction} hitSlop={8} accessibilityRole="button">
-          <Text style={[styles.blockAction, { color: accent }]}>{action}</Text>
-        </Pressable>
+        <TextButton
+          testID={actionTestID}
+          label={action}
+          onPress={onAction}
+          accessibilityLabel={`${action}, ${title}`}
+        />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * A part of a Health page (Meet Day): a section on a hairline with its heading plain, as
+ * Progress's parts are -- never a card. The first on a page has no line above it (`first`).
+ */
+export function HealthPart({
+  title,
+  action,
+  onAction,
+  actionTestID,
+  first,
+  children,
+  testID,
+}: {
+  title?: string;
+  action?: string;
+  onAction?: () => void;
+  actionTestID?: string;
+  first?: boolean;
+  children: ReactNode;
+  testID?: string;
+}) {
+  return (
+    <View testID={testID} style={[styles.part, !first && styles.partRule]}>
+      {title ? (
+        <BlockTitle title={title} action={action} onAction={onAction} actionTestID={actionTestID} />
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** One quiet line under a part or a figure: never a paragraph. */
+export function HealthNote({ children, testID }: { children: ReactNode; testID?: string }) {
+  return (
+    <Text testID={testID} style={styles.note}>
+      {children}
+    </Text>
   );
 }
 
@@ -116,7 +147,7 @@ export function Tile({
   children: ReactNode;
   onPress?: () => void;
   testID?: string;
-  style?: object;
+  style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }) {
   return (
@@ -126,7 +157,7 @@ export function Tile({
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed, style]}
+      style={({ pressed }) => [styles.tile, pressed && styles.tilePressed, style]}
     >
       {children}
     </Pressable>
@@ -149,15 +180,17 @@ export function readingLabel(reading: MetricReading): string {
   return `${reading.name}, ${reading.value}${unit}${day}${change}`;
 }
 
-/** One insight: what the person's own data shows, and what it's drawn from -- never good or bad. */
+/**
+ * One insight: what the person's own data shows, and what it's drawn from -- never good or bad. Its
+ * topic's glyph a plain mark beside it, never in a well.
+ */
 export function InsightRow({
   insight,
-  accent,
   divider,
   testID,
 }: {
   insight: HealthInsight;
-  accent: string;
+  accent?: string;
   divider?: boolean;
   testID?: string;
 }) {
@@ -168,8 +201,8 @@ export function InsightRow({
       accessibilityLabel={`${insight.title} ${insight.basis}.`}
       style={[styles.insight, divider && styles.rowDivider]}
     >
-      <View style={[styles.rowIcon, { backgroundColor: withAlpha(accent, 0.12) }]}>
-        <Feather name={insight.icon} size={16} color={accent} />
+      <View style={styles.insightGlyph}>
+        <Glyph icon={insight.icon} size={18} />
       </View>
       <View style={styles.rowWords}>
         <Text style={styles.insightTitle}>{insight.title}</Text>
@@ -209,9 +242,9 @@ export function MetricTile({
         <>
           <Text style={styles.metricTileValue} numberOfLines={1}>
             {reading.value}
-            {reading.unit ? <Text style={styles.metricTileUnit}> {reading.unit}</Text> : null}
+            {reading.unit ? <Text style={styles.unit}> {reading.unit}</Text> : null}
           </Text>
-          <TrendChip reading={reading} accent={accent} />
+          <TrendChip reading={reading} />
           {reading.asOf ? <Text style={styles.asOf}>{reading.asOf}</Text> : null}
         </>
       ) : (
@@ -221,37 +254,41 @@ export function MetricTile({
   );
 }
 
-/** A metric as a row: its icon, name and source, its value and change, and a chevron. */
+/**
+ * A metric as a row on a hairline (Meet Day): its name over where it's from, its figure in mono
+ * over how it compares, and a chevron where it opens. Lights while pressed.
+ */
 export function MetricRow({
   reading,
-  accent,
   onPress,
   divider,
   testID,
 }: {
   reading: MetricReading;
-  accent: string;
+  accent?: string;
   onPress?: () => void;
   divider?: boolean;
   testID?: string;
 }) {
   const measured = reading.value !== null;
+  const opens = measured && !!onPress;
   return (
     <Pressable
       testID={testID}
-      onPress={measured ? onPress : undefined}
-      disabled={!measured}
+      onPress={opens ? onPress : undefined}
+      disabled={!opens}
       accessibilityRole="button"
       accessibilityLabel={readingLabel(reading)}
-      style={({ pressed }) => [styles.row, divider && styles.rowDivider, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.row,
+        divider && styles.rowDivider,
+        pressed && opens && styles.rowPressed,
+      ]}
     >
-      <View
-        style={[styles.rowIcon, { backgroundColor: withAlpha(accent, measured ? 0.12 : 0.05) }]}
-      >
-        <Feather name={reading.icon} size={16} color={measured ? accent : colors.textMuted} />
-      </View>
       <View style={styles.rowWords}>
-        <Text style={styles.rowName}>{reading.name}</Text>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {reading.name}
+        </Text>
         {measured ? (
           <SourceTag
             label={reading.asOf ? `${reading.source} · ${reading.asOf}` : reading.source}
@@ -264,94 +301,63 @@ export function MetricRow({
         <View style={styles.rowFigures}>
           <Text style={styles.rowValue}>
             {reading.value}
-            {reading.unit ? <Text style={styles.metricTileUnit}> {reading.unit}</Text> : null}
+            {reading.unit ? <Text style={styles.unit}> {reading.unit}</Text> : null}
           </Text>
-          <TrendChip reading={reading} accent={accent} />
+          <TrendChip reading={reading} />
         </View>
       ) : null}
-      {measured ? <Feather name="chevron-right" size={16} color={colors.textMuted} /> : null}
+      {opens ? <Glyph icon="chevron-right" size={16} color={colors.textMuted} /> : null}
     </Pressable>
   );
 }
-
-export const healthStyles = StyleSheet.create({
-  bigValue: {
-    fontFamily: fonts.monoBold,
-    fontSize: 34,
-    color: colors.textPrimary,
-  },
-  bigUnit: {
-    ...typeScale.body,
-    color: colors.textSecondary,
-  },
-  caption: {
-    ...typeScale.caption,
-    color: colors.textMuted,
-  },
-  secondary: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-  label: {
-    ...typeScale.label,
-    color: colors.textSecondaryBright,
-  },
-  gap: {
-    gap: spacing.md,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-});
 
 const styles = StyleSheet.create({
   trend: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
   },
   trendText: {
-    ...typeScale.caption,
-  },
-  source: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  sourceDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: colors.textMuted,
+    ...typeScale.footnote,
+    color: colors.textSecondary,
   },
   sourceText: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
-  pill: {
+  status: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
+    gap: spacing.xs,
   },
-  pillText: {
-    ...typeScale.caption,
+  statusText: {
+    ...typeScale.footnote,
+    fontFamily: fonts.semibold,
   },
   blockTitle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   blockTitleText: {
-    ...typeScale.cardTitle,
+    ...typeScale.title3,
     color: colors.textPrimary,
+    flexShrink: 1,
   },
-  blockAction: {
-    ...typeScale.label,
+  // A part: a section on a hairline (Meet Day), more room above its heading than under it.
+  part: {
+    gap: spacing.sm,
+  },
+  partRule: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+  note: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   tile: {
     padding: spacing.md,
@@ -360,7 +366,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassBorder,
   },
-  pressed: {
+  tilePressed: {
     opacity: 0.75,
   },
   metricTile: {
@@ -383,17 +389,16 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: colors.textPrimary,
   },
-  metricTileUnit: {
-    ...typeScale.caption,
-    fontFamily: fonts.body,
+  unit: {
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   asOf: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   unavailable: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   row: {
@@ -403,9 +408,12 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget + 12,
     paddingVertical: spacing.sm,
   },
+  rowPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   insight: {
     flexDirection: 'row',
@@ -413,20 +421,17 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.md,
   },
+  // The glyph sits on the sentence's first line.
+  insightGlyph: {
+    paddingTop: 2,
+  },
   insightTitle: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   insightBasis: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
-  },
-  rowIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   rowWords: {
     flex: 1,
@@ -434,8 +439,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowName: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   rowFigures: {
@@ -443,8 +447,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowValue: {
-    fontFamily: fonts.monoBold,
-    fontSize: 16,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
 });

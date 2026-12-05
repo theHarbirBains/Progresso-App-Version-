@@ -25,7 +25,7 @@ import { askToConnectOura } from '../oura/OuraCard';
 import { OURA_OPEN } from '../oura/ouraAvailability';
 import { ouraConnected, syncOura, useOura } from '../oura/ouraStore';
 import { syncAppleHealth, useAppleHealthSync } from '../sync/appleHealthSyncStore';
-import { Columns, StackedBar } from './healthCharts';
+import { Columns, StackedBar, stageParts } from './healthCharts';
 import {
   anyDevice,
   hasWearable,
@@ -48,39 +48,6 @@ function dayLabel(offset: number, now = new Date()): string {
   if (offset === 1) return 'Yesterday';
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
   return day.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
-/** Sleep's stages, in shades of the accent: deep fullest, awake the faintest grey. */
-export function stageColors(accent: string): Record<string, string> {
-  return {
-    deep: accent,
-    light: withAlpha(accent, 0.55),
-    rem: withAlpha(accent, 0.3),
-    awake: colors.textMuted,
-  };
-}
-
-/** The night's stages as the bar draws them -- only the ones its source gave. */
-export function stageParts(
-  night: {
-    awakeS: number | null;
-    remS: number | null;
-    lightS: number | null;
-    deepS: number | null;
-  },
-  accent: string,
-): { key: string; value: number; color: string }[] {
-  const colorsFor = stageColors(accent);
-  return (
-    [
-      ['deep', night.deepS],
-      ['light', night.lightS],
-      ['rem', night.remS],
-      ['awake', night.awakeS],
-    ] as const
-  )
-    .filter(([, seconds]) => seconds !== null && seconds > 0)
-    .map(([key, seconds]) => ({ key, value: seconds!, color: colorsFor[key] }));
 }
 
 /** The heart's three figures on the overview: resting HR and HRV, then their device's own -- each only with data. */
@@ -563,8 +530,8 @@ function WearableOverview({
                 <Text testID="health-sleep-value" style={styles.tileValue}>
                   {night?.asleepS != null ? hoursMinutes(night.asleepS) : '—'}
                 </Text>
-                {night && stageParts(night, accent).length > 0 ? (
-                  <StackedBar height={8} parts={stageParts(night, accent).reverse()} />
+                {night && stageParts(night).length > 0 ? (
+                  <StackedBar height={8} parts={stageParts(night).reverse()} />
                 ) : null}
                 <Text style={styles.caption}>
                   {night?.inBedS != null

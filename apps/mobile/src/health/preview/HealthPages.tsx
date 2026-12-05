@@ -45,7 +45,7 @@ import { ouraConnected, useOura } from '../oura/ouraStore';
 import { AppleHealthSyncCard } from '../sync/AppleHealthSyncCard';
 import { APPLE_HEALTH_SYNC_ENABLED } from '../sync/appleHealthSyncAvailability';
 import { useAppleHealthSync } from '../sync/appleHealthSyncStore';
-import { Columns, SleepWindows, StackedBar } from './healthCharts';
+import { Columns, SleepWindows, StackedBar, STAGE_COLORS, stageParts } from './healthCharts';
 import {
   anyDevice,
   DEVICE_ORDER,
@@ -62,7 +62,6 @@ import {
   type MetricKey,
 } from './healthCatalog';
 import { DeviceChoices, DeviceIcon } from './DeviceChoices';
-import { stageColors, stageParts } from './HealthOverview';
 import {
   BlockTitle,
   InsightRow,
@@ -332,8 +331,8 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
       </Block>
     );
   }
-  const stages = stageColors(accent);
-  const parts = stageParts(night, accent);
+  const stages = STAGE_COLORS;
+  const parts = stageParts(night);
   const naps = summary.naps.filter((nap) => nap.day === night.day);
   const week = summary.days.slice(-7);
   const weekNights = week.map((day) => summary.nights.find((n) => n.day === day) ?? null);
