@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { copyExercise, fetchSharedExercises } from '../lib/exercisesApi';
 import {
@@ -10,6 +10,11 @@ import {
 
 /** Nothing shared: one list, so "still nothing" never reads as a change (and a reload). */
 const NONE: ExerciseRow[] = [];
+
+/** The same exercises, said the same way: nothing for a list to read again or redraw. */
+function sameRows(a: readonly ExerciseRow[], b: readonly ExerciseRow[]): boolean {
+  return a === b || (a.length === b.length && JSON.stringify(a) === JSON.stringify(b));
+}
 
 export interface SharedExercises {
   /** Every exercise shared with this person; empty until read, or when it can't be. */
@@ -28,6 +33,12 @@ export interface SharedExercises {
  * The exercises shared with this person -- their trainer's, their clients', and the people they
  * follow's -- read each time a library or picker opens (`active`), and again after one is made
  * theirs. They change elsewhere (someone else edits theirs), so they're never cached.
+ *
+ * Read once per signed-in person, never again because the sign-in token was refreshed: the API
+ * client sends the session's current token itself (lib/apiAuth.ts). And a read that fails after
+ * one that worked keeps what was shown, saying why. Before both (Harbir's bug report, 2026-12-05),
+ * every token refresh read them again and a failed read emptied them, so under All the library
+ * gained and lost a trainer's or client's exercises -- two lists swapping about once a second.
  */
 export function useSharedExercises(active: boolean): SharedExercises {
   const { user, session } = useAuth();
@@ -36,25 +47,31 @@ export function useSharedExercises(active: boolean): SharedExercises {
   const [rows, setRows] = useState<ExerciseRow[]>(NONE);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // The token at the moment of reading -- a refreshed one is no reason to read again.
+  const token = useRef(accessToken);
+  token.current = accessToken;
+  const signedIn = Boolean(accessToken);
 
   useEffect(() => {
-    if (!active || !accessToken) return;
+    const sendWith = token.current;
+    if (!active || !sendWith) return;
     let cancelled = false;
-    fetchSharedExercises(accessToken)
+    fetchSharedExercises(sendWith)
       .then((shared) => {
         if (cancelled) return;
-        setRows(shared.length > 0 ? shared.map(sharedExerciseRow) : NONE);
+        const next = shared.length > 0 ? shared.map(sharedExerciseRow) : NONE;
+        setRows((current) => (sameRows(current, next) ? current : next));
         setError(null);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setRows(NONE);
+        // What was shown stays: a failed read is said, never shown as everything gone.
         setError(err instanceof Error ? err.message : 'Could not load shared exercises');
       });
     return () => {
       cancelled = true;
     };
-  }, [active, accessToken, attempt]);
+  }, [active, userId, signedIn, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 

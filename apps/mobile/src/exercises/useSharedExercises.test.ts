@@ -3,8 +3,9 @@ import { copyExercise, fetchSharedExercises } from '../lib/exercisesApi';
 import { invalidateExerciseCache } from './exerciseQueries';
 import { useSharedExercises } from './useSharedExercises';
 
+let mockToken = 'token-1';
 jest.mock('../auth/AuthProvider', () => ({
-  useAuth: () => ({ user: { id: 'user-1' }, session: { access_token: 'token-1' } }),
+  useAuth: () => ({ user: { id: 'user-1' }, session: { access_token: mockToken } }),
 }));
 jest.mock('../lib/exercisesApi', () => ({
   fetchSharedExercises: jest.fn(),
@@ -34,7 +35,10 @@ const response = (id: string, extra: object = {}) => ({
   ...extra,
 });
 
+const PAT = { id: 'pat', username: 'pat', displayName: 'Pat', avatarUrl: null };
+
 beforeEach(() => {
+  mockToken = 'token-1';
   jest.mocked(fetchSharedExercises).mockReset();
   jest.mocked(copyExercise).mockReset();
   jest.mocked(invalidateExerciseCache).mockClear();
@@ -60,6 +64,54 @@ describe('useSharedExercises', () => {
       shared: { source: 'friend', ownerId: 'sam', ownerName: 'Sam Lee', inLibrary: false },
     });
     expect(fetchSharedExercises).toHaveBeenCalledWith('token-1');
+  });
+
+  it('is not read again because the sign-in token was refreshed', async () => {
+    jest
+      .mocked(fetchSharedExercises)
+      .mockResolvedValue([
+        { ...response('ex-clients'), source: 'client', owner: PAT, inLibrary: false },
+      ] as never);
+    const { result, rerender } = renderHook(() => useSharedExercises(true));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+
+    mockToken = 'token-2';
+    rerender({});
+    mockToken = 'token-3';
+    rerender({});
+
+    expect(fetchSharedExercises).toHaveBeenCalledTimes(1);
+    expect(result.current.rows).toHaveLength(1);
+  });
+
+  it('keeps what it showed when a later read fails -- never everything gone at once', async () => {
+    jest
+      .mocked(fetchSharedExercises)
+      .mockResolvedValueOnce([
+        { ...response('ex-clients'), source: 'client', owner: PAT, inLibrary: false },
+      ] as never)
+      .mockRejectedValueOnce(new Error('Invalid or expired token'));
+    const { result } = renderHook(() => useSharedExercises(true));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+
+    act(() => result.current.reload());
+
+    await waitFor(() => expect(result.current.error).toBe('Invalid or expired token'));
+    expect(result.current.rows).toHaveLength(1);
+  });
+
+  it('keeps the very same list when a read brings nothing new, so nothing is read or drawn again', async () => {
+    const shared = [{ ...response('ex-clients'), source: 'client', owner: PAT, inLibrary: false }];
+    jest.mocked(fetchSharedExercises).mockResolvedValue(shared as never);
+    const { result } = renderHook(() => useSharedExercises(true));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    const first = result.current.rows;
+
+    act(() => result.current.reload());
+
+    await waitFor(() => expect(fetchSharedExercises).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(result.current.rows).toBe(first);
   });
 
   it('reads nothing while closed', () => {

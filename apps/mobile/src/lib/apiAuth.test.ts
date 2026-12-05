@@ -1,5 +1,7 @@
 import {
   EXPIRY_MARGIN_MS,
+  forgetRefreshes,
+  REFRESH_GAP_MS,
   setTokenSource,
   tokenAfterRefusal,
   tokenExpiresAt,
@@ -24,7 +26,10 @@ function source(overrides: Partial<TokenSource> = {}): TokenSource {
   };
 }
 
-afterEach(() => setTokenSource(null));
+afterEach(() => {
+  setTokenSource(null);
+  forgetRefreshes();
+});
 
 describe('when a sign-in token expires', () => {
   it('reads it from the token itself', () => {
@@ -71,6 +76,40 @@ describe('a token to try again with after the API refused one', () => {
     expect(await tokenAfterRefusal('stale')).toBe('refreshed-token');
     setTokenSource(source({ refreshed: jest.fn().mockResolvedValue('stale') }));
     expect(await tokenAfterRefusal('stale')).toBeNull();
+  });
+
+  it('is one refresh for refusals arriving together', async () => {
+    let done: (token: string) => void = () => undefined;
+    const refreshed = jest.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          done = resolve;
+        }),
+    );
+    setTokenSource(source({ refreshed }));
+
+    const both = Promise.all([tokenAfterRefusal('stale'), tokenAfterRefusal('stale')]);
+    done('refreshed-token');
+
+    expect(await both).toEqual(['refreshed-token', 'refreshed-token']);
+    expect(refreshed).toHaveBeenCalledTimes(1);
+  });
+
+  it('never refreshes again straight away when the token it handed out is refused too', async () => {
+    let now = NOW;
+    const clock = () => now;
+    const refreshed = jest.fn().mockResolvedValueOnce('token-2').mockResolvedValueOnce('token-3');
+    setTokenSource(source({ refreshed }));
+
+    expect(await tokenAfterRefusal('token-1', clock)).toBe('token-2');
+    // The API refuses the new one as well: another refresh wouldn't help, and would churn.
+    now += 1_000;
+    expect(await tokenAfterRefusal('token-2', clock)).toBeNull();
+    expect(refreshed).toHaveBeenCalledTimes(1);
+
+    // A while later, it's worth one more try.
+    now += REFRESH_GAP_MS;
+    expect(await tokenAfterRefusal('token-2', clock)).toBe('token-3');
   });
 
   it('is none when signed out, without a source, or when refreshing fails', async () => {

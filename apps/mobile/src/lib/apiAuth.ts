@@ -51,9 +51,44 @@ export async function tokenToSend(given: string, now: number = Date.now()): Prom
   return current ?? given;
 }
 
-/** A token to try again with after the API refused `stale`; null when there's none newer. */
-export async function tokenAfterRefusal(stale: string): Promise<string | null> {
+/**
+ * How long a token just handed out after a refusal is never refreshed again on another refusal: if
+ * the API refuses that one too, a new token won't help (it can't check tokens just then), and
+ * refreshing on every refusal would change the session's token over and over -- every screen
+ * reading again each time (Harbir's bug report, 2026-12-05: the Exercise Library swapping between
+ * two lists about once a second).
+ */
+export const REFRESH_GAP_MS = 30_000;
+
+let refreshing: Promise<string | null> | null = null;
+let handedOut: { token: string; at: number } | null = null;
+
+/**
+ * A token to try again with after the API refused `stale`; null when there's none newer. Refusals
+ * arriving together share one refresh, and a token handed out here moments ago that's refused in
+ * turn gets none (REFRESH_GAP_MS) -- the request fails as refused instead.
+ */
+export async function tokenAfterRefusal(
+  stale: string,
+  now: () => number = Date.now,
+): Promise<string | null> {
   if (!source) return null;
-  const next = await source.refreshed(stale).catch(() => null);
-  return next && next !== stale ? next : null;
+  if (handedOut && handedOut.token === stale && now() - handedOut.at < REFRESH_GAP_MS) return null;
+  const asking = source;
+  refreshing ??= asking
+    .refreshed(stale)
+    .catch(() => null)
+    .finally(() => {
+      refreshing = null;
+    });
+  const next = await refreshing;
+  if (!next || next === stale) return null;
+  handedOut = { token: next, at: now() };
+  return next;
+}
+
+/** Forgets the refreshes made -- between tests, and on sign-out. */
+export function forgetRefreshes(): void {
+  refreshing = null;
+  handedOut = null;
 }

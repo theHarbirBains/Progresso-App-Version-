@@ -33,6 +33,7 @@ import {
 } from './src/navigation/navigationTransitions';
 import { goToSection } from './src/navigation/sectionNavigation';
 import { PageArrival } from './src/navigation/useAfterTransition';
+import { forgetRefreshes } from './src/lib/apiAuth';
 import { forgetShown } from './src/lib/lastShown';
 import {
   clientsPageReady,
@@ -380,6 +381,7 @@ function Root() {
       forgetShown();
       forgetSearches();
       forgetClientsPageAhead();
+      forgetRefreshes();
     }
   }, [status]);
   const screenOptions = useCallback(
