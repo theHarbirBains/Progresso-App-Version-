@@ -123,14 +123,14 @@ export const TUTORIALS: Record<TutorialKey, Tutorial> = {
         text: 'Each tab is one side of your training. Tap one to switch.',
       },
       {
-        target: 'progress.period',
-        title: '7, 30 or 90 Days',
-        text: 'How far back the muscle map looks.',
-      },
-      {
         target: 'progress.map',
         title: 'Muscle Heat Map',
-        text: 'From the sets you log: each muscle fatigued, worked, fresh or neglected, front and back.',
+        text: 'Days since you last trained each muscle: red today or yesterday, yellow 2 days ago, then fresh.',
+      },
+      {
+        target: 'progress.period',
+        title: '7, 30 or 90 Days',
+        text: 'How far back the stats under the heat map look.',
       },
     ],
   },

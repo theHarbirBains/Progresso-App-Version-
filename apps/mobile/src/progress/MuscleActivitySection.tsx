@@ -195,8 +195,8 @@ function BreakdownRow({
   onOpenExercise: (exerciseId: string, exerciseName: string) => void;
 }) {
   const name = MUSCLE_GROUP_LABELS[group.group];
-  // When it was last worked -- as the main muscle or one an exercise also works, as its colour.
-  const last = sinceText(group.lastWorkedAt, now);
+  // When it was last trained as an exercise's own muscle, as its colour.
+  const last = sinceText(group.lastTrainedAt, now);
   const color = LEVEL_COLORS[group.level];
   const figure = rowFigure(group, sort, unit);
   return (
@@ -230,7 +230,7 @@ function BreakdownRow({
               <View style={styles.rowWhenLine}>
                 <Swatch color={color} size={8} />
                 <Text style={styles.rowWhen} numberOfLines={1}>
-                  {last ?? 'Nothing logged'}
+                  {last ?? (group.secondarySets > 0 ? 'Not trained directly' : 'Nothing logged')}
                 </Text>
               </View>
             </View>
@@ -527,6 +527,8 @@ export function MuscleActivitySection({
   }
 
   const trained = musclesTrained(activity);
+  // Anything on the heat map: a muscle trained in the 90 days read.
+  const mapped = activity.some((group) => group.level !== 'none');
   const balance = trainingBalance(activity);
   const hasBalance = balance.upper.volumeKg + balance.lower.volumeKg > 0;
   const now = read!.at;
@@ -551,53 +553,17 @@ export function MuscleActivitySection({
 
   return (
     <SectionScroll testID="muscle-activity-scroll" contentContainerStyle={styles.content}>
-      <TutorialTarget id="progress.period">
-        <SegmentedControl<`${ActivityPeriod}`>
-          testID="muscle-activity-period"
-          options={ACTIVITY_PERIODS.map((value) => ({
-            value: `${value}`,
-            label: `${value}D`,
-            accessibilityLabel: `${value} days`,
-          }))}
-          value={`${period}`}
-          onChange={(value) => setPeriod(Number(value) as ActivityPeriod)}
-          accentColor={accentColor}
-          onAccentColor={onAccentColor}
-          stretch
-          sliding
-        />
-      </TutorialTarget>
-
-      <View style={styles.blockTight}>
-        <StatStrip
-          testID="muscle-activity-summary"
-          figures={[
-            {
-              testID: 'muscle-activity-count',
-              value: `${trained}/${ACTIVITY_GROUPS.length}`,
-              label: 'Muscles',
-              accessibilityLabel: `Muscles: ${trained} of ${ACTIVITY_GROUPS.length}`,
-            },
-            {
-              testID: 'muscle-activity-sets',
-              value: totals.sets.toLocaleString('en-US'),
-              label: 'Sets',
-              accessibilityLabel: `Sets: ${totals.sets.toLocaleString('en-US')}`,
-            },
-            {
-              testID: 'muscle-activity-workouts',
-              value: totals.workouts.toLocaleString('en-US'),
-              label: 'Workouts',
-              accessibilityLabel: `Workouts: ${totals.workouts.toLocaleString('en-US')}`,
-            },
-          ]}
-        />
-      </View>
-
-      <View testID="muscle-activity-map" style={styles.block}>
+      {/* The heat map first: the days since each muscle was last trained, whatever the period
+          (Harbir's call, 2026-12-04) -- the period is only for the figures under it. */}
+      <View testID="muscle-activity-map">
         <ProgressCardHeader
           title="Muscle Heat Map"
-          subtitle={trained > 0 ? undefined : `Nothing logged in the last ${days} yet.`}
+          subtitle={
+            mapped
+              ? 'Days since each muscle was last trained.'
+              : 'Nothing logged in the last 90 days yet.'
+          }
+          subtitleTestID="muscle-activity-map-subtitle"
         />
 
         {/* A coin, front and back its faces, turning by itself -- just for show (Harbir's pick);
@@ -634,13 +600,59 @@ export function MuscleActivitySection({
         </Text>
 
         <Text style={styles.note}>
-          From your logged sets alone: each colour is how long since a muscle was last worked, never
-          a recovery estimate.
+          Only each exercise&apos;s main muscle counts, from the sets you&apos;ve logged.
         </Text>
       </View>
 
+      {/* Then the figures, for the period chosen right above them. */}
+      <View testID="muscle-activity-stats" style={styles.block}>
+        <ProgressCardHeader title="Training Stats" />
+        <TutorialTarget id="progress.period">
+          <SegmentedControl<`${ActivityPeriod}`>
+            testID="muscle-activity-period"
+            options={ACTIVITY_PERIODS.map((value) => ({
+              value: `${value}`,
+              label: `${value}D`,
+              accessibilityLabel: `${value} days`,
+            }))}
+            value={`${period}`}
+            onChange={(value) => setPeriod(Number(value) as ActivityPeriod)}
+            accentColor={accentColor}
+            onAccentColor={onAccentColor}
+            stretch
+            sliding
+          />
+        </TutorialTarget>
+
+        <View style={styles.blockTight}>
+          <StatStrip
+            testID="muscle-activity-summary"
+            figures={[
+              {
+                testID: 'muscle-activity-count',
+                value: `${trained}/${ACTIVITY_GROUPS.length}`,
+                label: 'Muscles',
+                accessibilityLabel: `Muscles: ${trained} of ${ACTIVITY_GROUPS.length}`,
+              },
+              {
+                testID: 'muscle-activity-sets',
+                value: totals.sets.toLocaleString('en-US'),
+                label: 'Sets',
+                accessibilityLabel: `Sets: ${totals.sets.toLocaleString('en-US')}`,
+              },
+              {
+                testID: 'muscle-activity-workouts',
+                value: totals.workouts.toLocaleString('en-US'),
+                label: 'Workouts',
+                accessibilityLabel: `Workouts: ${totals.workouts.toLocaleString('en-US')}`,
+              },
+            ]}
+          />
+        </View>
+      </View>
+
       <View testID="muscle-activity-balance" style={styles.block}>
-        <ProgressCardHeader title="Training Balance" />
+        <ProgressCardHeader title="Training Balance" subtitle={`Last ${days}`} />
         {hasBalance ? (
           <>
             <View
@@ -702,6 +714,7 @@ export function MuscleActivitySection({
       <View testID="muscle-activity-breakdown" style={styles.block}>
         <ProgressCardHeader
           title="Muscle Breakdown"
+          subtitle={`Last ${days}`}
           action={
             <TouchableOpacity
               testID="muscle-activity-sort"

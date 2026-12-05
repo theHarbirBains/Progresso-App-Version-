@@ -85,26 +85,52 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const since = mockFetch.mock.calls[0][1] as Date;
     expect(Math.round((Date.now() - since.getTime()) / 86400000)).toBeGreaterThanOrEqual(89);
-    // Chest and quadriceps trained, shoulders and triceps worked by bench press too; 3 working
-    // sets in 2 workouts.
-    expect(screen.getByTestId('muscle-activity-count')).toHaveTextContent(/4\/12.*Muscles/);
+    // Chest and quadriceps trained -- the shoulders and triceps bench press also works never count
+    // (Harbir, 2026-12-04); 3 working sets in 2 workouts.
+    expect(screen.getByTestId('muscle-activity-count')).toHaveTextContent(/2\/12.*Muscles/);
     expect(screen.getByTestId('muscle-activity-sets')).toHaveTextContent(/3.*Sets/);
     expect(screen.getByTestId('muscle-activity-workouts')).toHaveTextContent(/2.*Workouts/);
     expect(screen.getByTestId('muscle-activity-map')).toHaveTextContent(/Muscle Heat Map/);
   });
 
-  it('says what each colour means: fatigued, worked, fresh, not trained', async () => {
+  it('says what each colour means: fatigued, recovering, fresh, not trained', async () => {
     await renderScreen();
     // The legend on one line, what each means under it -- read out in full by VoiceOver.
     const legend = screen.getByTestId('muscle-activity-legend');
-    expect(legend).toHaveTextContent(/Fatigued.*Worked.*Fresh.*Not Trained/);
+    expect(legend).toHaveTextContent(/Fatigued.*Recovering.*Fresh.*Not Trained/);
     expect(legend.props.accessibilityLabel).toMatch(
-      /Fatigued, under a day ago.*Worked, 1–2 days ago.*Fresh, 3\+ days ago.*Not Trained, not in this period/,
+      /Fatigued, today or yesterday.*Recovering, 2 days ago.*Fresh, 3\+ days ago.*Not Trained, none in 90 days/,
     );
     expect(screen.getByTestId('muscle-activity-legend-notes')).toHaveTextContent(
-      /Fatigued: under a day ago · Worked: 1–2 days ago · Fresh: 3\+ days ago · Not Trained: not in this period/,
+      /Fatigued: today or yesterday · Recovering: 2 days ago · Fresh: 3\+ days ago · Not Trained: none in 90 days/,
     );
-    expect(screen.getByText(/never a recovery estimate/)).toBeTruthy();
+    expect(screen.getByText(/Only each exercise's main muscle counts/)).toBeTruthy();
+  });
+
+  it('leads with the heat map, then the period and the figures it’s for (Harbir, 2026-12-04)', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('muscle-activity-map-subtitle')).toHaveTextContent(
+      'Days since each muscle was last trained.',
+    );
+    // The period sits with the figures under the map, never above it.
+    const stats = within(screen.getByTestId('muscle-activity-stats'));
+    expect(stats.getByText('Training Stats')).toBeTruthy();
+    expect(stats.getByTestId('muscle-activity-period')).toBeTruthy();
+    expect(stats.getByTestId('muscle-activity-summary')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('muscle-activity-map')).queryByTestId('muscle-activity-period'),
+    ).toBeNull();
+    expect(screen.getByTestId('muscle-activity-balance')).toHaveTextContent(/Last 30 days/);
+    expect(screen.getByTestId('muscle-activity-breakdown')).toHaveTextContent(/Last 30 days/);
+    // Another period changes the figures, never the map's colours.
+    const before = String(
+      screen.getAllByTestId('muscle-activity-figure-front')[0]!.props.accessibilityLabel,
+    );
+    fireEvent.press(screen.getByTestId('muscle-activity-period-7'));
+    expect(screen.getByTestId('muscle-activity-balance')).toHaveTextContent(/Last 7 days/);
+    expect(
+      String(screen.getAllByTestId('muscle-activity-figure-front')[0]!.props.accessibilityLabel),
+    ).toBe(before);
   });
 
   it('weighs the upper body against the lower, by volume', async () => {
@@ -138,14 +164,15 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
 
   it('lists six muscles, last worked first, each with its sessions, sets, volume and when', async () => {
     await renderScreen();
-    // Bench press worked the chest -- and shoulders and triceps -- today; the squat was 20 days ago.
+    // Bench press trained the chest today, the squat the quads 20 days ago; then the rest in the
+    // app's order -- the shoulders and triceps bench press also works never sort as trained.
     expect(breakdownOrder()).toEqual([
       'chest',
-      'shoulders',
-      'triceps',
       'quadriceps',
       'back',
+      'shoulders',
       'biceps',
+      'triceps',
     ]);
     // Each row: its name, when it was last trained, and the figure it's sorted by (sets).
     expect(screen.getByTestId('muscle-activity-row-chest')).toHaveTextContent(
@@ -155,7 +182,7 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
       /1 session · 2 sets · 1,000 kg/,
     );
     expect(screen.getByTestId('muscle-activity-row-triceps')).toHaveTextContent(
-      /Triceps.*Today.*2also worked/,
+      /Triceps.*Not trained directly.*2also worked/,
     );
     expect(screen.queryByTestId('muscle-activity-row-hamstrings')).toBeNull();
 
@@ -185,14 +212,16 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
   it('changes period in memory, with no new read', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('muscle-activity-period-7'));
-    expect(screen.getByTestId('muscle-activity-count')).toHaveTextContent(/3\/12/);
+    expect(screen.getByTestId('muscle-activity-count')).toHaveTextContent(/1\/12/);
     expect(screen.getByTestId('muscle-activity-sets')).toHaveTextContent(/2/);
     expect(screen.getByTestId('muscle-activity-workouts')).toHaveTextContent(/1/);
     expect(screen.getByTestId('muscle-activity-balance-lower')).toHaveTextContent(/0%/);
     fireEvent.press(screen.getByTestId('muscle-activity-view-all'));
-    expect(screen.getByTestId('muscle-activity-row-quadriceps')).toHaveTextContent(
-      /Nothing logged/,
-    );
+    // No quads sets in the last 7 days, but its row still says when they were last trained, as the
+    // heat map's colour does.
+    const quads = screen.getByTestId('muscle-activity-row-quadriceps');
+    expect(quads).not.toHaveTextContent(/Nothing logged/);
+    expect(quads).toHaveTextContent(/^Quadriceps[A-Z][a-z]{2} \d{1,2}—/);
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
@@ -205,9 +234,9 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     expect(screen.getByTestId('muscle-activity-row-chest').props.accessibilityState).toEqual({
       expanded: true,
     });
-    // Its bench press earlier today: under a day ago.
+    // Its bench press earlier today.
     expect(screen.getByTestId('muscle-activity-group-level')).toHaveTextContent(
-      /Fatigued.*under a day ago/,
+      /Fatigued.*today or yesterday/,
     );
     // Its figures as blocks of their own.
     expect(screen.getByTestId('muscle-activity-group-sessions')).toHaveTextContent('1Session');

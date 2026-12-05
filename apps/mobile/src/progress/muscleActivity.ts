@@ -3,43 +3,43 @@ import type { ActivityEntry } from './muscleActivityQueries';
 import { addDays, startOfDay } from '../lib/dayKey';
 
 // Muscle Activity: which muscle groups the person has trained lately, and how hard, worked out
-// from the sets they logged alone -- never a recovery estimate. Each exercise counts toward its own muscle group (its
-// primary one, as everywhere in the app) and toward the groups it also works (its
-// secondary_muscle_groups: a built-in's from the catalogue, a custom one's as its owner chose).
-// Its sets, sessions and volume stay its own group's; a muscle it also works keeps them apart
-// (secondarySets), never weighted into one number -- but on the heat map it's worked all the same
-// (Harbir's call): its colour, the muscles trained and when it was last worked count both.
+// from the sets they logged alone. Each exercise counts toward its own muscle group (its primary
+// one, as everywhere in the app); the groups it also works (its secondary_muscle_groups: a
+// built-in's from the catalogue, a custom one's as its owner chose) get its sets apart
+// (secondarySets), never weighted into one number. The heat map, the muscles trained and when a
+// muscle was last trained count its own muscle group alone (Harbir's call, 2026-12-04, replacing
+// November's "also worked is worked all the same": a shoulder day lit the back through the traps).
 
 export const ACTIVITY_PERIODS = [7, 30, 90] as const;
 export type ActivityPeriod = (typeof ACTIVITY_PERIODS)[number];
 
 /**
- * A muscle group's colour, from how long since it was last worked -- as its own muscle or one an
- * exercise also works (Harbir's call, 2026-12-04, replacing 2026-12-03's sets-in-3-days): Fatigued
- * (red) -- under a day ago; Worked (yellow) -- 1 to 2 days ago; Fresh -- 3 days ago or more; Not
- * Trained -- nothing in the period chosen. The ids keep their places (the colours and every list
- * follow them).
+ * A muscle group's colour on the heat map, from the days since it was last trained as an
+ * exercise's own muscle (Harbir's call, 2026-12-04): Fatigued (red) -- today or yesterday;
+ * Recovering (yellow) -- 2 days ago; Fresh -- 3 days ago or more; Not Trained -- nothing in the 90
+ * days read. Never the period chosen: that's only for the figures below the map. The ids keep
+ * their places (the colours and every list follow them).
  */
 export const ACTIVITY_LEVELS = ['recent', 'frequent', 'less', 'none'] as const;
 export type ActivityLevel = (typeof ACTIVITY_LEVELS)[number];
 
 export const ACTIVITY_LEVEL_LABELS: Record<ActivityLevel, string> = {
   recent: 'Fatigued',
-  frequent: 'Worked',
+  frequent: 'Recovering',
   less: 'Fresh',
   none: 'Not Trained',
 };
 
 /** What each level means, as the legend says it. */
 export const ACTIVITY_LEVEL_NOTES: Record<ActivityLevel, string> = {
-  recent: 'under a day ago',
-  frequent: '1–2 days ago',
+  recent: 'today or yesterday',
+  frequent: '2 days ago',
   less: '3+ days ago',
-  none: 'not in this period',
+  none: 'none in 90 days',
 };
 
-/** The hours since it was last worked under which it's Fatigued, then Worked. */
-export const LEVEL_HOURS = { recent: 24, frequent: 72 } as const;
+/** The most days since it was last trained (0 today, 1 yesterday) for Fatigued, then Recovering. */
+export const LEVEL_DAYS = { recent: 1, frequent: 2 } as const;
 
 /** Every muscle group drawn on the anatomy figure. */
 export const ACTIVITY_GROUPS: readonly MuscleGroup[] = MUSCLE_GROUPS.filter(
@@ -82,17 +82,15 @@ export interface GroupActivity {
   perWeek: number;
   /** Weight x reps of its weighted sets as the main muscle (drops included), kg. */
   volumeKg: number;
-  /** When it was last trained as the main muscle; null if not in the period. */
+  /** When it was last trained as the main muscle, in the whole read (90 days) -- whatever the
+   * period; null if not in it. Its level comes from this. */
   lastTrainedAt: string | null;
-  /** When it was last worked at all, main or also-worked. */
-  lastWorkedAt: string | null;
   /** The exercises behind it, main ones first, each newest first. */
   exercises: ActivityExercise[];
   trend: TrendBucket[];
 }
 
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The period's first day, at local midnight: today and the days before it, `period` in all. */
 export function periodStart(period: ActivityPeriod, now: Date): Date {
@@ -127,12 +125,12 @@ export function daysSince(at: string, now: Date): number {
   return Math.round((startOfDay(now).getTime() - startOfDay(new Date(at)).getTime()) / DAY_MS);
 }
 
-/** A group's level, from when it was last worked in the period -- if it was -- to the hour. */
-export function levelFor(lastWorkedAt: string | null, now: Date): ActivityLevel {
-  if (lastWorkedAt === null) return 'none';
-  const hours = (now.getTime() - new Date(lastWorkedAt).getTime()) / HOUR_MS;
-  if (hours < LEVEL_HOURS.recent) return 'recent';
-  if (hours < LEVEL_HOURS.frequent) return 'frequent';
+/** A group's level, from the days since it was last trained as an exercise's own muscle. */
+export function levelFor(lastTrainedAt: string | null, now: Date): ActivityLevel {
+  if (lastTrainedAt === null) return 'none';
+  const days = daysSince(lastTrainedAt, now);
+  if (days <= LEVEL_DAYS.recent) return 'recent';
+  if (days <= LEVEL_DAYS.frequent) return 'frequent';
   return 'less';
 }
 
@@ -158,8 +156,6 @@ export function muscleActivity(
     sessions: Set<string>;
     secondarySessions: Set<string>;
     volumeKg: number;
-    lastTrainedAt: string | null;
-    lastWorkedAt: string | null;
     exercises: Map<string, ActivityExercise>;
     trend: number[];
     trendVolume: number[];
@@ -174,8 +170,6 @@ export function muscleActivity(
         sessions: new Set(),
         secondarySessions: new Set(),
         volumeKg: 0,
-        lastTrainedAt: null,
-        lastWorkedAt: null,
         exercises: new Map(),
         trend: starts.map(() => 0),
         trendVolume: starts.map(() => 0),
@@ -186,6 +180,18 @@ export function muscleActivity(
   };
   const later = (a: string | null, b: string) =>
     a === null || new Date(b).getTime() > new Date(a).getTime() ? b : a;
+
+  // When each group was last trained as an exercise's own muscle in the whole read -- the heat
+  // map's, whatever the period.
+  const lastTrained = new Map<MuscleGroup, string>();
+  for (const entry of entries) {
+    if (new Date(entry.performedAt).getTime() > now.getTime() + DAY_MS) continue;
+    if (!entry.sets.some((set) => !set.isDrop)) continue;
+    lastTrained.set(
+      entry.muscleGroup,
+      later(lastTrained.get(entry.muscleGroup) ?? null, entry.performedAt) as string,
+    );
+  }
 
   for (const entry of entries) {
     const at = new Date(entry.performedAt);
@@ -201,8 +207,6 @@ export function muscleActivity(
     own.sets += working;
     own.sessions.add(entry.workoutId);
     own.volumeKg += volume;
-    own.lastTrainedAt = later(own.lastTrainedAt, entry.performedAt);
-    own.lastWorkedAt = later(own.lastWorkedAt, entry.performedAt);
     const bucket = bucketOf(starts, at);
     if (bucket >= 0) {
       own.trend[bucket]! += working;
@@ -215,7 +219,6 @@ export function muscleActivity(
       const also = tallyOf(group);
       also.secondarySets += working;
       also.secondarySessions.add(entry.workoutId);
-      also.lastWorkedAt = later(also.lastWorkedAt, entry.performedAt);
       note(also, entry, working, volume, false);
     }
   }
@@ -252,9 +255,9 @@ export function muscleActivity(
       ? [...tally.secondarySessions].filter((id) => !tally.sessions.has(id)).length
       : 0;
     const perWeek = sessions / weeks;
-    const lastTrainedAt = tally?.lastTrainedAt ?? null;
-    // Coloured by when it was last worked at all -- as the main muscle or one an exercise also works.
-    const level = levelFor(tally?.lastWorkedAt ?? null, now);
+    // Coloured by the days since it was last trained as an exercise's own muscle, in the whole read.
+    const lastTrainedAt = lastTrained.get(group) ?? null;
+    const level = levelFor(lastTrainedAt, now);
     return {
       group,
       level,
@@ -265,7 +268,6 @@ export function muscleActivity(
       perWeek,
       volumeKg: tally?.volumeKg ?? 0,
       lastTrainedAt,
-      lastWorkedAt: tally?.lastWorkedAt ?? null,
       exercises: tally
         ? [...tally.exercises.values()].sort(
             (a, b) =>
@@ -282,9 +284,9 @@ export function muscleActivity(
   });
 }
 
-/** How many groups were worked in the period -- as the main muscle or one an exercise also works. */
+/** How many groups were trained in the period, as an exercise's own muscle. */
 export function musclesTrained(activity: readonly GroupActivity[]): number {
-  return activity.filter((group) => group.sets > 0 || group.secondarySets > 0).length;
+  return activity.filter((group) => group.sets > 0).length;
 }
 
 /** The period at a glance: its working sets (every exercise's) and the workouts they were in. */
@@ -376,7 +378,7 @@ export const BREAKDOWN_SORT_LABELS: Record<BreakdownSort, string> = {
 /** What a sort orders by, for a group: when it was last worked, its sets, volume or sessions. */
 function sortFigure(group: GroupActivity, sort: BreakdownSort): number {
   if (sort === 'recent') {
-    return group.lastWorkedAt ? new Date(group.lastWorkedAt).getTime() : -Infinity;
+    return group.lastTrainedAt ? new Date(group.lastTrainedAt).getTime() : -Infinity;
   }
   if (sort === 'sets') return group.sets;
   if (sort === 'volume') return group.volumeKg;
