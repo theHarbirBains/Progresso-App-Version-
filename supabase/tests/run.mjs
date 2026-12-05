@@ -9842,6 +9842,85 @@ async function main() {
     );
   }
 
+  // ---- When a client became yours, and pushes about clients (20270114100000) ----
+  {
+    const trainer = randomUUID();
+    const member = randomUUID();
+    const managed = randomUUID();
+    await admin.query('insert into auth.users (id, email) values ($1, $2), ($3, $4), ($5, $6)', [
+      trainer,
+      'tw-trainer@test.local',
+      member,
+      'tw-member@test.local',
+      managed,
+      'tw-managed@test.local',
+    ]);
+    const since = async (client) =>
+      (
+        await admin.query(
+          'select activated_at from public.trainer_clients where trainer_id = $1 and client_id = $2',
+          [trainer, client],
+        )
+      ).rows[0]?.activated_at ?? null;
+
+    await admin.query(
+      "insert into public.trainer_clients (trainer_id, client_id, status) values ($1, $2, 'pending'), ($1, $3, 'active')",
+      [trainer, member, managed],
+    );
+    const waiting = await since(member);
+    await admin.query(
+      "update public.trainer_clients set status = 'active' where trainer_id = $1 and client_id = $2",
+      [trainer, member],
+    );
+    const accepted = await since(member);
+    await admin.query(
+      "update public.trainer_clients set source = 'managed' where trainer_id = $1 and client_id = $2",
+      [trainer, member],
+    );
+    const unchanged = await since(member);
+    await admin.query(
+      "update public.trainer_clients set status = 'ended', ended_at = now() where trainer_id = $1 and client_id = $2",
+      [trainer, member],
+    );
+    const ended = await since(member);
+    record(
+      'A client is yours from when the link became active: never while waiting, kept through other changes, gone once ended',
+      waiting === null &&
+        accepted !== null &&
+        unchanged?.getTime() === accepted.getTime() &&
+        ended === null &&
+        (await since(managed)) !== null,
+      JSON.stringify({ waiting, accepted, unchanged, ended }),
+    );
+
+    const recorded = await admin.query(
+      `select * from public.record_social_notification(
+         $1, $2, 'client_workout', 'client_workout:w1', $3, interval '5 minutes', false, null, null, null, null, null, '18 sets')`,
+      [trainer, member, `client_workout:${member}`],
+    );
+    record(
+      "A client's finished workout is recorded for their trainer, and pushed",
+      recorded.rows[0]?.should_push === true,
+      JSON.stringify(recorded.rows[0]),
+    );
+    await expectThrows(
+      admin.query(
+        "insert into public.notifications (recipient_id, actor_id, type, dedupe_key, throttle_key) values ($1, $2, 'client_note', 'x', 'x')",
+        [trainer, member],
+      ),
+      'A notification is only ever one of the kinds there are',
+      /notifications_type_check/,
+    );
+    const prefs = await admin.query('select notify_clients from public.users where id = $1', [
+      trainer,
+    ]);
+    record(
+      'Client Activity pushes are on unless turned off',
+      prefs.rows[0]?.notify_clients === true,
+      JSON.stringify(prefs.rows[0]),
+    );
+  }
+
   await admin.end();
 }
 

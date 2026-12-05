@@ -13,6 +13,10 @@ export const SOCIAL_NOTIFICATION_TYPES = [
   'invite_answer',
   'workout_like',
   'workout_comment',
+  // A trainer's, about their clients (Harbir's ask, 2026-12-05).
+  'client_workout',
+  'client_accepted',
+  'client_joined',
 ] as const;
 
 export type SocialNotificationType = (typeof SOCIAL_NOTIFICATION_TYPES)[number];
@@ -42,7 +46,7 @@ export interface NotificationCopyInput {
   actorName: string;
   /** How many people are behind it (a grouped like). */
   actorCount: number;
-  /** A comment's preview, or an invitation's answer. */
+  /** A comment's preview, an invitation's answer, or a client's workout's sets ("18 sets"). */
   preview?: string | null;
   /** The group's name, for an invitation's answer. */
   groupName?: string | null;
@@ -94,7 +98,30 @@ export function notificationCopy(input: NotificationCopyInput): { title: string;
           ? `${name} commented on your workout: "${input.preview}"`
           : `${name} commented on your workout.`,
       };
+    case 'client_workout':
+      return {
+        title: 'Client workout',
+        body: input.preview
+          ? `${name} just finished a workout: ${input.preview}.`
+          : `${name} just finished a workout.`,
+      };
+    case 'client_accepted':
+      return {
+        title: 'New client',
+        body: `${name} accepted your trainer request. You can log their workouts now.`,
+      };
+    case 'client_joined':
+      return {
+        title: 'Client joined Progresso',
+        body: `${name} joined Progresso and claimed the history you tracked for them.`,
+      };
   }
+}
+
+/** A client's workout's preview: its working sets, "18 sets" -- never its name. */
+export function clientWorkoutPreview(sets: number): string | null {
+  if (!Number.isFinite(sets) || sets <= 0) return null;
+  return `${sets} ${sets === 1 ? 'set' : 'sets'}`;
 }
 
 /** What a notification is about, by id -- what its tap opens. */
@@ -110,7 +137,8 @@ export interface NotificationTarget {
  * The screen a notification opens, as the app's links have it (navigation/linking.ts):
  * a follow request the Notifications screen (its Accept and Decline); a request accepted or a
  * new follower their profile; an invitation Groups (to accept or decline); an invitation's answer
- * its group; a like the workout; a comment the workout, at its comments.
+ * its group; a like the workout; a comment the workout, at its comments; anything about a client
+ * the client's page.
  */
 export function notificationPath(target: NotificationTarget): string {
   switch (target.type) {
@@ -127,5 +155,10 @@ export function notificationPath(target: NotificationTarget): string {
       return target.workoutId ? `workouts/${target.workoutId}` : 'notifications';
     case 'workout_comment':
       return target.workoutId ? `workouts/${target.workoutId}?focusComments=true` : 'notifications';
+    // About a client: their page in the Trainer Workspace.
+    case 'client_workout':
+    case 'client_accepted':
+    case 'client_joined':
+      return target.actorId ? `trainer/clients/${target.actorId}` : 'notifications';
   }
 }

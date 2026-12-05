@@ -14,9 +14,11 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '../common/enums/role.enum';
+import { ClientActivityService } from './client-activity.service';
 import { MarkNotificationsReadDto } from './dto/mark-notifications-read.dto';
 import { RegisterPushTokenDto } from './dto/register-push-token.dto';
 import { UnregisterPushTokenDto } from './dto/unregister-push-token.dto';
+import { WorkoutFinishedDto } from './dto/workout-finished.dto';
 import { InternalTriggerGuard } from './internal-trigger.guard';
 import { NotificationCentreService, type NotificationItem } from './notification-centre.service';
 import { NotificationsService } from './notifications.service';
@@ -26,7 +28,19 @@ export class NotificationsController {
   constructor(
     private readonly notificationsService: NotificationsService,
     private readonly centre: NotificationCentreService,
+    private readonly clientActivity: ClientActivityService,
   ) {}
+
+  // A workout of yours just finished: your trainers hear of it (ClientActivityService checks it).
+  @Roles(Role.USER, Role.SUPPORT_ADMIN, Role.FULL_ADMIN)
+  @Post('workout-finished')
+  @HttpCode(HttpStatus.OK)
+  async workoutFinished(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: WorkoutFinishedDto,
+  ): Promise<{ notified: number }> {
+    return this.clientActivity.workoutFinished(user.id, dto.workoutId);
+  }
 
   // The in-app Notifications screen: their own notifications, newest first, with how many are
   // unread (the Feed bell and the app icon's badge).

@@ -226,6 +226,14 @@ export class NotificationCentreService {
       if (row.type === 'follow_accepted' || row.type === 'new_follower') {
         item.available = !!actor;
       }
+      // About a client: their page opens while they're still there.
+      if (
+        row.type === 'client_workout' ||
+        row.type === 'client_accepted' ||
+        row.type === 'client_joined'
+      ) {
+        item.available = !!actor;
+      }
       if (row.type === 'workout_invite' || row.type === 'invite_answer') {
         const status = row.invite_id ? inviteStatus.get(row.invite_id) : undefined;
         const live = group?.status === 'live';

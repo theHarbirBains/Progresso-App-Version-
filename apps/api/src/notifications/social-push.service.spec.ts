@@ -224,4 +224,62 @@ describe('recordRule', () => {
       repeat: false,
     });
   });
+
+  it("keeps one record a client's workout, and spaces one client's pushes", () => {
+    expect(
+      recordRule({
+        type: 'client_workout',
+        recipientId: ME,
+        actorId: SAM,
+        workoutId: WORKOUT,
+        sets: 4,
+      }),
+    ).toEqual({
+      dedupeKey: `client_workout:${WORKOUT}`,
+      throttleKey: `client_workout:${SAM}`,
+      cooldown: '5 minutes',
+      repeat: false,
+    });
+    expect(recordRule({ type: 'client_accepted', recipientId: ME, actorId: SAM })).toMatchObject({
+      dedupeKey: `client_accepted:${SAM}`,
+      repeat: true,
+    });
+  });
+});
+
+describe('SocialPushService -- a trainer about their clients', () => {
+  const finished: SocialEvent = {
+    type: 'client_workout',
+    recipientId: ME,
+    actorId: SAM,
+    workoutId: WORKOUT,
+    sets: 18,
+  };
+
+  it("pushes a client's finished workout behind Client Activity, opening their page", async () => {
+    const { service, sendAll, rpc } = setup({
+      recipient: { push_notifications_opt_in: true, notify_clients: true },
+    });
+    await service.record(finished);
+
+    expect(rpc).toHaveBeenCalledWith(
+      'record_social_notification',
+      expect.objectContaining({ p_type: 'client_workout', p_preview: '18 sets' }),
+    );
+    const [messages] = sendAll.mock.calls[0] as [Record<string, unknown>[]];
+    expect(messages[0]).toMatchObject({
+      title: 'Client workout',
+      body: 'Harbir just finished a workout: 18 sets.',
+      data: expect.objectContaining({ url: `progresso://trainer/clients/${SAM}` }),
+    });
+  });
+
+  it('keeps the record but pushes nothing with Client Activity off', async () => {
+    const { service, sendAll, rpc } = setup({
+      recipient: { push_notifications_opt_in: true, notify_clients: false },
+    });
+    await service.record(finished);
+    expect(rpc).toHaveBeenCalled();
+    expect(sendAll).not.toHaveBeenCalled();
+  });
 });

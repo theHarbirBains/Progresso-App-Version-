@@ -3,6 +3,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -34,6 +35,12 @@ export class CreateGroupDto {
   @IsOptional()
   @IsUUID()
   workoutId?: string;
+
+  // A trainer coaching a group of their clients without training themselves: no workout of their
+  // own in it, and only their clients (at least one) -- never a friend or a guest.
+  @IsOptional()
+  @IsBoolean()
+  clientsOnly?: boolean;
 
   // Who is working out today. They are added as the group starts; nobody can be added after it has started.
   @IsOptional()

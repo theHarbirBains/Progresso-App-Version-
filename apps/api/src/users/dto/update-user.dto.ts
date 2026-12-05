@@ -291,6 +291,11 @@ export class UpdateUserDto {
   @IsBoolean()
   notifyComments?: boolean;
 
+  /** A trainer's pushes about their clients (Client Activity), on unless turned off. */
+  @IsOptional()
+  @IsBoolean()
+  notifyClients?: boolean;
+
   /** Whether people with this person's email in their contacts can find them. */
   @IsOptional()
   @IsBoolean()
