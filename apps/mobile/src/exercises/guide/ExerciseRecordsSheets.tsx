@@ -51,6 +51,87 @@ function recordDate(iso: string): string {
   });
 }
 
+/** "1 time", "14 times". */
+function timesText(count: number): string {
+  return `${count} ${count === 1 ? 'time' : 'times'}`;
+}
+
+/** "1 set", "3 sets". */
+function setsText(count: number): string {
+  return `${count} ${count === 1 ? 'set' : 'sets'}`;
+}
+
+/** One of the sheets: over the page, swiped down to close, its title over what it holds. */
+function RecordsSheet({
+  visible,
+  onClose,
+  title,
+  count,
+  testID,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  /** How many times it was done, beside the title, once there are any. */
+  count?: number;
+  testID: string;
+  children: ReactNode;
+}) {
+  return (
+    <BottomSheet visible={visible} onClose={onClose} swipeToDismiss testID={testID}>
+      <View style={styles.head}>
+        <Text style={styles.title} numberOfLines={2} accessibilityRole="header">
+          {title}
+        </Text>
+        {count ? (
+          <Text testID={`${testID}-count`} style={styles.meta}>
+            {timesText(count)}
+          </Text>
+        ) : null}
+      </View>
+      {children}
+    </BottomSheet>
+  );
+}
+
+/** One time it was done, as Logs lists it: its day and sets, PR where it was one, its top set. */
+function LogRow({
+  entry,
+  unit,
+  divided,
+  testID,
+}: {
+  entry: LogEntry;
+  unit: Unit;
+  divided: boolean;
+  testID: string;
+}) {
+  const topSet = entry.topSet ? setFigure(entry.topSet, entry.measurementType, unit) : null;
+  return (
+    <View
+      testID={testID}
+      style={[styles.logRow, divided && styles.divided]}
+      accessible
+      accessibilityLabel={[
+        logDate(entry.performedAt),
+        setsText(entry.sets),
+        topSet ? `top set ${topSet}` : null,
+        entry.pr ? 'a PR' : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+    >
+      <View style={styles.recordWords}>
+        <Text style={styles.logDate}>{logDate(entry.performedAt)}</Text>
+        <Text style={styles.meta}>{setsText(entry.sets)}</Text>
+      </View>
+      {entry.pr ? <Badge label="PR" testID={`${testID}-pr`} /> : null}
+      {topSet ? <Text style={styles.logFigure}>{topSet}</Text> : null}
+    </View>
+  );
+}
+
 /** A set as History lists it: one figure, or a unilateral set's two sides where they differ. */
 function groupFigure(group: readonly SetRecord[], type: MeasurementType, unit: Unit): string {
   const figures = group.map((set) => setFigure(set, type, unit));
@@ -120,9 +201,7 @@ function Session({
       accessible
       accessibilityLabel={[
         logDate(entry.performedAt),
-        `${entry.sets} ${entry.sets === 1 ? 'set' : 'sets'}: ${figures
-          .map(({ figure }) => figure)
-          .join(', ')}`,
+        `${setsText(entry.sets)}: ${figures.map(({ figure }) => figure).join(', ')}`,
         entry.topSet ? `top set ${setFigure(entry.topSet, entry.measurementType, unit)}` : null,
         entry.pr ? 'a PR' : null,
       ]
@@ -234,17 +313,7 @@ export function ExerciseRecordsSheets({
 
   return (
     <>
-      <BottomSheet
-        visible={open === 'prs'}
-        onClose={onClose}
-        swipeToDismiss
-        testID={`${testID}-prs`}
-      >
-        <View style={styles.head}>
-          <Text style={styles.title} accessibilityRole="header">
-            PRs
-          </Text>
-        </View>
+      <RecordsSheet visible={open === 'prs'} onClose={onClose} title="PRs" testID={`${testID}-prs`}>
         {state(
           {
             title: 'No PR yet',
@@ -261,24 +330,15 @@ export function ExerciseRecordsSheets({
             />
           ) : null,
         )}
-      </BottomSheet>
+      </RecordsSheet>
 
-      <BottomSheet
+      <RecordsSheet
         visible={open === 'logs'}
         onClose={onClose}
-        swipeToDismiss
+        title="Logs"
+        count={entries.length}
         testID={`${testID}-logs`}
       >
-        <View style={styles.head}>
-          <Text style={styles.title} accessibilityRole="header">
-            Logs
-          </Text>
-          {entries.length > 0 ? (
-            <Text testID={`${testID}-logs-count`} style={styles.meta}>
-              {entries.length} {entries.length === 1 ? 'time' : 'times'}
-            </Text>
-          ) : null}
-        </View>
         {state(
           {
             title: 'No logs yet',
@@ -290,57 +350,26 @@ export function ExerciseRecordsSheets({
               showsVerticalScrollIndicator={false}
             >
               {entries.map((entry, i) => (
-                <View
+                <LogRow
                   key={`${entry.workoutId}-${i}`}
+                  entry={entry}
+                  unit={unit}
+                  divided={i > 0}
                   testID={`${testID}-log-${i}`}
-                  style={[styles.logRow, i > 0 && styles.divided]}
-                  accessible
-                  accessibilityLabel={[
-                    logDate(entry.performedAt),
-                    `${entry.sets} ${entry.sets === 1 ? 'set' : 'sets'}`,
-                    entry.topSet
-                      ? `top set ${setFigure(entry.topSet, entry.measurementType, unit)}`
-                      : null,
-                    entry.pr ? 'a PR' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
-                >
-                  <View style={styles.recordWords}>
-                    <Text style={styles.logDate}>{logDate(entry.performedAt)}</Text>
-                    <Text style={styles.meta}>
-                      {entry.sets} {entry.sets === 1 ? 'set' : 'sets'}
-                    </Text>
-                  </View>
-                  {entry.pr ? <Badge label="PR" testID={`${testID}-log-${i}-pr`} /> : null}
-                  {entry.topSet ? (
-                    <Text style={styles.logFigure}>
-                      {setFigure(entry.topSet, entry.measurementType, unit)}
-                    </Text>
-                  ) : null}
-                </View>
+                />
               ))}
             </SheetScrollView>
           ) : null,
         )}
-      </BottomSheet>
+      </RecordsSheet>
 
-      <BottomSheet
+      <RecordsSheet
         visible={open === 'history'}
         onClose={onClose}
-        swipeToDismiss
+        title={exerciseName}
+        count={entries.length}
         testID={`${testID}-history`}
       >
-        <View style={styles.head}>
-          <Text style={styles.historyTitle} numberOfLines={2} accessibilityRole="header">
-            {exerciseName}
-          </Text>
-          {entries.length > 0 ? (
-            <Text testID={`${testID}-history-count`} style={styles.meta}>
-              {entries.length} {entries.length === 1 ? 'time' : 'times'}
-            </Text>
-          ) : null}
-        </View>
         {state(
           {
             title: 'No history yet',
@@ -376,7 +405,7 @@ export function ExerciseRecordsSheets({
             </>
           ) : null,
         )}
-      </BottomSheet>
+      </RecordsSheet>
     </>
   );
 }
@@ -389,10 +418,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   title: {
-    ...typeScale.title2,
-    color: colors.textPrimary,
-  },
-  historyTitle: {
     ...typeScale.title2,
     color: colors.textPrimary,
     flexShrink: 1,
