@@ -5,17 +5,15 @@ import { Skeleton } from '../design/Skeleton';
 import { radii, spacing } from '../design/theme';
 import { useHealthData } from '../health/data/useHealthData';
 import { useHealthSetup } from '../health/data/useHealthSetup';
-import {
-  ActivityPage,
-  DevicesPage,
-  HeartPage,
-  InsightsPage,
-  MetricPage,
-  RecoveryPage,
-  SetupPage,
-  SleepPage,
-  TrainingPage,
-} from '../health/preview/HealthPages';
+import { ActivityPage } from '../health/pages/ActivityPage';
+import { DevicesPage } from '../health/pages/DevicesPage';
+import { HeartPage } from '../health/pages/HeartPage';
+import { InsightsPage } from '../health/pages/InsightsPage';
+import { MetricPage } from '../health/pages/MetricPage';
+import { RecoveryPage } from '../health/pages/RecoveryPage';
+import { SetupPage } from '../health/pages/SetupPage';
+import { SleepPage } from '../health/pages/SleepPage';
+import { TrainingPage } from '../health/pages/TrainingPage';
 import { metricInfo } from '../health/data/healthSummary';
 import { OURA_OPEN } from '../health/oura/ouraAvailability';
 import { ouraConnected, useOura } from '../health/oura/ouraStore';

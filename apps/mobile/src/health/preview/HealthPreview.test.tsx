@@ -14,7 +14,8 @@ import {
   type AppleHealthSyncState,
 } from '../sync/appleHealthSyncStore';
 import { heartHighlights, HealthOverview } from './HealthOverview';
-import { periodColumns, sectionsFor } from './HealthPages';
+import { periodColumns } from '../pages/MetricPage';
+import { sectionsFor } from '../pages/SetupPage';
 import { NO_DEVICES, setupNames, type DeviceSetup, type MetricKey } from './healthCatalog';
 import type { HealthPage } from './healthPreview';
 import { RECOVERY_NOTE } from '../data/recovery';
