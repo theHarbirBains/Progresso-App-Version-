@@ -1,12 +1,11 @@
-import { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Avatar } from '../design/Avatar';
 import { ZoomablePhoto } from '../design/PhotoLightbox';
 import { colors, typeScale } from '../design/theme';
 import { useBuiltinExtras } from './builtinExtras';
 import { useOwnPhoto } from './ownPhotos';
-import { ExerciseGuideSheet } from './ExerciseGuideSheet';
 import { ExerciseMuscleThumb, thumbMuscleFor } from './ExerciseMuscleThumb';
+import { useGuideSheet } from './useGuideSheet';
 
 interface Props {
   /** The machine/equipment photo, or null/undefined for most exercises (see exercises.photo_url). */
@@ -52,10 +51,11 @@ export function ExercisePhoto({
   const frame = { width: size, height: size, borderRadius: size / 2 };
   const extras = useBuiltinExtras(!uri && !slug ? exerciseId : null);
   const artSlug = uri ? null : (slug ?? extras?.slug ?? null);
-  const [guideOpen, setGuideOpen] = useState(false);
-  // Made the first time it's opened, then kept (so it can slide away): a list of rows never makes
-  // one each.
-  const [guideMade, setGuideMade] = useState(false);
+  const guide = useGuideSheet({
+    exerciseId,
+    exerciseName: name,
+    testID: testID ? `${testID}-guide-sheet` : undefined,
+  });
 
   const muscle = thumbMuscleFor(artSlug);
   if (muscle) {
@@ -86,24 +86,13 @@ export function ExercisePhoto({
       <>
         <TouchableOpacity
           testID={testID ? `${testID}-guide` : undefined}
-          onPress={() => {
-            setGuideMade(true);
-            setGuideOpen(true);
-          }}
+          onPress={guide.open}
           accessibilityRole="imagebutton"
           accessibilityLabel={`How to do ${name}`}
         >
           {art}
         </TouchableOpacity>
-        {guideMade ? (
-          <ExerciseGuideSheet
-            testID={testID ? `${testID}-guide-sheet` : undefined}
-            visible={guideOpen}
-            onClose={() => setGuideOpen(false)}
-            exerciseId={exerciseId}
-            exerciseName={name}
-          />
-        ) : null}
+        {guide.sheet}
       </>
     );
   }

@@ -1,11 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Press } from '../design/Press';
 import { withAlpha } from '../theme/accentColor';
 import { useBuiltinExtras } from './builtinExtras';
-import { ExerciseGuideSheet } from './ExerciseGuideSheet';
 import { hasIllustration } from './illustrations/exerciseArt';
+import { useGuideSheet } from './useGuideSheet';
 
 /** The round button's size: small beside the card's name, its touch the full 44pt. */
 const SIZE = 32;
@@ -28,18 +27,17 @@ export function HowToButton({
   testID?: string;
 }) {
   const extras = useBuiltinExtras(exerciseId);
-  const [open, setOpen] = useState(false);
-  // Made the first time it's opened, then kept, so it can slide away.
-  const [made, setMade] = useState(false);
+  const guide = useGuideSheet({
+    exerciseId,
+    exerciseName: name,
+    testID: testID ? `${testID}-sheet` : undefined,
+  });
   if (!exerciseId || !hasIllustration(extras?.slug)) return null;
   return (
     <>
       <Press
         testID={testID}
-        onPress={() => {
-          setMade(true);
-          setOpen(true);
-        }}
+        onPress={guide.open}
         hitSlop={(44 - SIZE) / 2}
         accessibilityRole="button"
         accessibilityLabel={`How to do ${name}`}
@@ -54,15 +52,7 @@ export function HowToButton({
         {/* The triangle's weight sits left of its box: nudged to look centred. */}
         <Feather name="play" size={14} color={accentColor} style={styles.play} />
       </Press>
-      {made ? (
-        <ExerciseGuideSheet
-          testID={testID ? `${testID}-sheet` : undefined}
-          visible={open}
-          onClose={() => setOpen(false)}
-          exerciseId={exerciseId}
-          exerciseName={name}
-        />
-      ) : null}
+      {guide.sheet}
     </>
   );
 }
