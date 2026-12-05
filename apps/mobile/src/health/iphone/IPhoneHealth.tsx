@@ -8,6 +8,7 @@ import { Skeleton } from '../../design/Skeleton';
 import { Text } from '../../design/Text';
 import { colors, radii, spacing, typeScale } from '../../design/theme';
 import { Columns, Ring } from '../preview/healthCharts';
+import { HealthFailed, HealthPrompt } from '../preview/healthParts';
 import {
   anythingRead,
   figuresFor,
@@ -329,24 +330,18 @@ function NothingYet({ health }: { health: IPhoneHealthState }) {
       ? 'Your activity shows here on an iPhone with Apple Health.'
       : 'Carry your iPhone as you walk and it fills in. If you turned Progresso off in Apple Health, turn it back on in the Health app.';
   return (
-    <View testID="iphone-health-nothing" style={styles.nothing}>
-      <Text style={styles.nothingTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      <Text style={styles.nothingBody}>{body}</Text>
+    <HealthPrompt testID="iphone-health-nothing" title={title} body={body} actionsAlign="start">
       {notAsked ? (
-        <View style={styles.nothingAction}>
-          <SecondaryButton
-            testID="iphone-health-connect"
-            label="Connect Apple Health"
-            icon="heart"
-            size="md"
-            loading={health.connecting}
-            onPress={() => void health.connect()}
-          />
-        </View>
+        <SecondaryButton
+          testID="iphone-health-connect"
+          label="Connect Apple Health"
+          icon="heart"
+          size="md"
+          loading={health.connecting}
+          onPress={() => void health.connect()}
+        />
       ) : null}
-    </View>
+    </HealthPrompt>
   );
 }
 
@@ -371,10 +366,7 @@ export function IPhoneHealth({
   return (
     <View testID="iphone-health" style={styles.page}>
       {health.error ? (
-        <View testID="iphone-health-error" style={styles.error}>
-          <Text style={styles.errorText}>{health.error}</Text>
-          <SecondaryButton label="Try Again" size="md" onPress={health.retry} />
-        </View>
+        <HealthFailed testID="iphone-health-error" message={health.error} onRetry={health.retry} />
       ) : null}
 
       {health.access === null || (health.loading && read === null && health.access === 'asked') ? (
@@ -494,14 +486,6 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
     minWidth: 0,
-  },
-  error: {
-    gap: spacing.sm,
-    alignItems: 'flex-start',
-  },
-  errorText: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
   },
   loading: {
     gap: spacing.sm,
@@ -631,21 +615,6 @@ const styles = StyleSheet.create({
   footnote: {
     ...typeScale.footnote,
     color: colors.textMuted,
-  },
-  nothing: {
-    gap: spacing.xs,
-  },
-  nothingTitle: {
-    ...typeScale.title2,
-    color: colors.textPrimary,
-  },
-  nothingBody: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
-  },
-  nothingAction: {
-    marginTop: spacing.md,
-    alignItems: 'flex-start',
   },
   addRow: {
     flexDirection: 'row',

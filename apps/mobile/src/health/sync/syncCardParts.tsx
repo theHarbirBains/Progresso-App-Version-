@@ -4,7 +4,7 @@ import { SecondaryButton, TextButton } from '../../design/Button';
 import { Text } from '../../design/Text';
 import { colors, fonts, spacing, typeScale } from '../../design/theme';
 import type { ConnectionState } from '../preview/healthCatalog';
-import { StatusPill } from '../preview/healthParts';
+import { healthRules, StatusPill } from '../preview/healthParts';
 import { formatHealthValue } from './appleHealthMetrics';
 import type { LatestHealthValue } from './appleHealthSyncStore';
 import { localDayKey } from './sleepNights';
@@ -69,7 +69,7 @@ export function SyncCard({
   children: ReactNode;
 }) {
   return (
-    <View testID={testID} style={[syncCardStyles.block, !first && syncCardStyles.rule]}>
+    <View testID={testID} style={[syncCardStyles.block, !first && healthRules.part]}>
       <View style={syncCardStyles.head}>
         {icon}
         <View style={syncCardStyles.flex}>
@@ -173,13 +173,6 @@ export function SyncActions({
 export const syncCardStyles = StyleSheet.create({
   block: {
     gap: spacing.md,
-  },
-  // A part on a hairline (Meet Day), more room above it than inside.
-  rule: {
-    marginTop: spacing.lg,
-    paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairlineStrong,
   },
   head: {
     flexDirection: 'row',

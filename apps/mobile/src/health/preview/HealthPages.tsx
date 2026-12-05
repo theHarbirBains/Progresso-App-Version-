@@ -72,6 +72,7 @@ import { DeviceChoices, DeviceIcon } from './DeviceChoices';
 import {
   HealthNote,
   HealthPart,
+  HealthPrompt,
   InsightRow,
   MetricRow,
   SourceTag,
@@ -98,18 +99,6 @@ export interface PageProps {
   connectAppleHealth?: () => void;
   /** Reads what Health keeps again (after a change made on the page). */
   reload?: () => void;
-}
-
-/** A page with nothing to show yet: a plain heading and one line on it. */
-function Empty({ title, note, testID }: { title: string; note?: string; testID: string }) {
-  return (
-    <View testID={testID} style={styles.empty}>
-      <Text style={styles.emptyTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      {note ? <Text style={styles.emptyNote}>{note}</Text> : null}
-    </View>
-  );
 }
 
 /** What a device brings, its own data marked. */
@@ -169,14 +158,9 @@ function Needs({
   testID: string;
 }) {
   return (
-    <View testID={testID} style={styles.empty}>
-      <Text style={styles.emptyTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      <View style={styles.action}>
-        <SecondaryButton label={label} onPress={onPress} />
-      </View>
-    </View>
+    <HealthPrompt testID={testID} title={title}>
+      <SecondaryButton label={label} onPress={onPress} />
+    </HealthPrompt>
   );
 }
 
@@ -318,10 +302,10 @@ export function SleepPage({ setup, summary, accent, open }: PageProps) {
   const night = summary.nights[summary.nights.length - 1];
   if (!night) {
     return (
-      <Empty
+      <HealthPrompt
         testID="health-sleep-empty"
         title="No nights yet"
-        note="Wear your watch or ring to bed, and the night shows here once it syncs."
+        body="Wear your watch or ring to bed, and the night shows here once it syncs."
       />
     );
   }
@@ -544,10 +528,10 @@ export function HeartPage({ setup, summary, open }: PageProps) {
   );
   if (keys.length === 0) {
     return (
-      <Empty
+      <HealthPrompt
         testID="health-heart-empty"
         title="Nothing from your watch or ring yet"
-        note="Wear it through a day and a night, and it fills in as it syncs."
+        body="Wear it through a day and a night, and it fills in as it syncs."
       />
     );
   }
@@ -701,23 +685,18 @@ export function DevicesPage({ setup, accent, open, connectAppleHealth }: PagePro
   if (!setup || !anyDevice(setup)) {
     return (
       <>
-        <View testID="health-devices-none" style={styles.empty}>
-          <Text style={styles.emptyTitle} accessibilityRole="header">
-            You don’t need a wearable
-          </Text>
-          <Text style={styles.emptyNote}>
-            Health starts from your training. Add your iPhone, a watch or a ring any time for steps,
-            sleep, heart and recovery.
-          </Text>
-          <View style={styles.action}>
-            <PrimaryButton
-              testID="health-devices-set-up"
-              label="Set Up Health"
-              onPress={() => open('setup')}
-              accentColor={accent}
-            />
-          </View>
-        </View>
+        <HealthPrompt
+          testID="health-devices-none"
+          title="You don’t need a wearable"
+          body="Health starts from your training. Add your iPhone, a watch or a ring any time for steps, sleep, heart and recovery."
+        >
+          <PrimaryButton
+            testID="health-devices-set-up"
+            label="Set Up Health"
+            onPress={() => open('setup')}
+            accentColor={accent}
+          />
+        </HealthPrompt>
         <OuraDevice accent={accent} />
       </>
     );
@@ -1100,7 +1079,7 @@ export function MetricPage({
 }: PageProps & { metric: MetricKey }) {
   const [period, setPeriod] = useState<'7' | '30' | '90'>('30');
   if (!summary) {
-    return <Empty testID="health-metric-none" title="Nothing kept yet" />;
+    return <HealthPrompt testID="health-metric-none" title="Nothing kept yet" />;
   }
   const info = metricInfo(key, summary);
   const last = summary.days.length - 1;
@@ -1238,20 +1217,6 @@ const styles = StyleSheet.create({
   heroLine: {
     ...typeScale.footnote,
     color: colors.textSecondary,
-  },
-  empty: {
-    gap: spacing.xs,
-  },
-  emptyTitle: {
-    ...typeScale.title2,
-    color: colors.textPrimary,
-  },
-  emptyNote: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
-  },
-  action: {
-    marginTop: spacing.md,
   },
   recovery: {
     gap: 2,

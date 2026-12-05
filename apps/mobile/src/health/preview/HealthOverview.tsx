@@ -44,7 +44,16 @@ import {
   type DeviceSetup,
   type MetricKey,
 } from './healthCatalog';
-import { HealthPart, InsightRow, MetricRow, readingLabel } from './healthParts';
+import {
+  HealthFailed,
+  HealthOpenPart,
+  HealthPart,
+  HealthPrompt,
+  healthRules,
+  InsightRow,
+  MetricRow,
+  readingLabel,
+} from './healthParts';
 import type { HealthPage } from './healthPreview';
 
 type Open = (page: HealthPage, metric?: MetricKey, onboarding?: boolean) => void;
@@ -75,46 +84,6 @@ export function heartHighlights(setup: DeviceSetup, summary: HealthSummary): Met
 }
 
 /**
- * A part of the overview that opens a page: a section on a hairline, its heading plain with a
- * chevron, the whole of it one button that lights while pressed.
- */
-function OpenPart({
-  title,
-  onPress,
-  first,
-  testID,
-  accessibilityLabel,
-  children,
-}: {
-  title: string;
-  onPress: () => void;
-  first?: boolean;
-  testID?: string;
-  accessibilityLabel?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
-        styles.openPart,
-        !first && styles.partRule,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View style={styles.openHead}>
-        <Text style={styles.partTitle}>{title}</Text>
-        <Glyph icon="chevron-right" size={18} color={colors.textMuted} />
-      </View>
-      {children}
-    </Pressable>
-  );
-}
-
-/**
  * Training, Progresso's own and always here: this week's workouts over the last 4 weeks' volume.
  * Read from the all-time history already loaded for the app.
  */
@@ -137,7 +106,7 @@ function TrainingPart({
   );
   const anyVolume = weeks.some((week) => week.value > 0);
   return (
-    <OpenPart
+    <HealthOpenPart
       testID="health-training"
       title={wearable ? 'Training & Recovery' : 'Training'}
       first={first}
@@ -164,30 +133,7 @@ function TrainingPart({
       ) : (
         <Text style={styles.note}>Your weekly volume shows here once you’ve trained.</Text>
       )}
-    </OpenPart>
-  );
-}
-
-/** What to do first: a plain heading, a line on it, and its buttons -- no card, no icon. */
-function Prompt({
-  testID,
-  title,
-  body,
-  children,
-}: {
-  testID: string;
-  title: string;
-  body: string;
-  children?: ReactNode;
-}) {
-  return (
-    <View testID={testID} style={styles.prompt}>
-      <Text style={styles.promptTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      <Text style={styles.promptBody}>{body}</Text>
-      {children ? <View style={styles.promptActions}>{children}</View> : null}
-    </View>
+    </HealthOpenPart>
   );
 }
 
@@ -209,23 +155,6 @@ function Loading({ testID }: { testID: string }) {
         <Skeleton height={44} radius={radii.sm} />
         <Skeleton height={44} radius={radii.sm} />
       </View>
-    </View>
-  );
-}
-
-function Failed({
-  message,
-  onRetry,
-  testID,
-}: {
-  message: string;
-  onRetry: () => void;
-  testID: string;
-}) {
-  return (
-    <View testID={testID} style={styles.failed}>
-      <Text style={styles.promptBody}>{message}</Text>
-      <SecondaryButton label="Try Again" size="md" onPress={onRetry} />
     </View>
   );
 }
@@ -291,7 +220,12 @@ export function HealthOverview({
   if (health.error) {
     return (
       <Page>
-        <Failed testID="health-setup-error" message={health.error} onRetry={health.retry} />
+        <HealthFailed
+          style={styles.failed}
+          testID="health-setup-error"
+          message={health.error}
+          onRetry={health.retry}
+        />
       </Page>
     );
   }
@@ -320,7 +254,7 @@ export function HealthOverview({
   return (
     <Page>
       {setup === null ? (
-        <Prompt
+        <HealthPrompt
           testID="health-set-up"
           title="Bring in your health data"
           body="Tell Health what you use -- your iPhone, a watch or ring, or nothing at all. Your training is already here."
@@ -331,7 +265,7 @@ export function HealthOverview({
             onPress={() => open('setup')}
             accentColor={accent}
           />
-        </Prompt>
+        </HealthPrompt>
       ) : null}
       <TrainingPart
         accent={accent}
@@ -397,7 +331,7 @@ function WearableOverview({
     return (
       <Page>
         {ringOnly ? (
-          <Prompt
+          <HealthPrompt
             testID="health-connect"
             title="Bring in your ring’s data"
             body="Connect Oura for your sleep, readiness and heart. It’s read only, never written."
@@ -409,9 +343,9 @@ function WearableOverview({
               onPress={() => askToConnectOura()}
               accentColor={accent}
             />
-          </Prompt>
+          </HealthPrompt>
         ) : (
-          <Prompt
+          <HealthPrompt
             testID="health-connect"
             title="Bring in your watch’s data"
             body="Connect Apple Health for your sleep, heart and activity. It’s read only, never written."
@@ -429,7 +363,7 @@ function WearableOverview({
                 onPress={() => askToConnectOura()}
               />
             ) : null}
-          </Prompt>
+          </HealthPrompt>
         )}
         <TrainingPart accent={accent} wearable onOpen={() => open('training')} />
       </Page>
@@ -441,7 +375,12 @@ function WearableOverview({
     return (
       <Page>
         {data.error ? (
-          <Failed testID="health-error" message={data.error} onRetry={data.retry} />
+          <HealthFailed
+            style={styles.failed}
+            testID="health-error"
+            message={data.error}
+            onRetry={data.retry}
+          />
         ) : (
           <Loading testID="health-loading" />
         )}
@@ -531,11 +470,16 @@ function WearableOverview({
   return (
     <Page>
       {data.error ? (
-        <Failed testID="health-error" message={data.error} onRetry={data.retry} />
+        <HealthFailed
+          style={styles.failed}
+          testID="health-error"
+          message={data.error}
+          onRetry={data.retry}
+        />
       ) : null}
 
       {nothing ? (
-        <Prompt
+        <HealthPrompt
           testID="health-nothing"
           title={appleConnected ? 'Nothing from your watch yet' : 'Nothing from your ring yet'}
           body={
@@ -559,7 +503,7 @@ function WearableOverview({
               onPress={() => void syncOura('manual')}
             />
           )}
-        </Prompt>
+        </HealthPrompt>
       ) : (
         <Animated.View style={{ opacity: dayFade }}>
           {/* The one big figure: last night's sleep, opening Sleep -- the day's arrows beside it. */}
@@ -626,7 +570,7 @@ function WearableOverview({
 
           {/* Recovery: the signals behind it, each against its usual, named and never scored. */}
           {signals.length > 0 ? (
-            <OpenPart
+            <HealthOpenPart
               testID="health-recovery-signals"
               title="Recovery"
               onPress={() => open('recovery')}
@@ -656,11 +600,11 @@ function WearableOverview({
                   <SignalRow key={reading.key} reading={reading} divider={n > 0} />
                 ))}
               </View>
-            </OpenPart>
+            </HealthOpenPart>
           ) : null}
 
           {sleepLeads ? (
-            <OpenPart
+            <HealthOpenPart
               testID="health-activity"
               title="Activity"
               onPress={() => open('activity')}
@@ -672,7 +616,7 @@ function WearableOverview({
               </Text>
               {stepsColumns}
               {stepsSource}
-            </OpenPart>
+            </HealthOpenPart>
           ) : null}
 
           {heart.length > 0 ? (
@@ -693,7 +637,7 @@ function WearableOverview({
 
           {/* What their own data shows: at most three here, all on Insights. */}
           {insights.length > 0 ? (
-            <OpenPart
+            <HealthOpenPart
               testID="health-insights"
               title="Insights"
               onPress={() => open('insights')}
@@ -712,7 +656,7 @@ function WearableOverview({
                   />
                 ))}
               </View>
-            </OpenPart>
+            </HealthOpenPart>
           ) : null}
         </Animated.View>
       )}
@@ -723,7 +667,7 @@ function WearableOverview({
         testID="health-devices"
         onPress={() => open('devices')}
         accessibilityRole="button"
-        style={({ pressed }) => [styles.footRow, styles.partRule, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.footRow, healthRules.part, pressed && styles.pressed]}
       >
         <Glyph icon="link" size={14} color={colors.textMuted} />
         <Text style={styles.footText} numberOfLines={1}>
@@ -757,24 +701,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   failed: {
-    gap: spacing.sm,
-    alignItems: 'flex-start',
     marginBottom: spacing.lg,
-  },
-  prompt: {
-    gap: spacing.xs,
-  },
-  promptTitle: {
-    ...typeScale.title2,
-    color: colors.textPrimary,
-  },
-  promptBody: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
-  },
-  promptActions: {
-    gap: spacing.sm,
-    marginTop: spacing.md,
   },
   hero: {
     gap: spacing.md,
@@ -799,28 +726,8 @@ const styles = StyleSheet.create({
   faded: {
     opacity: 0.6,
   },
-  // A part: a section on a hairline (Meet Day), more room above its heading than under it.
-  openPart: {
-    gap: spacing.sm,
-    paddingBottom: spacing.sm,
-  },
-  partRule: {
-    marginTop: spacing.lg,
-    paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairlineStrong,
-  },
   pressed: {
     backgroundColor: colors.surfaceRaised,
-  },
-  openHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  partTitle: {
-    ...typeScale.title3,
-    color: colors.textPrimary,
   },
   partFigure: {
     ...typeScale.figureL,

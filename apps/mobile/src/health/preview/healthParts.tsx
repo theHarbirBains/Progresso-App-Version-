@@ -1,7 +1,14 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
-import { TextButton } from '../../design/Button';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { SecondaryButton, TextButton } from '../../design/Button';
 import { Glyph } from '../../design/Glyph';
 import { Text } from '../../design/Text';
 import { colors, fonts, minTouchTarget, spacing, typeScale } from '../../design/theme';
@@ -10,9 +17,20 @@ import type { MetricReading } from '../data/healthSummary';
 import type { HealthInsight } from '../data/insights';
 import type { ConnectionState } from './healthCatalog';
 
-// Health's small shared pieces (Meet Day): a part of a page on a hairline, a trend, a source, a
-// connection state, a metric's row, an insight. Rows on hairlines and figures in mono -- never
-// tiles, cards or icons in tinted wells.
+// Health's small shared pieces (Meet Day): a part of a page on a hairline (and one that opens a
+// page), what to do first, a read that failed, a trend, a source, a connection state, a metric's
+// row, an insight. Rows on hairlines and figures in mono -- never tiles, cards or icons in tinted
+// wells.
+
+/** The line a part of a Health page sits on (Meet Day), more room above its heading than under it. */
+export const healthRules = StyleSheet.create({
+  part: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
+  },
+});
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
@@ -117,11 +135,103 @@ export function HealthPart({
   testID?: string;
 }) {
   return (
-    <View testID={testID} style={[styles.part, !first && styles.partRule]}>
+    <View testID={testID} style={[styles.part, !first && healthRules.part]}>
       {title ? (
         <BlockTitle title={title} action={action} onAction={onAction} actionTestID={actionTestID} />
       ) : null}
       {children}
+    </View>
+  );
+}
+
+/**
+ * A part that opens a page (the overview's): a section on a hairline, its heading plain with a
+ * chevron, the whole of it one button that lights while pressed.
+ */
+export function HealthOpenPart({
+  title,
+  onPress,
+  first,
+  testID,
+  accessibilityLabel,
+  children,
+}: {
+  title: string;
+  onPress: () => void;
+  first?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [
+        styles.openPart,
+        !first && healthRules.part,
+        pressed && styles.rowPressed,
+      ]}
+    >
+      <View style={styles.openHead}>
+        <Text style={styles.openTitle}>{title}</Text>
+        <Glyph icon="chevron-right" size={18} color={colors.textMuted} />
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
+/**
+ * What to do first, or why there's nothing yet: a plain heading, a line on it and its buttons --
+ * no card, no icon. The buttons stretch across, or keep their own width (`actionsAlign`).
+ */
+export function HealthPrompt({
+  testID,
+  title,
+  body,
+  actionsAlign = 'stretch',
+  children,
+}: {
+  testID?: string;
+  title: string;
+  body?: string;
+  actionsAlign?: 'stretch' | 'start';
+  children?: ReactNode;
+}) {
+  return (
+    <View testID={testID} style={styles.prompt}>
+      <Text style={styles.promptTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {body ? <Text style={styles.promptBody}>{body}</Text> : null}
+      {children ? (
+        <View style={[styles.promptActions, actionsAlign === 'start' && styles.promptActionsStart]}>
+          {children}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A read that failed: what went wrong, and Try Again. */
+export function HealthFailed({
+  testID,
+  message,
+  onRetry,
+  style,
+}: {
+  testID?: string;
+  message: string;
+  onRetry: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View testID={testID} style={[styles.failed, style]}>
+      <Text style={styles.promptBody}>{message}</Text>
+      <SecondaryButton label="Try Again" size="md" onPress={onRetry} />
     </View>
   );
 }
@@ -280,15 +390,43 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flexShrink: 1,
   },
-  // A part: a section on a hairline (Meet Day), more room above its heading than under it.
   part: {
     gap: spacing.sm,
   },
-  partRule: {
-    marginTop: spacing.lg,
-    paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairlineStrong,
+  openPart: {
+    gap: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
+  openHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  openTitle: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+  },
+  prompt: {
+    gap: spacing.xs,
+  },
+  promptTitle: {
+    ...typeScale.title2,
+    color: colors.textPrimary,
+  },
+  promptBody: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  promptActions: {
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  promptActionsStart: {
+    alignItems: 'flex-start',
+  },
+  failed: {
+    gap: spacing.sm,
+    alignItems: 'flex-start',
   },
   note: {
     ...typeScale.footnote,

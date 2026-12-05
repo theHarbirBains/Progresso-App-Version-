@@ -1,10 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
-import { SecondaryButton } from '../design/Button';
 import { Screen } from '../design/Screen';
 import { Skeleton } from '../design/Skeleton';
-import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { radii, spacing } from '../design/theme';
 import { useHealthData } from '../health/data/useHealthData';
 import { useHealthSetup } from '../health/data/useHealthSetup';
 import {
@@ -22,6 +20,7 @@ import { metricInfo } from '../health/data/healthSummary';
 import { OURA_OPEN } from '../health/oura/ouraAvailability';
 import { ouraConnected, useOura } from '../health/oura/ouraStore';
 import { hasWearable, type MetricKey } from '../health/preview/healthCatalog';
+import { HealthFailed } from '../health/preview/healthParts';
 import { HEALTH_PAGE_TITLES, type HealthPage } from '../health/preview/healthPreview';
 import { useAppleHealthSync } from '../health/sync/appleHealthSyncStore';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -86,14 +85,12 @@ export function HealthPreviewScreen({ navigation, route }: Props) {
       }
     >
       {failed ? (
-        <View testID="health-page-error" style={styles.state}>
-          <Text style={styles.stateText}>{failed}</Text>
-          <SecondaryButton
-            label="Try Again"
-            size="md"
-            onPress={health.error ? health.retry : data.retry}
-          />
-        </View>
+        <HealthFailed
+          testID="health-page-error"
+          style={styles.state}
+          message={failed}
+          onRetry={health.error ? health.retry : data.retry}
+        />
       ) : waiting ? (
         <View
           testID="health-page-loading"
@@ -143,12 +140,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   state: {
-    gap: spacing.sm,
-    alignItems: 'flex-start',
     paddingVertical: spacing.lg,
-  },
-  stateText: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
   },
 });
