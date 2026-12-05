@@ -100,6 +100,7 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
       e('Upper / Lower (Back & Biceps Priority)', 'upper-lower', 'back-biceps-priority'),
       e('Upper / Lower (Chest Priority)', 'upper-lower', 'chest-priority'),
       e('Upper / Lower (Back & Glute Priority)', 'upper-lower', 'back-glute-priority'),
+      e('Upper / Lower (Upper Body & Glute Priority)', 'upper-lower', 'upper-body-glute-priority'),
     ],
   },
   {
@@ -136,6 +137,7 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
       e('Lower Body / Upper Body (No Chest)', 'upper-lower', 'no-chest'),
       e('Pilates & Strength Hybrid', 'pilates-strength-hybrid', '4-day'),
       e('Upper Body & Glutes', 'glutes-upper-body', '3-day'),
+      e('Lower / Upper / Lower', 'lower-upper-lower', '3-day'),
     ],
   },
   {
@@ -225,6 +227,7 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
       e('Squat / Bench / Deadlift', 'squat-bench-deadlift', '3-day', '6-day'),
       e('Upper / Lower Strength', 'upper-lower', 'strength'),
       e('Full Body Strength', 'full-body', 'strength'),
+      e('Full Body Strength & Hypertrophy A / B', 'full-body', 'strength-hypertrophy-2-day'),
       e('Push / Pull Strength', 'push-pull', 'strength'),
       e('Powerbuilding', 'powerbuilding', '4-day', '5-day'),
       e('PHUL', 'phul', '4-day'),

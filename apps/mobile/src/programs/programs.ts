@@ -521,11 +521,17 @@ export const GOAL_CHOICES = FITNESS_GOAL_OPTIONS.map((option) => ({
   label: option.label,
 }));
 
-/** The name a split made from this variation gets: the program's, its schedule's where it has
- * more than one, and its focus. */
+/** The name a split made from this variation gets: the program's, its schedule's where the
+ * program has others -- for a focus, only where that focus is on another too ("Upper / Lower
+ * (Chest Priority)", "Push / Pull / Legs (3-Day)") -- and its focus. */
 export function splitNameFor(program: WorkoutProgram, variation: ProgramVariation): string {
   const parts: string[] = [];
-  if (schedulesOf(program).length > 1) parts.push(variation.schedule);
+  const scheduleNeeded = program.variations.some(
+    (other) =>
+      other.schedule !== variation.schedule &&
+      (variation.focus === undefined || other.focus === variation.focus),
+  );
+  if (scheduleNeeded) parts.push(variation.schedule);
   // Its focus always: it's what this split is ("Upper / Lower (Chest & Quad Priority)").
   if (variation.focus) parts.push(variation.focus);
   return parts.length > 0 ? `${program.name} (${parts.join(', ')})` : program.name;

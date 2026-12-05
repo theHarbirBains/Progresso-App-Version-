@@ -79,7 +79,7 @@ describe('activateProgram', () => {
 
     // Built-ins only, by slug.
     expect(query.is).toHaveBeenCalledWith('created_by', null);
-    expect(createWorkoutSplit).toHaveBeenCalledWith('user-1', 'Test Split (3-Day, Balanced)');
+    expect(createWorkoutSplit).toHaveBeenCalledWith('user-1', 'Test Split (Balanced)');
     expect(jest.mocked(createWorkoutSplitDay).mock.calls).toEqual([
       ['split-1', 'Push', 1],
       ['split-1', 'Pull', 2],

@@ -32,6 +32,16 @@ export function readyMadeFor(
   return { top: 'ppl', also: 'arnold' };
 }
 
+/** The written program each ready-made split is, for his matches to order the written ones. */
+const PRESET_PROGRAMS: Readonly<Record<string, string>> = {
+  'full-body': 'full-body',
+  'upper-lower': 'upper-lower',
+  ppl: 'push-pull-legs',
+  'ppl-upper-lower': 'push-pull-legs-upper-lower',
+  'bro-split': 'bro-split',
+  arnold: 'arnold-split',
+};
+
 /** The days a week a written program has to be on: theirs, 1-2 as 2 and 7 as 6. */
 function programDays(daysPerWeek: number): number {
   return Math.min(6, Math.max(2, daysPerWeek));
@@ -47,8 +57,9 @@ function daysReason(daysPerWeek: number): string {
  * splits for their days -- leaving out one named as a program suggested is (the program is the
  * same split with its exercises written). A program that puts some muscles first (Chest & Quad
  * Priority) is suggested only to someone who put one of them first -- never as everyone's split
- * for their days -- and only one with no such focus stands in for a ready-made split. Nothing
- * without their days a week.
+ * for their days -- and only one with no such focus stands in for a ready-made split. Programs
+ * that fit equally well follow his matches: the one his match names first (Full Body for 1-2 days),
+ * then the one it also names. Nothing without their days a week.
  */
 export function findSplits(
   prefs: ProgramPreferences,
@@ -57,16 +68,32 @@ export function findSplits(
 ): SplitSuggestion[] {
   if (prefs.daysPerWeek === null) return [];
   const days = programDays(prefs.daysPerWeek);
-  const written: SplitSuggestion[] = recommendPrograms(programs, prefs)
+  const match = readyMadeFor(prefs.daysPerWeek, prefs.level === 'beginner');
+  const matchRank = (programId: string) =>
+    programId === PRESET_PROGRAMS[match.top]
+      ? 0
+      : programId === PRESET_PROGRAMS[match.also]
+        ? 1
+        : 2;
+  // How well it fits, without the nudge a program's default schedule gets: that picks among one
+  // program's own variations, never one program over another.
+  const fit = ({ score, variation }: Recommendation) => score - (variation.default ? 1 : 0);
+  const written: SplitSuggestion[] = recommendPrograms(programs, prefs, programs.length)
     .filter(({ variation }) => variation.daysPerWeek === days)
     .filter(
       ({ variation }) =>
         variation.emphasis.length === 0 ||
         variation.emphasis.some((area) => prefs.priorities.includes(area)),
     )
-    .map((recommendation) => ({ kind: 'program', recommendation }));
+    .map((recommendation, index) => ({ recommendation, index }))
+    .sort(
+      (a, b) =>
+        fit(b.recommendation) - fit(a.recommendation) ||
+        matchRank(a.recommendation.program.id) - matchRank(b.recommendation.program.id) ||
+        a.index - b.index,
+    )
+    .map(({ recommendation }) => ({ kind: 'program', recommendation }));
 
-  const match = readyMadeFor(prefs.daysPerWeek, prefs.level === 'beginner');
   const reason = daysReason(prefs.daysPerWeek);
   const programNames = new Set(
     written.flatMap((s) =>

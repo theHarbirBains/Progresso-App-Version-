@@ -48,16 +48,36 @@ describe('Browse Splits', () => {
     // Nothing else: no filters, library sections or ready-made splits.
     expect(
       screen.getAllByTestId(/^browse-splits-days-\d+$/).map((group) => group.props.testID),
-    ).toEqual(['browse-splits-days-3', 'browse-splits-days-4', 'browse-splits-days-6']);
+    ).toEqual([
+      'browse-splits-days-2',
+      'browse-splits-days-3',
+      'browse-splits-days-4',
+      'browse-splits-days-6',
+    ]);
     expect(screen.queryByTestId('browse-splits-presets')).toBeNull();
     expect(screen.queryByText(/Ready-Made/)).toBeNull();
     expect(screen.queryByText(/Recommended/)).toBeNull();
 
+    const two = within(screen.getByTestId('browse-splits-days-2'));
+    expect(two.getByText('2 Days a Week')).toBeTruthy();
+    expect(two.getAllByTestId(/^browse-splits-split-/).map((card) => card.props.testID)).toEqual([
+      'browse-splits-split-upper-lower-2-day',
+      'browse-splits-split-full-body-ab-2-day',
+      'browse-splits-split-full-body-strength-hypertrophy-2-day',
+      'browse-splits-split-push-pull-2-day',
+    ]);
+    expect(
+      screen.getByTestId('browse-splits-split-full-body-strength-hypertrophy-2-day'),
+    ).toHaveTextContent(
+      /^Full Body.*Strength & Hypertrophy.*One day to move some serious weight\..*Full Body A – Strength Emphasis.*Full Body B – Hypertrophy Emphasis.*6–9 exercises a workout$/,
+    );
     const three = within(screen.getByTestId('browse-splits-days-3'));
     expect(three.getByText('3 Days a Week')).toBeTruthy();
     expect(three.getAllByTestId(/^browse-splits-split-/).map((card) => card.props.testID)).toEqual([
       'browse-splits-split-push-pull-legs-3-day',
       'browse-splits-split-arnold-split-3-day',
+      'browse-splits-split-full-body-abc-3-day',
+      'browse-splits-split-lower-upper-lower-3-day',
     ]);
     // Its name, its one-liner, its days, then how long its workouts are.
     expect(screen.getByTestId('browse-splits-split-push-pull-legs-3-day')).toHaveTextContent(
@@ -85,6 +105,7 @@ describe('Browse Splits', () => {
       'browse-splits-split-upper-lower-back-biceps-priority',
       'browse-splits-split-upper-lower-chest-priority',
       'browse-splits-split-upper-lower-back-glute-priority',
+      'browse-splits-split-upper-lower-upper-body-glute-priority',
     ]);
     expect(screen.getByTestId('browse-splits-split-upper-lower-glute-priority')).toHaveTextContent(
       /Glute Priority.*Peach first, everything else second.*Lower A – Glute Focus.*5–6 exercises a workout$/,
@@ -98,7 +119,7 @@ describe('Browse Splits', () => {
     const lines = screen
       .getAllByTestId(/^browse-splits-line-/)
       .map((line) => String(line.props.children));
-    expect(new Set(lines).size).toBe(11);
+    expect(new Set(lines).size).toBe(18);
     // Never who a split is written for (Harbir's call).
     expect(screen.getByTestId('browse-splits')).not.toHaveTextContent(/for (men|women)/i);
     expectNoBareText();

@@ -121,11 +121,12 @@ describe('who it is recommended to', () => {
   });
 
   it('after the Push / Pull / Legs in Find My Split, as Harbir matched them', () => {
-    for (const daysPerWeek of [3, 6]) {
-      const programs = findSplits({ ...man, daysPerWeek }).flatMap((s) =>
+    const programs = (daysPerWeek: number) =>
+      findSplits({ ...man, daysPerWeek }).flatMap((s) =>
         s.kind === 'program' ? [s.recommendation.program.id] : [],
       );
-      expect(programs).toEqual(['push-pull-legs', 'arnold-split']);
-    }
+    expect(programs(6)).toEqual(['push-pull-legs', 'arnold-split']);
+    // On 3 days his match is Push / Pull / Legs, then Full Body.
+    expect(programs(3)).toEqual(['push-pull-legs', 'full-body', 'arnold-split']);
   });
 });

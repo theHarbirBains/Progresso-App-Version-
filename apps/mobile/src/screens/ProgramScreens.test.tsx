@@ -659,7 +659,7 @@ describe('ProgramAddedScreen', () => {
 
     expect(screen.getByTestId('program-added')).toHaveTextContent(/Program Added!/);
     expect(screen.getByTestId('program-added-split')).toHaveTextContent(
-      /Test Split \(3-Day, Balanced\).*3-Day Split · Push · Pull · Legs/,
+      /Test Split \(Balanced\).*3-Day Split · Push · Pull · Legs/,
     );
     fireEvent.press(screen.getByTestId('program-added-view-split'));
     expect(navigation.navigate).toHaveBeenCalledWith('WorkoutSplitView', { splitId: 'split-9' });

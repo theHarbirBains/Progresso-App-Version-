@@ -222,6 +222,17 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
           audience: 'women',
         }),
       ),
+      // Harbir's Upper Body & Glute Priority (2026-12-04): glutes, shoulders and arms first, little
+      // direct quad and hamstring work, no chest exercise -- for anyone.
+      v(
+        'upper-body-glute-priority',
+        4,
+        focus('Upper Body & Glute Priority', {
+          emphasis: ['glutes', 'shoulders', 'arms'],
+          excludes: ['chest'],
+          categories: ['upper_lower'],
+        }),
+      ),
       v('strength', 4, asStrength()),
       v('powerbuilding', 4, focus('Powerbuilding', POWERBUILDING)),
       v('hypertrophy', 4, asHypertrophy()),
@@ -243,6 +254,9 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
       v('ab-2-day', 2, { ...focus('A / B'), ...asTimeEfficient }),
       v('ab-3-day', 3, focus('A / B')),
       v('abc-3-day', 3, focus('A / B / C')),
+      // Harbir's Full Body Strength & Hypertrophy A / B (2026-12-04): a strength day and a
+      // hypertrophy day.
+      v('strength-hypertrophy-2-day', 2, focus('Strength & Hypertrophy', POWERBUILDING)),
       v('strength', 3, asStrength()),
       v('hypertrophy', 3, asHypertrophy()),
       ...schedules('high-frequency', [4, 5], asHypertrophy('High Frequency')),
@@ -289,6 +303,14 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
     ],
   },
   single('upper-lower-upper-full-body', 'Upper / Lower / Upper / Full Body', TRADITIONAL, [4]),
+  // Harbir's Lower / Upper / Lower (2026-12-04): two lower days, quads first then glutes and
+  // hamstrings, round one upper day.
+  single(
+    'lower-upper-lower',
+    'Lower / Upper / Lower',
+    { ...TRADITIONAL, emphasis: ['legs', 'glutes'] },
+    [3],
+  ),
 
   // ---- Glute-focused, upper-body and preference-based, and muscle specialization ----
   ...(

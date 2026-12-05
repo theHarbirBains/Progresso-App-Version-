@@ -1125,7 +1125,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
   it('chooses a workout program in a sheet of its own, made their split with the account', async () => {
     await startAt('workoutSplit', { selectedSplitPresetId: null, skippedSplit: false });
     expect(await screen.findByTestId('onboarding-programs-open')).toHaveTextContent(
-      /Split Library.*142 splits in 9 categories/,
+      /Split Library.*145 splits in 9 categories/,
     );
 
     fireEvent.press(screen.getByTestId('onboarding-programs-open'));

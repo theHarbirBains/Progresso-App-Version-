@@ -2,7 +2,7 @@ import { findSplits, readyMadeFor, type SplitSuggestion } from './splitFinder';
 import { NO_PREFERENCES, type ProgramPreferences } from './recommendations';
 
 // Find My Split's suggestions (Harbir's matches, 2026-12-04), against the programs written so far
-// (Men's Push / Pull / Legs, 3-Day and 6-Day) and the real ready-made splits.
+// and the real ready-made splits.
 
 const someone: ProgramPreferences = {
   ...NO_PREFERENCES,
@@ -39,7 +39,6 @@ describe("the ready-made split for each number of days (Harbir's matches)", () =
 
 describe('Find My Split', () => {
   it('suggests the ready-made splits for their days when no written program fits', () => {
-    expect(names(findSplits(someone))).toEqual(['preset:ppl', 'preset:full-body']);
     expect(names(findSplits({ ...someone, daysPerWeek: 4 }))).toEqual([
       'preset:upper-lower',
       'preset:full-body',
@@ -51,15 +50,30 @@ describe('Find My Split', () => {
   });
 
   it('puts Full Body first for a beginner on 3 days', () => {
-    expect(names(findSplits({ ...someone, level: 'beginner' }))).toEqual([
+    expect(names(findSplits({ ...someone, level: 'beginner', sex: 'male' }))).toEqual([
+      'program:full-body/abc-3-day',
+      'program:push-pull-legs/3-day',
+      'program:arnold-split/3-day',
       'preset:full-body',
-      'preset:ppl',
     ]);
   });
 
+  it('follows his matches between written programs that fit as well: Full Body first on 1-2 days', () => {
+    for (const daysPerWeek of [1, 2]) {
+      expect(names(findSplits({ ...someone, daysPerWeek }))).toEqual([
+        'program:full-body/ab-2-day',
+        'program:upper-lower/2-day',
+        'program:push-pull/2-day',
+        'preset:full-body',
+      ]);
+    }
+    // A woman on 3 days: the Full Body A / B / C (his Push / Pull / Legs is recommended to men).
+    expect(names(findSplits(someone))[0]).toBe('program:full-body/abc-3-day');
+  });
+
   it('says why: their days a week, 1-2 as asked', () => {
-    const [first] = findSplits({ ...someone, daysPerWeek: 1 });
-    expect(first).toMatchObject({ kind: 'preset', reason: 'Fits your 1-2 days a week' });
+    const preset = findSplits({ ...someone, daysPerWeek: 1 }).find((s) => s.kind === 'preset');
+    expect(preset).toMatchObject({ reason: 'Fits your 1-2 days a week' });
     expect(findSplits({ ...someone, daysPerWeek: 4 })[0]).toMatchObject({
       reason: 'Fits your 4 days a week',
     });
@@ -67,8 +81,10 @@ describe('Find My Split', () => {
 
   it("puts a written program first on exactly their days, leaving out the ready-made split it's the same as", () => {
     const man = { ...someone, sex: 'male' as const };
+    // His match for 3 days: Push / Pull / Legs, then Full Body; the Arnold Split after them.
     expect(names(findSplits(man))).toEqual([
       'program:push-pull-legs/3-day',
+      'program:full-body/abc-3-day',
       'program:arnold-split/3-day',
       'preset:full-body',
     ]);

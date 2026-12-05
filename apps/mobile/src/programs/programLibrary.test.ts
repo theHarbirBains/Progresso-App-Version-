@@ -33,17 +33,17 @@ describe('the Workout Split Library', () => {
   it('keeps the list’s nine sections in its order', () => {
     expect(PROGRAM_LIBRARY.map((section) => [section.title, section.entries.length])).toEqual([
       ['Traditional Workout Splits', 16],
-      ['Upper / Lower Variations', 24],
-      ['Glute-Focused & Lower-Body Specialization', 20],
+      ['Upper / Lower Variations', 25],
+      ['Glute-Focused & Lower-Body Specialization', 21],
       ['Upper-Body & Preference-Based Splits', 19],
       ['Muscle Specialization', 19],
-      ['Strength Training', 15],
+      ['Strength Training', 16],
       ['Hypertrophy & Bodybuilding', 14],
       ['Time-Efficient Training', 10],
       ['Athletic & Hybrid Training', 14],
     ]);
     // A title in two sections is one split.
-    expect(LIBRARY_SPLIT_COUNT).toBe(142);
+    expect(LIBRARY_SPLIT_COUNT).toBe(145);
   });
 
   it('gives each title the days a week the list names', () => {
@@ -91,6 +91,7 @@ describe('the Workout Split Library', () => {
       ]);
     expect(at(2)).toEqual([
       ['traditional', 4],
+      ['strength', 1],
       ['time-efficient', 4],
     ]);
     expect(at(7)).toEqual([]);

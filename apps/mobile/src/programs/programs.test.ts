@@ -122,9 +122,9 @@ describe('reading a program', () => {
     expect(exerciseInfo('not-an-exercise')).toBeNull();
   });
 
-  it('names a split for its schedule and focus only where the program has several', () => {
+  it('names a split for its focus, and its schedule only where another schedule has the same', () => {
     expect(splitNameFor(TEST_PROGRAM, variationById(TEST_PROGRAM, 'three-strength'))).toBe(
-      'Test Split (3-Day, Strength Focus)',
+      'Test Split (Strength Focus)',
     );
     expect(splitNameFor(TEST_PROGRAM, variationById(TEST_PROGRAM, 'six'))).toBe(
       'Test Split (6-Day)',
