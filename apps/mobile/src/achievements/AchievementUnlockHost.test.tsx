@@ -92,9 +92,11 @@ describe('AchievementUnlockHost', () => {
       { achievementId: 'iron-regular', value: 34, level: 3 },
     ]);
 
+    // No all-caps kicker over it: the emblem and the name say what it is, the step the rest.
     expect(screen.getByTestId('achievement-unlock-awards')).toHaveTextContent(
-      /Level Up.*Iron Regular/,
+      /Iron Regular.*Level 2 → Level 3/,
     );
+    expect(screen.queryByText(/Level Up|Achievement Unlocked/i)).toBeNull();
     // Level 2 to 3: 75 AP; next, level 4 at 40 workouts for 100.
     expect(screen.getByTestId('achievement-unlock-step')).toHaveTextContent('Level 2 → Level 3');
     expect(screen.getByTestId('achievement-unlock-ap')).toHaveTextContent('+75 AP');
@@ -107,7 +109,7 @@ describe('AchievementUnlockHost', () => {
     renderHost([batch([['dedicated', 'Dedicated', 125]], 200)]);
 
     expect(screen.getByTestId('achievement-unlock-awards')).toHaveTextContent(
-      /Achievement Unlocked.*Dedicated.*Unlocked.*Dedicated, done/,
+      /Dedicated.*Unlocked.*Dedicated, done/,
     );
     expect(screen.getByTestId('achievement-unlock-ap')).toHaveTextContent('+125 AP');
     // 200 to 325 AP: Bronze IV to Bronze III, with 125 to go to Bronze II.
@@ -150,7 +152,7 @@ describe('AchievementUnlockHost', () => {
     renderHost([batch([['veteran', 'Veteran', 1000]], 1000)]);
 
     expect(screen.getByTestId('achievement-unlock-rank')).toHaveTextContent(
-      /New Rank.*Gold.*Gold V · 2,000 AP/,
+      /Gold.*New rank · Gold V · 2,000 AP/,
     );
     expect(screen.queryByTestId('achievement-unlock-awards')).toBeNull();
 
@@ -174,7 +176,7 @@ describe('AchievementUnlockHost', () => {
     ]);
 
     expect(screen.getByTestId('achievement-unlock-awards')).toHaveTextContent(
-      /5 Achievements Unlocked.*First Steps.*Unlocked.*\+25.*Split Creator.*and 1 more/,
+      /5 new achievements.*First Steps.*Unlocked.*\+25.*Split Creator.*and 1 more/,
     );
     expect(screen.getByTestId('achievement-unlock-ap')).toHaveTextContent('+225 AP');
   });

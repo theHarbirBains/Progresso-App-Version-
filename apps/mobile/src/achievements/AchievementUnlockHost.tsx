@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, StyleSheet, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { PrimaryButton, TextButton } from '../design/Button';
-import { GlassBackground } from '../design/GlassBackground';
+import { RollingNumber } from '../design/RollingNumber';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { useAppTheme } from '../theme/appThemeContext';
-import { withAlpha } from '../theme/accentColor';
 import { achievementStatuses, goalText, type AchievementStatus } from './achievementProgress';
 import type { AchievementDefinition } from './achievementQueries';
 import { useAchievements, type UnlockBatch } from './achievementsContext';
@@ -60,11 +59,18 @@ function stepText(up: LevelUp): string {
 
 /**
  * Shows each batch of newly awarded levels as it comes in -- never over a live workout, or the
- * Share page a finished workout lands on: it waits until you've left them. A new tier comes first, on its own: the emblem rising in, "New
- * Rank" and its name. Then the achievements: one with its emblem, name, the level it was at and
- * the one it's reached, the AP, and how far to its next level; several as a list, each with its
- * new level and AP, and the total. Under them the rank bar shows where you are now. Continue
- * goes on to the next batch; See Achievements opens the page.
+ * Share page a finished workout lands on: it waits until you've left them. A new tier comes
+ * first, on its own: the emblem rising in, its name, and "New rank · Gold V · 2,000 AP" under
+ * it. Then the achievements: one with its emblem, name, the level it was at and the one it's
+ * reached, the AP, and how far to its next level; several as a list under "3 new achievements",
+ * each with its new level and AP, and the total. Under them the rank bar shows where you are now.
+ * Continue goes on to the next batch; See Achievements opens the page.
+ *
+ * Meet Day (Harbir's no-AI-slop critique, 2026-12-05, F4 -- it was the generic game-trophy card,
+ * an all-caps "ACHIEVEMENT UNLOCKED" over everything): no kicker over a heading -- the emblem and
+ * the name say what it is, the line under them the rest, in sentence case; the raised surface
+ * with a hairline edge, never glass; Barlow Condensed names and mono figures; the card rises on a
+ * critically damped spring, and the AP rolls into place as a finished workout's totals do.
  */
 export function AchievementUnlockHost({
   currentRouteName,
@@ -94,10 +100,11 @@ export function AchievementUnlockHost({
     if (!visible) return;
     rise.setValue(reduceMotion ? 1 : 0);
     if (!reduceMotion) {
+      // Critically damped (damping 2·√stiffness): it settles without a bounce.
       Animated.spring(rise, {
         toValue: 1,
         stiffness: 160,
-        damping: 18,
+        damping: 25,
         mass: 1,
         useNativeDriver: true,
       }).start();
@@ -128,7 +135,6 @@ export function AchievementUnlockHost({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={finish}>
       <View style={styles.scrim}>
         <Animated.View testID="achievement-unlock" style={[styles.card, motion]}>
-          <GlassBackground />
           {/* Neither view is one accessible element: that would fold its Continue (and See
               Achievements) into a single element VoiceOver can't press. Each text and button is
               its own. */}
@@ -138,7 +144,6 @@ export function AchievementUnlockHost({
               style={styles.rankUp}
               accessibilityLiveRegion="polite"
             >
-              <Text style={styles.eyebrow}>New Rank</Text>
               <RankEmblem
                 tierIndex={after.tierIndex}
                 divisionIndex={after.divisionIndex}
@@ -150,8 +155,9 @@ export function AchievementUnlockHost({
               >
                 {after.tier.name}
               </Text>
-              <Text style={styles.rankLine}>
-                {after.label} · {after.points.toLocaleString('en-US')} AP
+              <Text style={styles.line}>
+                New rank · {after.label} ·{' '}
+                <Text style={styles.inlineFigure}>{after.points.toLocaleString('en-US')}</Text> AP
               </Text>
               <View style={styles.actions}>
                 <PrimaryButton
@@ -165,13 +171,11 @@ export function AchievementUnlockHost({
             </View>
           ) : (
             <View testID="achievement-unlock-awards" accessibilityLiveRegion="polite">
-              <Text style={styles.eyebrow}>
-                {single
-                  ? single.definition.kind === 'single' || single.from === 0
-                    ? 'Achievement Unlocked'
-                    : 'Level Up'
-                  : `${ups.length} Achievements Unlocked`}
-              </Text>
+              {single ? null : (
+                <Text style={styles.heading} accessibilityRole="header">
+                  {ups.length} new achievements
+                </Text>
+              )}
               {single ? (
                 <View style={styles.single}>
                   <AchievementEmblem
@@ -229,9 +233,11 @@ export function AchievementUnlockHost({
                   ) : null}
                 </View>
               )}
-              <Text testID="achievement-unlock-ap" style={[styles.ap, { color: accent.accent }]}>
-                +{total.toLocaleString('en-US')} AP
-              </Text>
+              <RollingNumber
+                testID="achievement-unlock-ap"
+                value={`+${total.toLocaleString('en-US')} AP`}
+                style={[styles.ap, { color: accent.accent }]}
+              />
               <View style={styles.rankRow}>
                 <RankEmblem
                   tierIndex={after.tierIndex}
@@ -286,17 +292,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
+  // Meet Day's raised card: the surface with a hairline edge, never glass.
   card: {
     borderRadius: radii.lg,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
     padding: spacing.xl,
     overflow: 'hidden',
-    backgroundColor: withAlpha(colors.surface, 0.92),
+    backgroundColor: colors.surface,
   },
-  eyebrow: {
-    ...typeScale.label,
-    color: colors.textSecondaryBright,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
+  heading: {
+    ...typeScale.title2,
+    color: colors.textPrimary,
     textAlign: 'center',
     marginBottom: spacing.lg,
   },
@@ -305,17 +313,25 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   rankName: {
-    ...typeScale.screenTitle,
+    ...typeScale.largeTitle,
     marginTop: spacing.md,
+  },
+  line: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  inlineFigure: {
+    fontFamily: fonts.mono,
+    color: colors.textPrimary,
   },
   single: {
     alignItems: 'center',
     gap: spacing.sm,
   },
   step: {
-    ...typeScale.label,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    ...typeScale.subhead,
+    fontWeight: '600',
   },
   next: {
     alignSelf: 'stretch',
@@ -323,17 +339,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.title2,
     color: colors.textPrimary,
     textAlign: 'center',
+    marginTop: spacing.xs,
   },
   description: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     textAlign: 'center',
   },
   list: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   listRow: {
     flexDirection: 'row',
@@ -344,24 +361,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listTitle: {
-    ...typeScale.callout,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   listStep: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   listAp: {
-    ...typeScale.statSmall,
+    ...typeScale.figureS,
     color: colors.textSecondaryBright,
   },
   more: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   ap: {
-    ...typeScale.statLarge,
-    textAlign: 'center',
+    ...typeScale.figureHero,
+    alignSelf: 'center',
     marginTop: spacing.lg,
   },
   rankRow: {
@@ -375,10 +392,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   rankLabel: {
-    ...typeScale.callout,
+    ...typeScale.headline,
   },
   rankLine: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   actions: {
