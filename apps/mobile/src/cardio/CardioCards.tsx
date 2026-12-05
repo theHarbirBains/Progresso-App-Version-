@@ -6,6 +6,7 @@ import { Text } from '../design/Text';
 import { colors, fonts, spacing, typeScale, widgetGap } from '../design/theme';
 import { formatRecentDate } from '../workouts/workoutFormat';
 import { Glyph } from '../design/Glyph';
+import { chunk } from '../lib/fetchAllRows';
 import {
   CARDIO_INFO,
   cardioDetails,
@@ -19,12 +20,6 @@ import {
 
 /** Figures three to a row: a last short row keeps each block its third. */
 const PER_ROW = 3;
-
-function rowsOf<T>(items: T[], size: number): T[][] {
-  const rows: T[][] = [];
-  for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
-  return rows;
-}
 
 /**
  * One cardio activity as its own widget -- the live workout's Cardio page and a finished
@@ -76,7 +71,7 @@ export function CardioActivityCard({
         accessible
         accessibilityLabel={figures.map((figure) => `${figure.label} ${figure.value}`).join(', ')}
       >
-        {rowsOf(figures, PER_ROW).map((row) => (
+        {chunk(figures, PER_ROW).map((row) => (
           <View key={row[0].key} style={styles.figureRow}>
             {row.map((figure) => (
               <StatBlock

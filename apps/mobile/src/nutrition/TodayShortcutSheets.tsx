@@ -9,17 +9,8 @@ import { colors, spacing, typeScale } from '../design/theme';
 import { FoodImage } from './FoodImage';
 import { useFoodLog } from './FoodLogProvider';
 import type { FoodLogRow } from './foodLogQueries';
-import { amountText, servingMeasures } from './logQuantity';
+import { logAmountText } from './FoodCarousel';
 import { wholeFigure } from './wholeFigures';
-
-/** A log's amount as it was typed, or in servings: "2 cookies", "150 g", "1 serving". */
-function logAmount(log: FoodLogRow): string {
-  return amountText(
-    log.enteredAmount ?? log.quantity,
-    log.enteredUnit ?? 'servings',
-    servingMeasures(log).pieces,
-  );
-}
 
 /** Logs to tick: each a row with its picture, name, amount and calories, and a tick. */
 function LogChecklist({
@@ -45,7 +36,7 @@ function LogChecklist({
             testID={`${testIDPrefix}-${log.id}`}
             leading={<FoodImage uri={log.imageUrl} name={log.foodNameSnapshot} size={44} />}
             title={log.foodNameSnapshot}
-            subtitle={`${logAmount(log)} · ${wholeFigure(log.calories)} cal`}
+            subtitle={`${logAmountText(log)} · ${wholeFigure(log.calories)} cal`}
             trailing={
               <Feather
                 name={ticked ? 'check-circle' : 'circle'}
@@ -53,7 +44,7 @@ function LogChecklist({
                 color={ticked ? accentColor : colors.textMuted}
               />
             }
-            accessibilityLabel={`${log.foodNameSnapshot}, ${logAmount(log)}, ${ticked ? 'selected' : 'not selected'}`}
+            accessibilityLabel={`${log.foodNameSnapshot}, ${logAmountText(log)}, ${ticked ? 'selected' : 'not selected'}`}
             divider={index > 0}
             onPress={() => onToggle(log.id)}
           />

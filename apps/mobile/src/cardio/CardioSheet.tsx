@@ -26,6 +26,7 @@ import {
   type CardioValues,
 } from './cardioActivities';
 import { Glyph } from '../design/Glyph';
+import { chunk } from '../lib/fetchAllRows';
 import type { CardioHistoryEntry } from './cardioQueries';
 
 interface Props {
@@ -194,7 +195,7 @@ export function CardioSheet({
           <Text style={styles.title}>Add Cardio</Text>
           <Text style={styles.caption}>What did you do?</Text>
           <View style={styles.grid}>
-            {rowsOf(order, COLUMNS).map((row) => (
+            {chunk(order, COLUMNS).map((row) => (
               <View key={row[0]} style={styles.gridRow}>
                 {row.map((activity) => (
                   <ActivityTile
@@ -322,17 +323,11 @@ export function CardioSheet({
 
 const NO_RECENT: CardioHistoryEntry[] = [];
 
-function rowsOf<T>(items: T[], size: number): T[][] {
-  const rows: T[][] = [];
-  for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
-  return rows;
-}
-
 /** Fields two to a row; a last one alone keeps its half. */
 function FieldGrid({ children }: { children: ReactNode[] }) {
   return (
     <View style={styles.fields}>
-      {rowsOf(children, 2).map((row, index) => (
+      {chunk(children, 2).map((row, index) => (
         <View key={index} style={styles.fieldRow}>
           {row.map((child, i) => (
             <View key={i} style={styles.field}>
