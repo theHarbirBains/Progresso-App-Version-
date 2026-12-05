@@ -152,9 +152,3 @@ export function finishGroup(accessToken: string, groupId: string): Promise<{ ok:
     },
   );
 }
-
-export function leaveGroup(accessToken: string, groupId: string): Promise<{ ok: true }> {
-  return request<{ ok: true }>(`/api/v1/groups/${encodeURIComponent(groupId)}/leave`, accessToken, {
-    method: 'POST',
-  });
-}

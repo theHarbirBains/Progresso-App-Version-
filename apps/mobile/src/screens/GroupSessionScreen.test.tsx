@@ -17,7 +17,6 @@ jest.mock('../auth/AuthProvider', () => ({
 jest.mock('../lib/api', () => ({
   finishGroup: jest.fn(),
   getGroup: jest.fn(),
-  leaveGroup: jest.fn(),
 }));
 
 jest.mock('../progress/useProgressTheme', () => ({

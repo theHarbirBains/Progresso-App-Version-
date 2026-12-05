@@ -71,84 +71,14 @@ export const progressStyles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
 
-  // A trainer's view of a client (TrainerClientDetailScreen): its section tabs, then the
-  // section in a card filling the rest.
+  // A trainer's view of a client (TrainerClientDetailScreen): its section tabs.
   tabsWrap: {
     paddingHorizontal: 0,
-  },
-  sectionCard: {
-    flex: 1,
-    marginHorizontal: 0,
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
   },
 
   // ProgressExerciseDetailScreen's scrolling body (the frame is `Screen`).
   detailContent: {
     paddingBottom: spacing.xxl,
-  },
-
-  // Featured exercise (ProgressExerciseDetailScreen)
-  featuredCurrent: {
-    ...typeScale.statMedium,
-    fontFamily: fonts.monoBold,
-    color: colors.textPrimary,
-    marginTop: spacing.sm,
-  },
-  featuredDelta: {
-    ...typeScale.secondary,
-    marginTop: 2,
-  },
-
-  // ProgressExerciseDetailScreen's Top Sets: each workout's heaviest set, newest first, as divided
-  // rows -- the date, and the set as a mono readout.
-  workoutTopSetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  workoutTopSetDivider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  workoutTopSetDate: {
-    ...typeScale.callout,
-    color: colors.textSecondary,
-  },
-  workoutTopSetValue: {
-    ...typeScale.statSmall,
-    color: colors.textPrimary,
-  },
-  // The value and the pencil saying the row opens to edit.
-  workoutTopSetEnd: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-
-  // Milestones (Progression Journey)
-  milestoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  milestoneDot: {
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill,
-  },
-  milestoneLabel: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
-    color: colors.textPrimary,
-  },
-  milestoneDate: {
-    ...typeScale.secondary,
-    color: colors.textMuted,
-    marginTop: 1,
   },
 
   // PRRow: a record on a hairline -- photo, name (headline), muted lines, then its figure in mono
@@ -240,14 +170,6 @@ export const progressStyles = StyleSheet.create({
     marginBottom: spacing.md,
   },
 
-  // OverviewSection's two top-level cards ("Your Progress", "Recent
-  // Milestones") -- a single AppCard each, never a card nested inside
-  // another card: the metric tiles/PR rows inside them stay subtle/dark
-  // (statTile below has no background of its own; PRRow's own rows use the
-  // shared divider pattern), not separate bright cards.
-  overviewCard: {
-    marginBottom: spacing.xxl,
-  },
   // ProgressCardHeader: a part's plain title (title3), its muted line, a link beside.
   overviewCardHeader: {
     flexDirection: 'row',
@@ -267,34 +189,6 @@ export const progressStyles = StyleSheet.create({
   overviewCardSubtitle: {
     ...typeScale.footnote,
     color: colors.textSecondary,
-  },
-
-  // Compact lifetime-stats row (shared with ProfileScreen's own stat grid)
-  statsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  statTile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  statTileValue: {
-    ...typeScale.statMedium,
-    color: colors.textPrimary,
-  },
-  statTileLabel: {
-    ...typeScale.secondary,
-    color: colors.textSecondary,
-  },
-
-  // "View All" link on a section header
-  viewAllText: {
-    ...typeScale.secondary,
-    fontFamily: fonts.semibold,
   },
 
   // All Time (AllTimeSection) and the other parts of Progress's tabs: the big figure's words with a
