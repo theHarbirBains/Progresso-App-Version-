@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { BottomSheet } from '../design/BottomSheet';
-import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
+import { SecondaryButton } from '../design/Button';
 import { CrossFade } from '../design/CrossFade';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
-import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
 import { UnderlineTabs } from '../design/UnderlineTabs';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { WorkoutFeedCard } from '../feed/WorkoutFeedCard';
 import {
   endTrainerClient,
@@ -27,35 +24,24 @@ import {
 import { formatWeightKg } from '../lib/units';
 import type { RootStackScreenProps } from '../navigation/types';
 import { ageFromBirthday } from '../nutrition/calorieEstimationInput';
-import { AllTimeSection } from '../progress/AllTimeSection';
-import { CardioProgressSection } from '../progress/CardioProgressSection';
 import { EditTopSetSheet, type TopSetToEdit } from '../progress/EditTopSetSheet';
-import { FigureGenderProvider } from '../progress/figureSex';
-import { computeLifetimeStats } from '../progress/lifetimeStats';
-import { MuscleActivitySection } from '../progress/MuscleActivitySection';
-import { SectionsInline } from '../progress/progressPage';
-import { CLIENT_PROGRESS_SECTIONS, type ProgressSection } from '../progress/progressSections';
-import { progressStyles } from '../progress/progressStyles';
-import { TopSetsSection } from '../progress/TopSetsSection';
+import type { ProgressSection } from '../progress/progressSections';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SettingsNote } from '../settings/SettingsList';
-import { settingsStyles } from '../settings/settingsStyles';
-import { withAlpha } from '../theme/accentColor';
-import { ClientAvatar } from '../trainer/ClientAvatar';
-import { ClientBody, type BodyChange } from '../trainer/ClientBody';
+import type { BodyChange } from '../trainer/ClientBody';
+import { ClientManageSheet } from '../trainer/ClientManageSheet';
 import { ClientOverview } from '../trainer/ClientOverview';
+import { ClientProfileTop } from '../trainer/ClientProfileTop';
+import { ClientProgressTab } from '../trainer/ClientProgressTab';
 import { ClientSplitSection } from '../trainer/ClientSplitSection';
 import { fetchClientWorkoutFeed, fetchOpenLiveSession } from '../trainer/clientQueries';
 import { fetchClientsNextDays } from '../trainer/clientSplit';
-import { lastTrainedText, trainingFrom } from '../trainer/clientTraining';
+import { trainingFrom } from '../trainer/clientTraining';
 import { clientSinceText, trainerClientStatusLabel } from '../trainer/trainerLabels';
-import { WeekStrip } from '../trainer/WeekStrip';
 import {
   fetchAllExerciseHistory,
-  groupByExercise,
   type HistoricalSetWithExercise,
 } from '../workouts/allExerciseHistoryQueries';
-import { workingSets } from '../workouts/exerciseHistoryGrouping';
 import { fetchAllCompletedWorkouts } from '../progress/progressStatsQueries';
 import {
   fetchAllExerciseRecords,
@@ -267,19 +253,6 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
   const title = client?.displayName ?? clientName ?? 'Client';
   const canLog = client?.status === 'active';
 
-  // Same derivations ProgressOverviewScreen makes from useAllTimeStats(),
-  // just over this client's own fetched history instead of the signed-in
-  // trainer's -- see the comment on fetchAllCompletedWorkouts/
-  // fetchAllExerciseHistory in load() above.
-  const progressGroups = useMemo(
-    () => groupByExercise(data?.allSetHistory ?? []),
-    [data?.allSetHistory],
-  );
-  const lifetimeStats = useMemo(
-    () => computeLifetimeStats(data?.allWorkouts ?? []),
-    [data?.allWorkouts],
-  );
-  const totalPRs = (data?.oneRepMaxes.length ?? 0) + (data?.exerciseRecords.length ?? 0);
   // Their week and counts, from the finished workouts already read.
   const training = useMemo(
     () =>
@@ -301,13 +274,6 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
       ? clientSinceText(client.clientSince)
       : trainerClientStatusLabel(client)
     : null;
-  // Their height and weight: a client you track or made, or (with the server's say-so) one with
-  // an account of their own -- only while you train them.
-  const bodyEditable = canLog;
-  const weekLine = [
-    `${training.thisWeek} ${training.thisWeek === 1 ? 'workout' : 'workouts'} this week`,
-    `Last trained ${lastTrainedText(training.lastTrainedAt).toLowerCase()}`,
-  ].join(' · ');
   // The four Progress section components type their own `navigation` prop as
   // RootStackScreenProps<'ProgressOverview'>['navigation'] -- cosmetic, since
   // all they ever call on it is `.navigate()`, which accepts any route in the
@@ -364,104 +330,34 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
       {data && client ? (
         <>
-          {/* Who they are, centred as a profile's top: their framed picture, name, how long
-              they've been your client and what's next on their split. */}
-          <View testID="trainer-client-profile" style={styles.profile}>
-            <View style={styles.hero}>
-              <ClientAvatar
-                name={title}
-                avatarUrl={client.avatarUrl}
-                rankPeak={client.rankPeak}
-                size={104}
-                live={liveSession !== null}
-                entrance
-                testID="trainer-client-avatar"
-              />
-              <Text style={styles.name} numberOfLines={2} accessibilityRole="header">
-                {title}
-              </Text>
-              {client.username ? (
-                <Text testID="trainer-client-username" style={styles.username}>
-                  @{client.username}
-                </Text>
-              ) : null}
-              {standing ? (
-                <Text testID="trainer-client-status" style={styles.status}>
-                  {standing}
-                </Text>
-              ) : null}
-              {canLog && nextDayName !== undefined ? (
-                <View
-                  testID="trainer-client-next"
-                  style={[styles.nextPill, { backgroundColor: withAlpha(theme.accent, 0.14) }]}
-                >
-                  <Feather name="calendar" size={13} color={theme.accent} />
-                  <Text style={[styles.nextText, { color: theme.accent }]} numberOfLines={1}>
-                    {nextDayName ? `Next: ${nextDayName}` : 'No split yet'}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            <ClientBody client={client} age={age} editable={bodyEditable} onSave={saveBody} />
-
-            {canLog ? (
-              <View testID="trainer-client-week" style={styles.week}>
-                <WeekStrip week={training.week} testID="trainer-client-week-days" />
-                <Text testID="trainer-client-last-trained" style={styles.weekLine}>
-                  {weekLine}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Their live workout, run on your phone: Start opens Start Workout on their split --
-                no asking them, your link is their say-so (Harbir's call, 2026-12-04) -- or Resume
-                the one going; beside it, a workout they've done already. */}
-            <View style={styles.actions}>
-              <View style={styles.action}>
-                {canLog && liveSession ? (
-                  <PrimaryButton
-                    testID="trainer-client-resume-live"
-                    label="Resume Workout"
-                    icon="play"
-                    accentColor={theme.accent}
-                    onAccentColor={theme.onAccent}
-                    onPress={() =>
-                      navigation.navigate('TrainerLiveWorkout', {
-                        workoutId: liveSession.id,
-                        clientId,
-                        clientName: title,
-                      })
-                    }
-                  />
-                ) : (
-                  <PrimaryButton
-                    testID="trainer-client-start-workout"
-                    label="Start Workout"
-                    icon="play"
-                    disabled={!canLog}
-                    accentColor={theme.accent}
-                    onAccentColor={theme.onAccent}
-                    onPress={() =>
-                      navigation.navigate('NewWorkout', { client: { id: clientId, name: title } })
-                    }
-                  />
-                )}
-              </View>
-              <View style={styles.action}>
-                <SecondaryButton
-                  testID="trainer-client-log-workout"
-                  label="Log Past"
-                  icon="edit-3"
-                  disabled={!canLog}
-                  accessibilityLabel="Log Past Workout"
-                  onPress={() =>
-                    navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
-                  }
-                />
-              </View>
-            </View>
-          </View>
+          {/* Who they are, centred as a profile's top -- their height, weight and age (changeable,
+              a client you track or made, or with the server's say-so one with an account of their
+              own, only while you train them), their week, then Start (or Resume) and Log Past. */}
+          <ClientProfileTop
+            client={client}
+            title={title}
+            standing={standing}
+            canLog={canLog}
+            nextDayName={nextDayName}
+            live={liveSession !== null}
+            training={training}
+            age={age}
+            onSaveBody={saveBody}
+            accent={theme.accent}
+            onAccent={theme.onAccent}
+            onResume={() =>
+              liveSession &&
+              navigation.navigate('TrainerLiveWorkout', {
+                workoutId: liveSession.id,
+                clientId,
+                clientName: title,
+              })
+            }
+            onStart={() =>
+              navigation.navigate('NewWorkout', { client: { id: clientId, name: title } })
+            }
+            onLog={() => navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })}
+          />
 
           <UnderlineTabs<Tab>
             categories={[
@@ -579,149 +475,44 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
             ) : null}
 
             {tab === 'progress' ? (
-              <>
-                <View style={progressStyles.tabsWrap}>
-                  <UnderlineTabs
-                    testID="trainer-client-progress-tabs"
-                    categories={CLIENT_PROGRESS_SECTIONS}
-                    active={progressSection}
-                    onSelect={setProgressSection}
-                    accentColor={theme.accent}
-                    compact
-                  />
-                </View>
-
-                {/* In the gutter, as Progress itself gives its sections -- laid out in this page's
-                    own scroll, on the client's own figure. */}
-                <SectionsInline>
-                  <FigureGenderProvider gender={client.gender}>
-                    <View testID="trainer-client-progress-section" style={styles.section}>
-                      {progressSection === 'TopSets' ? (
-                        <TopSetsSection
-                          rangeFor={rangeFor}
-                          history={data.allSetHistory}
-                          weightUnit={CLIENT_WEIGHT_UNIT}
-                          accentColor={theme.accent}
-                          onAccentColor={theme.onAccent}
-                          navigation={progressNavigation}
-                          opensExercise={false}
-                          onEdit={canLog ? setEditing : undefined}
-                        />
-                      ) : null}
-
-                      {progressSection === 'Muscles' ? (
-                        <MuscleActivitySection
-                          ownerId={clientId}
-                          readAgain={focusKey}
-                          accentColor={theme.accent}
-                          onAccentColor={theme.onAccent}
-                          weightUnit={CLIENT_WEIGHT_UNIT}
-                        />
-                      ) : null}
-
-                      {progressSection === 'Cardio' ? (
-                        <CardioProgressSection
-                          ownerId={clientId}
-                          accentColor={theme.accent}
-                          onAccentColor={theme.onAccent}
-                          onOpenWorkout={(workoutId) =>
-                            navigation.navigate('WorkoutDetail', {
-                              workoutId,
-                              clientId,
-                              clientName: title,
-                            })
-                          }
-                        />
-                      ) : null}
-
-                      {progressSection === 'AllTime' ? (
-                        <AllTimeSection
-                          rangeFor={rangeFor}
-                          groups={progressGroups}
-                          history={data.allSetHistory}
-                          completedWorkouts={data.allWorkouts}
-                          lifetimeStats={lifetimeStats}
-                          totalCompletedSets={workingSets(data.allSetHistory).length}
-                          totalPRs={totalPRs}
-                          oneRepMaxes={data.oneRepMaxes}
-                          weightUnit={CLIENT_WEIGHT_UNIT}
-                          accentColor={theme.accent}
-                          navigation={progressNavigation}
-                        />
-                      ) : null}
-                    </View>
-                  </FigureGenderProvider>
-                </SectionsInline>
-              </>
+              <ClientProgressTab
+                section={progressSection}
+                onSection={setProgressSection}
+                clientId={clientId}
+                gender={client.gender}
+                allWorkouts={data.allWorkouts}
+                allSetHistory={data.allSetHistory}
+                oneRepMaxes={data.oneRepMaxes}
+                exerciseRecords={data.exerciseRecords}
+                rangeFor={rangeFor}
+                weightUnit={CLIENT_WEIGHT_UNIT}
+                readAgain={focusKey}
+                accent={theme.accent}
+                onAccent={theme.onAccent}
+                navigation={progressNavigation}
+                onEditTopSet={canLog ? setEditing : undefined}
+                onOpenWorkout={(workoutId) =>
+                  navigation.navigate('WorkoutDetail', { workoutId, clientId, clientName: title })
+                }
+              />
             ) : null}
           </CrossFade>
         </>
       ) : null}
 
-      <BottomSheet
+      <ClientManageSheet
         visible={manageOpen}
         onClose={() => setManageOpen(false)}
-        testID="trainer-client-manage-sheet"
-      >
-        <Text accessibilityRole="header" style={settingsStyles.sheetTitle}>
-          Manage
-        </Text>
-        {client && client.status === 'active' ? (
-          <ListRow
-            testID="trainer-client-rep-ranges"
-            title="Rep Ranges"
-            subtitle="Their range, and exercises outside it"
-            onPress={() => {
-              setManageOpen(false);
-              navigation.navigate('TrainerClientRepRanges', { clientId, clientName: title });
-            }}
-          />
-        ) : null}
-        {client && client.status === 'active' ? (
-          <ListRow
-            testID="trainer-client-group"
-            title="Group Workout"
-            subtitle="Coach them with other clients at once"
-            divider
-            onPress={() => {
-              setManageOpen(false);
-              navigation.navigate('TrainerGroupStart', { clientIds: [clientId] });
-            }}
-          />
-        ) : null}
-        {client?.source === 'managed' ? (
-          <ListRow
-            testID="trainer-client-edit"
-            title="Edit Details"
-            divider
-            onPress={() => {
-              setManageOpen(false);
-              navigation.navigate('TrainerEditClient', { clientId });
-            }}
-          />
-        ) : null}
-        {client?.awaitingClaim ? (
-          <ListRow
-            testID="trainer-client-claim-code"
-            title="Get Claim Code"
-            subtitle="Hand this to them so they can link their history"
-            divider
-            onPress={() => {
-              setManageOpen(false);
-              void getClaimCode();
-            }}
-          />
-        ) : null}
-        <View style={styles.endAction}>
-          <TextButton
-            testID="trainer-client-end-link"
-            label={ending ? 'Ending…' : 'End Trainer Link'}
-            destructive
-            disabled={ending}
-            onPress={confirmEnd}
-          />
-        </View>
-      </BottomSheet>
+        client={client}
+        ending={ending}
+        onRepRanges={() =>
+          navigation.navigate('TrainerClientRepRanges', { clientId, clientName: title })
+        }
+        onGroup={() => navigation.navigate('TrainerGroupStart', { clientIds: [clientId] })}
+        onEdit={() => navigation.navigate('TrainerEditClient', { clientId })}
+        onClaimCode={() => void getClaimCode()}
+        onEnd={confirmEnd}
+      />
       <EditTopSetSheet
         target={editing}
         weightUnit={CLIENT_WEIGHT_UNIT}
@@ -742,67 +533,6 @@ const styles = StyleSheet.create({
   gutter: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-  },
-  // A Progress section in the gutter, a little below its tabs.
-  section: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-  },
-  profile: {
-    gap: spacing.xl,
-    paddingHorizontal: spacing.lg,
-  },
-  hero: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  name: {
-    ...typeScale.title1,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    marginTop: spacing.md,
-  },
-  username: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
-  },
-  status: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  nextPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-    marginTop: spacing.sm,
-    maxWidth: '100%',
-  },
-  nextText: {
-    ...typeScale.label,
-    flexShrink: 1,
-  },
-  week: {
-    gap: spacing.md,
-    paddingVertical: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-  },
-  weekLine: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  action: {
-    flex: 1,
   },
   maxRow: {
     flexDirection: 'row',
@@ -827,9 +557,5 @@ const styles = StyleSheet.create({
     ...typeScale.subhead,
     color: colors.textMuted,
     textAlign: 'center',
-  },
-  endAction: {
-    marginTop: spacing.md,
-    alignItems: 'flex-start',
   },
 });
