@@ -52,9 +52,12 @@ import {
 import { fetchMuscleActivity, type ActivityEntry } from './muscleActivityQueries';
 import { ProgressCardHeader } from './ProgressCardHeader';
 
-const FIGURE_HEIGHT = 270;
-/** The coin, one face at a time: taller than either figure side by side. */
-const COIN_HEIGHT = 340;
+const FIGURE_HEIGHT = 300;
+/**
+ * The coin, one face at a time: taller than either figure side by side -- and the map's own
+ * room, no lines of words under it (Harbir's call, 2026-12-05).
+ */
+const COIN_HEIGHT = 400;
 /** How many muscles Muscle Breakdown lists before View All Muscles. */
 const ROWS_SHOWN = 6;
 /** How many of a group's exercises its row lists, opened. */
@@ -586,7 +589,8 @@ export function MuscleActivitySection({
           />
         </TutorialTarget>
 
-        {/* The legend, on one line: each colour, then what it means. */}
+        {/* The legend, one row spread across the page: each colour and its name -- what each
+            means is VoiceOver's alone, never more words on the page (Harbir's call, 2026-12-05). */}
         <View
           testID="muscle-activity-legend"
           style={styles.legend}
@@ -597,20 +601,11 @@ export function MuscleActivitySection({
         >
           {ACTIVITY_LEVELS.map((level) => (
             <View key={level} style={styles.legendItem}>
-              <Swatch color={LEVEL_COLORS[level]} size={8} />
+              <Swatch color={LEVEL_COLORS[level]} size={10} />
               <Text style={styles.legendName}>{ACTIVITY_LEVEL_LABELS[level]}</Text>
             </View>
           ))}
         </View>
-        <Text testID="muscle-activity-legend-notes" style={styles.legendNotes}>
-          {ACTIVITY_LEVELS.map(
-            (level) => `${ACTIVITY_LEVEL_LABELS[level]}: ${ACTIVITY_LEVEL_NOTES[level]}`,
-          ).join(' · ')}
-        </Text>
-
-        <Text style={styles.note}>
-          Only each exercise&apos;s main muscle counts, from the sets you&apos;ve logged.
-        </Text>
       </View>
 
       {/* Then the figures, for the period chosen right above them. */}
@@ -817,37 +812,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
 
-  // The legend: one line of dots and names.
+  // The legend: one row of dots and names, spread evenly across the page under the map.
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-evenly',
     columnGap: spacing.md,
     rowGap: spacing.xs,
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   legendName: {
     ...typeScale.footnote,
     color: colors.textSecondaryBright,
-  },
-  // What each colour means, under the dots.
-  legendNotes: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.sm,
-  },
-  note: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-    marginTop: spacing.md,
-    textAlign: 'center',
   },
 
   // Training Balance: one bar in two, then each half's share, volume and sets.

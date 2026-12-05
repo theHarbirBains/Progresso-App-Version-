@@ -93,18 +93,18 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     expect(screen.getByTestId('muscle-activity-map')).toHaveTextContent(/Muscle Heat Map/);
   });
 
-  it('says what each colour means: fatigued, recovering, fresh, not trained', async () => {
+  it('names each colour under the map, and VoiceOver hears what each means', async () => {
     await renderScreen();
-    // The legend on one line, what each means under it -- read out in full by VoiceOver.
+    // The legend alone under the map -- no lines of words (Harbir's call, 2026-12-05); what each
+    // colour means is read out by VoiceOver.
     const legend = screen.getByTestId('muscle-activity-legend');
     expect(legend).toHaveTextContent(/Fatigued.*Recovering.*Fresh.*Not Trained/);
     expect(legend.props.accessibilityLabel).toMatch(
       /Fatigued, today or yesterday.*Recovering, 2 days ago.*Fresh, 3\+ days ago.*Not Trained, none in 90 days/,
     );
-    expect(screen.getByTestId('muscle-activity-legend-notes')).toHaveTextContent(
-      /Fatigued: today or yesterday · Recovering: 2 days ago · Fresh: 3\+ days ago · Not Trained: none in 90 days/,
-    );
-    expect(screen.getByText(/Only each exercise's main muscle counts/)).toBeTruthy();
+    expect(screen.queryByTestId('muscle-activity-legend-notes')).toBeNull();
+    expect(screen.queryByText(/today or yesterday/)).toBeNull();
+    expect(screen.queryByText(/main muscle counts/)).toBeNull();
   });
 
   it('leads with the heat map, then the period and the figures it’s for (Harbir, 2026-12-04)', async () => {
