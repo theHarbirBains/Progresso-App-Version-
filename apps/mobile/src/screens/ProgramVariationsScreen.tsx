@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { AppHeader } from '../design/AppHeader';
 import { EmptyState } from '../design/EmptyState';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import { Screen } from '../design/Screen';
 import { SectionHeader } from '../design/SectionHeader';
 import { spacing } from '../design/theme';
@@ -15,7 +15,6 @@ import {
   variationLabel,
   variationsOn,
 } from '../programs/programs';
-import { useAppTheme } from '../theme/appThemeContext';
 import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramVariations'>;
@@ -25,7 +24,6 @@ type Props = RootStackScreenProps<'ProgramVariations'>;
  * line, the one showing ticked. Choosing one goes back to the program on it.
  */
 export function ProgramVariationsScreen({ navigation, route }: Props) {
-  const accent = useAppTheme().accent.accent;
   const program = programById(route.params.programId);
 
   if (!program) {
@@ -60,13 +58,7 @@ export function ProgramVariationsScreen({ navigation, route }: Props) {
               key={variation.id}
               first={index === 0}
               testID={`program-variation-${variation.id}`}
-              leading={
-                <GlyphWell
-                  icon={variation.default ? 'sliders' : 'zap'}
-                  accentColor={accent}
-                  size={40}
-                />
-              }
+              leading={<Glyph icon={variation.default ? 'sliders' : 'zap'} />}
               title={`${variationLabel(variation)}${variation.default ? ' (Default)' : ''}`}
               pill={`${variation.daysPerWeek} days a week`}
               description={variation.focusNote ?? variation.note}

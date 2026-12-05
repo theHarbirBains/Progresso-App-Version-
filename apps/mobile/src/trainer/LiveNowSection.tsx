@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from '../design/Text';
-import { radii, spacing, typeScale } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
 import type { GroupSummary } from '../lib/api';
 import { SettingsGroup, SettingsRow } from '../settings/SettingsList';
 import { withAlpha } from '../theme/accentColor';
@@ -71,7 +71,7 @@ export function LiveNowSection({
         <SettingsRow
           key={group.id}
           testID={`${testID}-group-${group.id}`}
-          leading={<GroupWell accent={accent} />}
+          leading={<GroupPicture />}
           title={group.name}
           subtitle={`Group workout · ${startedLabel(group.startedAt)}`}
           trailing={<ResumePill accent={accent} />}
@@ -85,17 +85,19 @@ export function LiveNowSection({
   );
 }
 
-/** A group's glyph in a well of the accent's tint, the size of a client's picture. */
-export function GroupWell({ accent, size = 44 }: { accent: string; size?: number }) {
+/**
+ * A group's place among clients' pictures, the size of one: the raised surface a picture with
+ * none shows (`Avatar`'s), its `users` glyph in `textSecondary` -- never a well of the accent
+ * (Meet Day has none; the no-AI-slop critique, 2026-12-05).
+ */
+export function GroupPicture({ size = 44 }: { size?: number }) {
   return (
     <View
-      style={[
-        styles.well,
-        { width: size, height: size, borderRadius: size / 2 },
-        { backgroundColor: withAlpha(accent, 0.14) },
-      ]}
+      style={[styles.picture, { width: size, height: size, borderRadius: size / 2 }]}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
     >
-      <Feather name="users" size={Math.round(size * 0.45)} color={accent} />
+      <Feather name="users" size={Math.round(size * 0.45)} color={colors.textSecondary} />
     </View>
   );
 }
@@ -111,9 +113,10 @@ function ResumePill({ accent }: { accent: string }) {
 }
 
 const styles = StyleSheet.create({
-  well: {
+  picture: {
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surfaceRaised,
   },
   resume: {
     flexDirection: 'row',

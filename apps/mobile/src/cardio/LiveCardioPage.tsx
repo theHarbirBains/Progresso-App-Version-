@@ -8,7 +8,7 @@ import { RiseInStack } from '../design/RiseIn';
 import { SectionHeader } from '../design/SectionHeader';
 import { spacing } from '../design/theme';
 import { formatRecentDate } from '../workouts/workoutFormat';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import { CardioActivityCard, CardioTotalsCard } from './CardioCards';
 import { CARDIO_INFO, cardioDetails, cardioKey, cardioName, lastTimeFor } from './cardioActivities';
 import type { CardioEntry, CardioHistoryEntry } from './cardioQueries';
@@ -53,7 +53,7 @@ export function LiveCardioPage({
       {entries.length === 0 ? (
         <Card testID={`${testID}-empty`}>
           <EmptyState
-            icon={<GlyphWell icon="activity" accentColor={accentColor} size={44} />}
+            icon={<Glyph icon="activity" size={28} />}
             title="No cardio yet"
             description="Before, between or after your lifts — add it here."
             action={{ label: '+ Add Cardio', onPress: onAdd, testID: `${testID}-add` }}
@@ -94,9 +94,7 @@ export function LiveCardioPage({
             <ListRow
               key={done.id}
               testID={`${testID}-again-${cardioKey(done)}`}
-              leading={
-                <GlyphWell icon={CARDIO_INFO[done.activity].icon} accentColor={accentColor} />
-              }
+              leading={<Glyph icon={CARDIO_INFO[done.activity].icon} />}
               title={cardioName(done)}
               subtitle={cardioDetails(done)}
               detail={`Last done ${formatRecentDate(done.performedAt)}`}

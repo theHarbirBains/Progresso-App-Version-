@@ -4,9 +4,8 @@ import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from '../social/RankFrame';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import { CARDIO_INFO, cardioDetails, cardioName } from '../cardio/cardioActivities';
-import { useAppTheme } from '../theme/appThemeContext';
 import type { EnrichedWorkoutSummary } from '../workouts/workoutHistoryEnrichment';
 import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
 import { formatCardDate, formatCardDuration } from '../workouts/workoutFormat';
@@ -77,7 +76,6 @@ export function WorkoutFeedCard({
 }: Props) {
   const cardio = workout.cardio ?? [];
   const cardioOnly = cardio.length > 0 && workout.completedSetCount === 0;
-  const accent = useAppTheme().accent.accent;
   // The author, More, like and comment are buttons of their own, so the row isn't one accessible
   // element folding them in: VoiceOver reaches each, and the workout's name opens it.
   const ownButtons = Boolean(onAuthorPress || social || actions);
@@ -189,7 +187,7 @@ export function WorkoutFeedCard({
                 accessible
                 accessibilityLabel={`${cardioName(entry)}: ${cardioDetails(entry)}`}
               >
-                <GlyphWell icon={CARDIO_INFO[entry.activity].icon} accentColor={accent} size={24} />
+                <Glyph icon={CARDIO_INFO[entry.activity].icon} size={16} />
                 <Text style={styles.cardioLine} numberOfLines={1}>
                   <Text style={styles.cardioName}>{cardioName(entry)}</Text> ·{' '}
                   {cardioDetails(entry)}

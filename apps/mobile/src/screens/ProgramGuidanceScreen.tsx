@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import { Screen } from '../design/Screen';
 import { SectionHeader } from '../design/SectionHeader';
 import { Text } from '../design/Text';
@@ -10,7 +10,6 @@ import type { RootStackScreenProps } from '../navigation/types';
 import { CheckLine } from '../programs/ProgramParts';
 import { GUIDANCE_TOPICS, programById } from '../programs/programs';
 import type { GuidanceTopic } from '../programs/programTypes';
-import { useAppTheme } from '../theme/appThemeContext';
 import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'ProgramGuidance'>;
@@ -40,7 +39,6 @@ const IN_PROGRESSO: Record<GuidanceTopic, string[]> = {
  * some), and how Progresso helps with it.
  */
 export function ProgramGuidanceScreen({ navigation, route }: Props) {
-  const accent = useAppTheme().accent.accent;
   const program = programById(route.params.programId);
   const topic = GUIDANCE_TOPICS.find((t) => t.topic === route.params.topic) ?? GUIDANCE_TOPICS[0]!;
   const words = program?.guidance?.[topic.topic] ?? [];
@@ -53,7 +51,7 @@ export function ProgramGuidanceScreen({ navigation, route }: Props) {
     >
       <AppCard hero>
         <View style={styles.head}>
-          <GlyphWell icon={topic.icon} accentColor={accent} size={44} />
+          <Glyph icon={topic.icon} size={24} />
           <View style={styles.headText}>
             <Text style={styles.title}>{topic.title}</Text>
             <Text style={styles.summary}>{topic.summary}</Text>

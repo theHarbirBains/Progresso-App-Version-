@@ -4,7 +4,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
@@ -85,7 +85,7 @@ export function ProgramAddedScreen({ navigation, route }: Props) {
       {variation ? (
         <AppCard testID="program-added-split">
           <View style={styles.splitRow}>
-            <GlyphWell icon="calendar" accentColor={accent.accent} size={40} />
+            <Glyph icon="calendar" />
             <View style={styles.splitText}>
               <Text style={styles.splitName}>{splitName}</Text>
               <Text style={styles.splitDays}>

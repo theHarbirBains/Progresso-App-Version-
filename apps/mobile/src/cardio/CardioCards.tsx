@@ -5,7 +5,7 @@ import { StatBlock } from '../design/StatBlock';
 import { Text } from '../design/Text';
 import { colors, fonts, spacing, typeScale, widgetGap } from '../design/theme';
 import { formatRecentDate } from '../workouts/workoutFormat';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import {
   CARDIO_INFO,
   cardioDetails,
@@ -56,7 +56,7 @@ export function CardioActivityCard({
       accessibilityLabel={onEdit ? `${name}: ${cardioDetails(entry)}. Change or remove` : undefined}
     >
       <View style={styles.heading}>
-        <GlyphWell icon={CARDIO_INFO[entry.activity].icon} accentColor={accentColor} />
+        <Glyph icon={CARDIO_INFO[entry.activity].icon} />
         <Text testID={`${testID}-name`} style={styles.name} numberOfLines={1}>
           {name}
         </Text>
@@ -121,7 +121,7 @@ export function CardioTotalsCard({
   return (
     <Card testID={testID}>
       <View style={styles.heading}>
-        <GlyphWell icon="activity" accentColor={accentColor} />
+        <Glyph icon="activity" />
         <Text style={styles.name}>Cardio</Text>
       </View>
       <View style={styles.figureRow}>

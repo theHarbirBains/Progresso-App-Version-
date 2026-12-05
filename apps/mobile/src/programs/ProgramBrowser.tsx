@@ -6,7 +6,7 @@ import { BottomSheet } from '../design/BottomSheet';
 import { TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { FilterPill } from '../design/FilterPill';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import { ListRow } from '../design/ListRow';
 import { SectionHeader } from '../design/SectionHeader';
 import { SegmentedControl } from '../design/SegmentedControl';
@@ -249,7 +249,7 @@ function LibrarySectionBlock({
   return (
     <View style={styles.section} testID={testID}>
       <View style={styles.sectionHead} accessibilityRole="header">
-        <GlyphWell icon={section.icon} accentColor={accent.accent} />
+        <Glyph icon={section.icon} />
         <View style={styles.sectionWords}>
           <Text style={styles.sectionTitle}>{section.title}</Text>
           <Text style={styles.sectionBlurb}>{section.blurb}</Text>

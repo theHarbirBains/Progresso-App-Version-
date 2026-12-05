@@ -5,7 +5,7 @@ import { ListRow } from '../design/ListRow';
 import { SectionHeader } from '../design/SectionHeader';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale, widgetGap } from '../design/theme';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import { CardioActivityCard } from './CardioCards';
 import { cardioDetails, cardioName, type CardioValues } from './cardioActivities';
 import { formatMinutes, type WorkoutTimes } from './workoutTime';
@@ -113,7 +113,7 @@ export function WorkoutCardio<T extends CardioValues>({
       ))}
       <Card testID={`${testID}-times`}>
         <View style={styles.timeHeading}>
-          <GlyphWell icon="clock" accentColor={accentColor} />
+          <Glyph icon="clock" />
           <Text style={styles.timeTitle}>Time</Text>
         </View>
         {times.strengthSeconds !== null ? (

@@ -19,7 +19,7 @@ import {
   settingsListStyles,
 } from '../settings/SettingsList';
 import { ClientAvatar } from '../trainer/ClientAvatar';
-import { GroupWell, LiveNowSection } from '../trainer/LiveNowSection';
+import { GroupPicture, LiveNowSection } from '../trainer/LiveNowSection';
 import { clientName, pickableClients } from '../trainer/clientPicker';
 import {
   fetchMyOpenLiveSessions,
@@ -151,7 +151,7 @@ export function TrainerSessionsScreen({ navigation }: Props) {
           <SettingsRow
             testID="trainer-sessions-start-group"
             first
-            leading={<GroupWell accent={theme.accent} />}
+            leading={<GroupPicture />}
             title="Group Workout"
             subtitle="Coach several clients at once — just them, not you"
             onPress={() => navigation.navigate('TrainerGroupStart')}

@@ -25,7 +25,7 @@ import {
   type CardioProblem,
   type CardioValues,
 } from './cardioActivities';
-import { GlyphWell } from '../design/GlyphWell';
+import { Glyph } from '../design/Glyph';
 import type { CardioHistoryEntry } from './cardioQueries';
 
 interface Props {
@@ -227,7 +227,7 @@ export function CardioSheet({
         >
           <Text style={styles.caption}>{entry ? 'Edit Cardio' : 'Add Cardio'}</Text>
           <View testID={id('heading')} style={styles.heading}>
-            <GlyphWell icon={info.icon} accentColor={accentColor} />
+            <Glyph icon={info.icon} size={22} />
             <Text testID={id('activity')} style={styles.title} numberOfLines={1}>
               {info.label}
             </Text>
