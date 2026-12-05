@@ -1,12 +1,12 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton } from '../design/Button';
+import { Glyph } from '../design/Glyph';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import {
   connectAppleHealth,
   DAYS_ON_CONNECT,
@@ -14,7 +14,6 @@ import {
   useAppleHealthSync,
 } from '../health/sync/appleHealthSyncStore';
 import type { RootStackScreenProps } from '../navigation/types';
-import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 
 type Props = RootStackScreenProps<'AppleHealthConnect'>;
@@ -50,7 +49,8 @@ const KEPT: { icon: FeatherName; text: string }[] = [
 /**
  * Connect Apple Health (Phase 3 of the Health & Wearables brief, development builds only for
  * now): what's read and how it's kept, then iPhone's own permission sheet, then the first 90 days
- * brought in.
+ * brought in. Meet Day: a plain title, then what's read and how it's kept as rows on hairlines,
+ * each with its glyph as a plain mark -- no card, no icon in a well.
  */
 export function AppleHealthConnectScreen({ navigation }: Props) {
   const accent = useAppTheme().accent;
@@ -89,31 +89,32 @@ export function AppleHealthConnectScreen({ navigation }: Props) {
       }
     >
       <View style={styles.hero}>
-        <View style={[styles.heroIcon, { backgroundColor: withAlpha(accent.accent, 0.14) }]}>
-          <Feather name="heart" size={26} color={accent.accent} />
-        </View>
-        <Text style={styles.heroTitle}>Connect Apple Health</Text>
+        <Text style={styles.heroTitle} accessibilityRole="header">
+          Connect Apple Health
+        </Text>
         <Text style={styles.heroBody}>Bring your sleep, heart and activity into Progresso.</Text>
       </View>
 
-      <AppCard testID="apple-health-connect-reads">
-        <View style={styles.list}>
-          {READS.map((item) => (
-            <View key={item.name} style={styles.item}>
-              <Feather name={item.icon} size={18} color={accent.accent} style={styles.itemIcon} />
-              <View style={styles.flex}>
-                <Text style={styles.itemName}>{item.name}</Text>
-                <Text style={styles.itemWhat}>{item.what}</Text>
-              </View>
+      <View testID="apple-health-connect-reads" style={styles.part}>
+        {READS.map((item, i) => (
+          <View key={item.name} style={[styles.item, i > 0 && styles.divider]}>
+            <View style={styles.itemIcon}>
+              <Glyph icon={item.icon} size={18} />
             </View>
-          ))}
-        </View>
-      </AppCard>
+            <View style={styles.flex}>
+              <Text style={styles.itemName}>{item.name}</Text>
+              <Text style={styles.itemWhat}>{item.what}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
 
-      <View testID="apple-health-connect-kept" style={styles.list}>
-        {KEPT.map((item) => (
-          <View key={item.icon} style={styles.item}>
-            <Feather name={item.icon} size={16} color={colors.textMuted} style={styles.itemIcon} />
+      <View testID="apple-health-connect-kept" style={styles.part}>
+        {KEPT.map((item, i) => (
+          <View key={item.icon} style={[styles.item, i > 0 && styles.divider]}>
+            <View style={styles.itemIcon}>
+              <Glyph icon={item.icon} size={16} color={colors.textMuted} />
+            </View>
             <Text style={[styles.itemWhat, styles.flex]}>{item.text}</Text>
           </View>
         ))}
@@ -155,63 +156,58 @@ export function AppleHealthConnectScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   content: {
-    gap: spacing.lg,
+    gap: spacing.xl,
     paddingBottom: spacing.xxxl,
   },
   hero: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingTop: spacing.md,
-  },
-  heroIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: radii.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
+    gap: spacing.xs,
+    paddingTop: spacing.sm,
   },
   heroTitle: {
-    ...typeScale.screenTitle,
+    ...typeScale.title1,
     color: colors.textPrimary,
-    textAlign: 'center',
   },
   heroBody: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    textAlign: 'center',
   },
-  list: {
-    gap: spacing.md,
+  // A part on a hairline (Meet Day), its rows divided by fainter ones.
+  part: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairlineStrong,
   },
   item: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
+    paddingVertical: spacing.md,
   },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+  },
+  // The glyph sits on its row's first line.
   itemIcon: {
-    marginTop: 2,
+    paddingTop: 2,
   },
   flex: {
     flex: 1,
     minWidth: 0,
   },
   itemName: {
-    ...typeScale.label,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   itemWhat: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    textAlign: 'center',
   },
   error: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.destructive,
-    textAlign: 'center',
   },
 });
