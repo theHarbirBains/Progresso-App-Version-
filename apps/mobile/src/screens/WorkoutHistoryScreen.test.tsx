@@ -992,7 +992,8 @@ describe('WorkoutHistoryScreen -- Next Workout', () => {
     renderScreen();
 
     const hero = await screen.findByTestId('workout-history-next');
-    expect(hero).toHaveTextContent(/Next Workout/);
+    // The day's name leads -- no "NEXT WORKOUT" kicker over it; the line under it says so.
+    expect(hero).not.toHaveTextContent(/Next Workout/i);
     expect(hero).toHaveTextContent(/Pull/);
     expect(hero).toHaveTextContent(/Back • Biceps/);
     expect(hero).toHaveTextContent(/Up next after Push/);

@@ -548,10 +548,11 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
             </View>
           ) : nextPlan ? (
             <View testID="workout-history-next">
-              <Text style={[feedStyles.nextWorkoutEyebrow, { color: colors.textSecondary }]}>
-                Next Workout
-              </Text>
-              <Text style={[feedStyles.nextWorkoutDayName, { color: colors.textPrimary }]}>
+              {/* No kicker over the day's name: the line under it says it's next. */}
+              <Text
+                style={[feedStyles.nextWorkoutDayName, { color: colors.textPrimary }]}
+                accessibilityRole="header"
+              >
                 {nextPlan.day.name}
               </Text>
               {nextPlan.day.muscleGroups.length > 0 ? (
@@ -560,9 +561,7 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
                 </Text>
               ) : null}
               <Text style={[feedStyles.nextWorkoutMeta, { color: colors.textMuted }]}>
-                {nextPlan.previousDayName
-                  ? `Up next after ${nextPlan.previousDayName}`
-                  : "Let's get started"}
+                {nextPlan.previousDayName ? `Up next after ${nextPlan.previousDayName}` : 'Up next'}
               </Text>
               {/* Start Workout's own page, as Feed's Start Workout opens: the next day suggested,
                 the split's other days, a group, or something different. */}

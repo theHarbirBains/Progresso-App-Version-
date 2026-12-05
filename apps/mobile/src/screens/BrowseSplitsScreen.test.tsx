@@ -71,7 +71,7 @@ describe('Browse Splits', () => {
     // A switch of the days a week there are splits for; nothing else: no filters, library sections
     // or ready-made splits.
     expect(pickerDays()).toEqual(['2', '3', '4', '5', '6']);
-    expect(screen.getByText('DAYS PER WEEK')).toBeTruthy();
+    expect(screen.getByText('Days per Week')).toBeTruthy();
     expect(screen.queryByTestId('browse-splits-presets')).toBeNull();
     expect(screen.queryByText(/Ready-Made/)).toBeNull();
     expect(screen.queryByText(/Recommended/)).toBeNull();

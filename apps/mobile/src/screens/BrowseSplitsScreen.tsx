@@ -8,7 +8,7 @@ import { EmptyState } from '../design/EmptyState';
 import { Screen } from '../design/Screen';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
-import { colors, fonts, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
 import { exercisesPerWorkout, variationLine, weekText } from '../programs/programs';
 import type { ProgramVariation, WorkoutProgram } from '../programs/programTypes';
@@ -120,7 +120,7 @@ export function BrowseSplitsScreen({ navigation, route }: Props) {
           {/* Held under the header, so another days a week is always a tap away. */}
           {group ? (
             <View style={[splitStyles.page, styles.picker]}>
-              <Text style={styles.kicker}>DAYS PER WEEK</Text>
+              <Text style={styles.kicker}>Days per Week</Text>
               <SegmentedControl
                 testID="browse-splits-picker"
                 sliding
@@ -181,11 +181,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingBottom: spacing.lg,
   },
+  // The days switch's heading, as a SectionHeader is: quiet, never capitals.
   kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textMuted,
-    letterSpacing: 0.8,
   },
   group: {
     gap: spacing.md,

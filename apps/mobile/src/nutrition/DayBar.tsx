@@ -229,11 +229,10 @@ const styles = StyleSheet.create({
   glide: {
     alignItems: 'center',
   },
+  // A quiet word, never tracked capitals (the no-AI-slop critique, 2026-12-05).
   todayMark: {
     ...typeScale.caption,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
   },
   labelText: {
     ...typeScale.cardTitle,

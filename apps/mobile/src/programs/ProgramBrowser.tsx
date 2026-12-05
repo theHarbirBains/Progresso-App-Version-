@@ -440,7 +440,7 @@ export function ProgramBrowser({ onOpen, preferences, chosen, testID = 'program-
 
       {/* How many days a week: the first thing to choose. */}
       <View style={styles.days}>
-        <Text style={styles.kicker}>DAYS PER WEEK</Text>
+        <Text style={styles.kicker}>Days per Week</Text>
         <SegmentedControl<Days>
           testID={`${testID}-days`}
           stretch
@@ -597,11 +597,10 @@ const styles = StyleSheet.create({
   days: {
     gap: spacing.sm,
   },
+  // The days switch's heading, as a SectionHeader is: quiet, never capitals.
   kicker: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
+    ...typeScale.headline,
     color: colors.textMuted,
-    letterSpacing: 0.8,
   },
   pills: {
     flexDirection: 'row',

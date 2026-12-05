@@ -168,12 +168,6 @@ export const typeScale = {
   // screen), not a general replacement for screenTitle.
   display: { fontFamily: fonts.displayHeavy, fontSize: 32 },
   screenTitle: { fontFamily: fonts.displayHeavy, fontSize: 24 },
-  sectionHeading: {
-    fontFamily: fonts.display,
-    fontSize: 12,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-  },
   cardTitle: { fontFamily: fonts.display, fontSize: 16 },
   // Numeric readouts -- JetBrains Mono, the only place it is used.
   statLarge: { fontFamily: fonts.monoBold, fontSize: 30 },
@@ -185,8 +179,9 @@ export const typeScale = {
   // `secondary` already covers the "bodySmall" role (fontSize 13, muted
   // supporting text) -- intentionally not duplicated under a second name.
   secondary: { fontFamily: fonts.body, fontSize: 13 },
-  // Form-field label above an input -- distinct from sectionHeading, which
-  // is uppercase/letter-spaced for section dividers, not per-field labels.
+  // Form-field label above an input -- distinct from a group's heading (`SectionHeader`,
+  // `headline` in `textMuted`). There's no uppercase, letter-spaced heading any more: that was
+  // the eyebrow look the no-AI-slop critique (2026-12-05, F5) flagged.
   label: { fontFamily: fonts.displayMedium, fontSize: 13 },
   caption: { fontFamily: fonts.displayMedium, fontSize: 11 },
 

@@ -48,10 +48,6 @@ export const feedStyles = StyleSheet.create({
   // neutral surface, so these are layout-only: color comes from
   // `colors.textPrimary` at render time (FeedScreen), off-white over the
   // photo's darkened text side.
-  nextWorkoutEyebrow: {
-    ...typeScale.sectionHeading,
-    marginBottom: spacing.xs,
-  },
   nextWorkoutDayName: {
     ...typeScale.screenTitle,
   },

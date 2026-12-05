@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     opacity: 0.75,
   },
   sectionTitle: {
-    ...typeScale.sectionHeading,
+    ...typeScale.headline,
     color: colors.textSecondary,
   },
   sectionNote: {
