@@ -455,6 +455,7 @@ describe('TrainerService', () => {
           },
         ]),
       );
+      mock.queue('rank_peaks', ok([]));
 
       const clients = await service.listClients(TRAINER);
 
@@ -467,6 +468,80 @@ describe('TrainerService', () => {
         status: 'invited',
         displayName: 'Pat',
       });
+    });
+
+    it("gives each active client with an account their picture and rank frame, never a hidden one's", async () => {
+      const { mock, service } = setup();
+      mock.queue('subscriptions', activeTrainer());
+      mock.queue(
+        'trainer_clients',
+        ok([
+          { client_id: 'c-shown', status: 'active', source: 'linked' },
+          { client_id: 'c-hidden', status: 'active', source: 'linked' },
+          { client_id: 'c-new', status: 'active', source: 'linked' },
+          { client_id: 'c-tracked', status: 'active', source: 'managed' },
+          { client_id: 'c-pending', status: 'pending', source: 'linked' },
+        ]),
+      );
+      mock.queue('trainer_invites', ok([]));
+      mock.queue('trainer_placeholder_clients', ok([{ placeholder_user_id: 'c-tracked' }]));
+      const person = (id: string, extra: Record<string, unknown> = {}) => ({
+        id,
+        display_name: id,
+        username: `${id}_u`,
+        avatar_url: `https://img/${id}.jpg`,
+        gender: 'female',
+        show_rank: true,
+        birthday: null,
+        height_value: null,
+        height_unit: 'cm',
+        weight_value: null,
+        weight_unit: 'kg',
+        ...extra,
+      });
+      mock.queue(
+        'users',
+        ok([
+          person('c-shown'),
+          person('c-hidden', { show_rank: false }),
+          person('c-new'),
+          person('c-tracked', { username: null, avatar_url: null }),
+          person('c-pending'),
+        ]),
+      );
+      mock.queue('rank_peaks', ok([{ user_id: 'c-shown', peak_ap: 2400 }]));
+
+      const clients = await service.listClients(TRAINER);
+      const byId = new Map(clients.map((c) => [c.clientId, c]));
+
+      expect(byId.get('c-shown')).toMatchObject({
+        username: 'c-shown_u',
+        avatarUrl: 'https://img/c-shown.jpg',
+        gender: 'female',
+        rankPeak: 2400,
+      });
+      // Nothing earned yet is Bronze, at 0.
+      expect(byId.get('c-new')?.rankPeak).toBe(0);
+      expect(byId.get('c-hidden')).not.toHaveProperty('rankPeak');
+      expect(byId.get('c-hidden')?.avatarUrl).toBe('https://img/c-hidden.jpg');
+      expect(byId.get('c-tracked')).not.toHaveProperty('rankPeak');
+      expect(byId.get('c-pending')).not.toHaveProperty('rankPeak');
+      const peaksRead = mock.calls.find((c) => c.target === 'rank_peaks' && c.method === 'in');
+      expect(peaksRead?.args[1]).toEqual(['c-shown', 'c-new']);
+    });
+
+    it('still lists the clients, without frames, when the rank peaks cannot be read', async () => {
+      const { mock, service } = setup();
+      mock.queue('subscriptions', activeTrainer());
+      mock.queue('trainer_clients', ok([{ client_id: CLIENT, status: 'active', source: 'linked' }]));
+      mock.queue('trainer_invites', ok([]));
+      mock.queue('trainer_placeholder_clients', ok([]));
+      mock.queue('users', ok([{ id: CLIENT, display_name: 'Sam', show_rank: true }]));
+      mock.queue('rank_peaks', { data: null, error: { message: 'boom' } });
+
+      const [sam] = await service.listClients(TRAINER);
+      expect(sam).toMatchObject({ clientId: CLIENT, displayName: 'Sam' });
+      expect(sam).not.toHaveProperty('rankPeak');
     });
   });
 

@@ -26,4 +26,15 @@ describe('CreateGroupDto as the app sends it', () => {
       await errorsFor({ name: 'Legs', workoutId: '66666666-6666-4666-8666-666666666666' }),
     ).toEqual([]);
   });
+
+  it("accepts a trainer's group of clients alone", async () => {
+    expect(
+      await errorsFor({
+        name: 'Bootcamp',
+        clientsOnly: true,
+        clientIds: ['77777777-7777-4777-8777-777777777777'],
+      }),
+    ).toEqual([]);
+    expect(await errorsFor({ name: 'Bootcamp', clientsOnly: 'yes' })).toEqual(['clientsOnly']);
+  });
 });

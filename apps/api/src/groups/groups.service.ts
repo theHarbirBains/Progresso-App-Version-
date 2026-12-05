@@ -130,6 +130,25 @@ export class GroupsService {
   ): Promise<{ groupId: string; skipped: string[] }> {
     const client = this.supabaseService.getClient();
 
+    // A group of clients alone (the Trainer Workspace's Sessions): the trainer hosts and coaches it
+    // with no workout of their own, and only their clients train in it.
+    const coaching = dto.clientsOnly === true;
+    if (coaching) {
+      if (
+        dto.workoutId ||
+        dto.splitDayId ||
+        dto.workoutName ||
+        (dto.friendUsernames?.length ?? 0) > 0 ||
+        (dto.guestNames?.length ?? 0) > 0
+      ) {
+        throw new BadRequestException('A group of clients holds only your clients');
+      }
+      if ((dto.clientIds?.length ?? 0) === 0) {
+        throw new BadRequestException('Pick at least one client');
+      }
+      await this.assertTrainerEntitlement(userId);
+    }
+
     // Your own workout in the group: a day of your split, a named workout outside it,
     // or the group's own name.
     let workoutName = dto.name;
@@ -181,7 +200,7 @@ export class GroupsService {
         .update({ group_id: groupId })
         .eq('id', dto.workoutId);
       if (error) throw new InternalServerErrorException('Failed to add the workout to the group');
-    } else {
+    } else if (!coaching) {
       await this.createMemberWorkout(userId, groupId, workoutName, splitDayId);
     }
 
@@ -194,6 +213,15 @@ export class GroupsService {
     }
     for (const displayName of dto.guestNames ?? []) {
       await this.addGuest(userId, groupId, { displayName }).catch(() => skipped.push(displayName));
+    }
+
+    // Coaching with nobody to coach: the group ends as it began, and says why.
+    if (coaching && skipped.length === (dto.clientIds?.length ?? 0)) {
+      await client
+        .from('workout_groups')
+        .update({ status: 'finished', finished_at: new Date().toISOString() })
+        .eq('id', groupId);
+      throw new BadRequestException('None of these clients could be added');
     }
 
     return { groupId, skipped };

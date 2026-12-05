@@ -83,6 +83,18 @@ export interface TrainerClientSummary {
   awaitingClaim: boolean;
   source: TrainerLinkSource;
   displayName: string | null;
+  /** Their username and picture, as anyone who can see who they are sees them (null for an invite). */
+  username: string | null;
+  avatarUrl: string | null;
+  /** 'male', 'female', ... as their profile says -- which muscle figure their heat map is drawn on. */
+  gender: string | null;
+  /**
+   * The frame round their picture (social/rank-peaks.ts): the most lifetime AP they've had. Only for
+   * an active client with an account of their own who hasn't hidden their rank -- an active link
+   * already lets their trainer read every workout it's worked out from; hiding the rank hides the
+   * frame, as everywhere. Absent for anyone else.
+   */
+  rankPeak?: number;
   birthday: string | null;
   heightValue: number | null;
   heightUnit: 'cm' | 'ft_in';
@@ -230,9 +242,21 @@ export class TrainerService {
     const profiles = linkRows.length
       ? await this.loadProfiles(linkRows.map((row) => row.client_id))
       : new Map<string, ProfileRow>();
+    // Frames only for active clients with an account of their own who show their rank.
+    const peaks = await this.loadRankPeaks(
+      linkRows
+        .filter(
+          (row) =>
+            row.status === 'active' &&
+            !awaiting.has(row.client_id) &&
+            profiles.get(row.client_id)?.show_rank !== false,
+        )
+        .map((row) => row.client_id),
+    );
 
     const linked: TrainerClientSummary[] = linkRows.map((row) => {
       const profile = profiles.get(row.client_id);
+      const peak = peaks.get(row.client_id);
       return {
         clientId: row.client_id,
         inviteId: null,
@@ -241,6 +265,10 @@ export class TrainerService {
         awaitingClaim: awaiting.has(row.client_id),
         source: row.source,
         displayName: profile?.display_name ?? null,
+        username: profile?.username ?? null,
+        avatarUrl: profile?.avatar_url ?? null,
+        gender: profile?.gender ?? null,
+        ...(peak === undefined ? {} : { rankPeak: peak }),
         birthday: profile?.birthday ?? null,
         heightValue: profile?.height_value ?? null,
         heightUnit: profile?.height_unit ?? 'cm',
@@ -258,6 +286,9 @@ export class TrainerService {
         awaitingClaim: false,
         source: 'managed',
         displayName: row.display_name,
+        username: null,
+        avatarUrl: null,
+        gender: null,
         birthday: row.birthday,
         heightValue: row.height_value,
         heightUnit: row.height_unit,
@@ -1252,13 +1283,40 @@ export class TrainerService {
     const { data, error } = await this.supabaseService
       .getClient()
       .from('users')
-      .select('id, display_name, birthday, height_value, height_unit, weight_value, weight_unit')
+      .select(
+        'id, display_name, username, avatar_url, gender, show_rank, birthday, height_value, height_unit, weight_value, weight_unit',
+      )
       .in('id', userIds);
     if (error) throw new InternalServerErrorException('Failed to load profiles');
 
     const map = new Map<string, ProfileRow>();
     for (const row of (data ?? []) as ProfileRow[]) map.set(row.id, row);
     return map;
+  }
+
+  /**
+   * The most lifetime AP each of these clients has had (rank_peaks) -- someone with nothing earned
+   * yet is Bronze, at 0, as their rank is. A frame is never worth a list that won't open: a failed
+   * read leaves every frame out.
+   */
+  private async loadRankPeaks(clientIds: string[]): Promise<Map<string, number>> {
+    const peaks = new Map<string, number>();
+    if (clientIds.length === 0) return peaks;
+    let rows: { user_id: string; peak_ap: number }[];
+    try {
+      const { data, error } = await this.supabaseService
+        .getClient()
+        .from('rank_peaks')
+        .select('user_id, peak_ap')
+        .in('user_id', clientIds);
+      if (error) return peaks;
+      rows = (data ?? []) as { user_id: string; peak_ap: number }[];
+    } catch {
+      return peaks;
+    }
+    const peakOf = new Map(rows.map((row) => [row.user_id, row.peak_ap]));
+    for (const id of clientIds) peaks.set(id, peakOf.get(id) ?? 0);
+    return peaks;
   }
 
   private async updateProfile(userId: string, fields: ProfileFields): Promise<void> {
@@ -1309,4 +1367,8 @@ export class TrainerService {
 
 interface ProfileRow extends ProfileFields {
   id: string;
+  username?: string | null;
+  avatar_url?: string | null;
+  gender?: string | null;
+  show_rank?: boolean | null;
 }

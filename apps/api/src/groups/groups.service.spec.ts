@@ -167,6 +167,61 @@ describe('GroupsService', () => {
       ).rejects.toThrow(NotFoundException);
       expect(mock.calls.some((c) => c.target === 'workout_groups')).toBe(false);
     });
+
+    it('starts a group of clients alone: the trainer hosts it with no workout of their own', async () => {
+      const { mock, service } = setup();
+      mock.queue('subscriptions', ok({ id: 'sub' }));
+      mock.queue('workout_groups', ok({ id: GROUP }));
+      mock.queue('workout_group_members', ok());
+      const add = jest
+        .spyOn(service, 'addClient')
+        .mockResolvedValueOnce({ userId: 'c1', status: 'joined' })
+        .mockRejectedValueOnce(new ForbiddenException('not your client'));
+
+      await expect(
+        service.create(HOST, { name: 'Bootcamp', clientsOnly: true, clientIds: ['c1', 'c2'] }),
+      ).resolves.toEqual({ groupId: GROUP, skipped: ['c2'] });
+
+      expect(add).toHaveBeenCalledWith(HOST, GROUP, 'c1');
+      const member = mock.calls.find(
+        (c) => c.target === 'workout_group_members' && c.method === 'insert',
+      );
+      expect(member?.args[0]).toMatchObject({ user_id: HOST, role: 'host', status: 'joined' });
+      // No workout of the trainer's own.
+      expect(mock.calls.some((c) => c.target === 'workouts' && c.method === 'insert')).toBe(false);
+    });
+
+    it('ends a group of clients that nobody could be added to, and says so', async () => {
+      const { mock, service } = setup();
+      mock.queue('subscriptions', ok({ id: 'sub' }));
+      mock.queue('workout_groups', ok({ id: GROUP }), ok());
+      mock.queue('workout_group_members', ok());
+      jest.spyOn(service, 'addClient').mockRejectedValue(new ForbiddenException('not yours'));
+
+      await expect(
+        service.create(HOST, { name: 'Bootcamp', clientsOnly: true, clientIds: ['c1'] }),
+      ).rejects.toThrow('None of these clients could be added');
+      const ended = mock.calls.find((c) => c.target === 'workout_groups' && c.method === 'update');
+      expect(ended?.args[0]).toMatchObject({ status: 'finished' });
+    });
+
+    it('refuses a group of clients with anyone else in it, or without a Trainer subscription', async () => {
+      const { mock, service } = setup();
+      await expect(
+        service.create(HOST, { name: 'B', clientsOnly: true, clientIds: ['c1'], guestNames: ['Al'] }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.create(HOST, { name: 'B', clientsOnly: true, friendUsernames: ['sam_lifts'] }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(service.create(HOST, { name: 'B', clientsOnly: true })).rejects.toThrow(
+        'Pick at least one client',
+      );
+      mock.queue('subscriptions', ok(null));
+      await expect(
+        service.create(HOST, { name: 'B', clientsOnly: true, clientIds: ['c1'] }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mock.calls.some((c) => c.target === 'workout_groups')).toBe(false);
+    });
   });
 
   describe('inviteMember', () => {
