@@ -65,6 +65,23 @@ describe('computeWeeklyWorkoutCounts', () => {
   });
 });
 
+describe('a week that starts on Sunday (trainer mode)', () => {
+  it('counts Sunday in its own week and the Saturday before in the week before', () => {
+    // Wednesday 9 September 2026: its Sunday week began on the 6th, its Monday week on the 7th.
+    const workouts = [
+      { performedAt: new Date(2026, 8, 6, 10).toISOString() }, // Sunday
+      { performedAt: new Date(2026, 8, 5, 10).toISOString() }, // Saturday before
+    ];
+    const sunday = computeWeeklyWorkoutCounts(workouts, 2, NOW, 'sunday');
+    expect(sunday.map((point) => point.value)).toEqual([1, 1]);
+    expect(new Date(sunday[1]!.weekStart).getDay()).toBe(0);
+    expect(new Date(sunday[1]!.weekStart).getDate()).toBe(6);
+    // Progress's own weeks are unchanged: both fall in the Monday week before this one.
+    const monday = computeWeeklyWorkoutCounts(workouts, 2, NOW);
+    expect(monday.map((point) => point.value)).toEqual([2, 0]);
+  });
+});
+
 describe('computeWeeklyVolumeKg', () => {
   it('sums weight x reps for completed sets per week', () => {
     const points = computeWeeklyVolumeKg(

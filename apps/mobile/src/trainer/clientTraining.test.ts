@@ -2,7 +2,7 @@ import { lastTrainedText, trainingFrom, weekSpoken } from './clientTraining';
 
 jest.mock('../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 
-// Thursday 3 December 2026, mid-afternoon (local); that week's Monday is 30 November.
+// Thursday 3 December 2026, mid-afternoon (local); trainer mode's week began Sunday 29 November.
 const NOW = new Date(2026, 11, 3, 15, 0);
 const at = (month: number, day: number, hour = 9) => new Date(2026, month, day, hour).toISOString();
 
@@ -22,7 +22,8 @@ describe('trainingFrom', () => {
     );
 
     expect(training.get('sam')).toEqual({
-      week: [true, false, false, true, false, false, false],
+      // Sunday first: Monday is the week's second day, Thursday its fifth.
+      week: [false, true, false, false, true, false, false],
       thisWeek: 3,
       last30: 4,
       lastTrainedAt: at(11, 3),
@@ -37,10 +38,13 @@ describe('trainingFrom', () => {
     expect(training.has('stranger')).toBe(false);
   });
 
-  it('starts the week on Monday, so last Sunday is last week', () => {
-    const training = trainingFrom([{ userId: 'sam', performedAt: at(10, 29, 20) }], ['sam'], NOW);
-    expect(training.get('sam')?.thisWeek).toBe(0);
-    expect(training.get('sam')?.week.some(Boolean)).toBe(false);
+  it('starts the week on Sunday, so Sunday is this week and last Saturday last week', () => {
+    const sunday = trainingFrom([{ userId: 'sam', performedAt: at(10, 29, 20) }], ['sam'], NOW);
+    expect(sunday.get('sam')?.thisWeek).toBe(1);
+    expect(sunday.get('sam')?.week[0]).toBe(true);
+    const saturday = trainingFrom([{ userId: 'sam', performedAt: at(10, 28, 20) }], ['sam'], NOW);
+    expect(saturday.get('sam')?.thisWeek).toBe(0);
+    expect(saturday.get('sam')?.week.some(Boolean)).toBe(false);
   });
 });
 
@@ -57,10 +61,10 @@ describe('lastTrainedText', () => {
 describe('weekSpoken', () => {
   it('names the days trained for VoiceOver', () => {
     expect(weekSpoken([true, false, true, false, false, false, true])).toBe(
-      'Trained Monday, Wednesday and Sunday this week',
+      'Trained Sunday, Tuesday and Saturday this week',
     );
     expect(weekSpoken([false, true, false, false, false, false, false])).toBe(
-      'Trained Tuesday this week',
+      'Trained Monday this week',
     );
     expect(weekSpoken(Array(7).fill(false))).toBe('No workouts yet this week');
   });

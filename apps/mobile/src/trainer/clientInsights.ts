@@ -17,13 +17,16 @@ import type { SetRecord } from '../workouts/workoutQueries';
 // a purpose and actually helps the trainer gain valuable insight"), all from the whole history the
 // page has read already -- no read of its own.
 
-/** Workouts in each of the last `weeks` Monday-start weeks, oldest first, this week last. */
+/**
+ * Workouts in each of the last `weeks` weeks -- Sunday to Saturday, trainer mode's week (Harbir's
+ * call, 2026-12-05) -- oldest first, this week last.
+ */
 export function weeklyWorkouts(
   workouts: { performedAt: string }[],
   weeks = 8,
   now: Date = new Date(),
 ): WeeklyPoint[] {
-  return computeWeeklyWorkoutCounts(workouts, weeks, now);
+  return computeWeeklyWorkoutCounts(workouts, weeks, now, 'sunday');
 }
 
 /** The average a week over the full weeks before this one ("2.5"), or null with none. */
@@ -40,15 +43,15 @@ export interface WeekFigures {
   volumeKg: number;
 }
 
-/** This week's workouts, sets and volume beside last week's. */
+/** This week's workouts, sets and volume beside last week's -- weeks Sunday to Saturday. */
 export function thisWeekAgainstLast(
   workouts: { performedAt: string }[],
   history: HistoricalSetWithExercise[],
   now: Date = new Date(),
 ): { thisWeek: WeekFigures; lastWeek: WeekFigures } {
-  const w = computeWeeklyWorkoutCounts(workouts, 2, now);
-  const s = computeWeeklySetCounts(history, 2, now);
-  const v = computeWeeklyVolumeKg(history, 2, now);
+  const w = computeWeeklyWorkoutCounts(workouts, 2, now, 'sunday');
+  const s = computeWeeklySetCounts(history, 2, now, 'sunday');
+  const v = computeWeeklyVolumeKg(history, 2, now, 'sunday');
   return {
     lastWeek: { workouts: w[0]?.value ?? 0, sets: s[0]?.value ?? 0, volumeKg: v[0]?.value ?? 0 },
     thisWeek: { workouts: w[1]?.value ?? 0, sets: s[1]?.value ?? 0, volumeKg: v[1]?.value ?? 0 },

@@ -9,23 +9,24 @@ import { clientName } from './clientPicker';
 import type { ClientTraining } from './clientTraining';
 import { inlineFigure } from '../design/FigureLine';
 
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
+// Trainer mode's week runs Sunday to Saturday (Harbir's call, 2026-12-05).
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
 const DAY_NAMES = [
+  'Sunday',
   'Monday',
   'Tuesday',
   'Wednesday',
   'Thursday',
   'Friday',
   'Saturday',
-  'Sunday',
 ] as const;
 
-/** Today in each client's `week`: Monday 0 to Sunday 6, on the phone's own calendar. */
+/** Today in each client's `week`: Sunday 0 to Saturday 6, on the phone's own calendar. */
 export function weekdayIndex(now: Date = new Date()): number {
-  return (now.getDay() + 6) % 7;
+  return now.getDay();
 }
 
-/** How many of these clients finished a workout on each day of this week, Monday first. */
+/** How many of these clients finished a workout on each day of this week, Sunday first. */
 export function clientsByDay(
   clients: readonly TrainerClient[],
   training: ReadonlyMap<string, ClientTraining>,
@@ -60,7 +61,7 @@ export function namesLine(names: readonly string[], max = 3): string {
 /**
  * The Trainer Workspace's lead (Harbir's ask, 2026-12-05 -- the coaching figure, in Meet Day's own
  * marks rather than a dashboard's): how many of the clients you train have trained this week,
- * with their workouts; this week as the meet's attempt card -- a box a day, Monday to Sunday,
+ * with their workouts; this week as the meet's attempt card -- a box a day, Sunday to Saturday,
  * holding how many trained that day, today's edged in the accent (a day with no one is an empty
  * box, never a 0); and who hasn't yet, by name, a tap showing them in the roster. Everyone
  * trained, it says so. Only shown once their training is read.

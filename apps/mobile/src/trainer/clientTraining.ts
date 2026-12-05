@@ -1,13 +1,16 @@
 import { addDays, startOfDay } from '../lib/dayKey';
 import { supabase } from '../lib/supabase';
-import { mondayOf } from '../progress/trainingOverTime';
+import { sundayOf } from '../progress/trainingOverTime';
 
 /** How far back the roster reads each client's workouts. */
 export const ROSTER_DAYS = 90;
 
 /** What the Clients roster shows of one client's training. */
 export interface ClientTraining {
-  /** Monday to Sunday of this week (the phone's own): whether they finished a workout that day. */
+  /**
+   * Sunday to Saturday of this week (the phone's own -- trainer mode's week, Harbir's call,
+   * 2026-12-05): whether they finished a workout that day.
+   */
   week: boolean[];
   /** Finished workouts this week, and in the last 30 days. */
   thisWeek: number;
@@ -25,8 +28,8 @@ export function trainingFrom(
   clientIds: readonly string[],
   now: Date = new Date(),
 ): Map<string, ClientTraining> {
-  const monday = mondayOf(now);
-  const nextMonday = addDays(monday, 7);
+  const sunday = sundayOf(now);
+  const nextSunday = addDays(sunday, 7);
   const monthAgo = addDays(startOfDay(now), -29);
   const training = new Map<string, ClientTraining>(
     clientIds.map((id) => [
@@ -38,9 +41,9 @@ export function trainingFrom(
     const entry = training.get(row.userId);
     if (!entry) continue;
     const at = new Date(row.performedAt);
-    if (at >= monday && at < nextMonday) {
-      // Days since Monday, by the calendar (a clock change never moves a workout a day).
-      const day = Math.round((startOfDay(at).getTime() - monday.getTime()) / (24 * 60 * 60 * 1000));
+    if (at >= sunday && at < nextSunday) {
+      // Days since Sunday, by the calendar (a clock change never moves a workout a day).
+      const day = Math.round((startOfDay(at).getTime() - sunday.getTime()) / (24 * 60 * 60 * 1000));
       if (day >= 0 && day < 7) entry.week[day] = true;
       entry.thisWeek += 1;
     }
@@ -95,7 +98,7 @@ export function trainedText(at: string | null, now: Date = new Date()): string {
   return `Trained ${lastTrainedText(at, now).toLowerCase()}`;
 }
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** What VoiceOver hears for a week's lights: "Trained Monday and Wednesday this week". */
 export function weekSpoken(week: readonly boolean[]): string {

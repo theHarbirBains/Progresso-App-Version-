@@ -457,7 +457,8 @@ describe('TrainerClientDetailScreen', () => {
     expect(screen.getByTestId('trainer-client-last-trained')).toHaveTextContent(
       '1 workout this week · Last trained today',
     );
-    const today = (new Date().getDay() + 6) % 7;
+    // Trainer mode's week starts on Sunday: today is its getDay()-th day.
+    const today = new Date().getDay();
     expect(screen.getByTestId(`trainer-client-week-days-${today}-trained`)).toBeTruthy();
   });
 

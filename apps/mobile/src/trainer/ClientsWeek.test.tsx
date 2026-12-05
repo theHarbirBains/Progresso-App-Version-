@@ -70,14 +70,15 @@ describe('the Clients page week', () => {
       ]),
     );
 
+    // The week starts on Sunday (trainer mode's week).
     expect(screen.getByTestId('week-day-0')).toHaveTextContent('2');
-    // Tuesday: nobody -- an empty box, not a 0.
+    // Monday: nobody -- an empty box, not a 0.
     expect(screen.getByTestId('week-day-1')).toHaveTextContent('');
     expect(screen.getByTestId('week-day-2')).toHaveTextContent('1');
-    expect(screen.getByTestId('week-day-3')).toHaveStyle({ borderColor: ACCENT });
-    expect(screen.getByTestId('week-day-4')).not.toHaveStyle({ borderColor: ACCENT });
+    expect(screen.getByTestId('week-day-4')).toHaveStyle({ borderColor: ACCENT });
+    expect(screen.getByTestId('week-day-3')).not.toHaveStyle({ borderColor: ACCENT });
     expect(screen.getByTestId('week-days').props.accessibilityLabel).toBe(
-      'This week: Monday, 2 trained; Tuesday, none; Wednesday, 1 trained; Thursday, today, none',
+      'This week: Sunday, 2 trained; Monday, none; Tuesday, 1 trained; Wednesday, none; Thursday, today, none',
     );
   });
 
@@ -129,8 +130,9 @@ describe('the week, by day', () => {
     ).toEqual([2, 0, 0, 0, 0, 0, 1]);
   });
 
-  it('puts Monday first and Sunday last', () => {
-    expect(weekdayIndex(new Date(2026, 10, 30))).toBe(0); // a Monday
-    expect(weekdayIndex(new Date(2026, 11, 6))).toBe(6); // a Sunday
+  it('puts Sunday first and Saturday last', () => {
+    expect(weekdayIndex(new Date(2026, 10, 29))).toBe(0); // a Sunday
+    expect(weekdayIndex(new Date(2026, 10, 30))).toBe(1); // a Monday
+    expect(weekdayIndex(new Date(2026, 11, 5))).toBe(6); // a Saturday
   });
 });

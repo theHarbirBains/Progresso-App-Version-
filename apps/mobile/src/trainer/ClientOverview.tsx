@@ -211,7 +211,7 @@ function volume(week: WeekFigures, unit: 'kg' | 'lb'): string {
   return Math.round(fromKg(week.volumeKg, unit)).toLocaleString();
 }
 
-/** "Nov 3": a week's Monday, or a day. */
+/** "Nov 2": a week's Sunday, or a day. */
 function shortDay(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
