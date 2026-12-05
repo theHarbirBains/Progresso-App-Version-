@@ -109,7 +109,7 @@ describe('WorkoutSplitsScreen', () => {
     ).toBeTruthy();
     expect(screen.getByTestId('workout-splits-heading-new')).toHaveTextContent('Find a New Split');
     expect(screen.getByTestId('workout-splits-find-start')).toHaveTextContent(
-      /Find My Split.*A few quick questions, then the split that suits you\./,
+      /Find My Split.*A few questions, then the split for you\./,
     );
     // Browse Splits, as a tile per days a week there are complete splits for.
     expect(screen.queryByTestId('workout-splits-browse-all')).toBeNull();
@@ -162,12 +162,23 @@ describe('WorkoutSplitsScreen', () => {
       position: 1,
     });
     renderScreen();
-    expect(await screen.findByTestId('workout-splits-up-next')).toHaveTextContent('Up next: Lower');
+    // On the active split's line, so the page fits on one screen.
+    expect(await screen.findByTestId('workout-splits-up-next')).toHaveTextContent(
+      /Up next: Lower$/,
+    );
+    expect(screen.getByTestId('workout-splits-active')).toHaveTextContent(
+      /Your active split · Up next: Lower/,
+    );
     expect(mockFetchNextWorkoutDay).toHaveBeenCalledWith('user-1', 'split-2');
     // The chips are decorative to VoiceOver (the card names the days and the day up next).
     expect(
       screen.getByTestId('workout-splits-active-days-current', { includeHiddenElements: true }),
     ).toHaveTextContent('Lower');
+    // One row of days that slides sideways, so long day names never push the page past a screen.
+    expect(
+      screen.getByTestId('workout-splits-active-days', { includeHiddenElements: true }).props
+        .horizontal,
+    ).toBe(true);
     expect(
       screen.getByRole('button', {
         name: 'Upper/Lower, your active split. Days: Upper, Lower, Upper, Lower. Up next: Lower',
@@ -206,6 +217,17 @@ describe('WorkoutSplitsScreen', () => {
     expect(rows.map((row) => row.props.testID)).toEqual([
       'workout-splits-split-split-1',
       'workout-splits-split-split-3',
+    ]);
+    // In one sideways row, however many there are, Create Split at its end -- the page fits on one
+    // screen (Harbir's call, 2026-12-04).
+    expect(
+      within(screen.getByTestId('workout-splits-mine'))
+        .getAllByTestId(/^workout-splits-(split-split-\d|create)$/)
+        .map((card) => card.props.testID),
+    ).toEqual([
+      'workout-splits-split-split-1',
+      'workout-splits-split-split-3',
+      'workout-splits-create',
     ]);
     expect(screen.getByTestId('workout-splits-split-split-1')).toHaveTextContent(
       /PPL - Hypertrophy.*Push · Pull · Legs/,

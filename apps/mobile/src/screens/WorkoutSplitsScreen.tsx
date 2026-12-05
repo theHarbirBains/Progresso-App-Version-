@@ -103,7 +103,7 @@ function FitCard({
   return (
     <AppCard
       testID={`workout-splits-fits-${program.id}-${variation.id}`}
-      style={local.fitCard}
+      style={[local.smallCard, local.fitCard]}
       onPress={onPress}
       accessibilityLabel={[program.name, variation.focus, line, `Days: ${days}`]
         .filter(Boolean)
@@ -111,7 +111,7 @@ function FitCard({
     >
       <View style={local.fitBody}>
         <View style={local.fitWords}>
-          <Text style={local.fitName} numberOfLines={2}>
+          <Text style={local.fitName} numberOfLines={1}>
             {program.name}
           </Text>
           {variation.focus ? (
@@ -121,7 +121,7 @@ function FitCard({
           ) : null}
         </View>
         {line ? (
-          <Text style={local.fitLine} numberOfLines={2}>
+          <Text style={local.fitLine} numberOfLines={1}>
             {line}
           </Text>
         ) : null}
@@ -249,6 +249,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
         <AppCard
           hero
           testID="workout-splits-active"
+          style={local.smallCard}
           onPress={() => open(activeSplit)}
           accessibilityLabel={[
             `${activeSplit.name}, your active split`,
@@ -264,12 +265,18 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
                 <Text
                   testID="workout-splits-active-name"
                   style={local.activeName}
-                  numberOfLines={2}
+                  numberOfLines={1}
                 >
                   {activeSplit.name}
                 </Text>
-                <Text style={[local.activeLine, { color: theme.accent }]}>
+                <Text style={[local.activeLine, { color: theme.accent }]} numberOfLines={1}>
                   {activeDayCount ? `Your active split · ${activeDayCount}` : 'Your active split'}
+                  {next ? (
+                    <Text testID="workout-splits-up-next">
+                      {' · Up next: '}
+                      <Text style={local.upNextDay}>{next.name}</Text>
+                    </Text>
+                  ) : null}
                 </Text>
               </View>
               <Feather
@@ -283,12 +290,8 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
               testID="workout-splits-active-days"
               names={activeDayNames}
               current={next?.position}
+              oneLine
             />
-            {next ? (
-              <Text testID="workout-splits-up-next" style={local.upNext}>
-                Up next: <Text style={local.upNextDay}>{next.name}</Text>
-              </Text>
-            ) : null}
           </View>
         </AppCard>
       ) : null}
@@ -298,13 +301,14 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
         first={!activeSplit}
         titleTestID="workout-splits-heading-new"
         testID="workout-splits-new"
+        style={local.part}
       >
         <View>
           <ListRow
             testID="workout-splits-find-start"
             icon="compass"
             title="Find My Split"
-            subtitle="A few quick questions, then the split that suits you."
+            subtitle="A few questions, then the split for you."
             onPress={() => navigation.navigate('FindSplit')}
           />
           {groups.length > 0 ? null : (
@@ -336,6 +340,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
           }
           titleTestID="workout-splits-heading-fits"
           testID="workout-splits-fits"
+          style={local.part}
           action={{
             label: 'See All',
             testID: 'workout-splits-fits-all',
@@ -347,7 +352,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.bleed}
-            contentContainerStyle={[styles.bleedContent, local.fitRow]}
+            contentContainerStyle={[styles.bleedContent, local.cardRow]}
           >
             {fits.entries.map(({ program, variation }) => (
               <FitCard
@@ -370,48 +375,81 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
         title={activeSplit ? 'Other Splits' : 'My Splits'}
         titleTestID="workout-splits-heading-mine"
         testID="workout-splits-mine"
+        style={local.part}
       >
-        <View>
-          {/* None yet -- never said when they couldn't be read (the error says that). */}
-          {splits.length === 0 && !error ? (
-            <Text testID="workout-splits-empty" style={local.empty}>
-              No splits yet. Find or browse one above, or create your own.
-            </Text>
-          ) : null}
-          {others.map((split, index) => (
-            <ListRow
+        {/* None yet -- never said when they couldn't be read (the error says that). */}
+        {splits.length === 0 && !error ? (
+          <Text testID="workout-splits-empty" style={local.empty}>
+            No splits yet. Find or browse one above, or create your own.
+          </Text>
+        ) : null}
+        {/* Sideways, however many there are, so the page always fits on one screen (Harbir's
+            call, 2026-12-04: no reason to scroll up or down). */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.bleed}
+          contentContainerStyle={[styles.bleedContent, local.cardRow]}
+        >
+          {others.map((split) => (
+            <AppCard
               key={split.id}
               testID={`workout-splits-split-${split.id}`}
-              titleTestID={`workout-splits-split-${split.id}-name`}
-              divider={index > 0}
-              title={split.name}
-              subtitle={daysLine(split)}
-              chevron
+              style={[local.smallCard, local.mineCard]}
               accessibilityLabel={`${split.name}${daysLine(split) ? `, ${daysLine(split)}` : ''}`}
               onPress={() => open(split)}
-            />
+            >
+              <View style={local.mineBody}>
+                <Text
+                  testID={`workout-splits-split-${split.id}-name`}
+                  style={local.fitName}
+                  numberOfLines={1}
+                >
+                  {split.name}
+                </Text>
+                {daysLine(split) ? (
+                  <Text style={local.fitDays} numberOfLines={1}>
+                    {daysLine(split)}
+                  </Text>
+                ) : null}
+              </View>
+            </AppCard>
           ))}
-          <ListRow
+          <AppCard
+            variant="outline"
             testID="workout-splits-create"
-            leading={<Feather name="plus" size={20} color={theme.accent} />}
-            title="Create Split"
-            chevron={false}
-            divider={others.length > 0}
+            style={[local.smallCard, local.createCard]}
+            accessibilityLabel="Create Split"
             onPress={() => navigation.navigate('WorkoutSplitForm', {})}
-          />
-        </View>
+          >
+            <View style={local.createBody}>
+              <Feather name="plus" size={20} color={theme.accent} />
+              <Text style={local.fitName}>Create Split</Text>
+            </View>
+          </AppCard>
+        </ScrollView>
       </Part>
     </Screen>
   );
 }
 
 const local = StyleSheet.create({
-  // The parts of the page apart from each other, as Meet Day's pages are.
+  // The parts of the page close together, so all of it fits on one screen (Harbir's call,
+  // 2026-12-04), each still on its hairline.
   content: {
-    gap: spacing.xl,
+    gap: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  part: {
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+  },
+  // The page's cards, a little tighter than a card's usual 16pt.
+  smallCard: {
+    padding: spacing.md,
   },
   activeBody: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   activeHead: {
     flexDirection: 'row',
@@ -424,23 +462,18 @@ const local = StyleSheet.create({
     gap: spacing.xs,
   },
   activeName: {
-    ...typeScale.title2,
+    ...typeScale.title3,
     color: colors.textPrimary,
   },
   activeLine: {
     ...typeScale.footnote,
   },
-  // Centred on the name's first line (title2's 26pt line).
+  // Centred on the name's line (title3's 24pt line).
   chevron: {
-    marginTop: 3,
+    marginTop: 2,
   },
   empty: {
     ...typeScale.subhead,
-    color: colors.textSecondary,
-    paddingBottom: spacing.sm,
-  },
-  upNext: {
-    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   upNextDay: {
@@ -448,7 +481,7 @@ const local = StyleSheet.create({
     color: colors.textPrimary,
   },
   tilesBlock: {
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   kicker: {
     ...typeScale.caption,
@@ -463,33 +496,46 @@ const local = StyleSheet.create({
   tile: {
     flex: 1,
     alignItems: 'center',
-    gap: 2,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.xs + 2,
     borderRadius: radii.md,
     backgroundColor: colors.surfaceRaised,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   tileFigure: {
-    ...typeScale.figureL,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   tileCount: {
     ...typeScale.caption,
     color: colors.textMuted,
   },
-  fitRow: {
-    gap: spacing.md,
+  cardRow: {
+    gap: spacing.sm,
   },
   fitCard: {
-    width: 260,
+    width: 240,
   },
   fitBody: {
     flex: 1,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   fitWords: {
-    gap: spacing.xs,
+    gap: 2,
+  },
+  mineCard: {
+    width: 200,
+  },
+  mineBody: {
+    gap: 2,
+  },
+  createCard: {
+    justifyContent: 'center',
+  },
+  createBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   fitName: {
     ...typeScale.headline,
