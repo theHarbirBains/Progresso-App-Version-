@@ -3,7 +3,7 @@ import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 import { ProgramFigure } from './ProgramFigure';
 import {
-  PRIORITY_AREAS,
+  PRIORITY_CHOICES,
   PRIORITY_GROUPS,
   PRIORITY_LABELS,
   PRIORITY_SIDE,
@@ -37,7 +37,8 @@ function AreaFigure({
 
 /**
  * What to prioritize in the gym, as rows -- each its area on the anatomy figure -- up to three of
- * the six in the order tapped, or none. An area left out (`exclusions`) can't be picked.
+ * the six in the order tapped, Balanced Training (the whole figure) on its own, or none. An area
+ * left out (`exclusions`) can't be picked.
  */
 export function PriorityTiles({
   value,
@@ -60,7 +61,7 @@ export function PriorityTiles({
       testID={testID}
       answerPrefix={tilePrefix}
       edge={edge}
-      options={PRIORITY_AREAS.map((area) => ({
+      options={PRIORITY_CHOICES.map((area) => ({
         value: area,
         label: PRIORITY_LABELS[area],
         art: <AreaFigure groups={PRIORITY_GROUPS[area]} side={PRIORITY_SIDE[area]} />,

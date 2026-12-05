@@ -193,6 +193,7 @@ describe('ExerciseDemoGuide', () => {
     expect(screen.queryByTestId('exercise-guide-video-control')).toBeNull();
     expect(screen.queryByTestId('exercise-guide-video-surface')).toBeNull();
     expect(screen.queryByText(/^\d+:\d\d$/)).toBeNull();
+    expect(screen.queryByTestId('exercise-guide-video-coming-soon')).toBeNull();
   });
 
   it('heads its panel with the name, then its muscle groups -- primary, then secondary', () => {
@@ -318,6 +319,10 @@ describe('ExerciseDemoGuide', () => {
   it('leaves the stage blank until the exercise has its video, the rest of the page all there', () => {
     renderGuide({ slug: PILOT, demo: EXERCISE_DEMOS[PILOT]!, guide: null, exerciseName: 'Row' });
     expect(screen.getByTestId('exercise-guide-blank-stage')).toBeTruthy();
+    // Saying the video's on its way.
+    expect(screen.getByTestId('exercise-guide-video-coming-soon')).toHaveTextContent(
+      /Video coming soon/,
+    );
     expect(screen.queryByTestId('exercise-guide-still')).toBeNull();
     expect(createVideoPlayer).not.toHaveBeenCalled();
     expect(screen.getByTestId('exercise-guide-title')).toHaveTextContent('Row');

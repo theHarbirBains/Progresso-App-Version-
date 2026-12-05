@@ -1208,18 +1208,23 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     expect(screen.queryByText(/rather not train directly/)).toBeNull();
   });
 
-  it('offers the six areas to prioritize -- Quads and Glutes & Hamstrings among them', async () => {
+  it('offers the six areas to prioritize -- Quads and Glutes & Hamstrings among them -- and Balanced Training', async () => {
     await startAt('trainingPriorities', { trainingPriorities: [] });
     expect(await screen.findByTestId('onboarding-step-training-priorities')).toHaveTextContent(
-      /Chest.*Back.*Shoulders.*Arms.*Quads.*Glutes & Hamstrings/,
+      /Chest.*Back.*Shoulders.*Arms.*Quads.*Glutes & Hamstrings.*Balanced Training/,
     );
-    // Calves, abs and forearms are neither, and Balanced Development is no longer asked.
+    // Calves, abs and forearms are neither, and Core is no longer asked.
     expect(screen.queryByTestId('onboarding-priority-core')).toBeNull();
-    expect(screen.queryByTestId('onboarding-priority-balanced')).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-priority-glutes'));
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
       expect(stored.draft).toMatchObject({ trainingPriorities: ['glutes'] });
+    });
+    // Balanced Training is an answer on its own.
+    fireEvent.press(screen.getByTestId('onboarding-priority-balanced'));
+    await waitFor(async () => {
+      const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
+      expect(stored.draft).toMatchObject({ trainingPriorities: ['balanced'] });
     });
   });
 

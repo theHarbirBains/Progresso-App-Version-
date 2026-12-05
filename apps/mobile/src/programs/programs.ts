@@ -45,8 +45,8 @@ export const PROGRAM_LEVEL_LABELS: Record<ProgramLevel, string> = {
 /**
  * What someone can prioritize -- and leave out -- in the order they're asked (Harbir's six,
  * 2026-12-04): Chest, Back, Shoulders, Arms, Quads (`legs`) and Glutes & Hamstrings (`glutes`).
- * Calves, abs and forearms are neither; Balanced Development and Core, offered before, stay valid
- * where they were saved but aren't offered.
+ * Calves, abs and forearms are neither; Core, offered before, stays valid where it was saved but
+ * isn't offered. Balanced Training is offered beside them (`PRIORITY_CHOICES`).
  */
 export const PRIORITY_AREAS: readonly PriorityArea[] = [
   'chest',
@@ -57,8 +57,15 @@ export const PRIORITY_AREAS: readonly PriorityArea[] = [
   'glutes',
 ];
 
+/**
+ * The answers to what someone would like to prioritize: the six areas, then Balanced Training --
+ * nothing put first, an answer on its own (Harbir's ask, 2026-12-05; offered before as Balanced
+ * Development, and not from 2026-12-04 until then).
+ */
+export const PRIORITY_CHOICES: readonly PriorityArea[] = [...PRIORITY_AREAS, 'balanced'];
+
 export const PRIORITY_LABELS: Record<PriorityArea, string> = {
-  balanced: 'Balanced Development',
+  balanced: 'Balanced Training',
   chest: 'Chest',
   back: 'Back',
   shoulders: 'Shoulders',
@@ -96,7 +103,7 @@ export const PRIORITY_SIDE: Record<PriorityArea, 'front' | 'back'> = {
 export const MAX_PRIORITIES = 3;
 
 /**
- * Priorities with `area` tapped: Balanced Development is an answer on its own (it replaces the
+ * Priorities with `area` tapped: Balanced Training is an answer on its own (it replaces the
  * rest, and any other replaces it), the others go on in the order tapped up to MAX_PRIORITIES
  * (one more is ignored), and one tapped again comes off.
  */

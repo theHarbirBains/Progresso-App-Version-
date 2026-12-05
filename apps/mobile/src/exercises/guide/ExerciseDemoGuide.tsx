@@ -85,7 +85,8 @@ const SETTLE = { stiffness: 195, damping: 28, mass: 1, useNativeDriver: true } a
  * The Exercise Guide (Harbir's design, 2026-12-04, after his reference -- every built-in's page since
  * 2026-12-05, his call): his demonstration video is the page's only picture, on its own white stage
  * running edge to edge, playing round and round by itself -- no Pause, no length; until an exercise
- * has its video, the stage is left blank (his call), the rest of the page all there. Over it, at the top, Back and (for someone signed in)
+ * has its video, the stage is left blank (his call) but for a quiet "Video coming soon" (his ask,
+ * 2026-12-05), the rest of the page all there. Over it, at the top, Back and (for someone signed in)
  * PRs and Logs, each a sheet over the page with just what it says. A dark panel rises over the
  * video's foot with the exercise's name and its Muscle Groups -- the group it's for, Primary, then
  * the groups it also works, Secondary, each on his figure -- and, where the exercise has a setup
@@ -295,7 +296,19 @@ export function ExerciseDemoGuide({
             active={!covered}
             testID={`${testID}-video`}
           />
-        ) : null}
+        ) : (
+          // Until his video's in (Harbir's ask, 2026-12-05): a quiet note that it's on its way,
+          // centred in what the panel leaves of the stage.
+          <View
+            testID={`${testID}-video-coming-soon`}
+            accessible
+            accessibilityLabel="Demonstration video coming soon"
+            style={[styles.soon, { width: box.width, height: videoHeight - PANEL_RADIUS }]}
+          >
+            <Feather name="video" size={26} color={colors.textMuted} />
+            <Text style={styles.soonText}>Video coming soon</Text>
+          </View>
+        )}
         <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: dim }]} />
       </Animated.View>
 
@@ -499,6 +512,15 @@ const styles = StyleSheet.create({
   },
   dim: {
     backgroundColor: colors.background,
+  },
+  soon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  soonText: {
+    ...typeScale.subhead,
+    color: colors.textMuted,
   },
   scrollContent: {
     flexGrow: 1,

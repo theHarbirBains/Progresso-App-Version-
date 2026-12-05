@@ -211,7 +211,7 @@ describe('choosing priorities', () => {
     expect(priorityFull(['glutes', 'back', 'arms'], 'back')).toBe(false);
   });
 
-  it('keeps Balanced Development on its own', () => {
+  it('keeps Balanced Training on its own', () => {
     expect(togglePriority(['glutes', 'back'], 'balanced')).toEqual(['balanced']);
     expect(togglePriority(['balanced'], 'chest')).toEqual(['chest']);
     expect(priorityFull(['glutes', 'back', 'arms'], 'balanced')).toBe(false);

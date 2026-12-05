@@ -249,11 +249,10 @@ describe('Find My Split', () => {
     fireEvent.press(screen.getByTestId('find-split-next'));
 
     expect(await screen.findByTestId('find-split-priorities')).toHaveTextContent(
-      /Chest.*Back.*Shoulders.*Arms.*Quads.*Glutes & Hamstrings/,
+      /Chest.*Back.*Shoulders.*Arms.*Quads.*Glutes & Hamstrings.*Balanced Training/,
     );
-    // Calves, abs and forearms are neither; Balanced Development isn't asked here.
+    // Calves, abs and forearms are neither, and Core isn't asked.
     expect(screen.queryByText('Core')).toBeNull();
-    expect(screen.queryByText('Balanced Development')).toBeNull();
     // Chest, left out before, can be prioritized now -- and then isn't left out any more.
     fireEvent.press(screen.getByTestId('find-split-priority-chest'));
     fireEvent.press(screen.getByTestId('find-split-priority-legs'));

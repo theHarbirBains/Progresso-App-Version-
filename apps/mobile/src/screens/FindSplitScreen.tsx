@@ -36,7 +36,7 @@ import {
   EQUIPMENT_ACCESS_OPTIONS,
   exerciseInfo,
   prescription,
-  PRIORITY_AREAS,
+  PRIORITY_CHOICES,
   REST_BETWEEN_SETS,
   weekText,
 } from '../programs/programs';
@@ -99,9 +99,9 @@ function savedAnswers(profile: ProfileResponse | null): Answers {
   return {
     workoutFrequencyDays: profile?.workoutFrequencyDays ?? null,
     fitnessGoals: (profile?.fitnessGoals ?? []).filter(isOfferedGoal),
-    // Only the six areas asked about: an answer saved before them (Balanced, Core) isn't one.
+    // Only what's asked about -- the six areas and Balanced Training: Core, saved before, isn't one.
     trainingPriorities: (profile?.trainingPriorities ?? []).filter((area) =>
-      PRIORITY_AREAS.includes(area),
+      PRIORITY_CHOICES.includes(area),
     ),
     trainingExclusions: profile?.trainingExclusions ?? null,
     trainingComfort: profile?.trainingComfort ?? null,
