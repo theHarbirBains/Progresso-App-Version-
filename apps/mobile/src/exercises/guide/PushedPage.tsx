@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { colors, spacing } from '../../design/theme';
+import { projectedRest } from '../../design/momentum';
 import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 
 // Critically damped, about 0.35s -- a page sliding in or away, no bounce (Meet Day's springs).
 const PUSH = { stiffness: 322, damping: 36, mass: 1, useNativeDriver: true } as const;
-
-/** Where a flick carries on to (Apple's scroll deceleration, 0.998), from its speed in px/ms. */
-export function projectedTravel(velocity: number): number {
-  return (velocity * 0.998) / (1 - 0.998);
-}
 
 /**
  * A page over everything, as if pushed onto the stack -- the Exercise Guide's, which opens from
@@ -79,7 +75,8 @@ export function PushedPage({
         onPanResponderGrant: () => x.stopAnimation(),
         onPanResponderMove: (_, g) => x.setValue(Math.max(0, g.dx)),
         onPanResponderRelease: (_, g) => {
-          if (g.dx + projectedTravel(g.vx) > width / 2) back(g.vx);
+          // PanResponder's speed is in points a millisecond.
+          if (projectedRest(g.dx, g.vx * 1000) > width / 2) back(g.vx);
           else Animated.spring(x, { ...PUSH, toValue: 0, velocity: g.vx }).start();
         },
         onPanResponderTerminate: () => Animated.spring(x, { ...PUSH, toValue: 0 }).start(),

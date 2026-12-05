@@ -11,6 +11,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { haptic } from './haptics';
+import { projectedRest } from './momentum';
 import { Text } from './Text';
 import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from './theme';
 import { addMonths, buildMonthGrid, MONTH_LABELS, WEEKDAY_LABELS } from './calendarGrid';
@@ -63,13 +64,6 @@ function describeDay(dateKey: string, description: string | null): string {
 const TURN_AT = 1 / 3;
 /** How long a month takes to slide the rest of the way, or in from the arrows. */
 const SLIDE_MS = 220;
-
-/** Where a throw would come to rest -- Apple's projection, as a scroll's. */
-function projected(position: number, velocity: number): number {
-  'worklet';
-  const rate = 0.998;
-  return position + ((velocity / 1000) * rate) / (1 - rate);
-}
 
 type GridProps = Pick<
   Props,
@@ -252,7 +246,7 @@ export function MonthCalendar({
     },
     onDeactivate: (event) => {
       'worklet';
-      const end = projected(x.value, event.velocityX);
+      const end = projectedRest(x.value, event.velocityX);
       const direction = end <= -width.value * TURN_AT ? 1 : end >= width.value * TURN_AT ? -1 : 0;
       if (direction === 0 || width.value === 0) {
         x.value = reduceMotion

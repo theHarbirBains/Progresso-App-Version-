@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
 import * as navigationTransitions from '../../navigation/navigationTransitions';
-import { projectedTravel, PushedPage } from './PushedPage';
+import { PushedPage } from './PushedPage';
 
 function renderPage(onClosed = jest.fn()) {
   render(
@@ -39,11 +39,5 @@ describe('PushedPage', () => {
     const onClosed = renderPage();
     fireEvent.press(screen.getByTestId('back'));
     await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1), { timeout: 3000 });
-  });
-
-  it("carries a flick on as far as Apple's scroll deceleration would", () => {
-    expect(projectedTravel(0)).toBe(0);
-    // 1 px/ms -- a quick flick -- carries on about 500pt.
-    expect(Math.round(projectedTravel(1))).toBe(499);
   });
 });

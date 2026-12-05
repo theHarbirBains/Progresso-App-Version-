@@ -13,6 +13,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { haptic, type HapticKind } from './haptics';
+import { projectedRest } from './momentum';
 import { Text } from './Text';
 import { SWIPE_ACTION_WIDTH } from './SwipeToDelete';
 import { colors, spacing, typeScale } from './theme';
@@ -31,16 +32,6 @@ const SCROLL_FIRST = 10;
 const SLIDE_OFF_MS = 180;
 /** Remove, grown a little once letting go would remove the row. */
 const ARMED_SCALE = 1.15;
-
-/**
- * Where a throw would come to rest -- Apple's projection (decelerationRate 0.998, a scroll's), so
- * a quick flick removes a row it hasn't dragged far, as a flick throws a scroll.
- */
-function projected(position: number, velocity: number): number {
-  'worklet';
-  const rate = 0.998;
-  return position + ((velocity / 1000) * rate) / (1 - rate);
-}
 
 interface Props {
   children: ReactNode;
@@ -93,7 +84,7 @@ export function SwipeToRemove({ children, onRemove, testID }: Props) {
       'worklet';
       armed.value = false;
       const goes =
-        width.value > 0 && -projected(x.value, event.velocityX) >= width.value * REMOVE_AT;
+        width.value > 0 && -projectedRest(x.value, event.velocityX) >= width.value * REMOVE_AT;
       if (goes) {
         if (reduceMotion) {
           x.value = -width.value;
