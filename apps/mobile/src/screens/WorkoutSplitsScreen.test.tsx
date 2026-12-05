@@ -44,6 +44,13 @@ const navigation: any = {
   }),
 };
 
+/** The complete splits in the sideways row, in order. */
+function fitCards(): string[] {
+  return within(screen.getByTestId('workout-splits-fits'))
+    .getAllByTestId(/^workout-splits-fits-.+-.+$/)
+    .map((card) => card.props.testID);
+}
+
 function renderScreen() {
   return render(
     <ProfileProvider>
@@ -91,9 +98,10 @@ beforeEach(() => {
   mockGoBack.mockClear();
 });
 
-// A better first page (Harbir's call, 2026-12-04), then filled out: the active split leads with its
-// day up next, then the ways to a new one (Find My Split, a tile per days a week), the complete
-// splits for their days, then their other splits and Create Split -- no tabs, no ready-made splits.
+// A better first page (Harbir's call, 2026-12-04), then filled out and on one screen: the active
+// split leads with every day and the one up next, then Find a New Split (Find My Split, the complete
+// splits for a days a week), then their other splits and Create Split -- no tabs, no ready-made
+// splits.
 describe('WorkoutSplitsScreen', () => {
   it('leads with the active split and its days, then Find a New Split, then the others', async () => {
     renderScreen();
@@ -111,41 +119,42 @@ describe('WorkoutSplitsScreen', () => {
     expect(screen.getByTestId('workout-splits-find-start')).toHaveTextContent(
       /Find My Split.*A few questions, then the split for you\./,
     );
-    // Browse Splits, as a tile per days a week there are complete splits for.
+    // The complete splits for a days a week, on Browse Splits' own switch -- with no days a week
+    // saved, the fewest -- sideways, with See All.
     expect(screen.queryByTestId('workout-splits-browse-all')).toBeNull();
-    expect(screen.getByText('BROWSE BY DAYS A WEEK')).toBeTruthy();
+    expect(screen.queryByTestId('workout-splits-heading-fits')).toBeNull();
     expect(
-      within(screen.getByTestId('workout-splits-days'))
+      screen
         .getAllByTestId(/^workout-splits-days-\d$/)
-        .map((tile) => tile.props.testID),
+        .map((option) => [option.props.testID, option.props.accessibilityLabel]),
     ).toEqual([
-      'workout-splits-days-2',
-      'workout-splits-days-3',
-      'workout-splits-days-4',
-      'workout-splits-days-5',
-      'workout-splits-days-6',
+      ['workout-splits-days-2', '2 days a week'],
+      ['workout-splits-days-3', '3 days a week'],
+      ['workout-splits-days-4', '4 days a week'],
+      ['workout-splits-days-5', '5 days a week'],
+      ['workout-splits-days-6', '6 days a week'],
     ]);
-    // Its figure over how many there are.
-    expect(screen.getByTestId('workout-splits-days-3')).toHaveTextContent(/^3\s*7 splits$/);
-    expect(screen.getByRole('button', { name: '4 days a week, 10 splits' })).toBeTruthy();
-    // Then complete splits, sideways -- with no days a week saved, the fewest.
-    expect(screen.getByTestId('workout-splits-heading-fits')).toHaveTextContent('2 Days a Week');
-    expect(
-      within(screen.getByTestId('workout-splits-fits'))
-        .getAllByTestId(/^workout-splits-fits-.+-.+$/)
-        .filter((card) => card.props.testID !== 'workout-splits-fits-all')
-        .map((card) => card.props.testID),
-    ).toEqual([
+    expect(screen.getByTestId('workout-splits-days-2').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(fitCards()).toEqual([
       'workout-splits-fits-upper-lower-2-day',
       'workout-splits-fits-full-body-ab-2-day',
       'workout-splits-fits-full-body-strength-hypertrophy-2-day',
       'workout-splits-fits-push-pull-2-day',
     ]);
+    // Its days on one line in their short form.
     expect(
       screen.getByTestId('workout-splits-fits-full-body-strength-hypertrophy-2-day'),
     ).toHaveTextContent(
-      /^Full Body.*Strength & Hypertrophy.*One day to move some serious weight\..*Full Body A – Strength Emphasis · Full Body B – Hypertrophy Emphasis$/,
+      /^Full Body.*Strength & Hypertrophy.*One day to move some serious weight\..*Full Body A · Full Body B$/,
     );
+    // Another days a week, in place.
+    fireEvent.press(screen.getByTestId('workout-splits-days-5'));
+    expect(fitCards()).toHaveLength(5);
+    expect(screen.getByTestId('workout-splits-days-5').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
     expect(screen.getByTestId('workout-splits-heading-mine')).toHaveTextContent('Other Splits');
     expect(screen.queryByTestId('workout-splits-tabs')).toBeNull();
     expect(screen.queryByTestId('workout-splits-presets')).toBeNull();
@@ -174,11 +183,6 @@ describe('WorkoutSplitsScreen', () => {
     expect(
       screen.getByTestId('workout-splits-active-days-current', { includeHiddenElements: true }),
     ).toHaveTextContent('Lower');
-    // One row of days that slides sideways, so long day names never push the page past a screen.
-    expect(
-      screen.getByTestId('workout-splits-active-days', { includeHiddenElements: true }).props
-        .horizontal,
-    ).toBe(true);
     expect(
       screen.getByRole('button', {
         name: 'Upper/Lower, your active split. Days: Upper, Lower, Upper, Lower. Up next: Lower',
@@ -196,12 +200,59 @@ describe('WorkoutSplitsScreen', () => {
     ).toBeNull();
   });
 
-  it('shows the complete splits for their own days a week', async () => {
+  it("shows every day of the active split, a program's long day names in their short form", async () => {
+    mockFetchWorkoutSplits.mockResolvedValue([
+      {
+        id: 'split-2',
+        name: 'Upper / Lower (Chest & Arms Priority)',
+        dayCount: 4,
+        dayNames: [
+          'Upper A – Chest & Triceps',
+          'Lower A – Quad Focus',
+          'Upper B – Back & Biceps',
+          'Lower B – Hamstring Priority',
+        ],
+      },
+    ]);
+    mockFetchNextWorkoutDay.mockResolvedValue({
+      plan: {
+        splitId: 'split-2',
+        splitName: 'Upper / Lower (Chest & Arms Priority)',
+        day: { id: 'day-3', name: 'Upper B – Back & Biceps', orderIndex: 3, muscleGroups: [] },
+        previousDayName: 'Lower A – Quad Focus',
+      },
+      position: 2,
+    });
+    renderScreen();
+    expect(await screen.findByTestId('workout-splits-up-next')).toHaveTextContent(
+      /Up next: Upper B$/,
+    );
+    const days = within(
+      screen.getByTestId('workout-splits-active-days', { includeHiddenElements: true }),
+    );
+    expect(
+      days
+        .getAllByText(/^(Upper|Lower) [AB]$/, { includeHiddenElements: true })
+        .map((chip) => chip.props.children),
+    ).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
+    expect(
+      screen.getByTestId('workout-splits-active-days-current', { includeHiddenElements: true }),
+    ).toHaveTextContent('Upper B');
+    // VoiceOver hears them whole.
+    expect(
+      screen.getByRole('button', {
+        name: /Days: Upper A – Chest & Triceps, Lower A – Quad Focus, Upper B – Back & Biceps, Lower B – Hamstring Priority\. Up next: Upper B – Back & Biceps$/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('opens the complete splits on their own days a week', async () => {
     mockFetchMyProfile.mockResolvedValue({ ...baseProfile, workoutFrequencyDays: 4 });
     renderScreen();
-    expect(await screen.findByTestId('workout-splits-heading-fits')).toHaveTextContent(
-      'For Your 4 Days a Week',
-    );
+    await screen.findByTestId('workout-splits-active');
+    expect(screen.getByTestId('workout-splits-days-4').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
     expect(screen.getByTestId('workout-splits-fits-upper-lower-chest-quad-priority')).toBeTruthy();
     fireEvent.press(screen.getByTestId('workout-splits-fits-all'));
     expect(mockNavigate).toHaveBeenCalledWith('BrowseSplits', { days: 4 });
@@ -264,11 +315,14 @@ describe('WorkoutSplitsScreen', () => {
     fireEvent.press(await screen.findByTestId('workout-splits-find-start'));
     expect(mockNavigate).toHaveBeenCalledWith('FindSplit');
 
-    fireEvent.press(screen.getByTestId('workout-splits-days-3'));
-    expect(mockNavigate).toHaveBeenCalledWith('BrowseSplits', { days: 3 });
-
     fireEvent.press(screen.getByTestId('workout-splits-fits-all'));
     expect(mockNavigate).toHaveBeenCalledWith('BrowseSplits', { days: 2 });
+
+    // See All follows the days a week picked.
+    fireEvent.press(screen.getByTestId('workout-splits-days-3'));
+    fireEvent.press(screen.getByTestId('workout-splits-fits-all'));
+    expect(mockNavigate).toHaveBeenCalledWith('BrowseSplits', { days: 3 });
+    fireEvent.press(screen.getByTestId('workout-splits-days-2'));
 
     fireEvent.press(screen.getByTestId('workout-splits-fits-push-pull-2-day'));
     expect(mockNavigate).toHaveBeenCalledWith('ProgramDetail', {
