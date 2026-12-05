@@ -31,10 +31,10 @@ import type { AllTimeBest, RecordMark } from './progression';
 import { PER_SIDE_NOTE, SetColumnHeader } from './SetColumnHeader';
 import { SetRow } from './SetRow';
 import { useUndoableRemoval, type RemoveSetNow } from './setRemovals';
-import { formatSetValues } from './setValues';
 import { UnilateralSetRow, type UnilateralSideInput } from './UnilateralSetRow';
 import { DragHold } from './DragHold';
 import { DragGrip } from './DragGrip';
+import { ExerciseTargetLine } from './ExerciseTargetLine';
 import { sameHandle, type DragHandle } from './useDragReorder';
 import { WarmupHint } from './WarmupHint';
 
@@ -548,62 +548,14 @@ function ExerciseCardComponent({
             </RiseIn>
           ) : null}
 
-          {/* What to aim for, on one line (Harbir's pick, 2026-12-05): the rep range, the PR --
-              in the accent once today's beats it -- and History, where every time it was done is. */}
-          {rangeText || allTimeBest || (showLast && onViewHistory) ? (
-            <View testID={id('target')} style={styles.targetLine}>
-              <View style={styles.targets}>
-                {rangeText ? (
-                  <View
-                    testID={id('target-range')}
-                    style={styles.target}
-                    accessible
-                    accessibilityLabel={`Aim for ${rangeText} ${rangeText === '1' ? 'rep' : 'reps'}`}
-                  >
-                    <Text style={styles.targetValue}>{rangeText}</Text>
-                    <Text style={styles.targetLabel}>{rangeText === '1' ? 'rep' : 'reps'}</Text>
-                  </View>
-                ) : null}
-                {rangeText && allTimeBest ? (
-                  <Text style={styles.targetLabel} importantForAccessibility="no">
-                    ·
-                  </Text>
-                ) : null}
-                {allTimeBest ? (
-                  <View
-                    testID={id('best')}
-                    style={styles.target}
-                    accessible
-                    accessibilityLabel={`PR: ${formatSetValues(allTimeBest, weightUnit)}${
-                      allTimeBest.achievedAt ? '' : ', set today'
-                    }`}
-                  >
-                    <Text style={styles.targetLabel}>PR</Text>
-                    <Text
-                      style={[
-                        styles.targetValue,
-                        allTimeBest.achievedAt ? null : { color: accentColor },
-                      ]}
-                    >
-                      {formatSetValues(allTimeBest, weightUnit)}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              {showLast && onViewHistory ? (
-                <TouchableOpacity
-                  testID={id('view-history')}
-                  onPress={onViewHistory}
-                  accessibilityRole="button"
-                  accessibilityLabel="History"
-                  accessibilityHint="Every time you've done it"
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 0 }}
-                >
-                  <Text style={[styles.historyText, { color: accentColor }]}>History</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          ) : null}
+          <ExerciseTargetLine
+            rangeText={rangeText}
+            allTimeBest={allTimeBest}
+            weightUnit={weightUnit}
+            onViewHistory={showLast ? onViewHistory : undefined}
+            accentColor={accentColor}
+            testID={testID}
+          />
 
           {cue ? (
             <View
