@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { figureSexFor } from '../exercises/MuscleBrowseStrip';
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../exercises/muscleGroups';
 import { analyticsColors } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
-import { useProfileIfAny } from '../profile/profileContext';
+import { useFigureSex } from './figureSex';
 import { ACTIVITY_LEVEL_LABELS, type ActivityLevel, type GroupActivity } from './muscleActivity';
 import { MUSCLE_HEATMAP, TAP_CODES, type HeatmapSide } from './muscleHeatmap.generated';
 
@@ -93,7 +92,7 @@ export function MuscleActivityFigure({
   testID?: string;
 }) {
   const reduceMotion = useReduceMotionPreference();
-  const art = heatmapFor(figureSexFor(useProfileIfAny()?.gender));
+  const art = heatmapFor(useFigureSex());
   const levelOf = useMemo(
     () => new Map(activity.map((group) => [group.group, group.level])),
     [activity],

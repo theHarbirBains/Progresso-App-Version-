@@ -48,13 +48,10 @@ export function ownProgressSections(
 }
 
 /**
- * A trainer's view of a client's Progress: never Steps -- they're on the client's phone only --
- * and no Cardio or Muscles tab yet.
+ * A trainer's view of a client's Progress: everything the client's own has from their workouts --
+ * Overview, Top Sets, Muscles, Cardio, All Time (Harbir's ask, 2026-12-05: "view their progress,
+ * stats, everything") -- never Steps or Health, which are on the client's phone only.
  */
 export const CLIENT_PROGRESS_SECTIONS = PROGRESS_SECTIONS.filter(
-  (section) =>
-    section.key !== 'Steps' &&
-    section.key !== 'Cardio' &&
-    section.key !== 'Muscles' &&
-    section.key !== 'Health',
+  (section) => section.key !== 'Steps' && section.key !== 'Health',
 );

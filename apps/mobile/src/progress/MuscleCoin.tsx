@@ -2,11 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
-import { figureSexFor } from '../exercises/MuscleBrowseStrip';
 import type { MuscleGroup } from '../exercises/muscleGroups';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useScreenFocused } from '../navigation/useScreenFocused';
-import { useProfileIfAny } from '../profile/profileContext';
+import { useFigureSex } from './figureSex';
 import type { GroupActivity } from './muscleActivity';
 import { heatmapFor, MuscleActivityFigure } from './MuscleActivityFigure';
 
@@ -38,7 +37,7 @@ export function MuscleCoin({
 }) {
   const reduceMotion = useReduceMotionPreference();
   const focused = useScreenFocused();
-  const art = heatmapFor(figureSexFor(useProfileIfAny()?.gender));
+  const art = heatmapFor(useFigureSex());
   const turn = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {

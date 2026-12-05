@@ -242,16 +242,14 @@ describe('TrainerClientsScreen roster', () => {
       managed,
       { ...managed, clientId: 'client-2', displayName: 'Ana' },
     ]);
-    jest
-      .mocked(fetchMyOpenLiveSessions)
-      .mockResolvedValue([
-        {
-          workoutId: 'w1',
-          clientId: 'client-2',
-          clientName: 'Ana',
-          startedAt: '2026-12-05T10:00:00Z',
-        },
-      ]);
+    jest.mocked(fetchMyOpenLiveSessions).mockResolvedValue([
+      {
+        workoutId: 'w1',
+        clientId: 'client-2',
+        clientName: 'Ana',
+        startedAt: '2026-12-05T10:00:00Z',
+      },
+    ]);
     renderScreen();
 
     expect(await screen.findByTestId('trainer-client-client-2-live')).toHaveTextContent('Live');

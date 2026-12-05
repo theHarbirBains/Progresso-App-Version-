@@ -48,6 +48,8 @@ interface Props {
   /** Opens the workout a session was in. */
   onOpenWorkout: (workoutId: string) => void;
   now?: () => Date;
+  /** Whose cardio: the signed-in person's own unless given (a trainer's view of a client). */
+  ownerId?: string;
 }
 
 type ActivityChoice = 'all' | CardioActivity;
@@ -135,9 +137,10 @@ export function CardioProgressSection({
   onAccentColor,
   onOpenWorkout,
   now: nowFn = () => new Date(),
+  ownerId,
 }: Props) {
   const { user } = useAuth();
-  const userId = user?.id;
+  const userId = ownerId ?? user?.id;
   const [records, setRecords] = useState<CardioHistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState<CardioRange>('month');

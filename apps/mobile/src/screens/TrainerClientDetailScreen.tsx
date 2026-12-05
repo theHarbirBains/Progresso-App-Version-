@@ -1,9 +1,8 @@
 import { useRangeFor } from '../workouts/topSetRanges';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { Avatar } from '../design/Avatar';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
@@ -13,6 +12,7 @@ import { haptic } from '../design/haptics';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Screen } from '../design/Screen';
+import { Part } from '../design/Part';
 import { StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { UnderlineTabs } from '../design/UnderlineTabs';
@@ -27,9 +27,15 @@ import {
   type TrainerClient,
 } from '../lib/api';
 import { formatWeightKg, toKg } from '../lib/units';
+import { ageFromBirthday } from '../nutrition/calorieEstimationInput';
 import { feetAndInchesFromCm } from '../onboarding/weightHeightConversion';
 import type { RootStackScreenProps } from '../navigation/types';
 import { AllTimeSection } from '../progress/AllTimeSection';
+import { CardioProgressSection } from '../progress/CardioProgressSection';
+import { FigureGenderProvider } from '../progress/figureSex';
+import { MuscleActivitySection } from '../progress/MuscleActivitySection';
+import { SectionsInline } from '../progress/progressPage';
+import { trainingFiguresFrom } from '../progress/trainingFigures';
 import { computeLifetimeStats } from '../progress/lifetimeStats';
 import { OverviewSection } from '../progress/OverviewSection';
 import { CLIENT_PROGRESS_SECTIONS, type ProgressSection } from '../progress/progressSections';
@@ -37,9 +43,14 @@ import { progressStyles } from '../progress/progressStyles';
 import { TopSetsSection } from '../progress/TopSetsSection';
 import { EditTopSetSheet, type TopSetToEdit } from '../progress/EditTopSetSheet';
 import { useProgressTheme } from '../progress/useProgressTheme';
+import { TrainingFigures } from '../social/TrainingFigures';
+import { ClientAvatar } from '../trainer/ClientAvatar';
 import { ClientSplitSection } from '../trainer/ClientSplitSection';
 import { fetchClientWorkoutFeed, fetchOpenLiveSession } from '../trainer/clientQueries';
+import { fetchClientsNextDays } from '../trainer/clientSplit';
+import { lastTrainedText, trainingFrom } from '../trainer/clientTraining';
 import { trainerClientStatusLabel } from '../trainer/trainerLabels';
+import { WeekLights } from '../trainer/WeekLights';
 import {
   fetchAllExerciseHistory,
   groupByExercise,
@@ -65,7 +76,7 @@ const CLIENT_WEIGHT_UNIT = 'lb';
 // Progress's tabs, without Steps (on the client's phone only). All Time is its workouts alone
 // here: a trainer doesn't see a client's food.
 
-type Tab = 'workouts' | 'split' | 'records' | 'progress';
+type Tab = 'stats' | 'workouts' | 'progress' | 'split' | 'records';
 
 interface ClientData {
   client: TrainerClient | null;
@@ -86,12 +97,16 @@ function feetAndInchesText(heightCm: number): string {
 }
 
 /**
- * One client, as a profile for their trainer: an identity card with Start Workout (their live
- * workout, run on your phone -- Resume while one's going) and Log Past Workout, then Workouts (the
- * same Feed cards the client sees, with their top-set carousels) and Records. Rep Ranges, Edit
- * Details, Get Claim Code and End Trainer Link sit behind the menu, so the page itself stays about
- * the person. The data comes under the trainer RLS policies, so a lapsed subscription or ended link
- * shows nothing.
+ * One client, as a profile for their trainer (the Trainer Workspace redesign, Harbir's ask,
+ * 2026-12-05 -- "view their progress, stats, everything"): their picture in its rank frame, their
+ * name, username and next split day, their week as lights with when they last trained, this week's,
+ * the last 30 days' and all their workouts in figures, then Start Workout (their live workout, run
+ * on your phone -- Resume while one's going) beside Log Past Workout. Under it, tabs: Stats (the
+ * same workout figures their own profile's Stats shows, and their height, weight and age), Workouts
+ * (the same Feed cards the client sees, with their top-set carousels), Progress (everything their
+ * own Progress has from their workouts: Overview, Top Sets, Muscles, Cardio, All Time), Split and
+ * Records. Rep Ranges, Edit Details, Get Claim Code and End Trainer Link sit behind the menu. The
+ * data comes under the trainer RLS policies, so a lapsed subscription or ended link shows nothing.
  */
 export function TrainerClientDetailScreen({ navigation, route }: Props) {
   const { clientId, clientName } = route.params;
@@ -103,7 +118,9 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
   const [data, setData] = useState<ClientData | null>(null);
   const [page, setPage] = useState(0);
-  const [tab, setTab] = useState<Tab>('workouts');
+  const [tab, setTab] = useState<Tab>('stats');
+  // Their next split day, for the line under their name -- an extra: a failure leaves it off.
+  const [nextDayName, setNextDayName] = useState<string | null | undefined>(undefined);
   const [progressSection, setProgressSection] = useState<ProgressSection>('Overview');
   const [manageOpen, setManageOpen] = useState(false);
   // A client's top set opened to fix it -- only while the link is active, as RLS requires.
@@ -149,6 +166,13 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
         fetchAllExerciseRecords(clientId),
       ]);
       setLiveSession(await fetchOpenLiveSession(clientId, user?.id ?? ''));
+      if (client.status === 'active') {
+        fetchClientsNextDays([clientId])
+          .then((days) =>
+            setNextDayName(days.has(clientId) ? (days.get(clientId)?.day.name ?? null) : undefined),
+          )
+          .catch(() => undefined);
+      }
       setPage(0);
       setData({
         client,
@@ -241,7 +265,6 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
   const client = data?.client ?? null;
   const title = client?.displayName ?? clientName ?? 'Client';
-  const initial = title.charAt(0).toUpperCase();
   const canLog = client?.status === 'active';
 
   // Same derivations ProgressOverviewScreen makes from useAllTimeStats(),
@@ -257,6 +280,32 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
     [data?.allWorkouts],
   );
   const totalPRs = (data?.oneRepMaxes.length ?? 0) + (data?.exerciseRecords.length ?? 0);
+  // Their week and counts, from the finished workouts already read.
+  const training = useMemo(
+    () =>
+      trainingFrom(
+        (data?.allWorkouts ?? []).map((workout) => ({
+          userId: clientId,
+          performedAt: workout.performedAt,
+        })),
+        [clientId],
+      ).get(clientId)!,
+    [data?.allWorkouts, clientId],
+  );
+  const figures = useMemo(
+    () => trainingFiguresFrom(data?.allWorkouts ?? [], data?.allSetHistory ?? []),
+    [data?.allWorkouts, data?.allSetHistory],
+  );
+  const today = (new Date().getDay() + 6) % 7;
+  const age = client?.birthday ? ageFromBirthday(client.birthday) : null;
+  const statusLine = client
+    ? [
+        trainerClientStatusLabel(client),
+        nextDayName === undefined ? null : nextDayName ? `Next: ${nextDayName}` : 'No split yet',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
   // The four Progress section components type their own `navigation` prop as
   // RootStackScreenProps<'ProgressOverview'>['navigation'] -- cosmetic, since
   // all they ever call on it is `.navigate()`, which accepts any route in the
@@ -312,89 +361,131 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
       {!loading && !error && client ? (
         <>
-          {/* Who they are, their height and weight, then what to do: in the gutter, as a
+          {/* Who they are, their week and figures, then what to do: in the gutter, as a
               profile's top is (Meet Day, section 8). */}
           <View testID="trainer-client-profile" style={styles.profile}>
             <View style={styles.identity}>
-              <Avatar
-                initial={initial}
-                size={64}
-                iconSize={28}
-                iconColor={colors.textSecondary}
-                initialStyle={styles.identityInitial}
+              <ClientAvatar
+                name={title}
+                avatarUrl={client.avatarUrl}
+                rankPeak={client.rankPeak}
+                size={88}
+                live={liveSession !== null}
+                entrance
+                testID="trainer-client-avatar"
               />
               <View style={styles.identityBody}>
-                <Text style={styles.name} numberOfLines={1}>
+                <Text style={styles.name} numberOfLines={2} accessibilityRole="header">
                   {title}
                 </Text>
-                <Text style={styles.status}>{trainerClientStatusLabel(client)}</Text>
+                {client.username ? (
+                  <Text testID="trainer-client-username" style={styles.username}>
+                    @{client.username}
+                  </Text>
+                ) : null}
+                <Text testID="trainer-client-status" style={styles.status}>
+                  {statusLine}
+                </Text>
               </View>
             </View>
+
+            {canLog ? (
+              <View testID="trainer-client-week" style={styles.week}>
+                <WeekLights
+                  week={training.week}
+                  today={today}
+                  labelled
+                  testID="trainer-client-week-lights"
+                />
+                <View style={styles.lastTrained}>
+                  <Text style={styles.lastLabel}>Last trained</Text>
+                  <Text testID="trainer-client-last-trained" style={styles.lastValue}>
+                    {lastTrainedText(training.lastTrainedAt)}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+
             <StatStrip
+              testID="trainer-client-figures"
               figures={[
                 {
-                  testID: 'trainer-client-height-value',
-                  value: client.heightValue === null ? '—' : feetAndInchesText(client.heightValue),
-                  label: 'Height',
+                  testID: 'trainer-client-figure-week',
+                  value: String(training.thisWeek),
+                  label: 'This Week',
                 },
                 {
-                  testID: 'trainer-client-weight-value',
-                  value:
-                    client.weightValue === null
-                      ? '—'
-                      : `${formatWeightKg(toKg(client.weightValue, client.weightUnit), CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`,
-                  label: 'Weight',
+                  testID: 'trainer-client-figure-month',
+                  value: String(training.last30),
+                  label: 'Last 30 Days',
+                },
+                {
+                  testID: 'trainer-client-figure-total',
+                  value: (data?.allWorkouts.length ?? 0).toLocaleString(),
+                  label: 'All Workouts',
                 },
               ]}
             />
+
             {/* Their live workout, run on your phone: Start opens Start Workout on their split --
                 no asking them, your link is their say-so (Harbir's call, 2026-12-04) -- or Resume
-                the one going. */}
-            {canLog && liveSession ? (
-              <PrimaryButton
-                testID="trainer-client-resume-live"
-                label="Resume Workout"
-                accentColor={theme.accent}
-                onAccentColor={theme.onAccent}
-                onPress={() =>
-                  navigation.navigate('TrainerLiveWorkout', {
-                    workoutId: liveSession.id,
-                    clientId,
-                    clientName: title,
-                  })
-                }
-              />
-            ) : (
-              <PrimaryButton
-                testID="trainer-client-start-workout"
-                label="Start Workout"
-                disabled={!canLog}
-                accentColor={theme.accent}
-                onAccentColor={theme.onAccent}
-                onPress={() =>
-                  navigation.navigate('NewWorkout', { client: { id: clientId, name: title } })
-                }
-              />
-            )}
-            <SecondaryButton
-              testID="trainer-client-log-workout"
-              label="Log Past Workout"
-              disabled={!canLog}
-              onPress={() =>
-                navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
-              }
-            />
+                the one going; beside it, a workout they've done already. */}
+            <View style={styles.actions}>
+              <View style={styles.action}>
+                {canLog && liveSession ? (
+                  <PrimaryButton
+                    testID="trainer-client-resume-live"
+                    label="Resume Workout"
+                    icon="play"
+                    accentColor={theme.accent}
+                    onAccentColor={theme.onAccent}
+                    onPress={() =>
+                      navigation.navigate('TrainerLiveWorkout', {
+                        workoutId: liveSession.id,
+                        clientId,
+                        clientName: title,
+                      })
+                    }
+                  />
+                ) : (
+                  <PrimaryButton
+                    testID="trainer-client-start-workout"
+                    label="Start Workout"
+                    icon="play"
+                    disabled={!canLog}
+                    accentColor={theme.accent}
+                    onAccentColor={theme.onAccent}
+                    onPress={() =>
+                      navigation.navigate('NewWorkout', { client: { id: clientId, name: title } })
+                    }
+                  />
+                )}
+              </View>
+              <View style={styles.action}>
+                <SecondaryButton
+                  testID="trainer-client-log-workout"
+                  label="Log Past"
+                  icon="edit-3"
+                  disabled={!canLog}
+                  accessibilityLabel="Log Past Workout"
+                  onPress={() =>
+                    navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
+                  }
+                />
+              </View>
+            </View>
           </View>
 
           <UnderlineTabs<Tab>
             categories={[
+              { key: 'stats', label: 'Stats', icon: 'grid' },
               { key: 'workouts', label: 'Workouts', icon: 'activity' },
+              { key: 'progress', label: 'Progress', icon: 'bar-chart-2' },
               // Their split, set and edited by you too -- only while you're their trainer.
               ...(canLog
                 ? [{ key: 'split' as const, label: 'Split', icon: 'calendar' as const }]
                 : []),
               { key: 'records', label: 'Records', icon: 'award' },
-              { key: 'progress', label: 'Progress', icon: 'bar-chart-2' },
             ]}
             active={tab}
             onSelect={(next) => {
@@ -408,22 +499,52 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
 
           {/* A tab switched to fades up over the last, as a profile's do. */}
           <CrossFade swapKey={tab}>
+            {tab === 'stats' ? (
+              <View testID="trainer-client-stats" style={styles.gutter}>
+                <TrainingFigures
+                  testID="trainer-client-training"
+                  idPrefix="trainer-client"
+                  figures={figures}
+                  weightUnit={CLIENT_WEIGHT_UNIT}
+                  isSelf={false}
+                />
+                <Part title="Body">
+                  <StatStrip
+                    figures={[
+                      {
+                        testID: 'trainer-client-height-value',
+                        value:
+                          client.heightValue === null ? '—' : feetAndInchesText(client.heightValue),
+                        label: 'Height',
+                      },
+                      {
+                        testID: 'trainer-client-weight-value',
+                        value:
+                          client.weightValue === null
+                            ? '—'
+                            : `${formatWeightKg(toKg(client.weightValue, client.weightUnit), CLIENT_WEIGHT_UNIT)} ${CLIENT_WEIGHT_UNIT}`,
+                        label: 'Weight',
+                      },
+                      {
+                        testID: 'trainer-client-age-value',
+                        value: age === null ? '—' : String(age),
+                        label: 'Age',
+                      },
+                    ]}
+                  />
+                </Part>
+              </View>
+            ) : null}
+
             {tab === 'workouts' ? (
               <>
-                <SettingsNote>
-                  <SecondaryButton
-                    testID="trainer-client-log-past"
-                    label="Log Past Workout"
-                    onPress={() =>
-                      navigation.navigate('TrainerLogWorkout', { clientId, clientName: title })
-                    }
-                  />
-                  {data?.workouts.length === 0 ? (
+                {data?.workouts.length === 0 ? (
+                  <SettingsNote>
                     <Text testID="trainer-client-no-workouts" style={styles.empty}>
                       No finished workouts yet.
                     </Text>
-                  ) : null}
-                </SettingsNote>
+                  </SettingsNote>
+                ) : null}
                 {data?.workouts.map((workout, index) => (
                   <WorkoutFeedCard
                     key={workout.id}
@@ -431,6 +552,8 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                     divider={index > 0}
                     workout={workout}
                     authorName={title}
+                    avatarUrl={client.avatarUrl}
+                    rankPeak={client.rankPeak}
                     timestamp={workout.performedAt}
                     weightUnit={CLIENT_WEIGHT_UNIT}
                     onPress={() =>
@@ -529,49 +652,79 @@ export function TrainerClientDetailScreen({ navigation, route }: Props) {
                   />
                 </View>
 
-                {/* In the gutter, as Progress itself gives its sections. */}
-                <View testID="trainer-client-progress-section" style={styles.gutter}>
-                  {progressSection === 'Overview' ? (
-                    <OverviewSection
-                      groups={progressGroups}
-                      oneRepMaxes={data?.oneRepMaxes ?? []}
-                      exerciseRecords={data?.exerciseRecords}
-                      weightUnit={CLIENT_WEIGHT_UNIT}
-                      accentColor={theme.accent}
-                      navigation={progressNavigation}
-                      onViewAllMilestones={() => setProgressSection('AllTime')}
-                    />
-                  ) : null}
+                {/* In the gutter, as Progress itself gives its sections -- laid out in this page's
+                    own scroll, on the client's own figure. */}
+                <SectionsInline>
+                  <FigureGenderProvider gender={client.gender}>
+                    <View testID="trainer-client-progress-section" style={styles.gutter}>
+                      {progressSection === 'Overview' ? (
+                        <OverviewSection
+                          groups={progressGroups}
+                          oneRepMaxes={data?.oneRepMaxes ?? []}
+                          exerciseRecords={data?.exerciseRecords}
+                          weightUnit={CLIENT_WEIGHT_UNIT}
+                          accentColor={theme.accent}
+                          navigation={progressNavigation}
+                          onViewAllMilestones={() => setProgressSection('AllTime')}
+                        />
+                      ) : null}
 
-                  {progressSection === 'TopSets' ? (
-                    <TopSetsSection
-                      rangeFor={rangeFor}
-                      history={data?.allSetHistory ?? []}
-                      weightUnit={CLIENT_WEIGHT_UNIT}
-                      accentColor={theme.accent}
-                      onAccentColor={theme.onAccent}
-                      navigation={progressNavigation}
-                      opensExercise={false}
-                      onEdit={canLog ? setEditing : undefined}
-                    />
-                  ) : null}
+                      {progressSection === 'TopSets' ? (
+                        <TopSetsSection
+                          rangeFor={rangeFor}
+                          history={data?.allSetHistory ?? []}
+                          weightUnit={CLIENT_WEIGHT_UNIT}
+                          accentColor={theme.accent}
+                          onAccentColor={theme.onAccent}
+                          navigation={progressNavigation}
+                          opensExercise={false}
+                          onEdit={canLog ? setEditing : undefined}
+                        />
+                      ) : null}
 
-                  {progressSection === 'AllTime' ? (
-                    <AllTimeSection
-                      rangeFor={rangeFor}
-                      groups={progressGroups}
-                      history={data?.allSetHistory ?? []}
-                      completedWorkouts={data?.allWorkouts ?? []}
-                      lifetimeStats={lifetimeStats}
-                      totalCompletedSets={workingSets(data?.allSetHistory ?? []).length}
-                      totalPRs={totalPRs}
-                      oneRepMaxes={data?.oneRepMaxes ?? []}
-                      weightUnit={CLIENT_WEIGHT_UNIT}
-                      accentColor={theme.accent}
-                      navigation={progressNavigation}
-                    />
-                  ) : null}
-                </View>
+                      {progressSection === 'AllTime' ? (
+                        <AllTimeSection
+                          rangeFor={rangeFor}
+                          groups={progressGroups}
+                          history={data?.allSetHistory ?? []}
+                          completedWorkouts={data?.allWorkouts ?? []}
+                          lifetimeStats={lifetimeStats}
+                          totalCompletedSets={workingSets(data?.allSetHistory ?? []).length}
+                          totalPRs={totalPRs}
+                          oneRepMaxes={data?.oneRepMaxes ?? []}
+                          weightUnit={CLIENT_WEIGHT_UNIT}
+                          accentColor={theme.accent}
+                          navigation={progressNavigation}
+                        />
+                      ) : null}
+
+                      {progressSection === 'Muscles' ? (
+                        <MuscleActivitySection
+                          ownerId={clientId}
+                          readAgain={focusKey}
+                          accentColor={theme.accent}
+                          onAccentColor={theme.onAccent}
+                          weightUnit={CLIENT_WEIGHT_UNIT}
+                        />
+                      ) : null}
+
+                      {progressSection === 'Cardio' ? (
+                        <CardioProgressSection
+                          ownerId={clientId}
+                          accentColor={theme.accent}
+                          onAccentColor={theme.onAccent}
+                          onOpenWorkout={(workoutId) =>
+                            navigation.navigate('WorkoutDetail', {
+                              workoutId,
+                              clientId,
+                              clientName: title,
+                            })
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  </FigureGenderProvider>
+                </SectionsInline>
               </>
             ) : null}
           </CrossFade>
@@ -657,23 +810,54 @@ const styles = {
   identity: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: spacing.md,
-  },
-  identityInitial: {
-    ...typeScale.title2,
-    color: colors.textSecondary,
+    gap: spacing.lg,
   },
   identityBody: {
     flex: 1,
+    gap: 2,
   },
   name: {
-    ...typeScale.title2,
+    ...typeScale.title1,
     color: colors.textPrimary,
+  },
+  username: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
   },
   status: {
     ...typeScale.footnote,
-    color: colors.textSecondary,
+    color: colors.textMuted,
     marginTop: 2,
+  },
+  week: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+  },
+  lastTrained: {
+    alignItems: 'flex-end' as const,
+    gap: 2,
+    flexShrink: 1,
+  },
+  lastLabel: {
+    ...typeScale.caption,
+    color: colors.textMuted,
+  },
+  lastValue: {
+    ...typeScale.figureS,
+    color: colors.textPrimary,
+  },
+  actions: {
+    flexDirection: 'row' as const,
+    gap: spacing.sm,
+  },
+  action: {
+    flex: 1,
   },
   empty: {
     ...typeScale.subhead,

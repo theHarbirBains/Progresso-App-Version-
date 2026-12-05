@@ -19,6 +19,37 @@ jest.mock('../trainer/clientQueries', () => ({
   fetchOpenLiveSession: jest.fn(async () => null),
 }));
 
+jest.mock('../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('../trainer/clientSplit', () => ({
+  fetchClientsNextDays: jest.fn(async () => new Map()),
+}));
+
+// Progress's Muscles and Cardio have their own tests; here, that they're the client's.
+jest.mock('../progress/MuscleActivitySection', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    MuscleActivitySection: ({ ownerId }: { ownerId?: string }) => (
+      <Text testID="client-muscles">{`muscles of ${ownerId}`}</Text>
+    ),
+  };
+});
+jest.mock('../progress/CardioProgressSection', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    CardioProgressSection: ({
+      ownerId,
+      onOpenWorkout,
+    }: {
+      ownerId?: string;
+      onOpenWorkout: (id: string) => void;
+    }) => (
+      <Text testID="client-cardio" onPress={() => onOpenWorkout('cw9')}>
+        {`cardio of ${ownerId}`}
+      </Text>
+    ),
+  };
+});
+
 jest.mock('../workouts/workoutQueries', () => ({
   deleteWorkout: jest.fn().mockResolvedValue(undefined),
   updateSet: jest.fn().mockResolvedValue({}),
@@ -134,6 +165,11 @@ function workout(id: string, name: string) {
   };
 }
 
+/** Opens one of the page's tabs (it opens on Stats). */
+function openTab(key: 'stats' | 'workouts' | 'progress' | 'split' | 'records') {
+  fireEvent.press(screen.getByTestId(`trainer-client-tabs-${key}`));
+}
+
 function renderDetail() {
   return render(
     <TrainerClientDetailScreen
@@ -167,15 +203,17 @@ beforeEach(() => {
 });
 
 describe('TrainerClientDetailScreen', () => {
-  it("shows the client's profile, workouts and records", async () => {
+  it("shows the client's profile, stats and records", async () => {
     renderDetail();
 
     expect(await screen.findByTestId('trainer-client-profile')).toHaveTextContent(
       /Managed account/,
     );
+    // Opens on Stats: their training figures and their body.
+    expect(screen.getByTestId('trainer-client-training')).toBeTruthy();
     expect(screen.getByTestId('trainer-client-height-value')).toHaveTextContent(/5 ft 11 in/);
     expect(screen.getByTestId('trainer-client-weight-value')).toHaveTextContent(/176.4 lb/);
-    fireEvent.press(screen.getByText('Records'));
+    openTab('records');
     expect(screen.getByTestId('trainer-client-record-ex-squat')).toHaveTextContent(
       /Barbell Back Squat.*1 Rep Max/,
     );
@@ -185,7 +223,7 @@ describe('TrainerClientDetailScreen', () => {
   it('has a Split tab for a client you train: editing and making their split, as theirs', async () => {
     renderDetail();
     await screen.findByTestId('trainer-client-profile');
-    fireEvent.press(screen.getByText('Split'));
+    openTab('split');
 
     expect(screen.getByTestId('client-split-section')).toHaveTextContent(/Sam/);
     fireEvent.press(screen.getByTestId('client-split-edit'));
@@ -204,11 +242,13 @@ describe('TrainerClientDetailScreen', () => {
     mockListTrainerClients.mockResolvedValue([{ ...client, status: 'pending', source: 'linked' }]);
     renderDetail();
     await screen.findByTestId('trainer-client-profile');
-    expect(screen.queryByText('Split')).toBeNull();
+    expect(screen.queryByTestId('trainer-client-tabs-split')).toBeNull();
   });
 
   it('shows each workout as a feed card, with its stats and top sets', async () => {
     renderDetail();
+    await screen.findByTestId('trainer-client-profile');
+    openTab('workouts');
 
     const card = await screen.findByTestId('trainer-client-workout-w1');
     expect(card).toHaveTextContent(/Leg Day/);
@@ -225,6 +265,8 @@ describe('TrainerClientDetailScreen', () => {
       .mockResolvedValueOnce({ workouts: [workout('w1', 'Leg Day')], hasMore: true })
       .mockResolvedValueOnce({ workouts: [workout('w2', 'Push')], hasMore: false });
     renderDetail();
+    await screen.findByTestId('trainer-client-profile');
+    openTab('workouts');
 
     fireEvent.press(await screen.findByTestId('trainer-client-workouts-more'));
 
@@ -335,6 +377,8 @@ describe('TrainerClientDetailScreen', () => {
 
   it('opens one of this client workouts, where it can be edited or deleted', async () => {
     renderDetail();
+    await screen.findByTestId('trainer-client-profile');
+    openTab('workouts');
 
     fireEvent.press(await screen.findByTestId('trainer-client-workout-w1'));
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutDetail', {
@@ -344,11 +388,43 @@ describe('TrainerClientDetailScreen', () => {
     });
   });
 
-  it('logs a past workout for the client from their Workouts tab', async () => {
+  it('leads with their picture in its frame, their username, next split day and week', async () => {
+    mockListTrainerClients.mockResolvedValue([
+      { ...client, username: 'sam_lifts', avatarUrl: 'https://img/sam.jpg', rankPeak: 2400 },
+    ]);
+    const { fetchClientsNextDays } = jest.requireMock('../trainer/clientSplit') as {
+      fetchClientsNextDays: jest.Mock;
+    };
+    fetchClientsNextDays.mockResolvedValueOnce(new Map([['client-1', { day: { name: 'Push' } }]]));
+    const { fetchAllCompletedWorkouts } = jest.requireMock('../progress/progressStatsQueries') as {
+      fetchAllCompletedWorkouts: jest.Mock;
+    };
+    const now = new Date();
+    fetchAllCompletedWorkouts.mockResolvedValueOnce([
+      { id: 'a', name: 'Push', performedAt: now.toISOString(), completedAt: now.toISOString() },
+    ]);
     renderDetail();
 
-    fireEvent.press(await screen.findByTestId('trainer-client-log-past'));
-    expect(mockNavigate).toHaveBeenCalledWith('TrainerLogWorkout', {
+    const hidden = { includeHiddenElements: true };
+    expect(await screen.findByTestId('trainer-client-avatar-frame-gold', hidden)).toBeTruthy();
+    expect(screen.getByTestId('trainer-client-username')).toHaveTextContent('@sam_lifts');
+    expect(await screen.findByText('Managed account · Next: Push')).toBeTruthy();
+    expect(screen.getByTestId('trainer-client-last-trained')).toHaveTextContent('Today');
+    expect(screen.getByTestId('trainer-client-figure-week')).toHaveTextContent(/1\s*This Week/);
+    expect(screen.getByTestId('trainer-client-figure-total')).toHaveTextContent(/1\s*All Workouts/);
+  });
+
+  it("shows the client's Muscles and Cardio on their page, opening a cardio workout as theirs", async () => {
+    renderDetail();
+    await screen.findByTestId('trainer-client-profile');
+    openTab('progress');
+
+    fireEvent.press(screen.getByTestId('trainer-client-progress-tabs-Muscles'));
+    expect(screen.getByTestId('client-muscles')).toHaveTextContent('muscles of client-1');
+    fireEvent.press(screen.getByTestId('trainer-client-progress-tabs-Cardio'));
+    fireEvent.press(screen.getByTestId('client-cardio'));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutDetail', {
+      workoutId: 'cw9',
       clientId: 'client-1',
       clientName: 'Sam',
     });
@@ -418,8 +494,8 @@ describe('TrainerClientDetailScreen -- Progress tab', () => {
     ]);
 
     renderDetail();
-    await screen.findByTestId('trainer-client-workout-w1');
-    fireEvent.press(screen.getByText('Progress'));
+    await screen.findByTestId('trainer-client-profile');
+    openTab('progress');
 
     // The lifetime counts are All Time's (never repeated on Overview).
     fireEvent.press(await screen.findByTestId('trainer-client-progress-tabs-AllTime'));
@@ -432,12 +508,12 @@ describe('TrainerClientDetailScreen -- Progress tab', () => {
     expect(fetchAllCompletedWorkouts).toHaveBeenCalledWith('client-1');
     expect(fetchAllExerciseHistory).toHaveBeenCalledWith('client-1');
     expect(fetchAllOneRepMaxes).toHaveBeenCalledWith('client-1');
-    // Progress's tabs, less Nutrition (a trainer doesn't see a client's food) and Steps (on the
-    // client's phone only -- here they'd be the trainer's own); no Strength.
-    for (const section of ['Overview', 'TopSets', 'AllTime']) {
+    // Progress's tabs, less Nutrition (a trainer doesn't see a client's food) and Steps and Health
+    // (on the client's phone only -- here they'd be the trainer's own); no Strength.
+    for (const section of ['Overview', 'TopSets', 'Muscles', 'Cardio', 'AllTime']) {
       expect(screen.getByTestId(`trainer-client-progress-tabs-${section}`)).toBeTruthy();
     }
-    for (const missing of ['Strength', 'Nutrition', 'Steps']) {
+    for (const missing of ['Strength', 'Nutrition', 'Steps', 'Health']) {
       expect(screen.queryByTestId(`trainer-client-progress-tabs-${missing}`)).toBeNull();
     }
   });
@@ -464,8 +540,8 @@ describe("TrainerClientDetailScreen -- fixing a client's top set", () => {
 
   async function openTopSets() {
     renderDetail();
-    await screen.findByTestId('trainer-client-workout-w1');
-    fireEvent.press(screen.getByText('Progress'));
+    await screen.findByTestId('trainer-client-profile');
+    openTab('progress');
     fireEvent.press(await screen.findByTestId('trainer-client-progress-tabs-TopSets'));
   }
 

@@ -192,7 +192,7 @@ function BreakdownRow({
   expanded: boolean;
   divider: boolean;
   onPress: () => void;
-  onOpenExercise: (exerciseId: string, exerciseName: string) => void;
+  onOpenExercise?: (exerciseId: string, exerciseName: string) => void;
 }) {
   const name = MUSCLE_GROUP_LABELS[group.group];
   // When it was last trained as an exercise's own muscle, as its colour.
@@ -298,7 +298,7 @@ function GroupDetails({
   now: Date;
   unit: 'kg' | 'lb';
   period: ActivityPeriod;
-  onOpenExercise: (exerciseId: string, exerciseName: string) => void;
+  onOpenExercise?: (exerciseId: string, exerciseName: string) => void;
 }) {
   const [allExercises, setAllExercises] = useState(false);
   const exercises = allExercises ? group.exercises : group.exercises.slice(0, EXERCISES_SHOWN);
@@ -371,13 +371,18 @@ function GroupDetails({
             <Pressable
               key={exercise.exerciseId}
               testID={`muscle-activity-exercise-${exercise.exerciseId}`}
-              onPress={() => onOpenExercise(exercise.exerciseId, exercise.name)}
+              onPress={
+                onOpenExercise
+                  ? () => onOpenExercise(exercise.exerciseId, exercise.name)
+                  : undefined
+              }
+              disabled={!onOpenExercise}
               style={({ pressed }) => [
                 styles.exerciseRow,
                 i > 0 && styles.exerciseDivider,
                 pressed && styles.pressed,
               ]}
-              accessibilityRole="button"
+              accessibilityRole={onOpenExercise ? 'button' : undefined}
               accessibilityLabel={[
                 exercise.name,
                 plural(exercise.sets, 'set', 'sets'),
@@ -443,16 +448,20 @@ export function MuscleActivitySection({
   onAccentColor,
   weightUnit,
   onOpenExercise,
+  ownerId,
 }: {
   /** Changes when the 90 days should be read again (Progress says when). */
   readAgain?: number;
   accentColor: string;
   onAccentColor: string;
   weightUnit: 'kg' | 'lb';
-  onOpenExercise: (exerciseId: string, exerciseName: string) => void;
+  /** Opens an exercise's own page; without it (someone else's training) the rows only show. */
+  onOpenExercise?: (exerciseId: string, exerciseName: string) => void;
+  /** Whose training: the signed-in person's own unless given (a trainer's view of a client). */
+  ownerId?: string;
 }) {
   const { user } = useAuth();
-  const userId = user?.id ?? '';
+  const userId = ownerId ?? user?.id ?? '';
   const [period, setPeriod] = useState<ActivityPeriod>(30);
   // A muscle tapped on the figure: the breakdown shows just it.
   // The row opened, if any.

@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import {
   Animated,
   ScrollView,
+  View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type StyleProp,
@@ -29,6 +30,15 @@ export interface ProgressPage {
 }
 
 const ProgressPageContext = createContext<ProgressPage | null>(null);
+
+// A page that shows Progress's sections inside a scroll of its own (TrainerClientDetailScreen):
+// its sections lay out in place rather than each scrolling by itself.
+const SectionInlineContext = createContext(false);
+
+/** Lays the Progress sections inside out in place, for a page that scrolls them itself. */
+export function SectionsInline({ children }: { children: ReactNode }) {
+  return <SectionInlineContext.Provider value>{children}</SectionInlineContext.Provider>;
+}
 
 export const ProgressPageProvider = ProgressPageContext.Provider;
 
@@ -68,7 +78,16 @@ export function SectionScroll({
   contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
   const page = useContext(ProgressPageContext);
+  const inline = useContext(SectionInlineContext);
   const scroll = useSectionScroll(contentContainerStyle);
+  // Inside a page that scrolls itself (a trainer's view of a client): just the content.
+  if (inline) {
+    return (
+      <View testID={testID} style={contentContainerStyle}>
+        {children}
+      </View>
+    );
+  }
   const shared = {
     testID,
     style: progressStyles.sectionFill,

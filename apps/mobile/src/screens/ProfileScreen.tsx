@@ -14,16 +14,9 @@ import { sumDailyTotals } from '../nutrition/nutritionCalculations';
 import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { useProfile } from '../profile/ProfileProvider';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
-import { computeLifetimeStats } from '../progress/lifetimeStats';
-import { computeMuscleGroupSetCounts } from '../progress/muscleGroupProgress';
 import { PRsSection } from '../progress/PRsSection';
-import {
-  computeWeeklySetCounts,
-  computeWeeklyVolumeKg,
-  computeWeeklyWorkoutCounts,
-} from '../progress/trainingOverTime';
+import { trainingFiguresFrom } from '../progress/trainingFigures';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import { workingSets } from '../workouts/exerciseHistoryGrouping';
 import { OwnProfileSheet } from '../social/OwnProfileSheet';
 import { shareProfile } from '../social/shareProfile';
 import { TrainingFigures } from '../social/TrainingFigures';
@@ -32,8 +25,6 @@ import { profileStyles as styles } from './profileStyles';
 import { wholeFigureText } from '../nutrition/wholeFigures';
 
 type Props = RootStackScreenProps<'Profile'>;
-
-const TOP_MUSCLE_GROUPS_LIMIT = 5;
 
 // Today's calories and macros against your targets, atop Stats -- real data
 // from the shared food log and goals, the same NutritionToday itself uses.
@@ -92,19 +83,7 @@ function YourTraining() {
   const { allWorkouts, allSetHistory, statsLoading, statsError } = useAllTimeStats();
 
   const figures = useMemo<ProfileTraining>(
-    () => ({
-      // computeWeekly*'s own contract: one week asked for is this week.
-      thisWeek: {
-        workouts: computeWeeklyWorkoutCounts(allWorkouts, 1)[0]?.value ?? 0,
-        sets: computeWeeklySetCounts(allSetHistory, 1)[0]?.value ?? 0,
-        volumeKg: computeWeeklyVolumeKg(allSetHistory, 1)[0]?.value ?? 0,
-      },
-      totalSets: workingSets(allSetHistory).length,
-      totalMinutes: computeLifetimeStats(allWorkouts).totalMinutes,
-      muscleGroups: computeMuscleGroupSetCounts(allSetHistory)
-        .slice(0, TOP_MUSCLE_GROUPS_LIMIT)
-        .map((mg) => ({ group: mg.group, sets: mg.count })),
-    }),
+    () => trainingFiguresFrom(allWorkouts, allSetHistory),
     [allWorkouts, allSetHistory],
   );
 
