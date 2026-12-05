@@ -1125,7 +1125,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
   it('chooses a workout program in a sheet of its own, made their split with the account', async () => {
     await startAt('workoutSplit', { selectedSplitPresetId: null, skippedSplit: false });
     expect(await screen.findByTestId('onboarding-programs-open')).toHaveTextContent(
-      /Split Library.*133 splits in 9 categories/,
+      /Split Library.*135 splits in 9 categories/,
     );
 
     fireEvent.press(screen.getByTestId('onboarding-programs-open'));
@@ -1170,7 +1170,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
 
     fireEvent.press(screen.getByTestId('onboarding-recommended-test-split'));
     expect(await screen.findByTestId('program-detail')).toBeTruthy();
-    expect(screen.getByTestId('program-detail-hero')).toHaveTextContent(/3-Day/);
+    expect(screen.getByTestId('program-detail-week')).toHaveTextContent('3 days a week');
   });
 
   it('recommends nothing on the split question when no program fits', async () => {

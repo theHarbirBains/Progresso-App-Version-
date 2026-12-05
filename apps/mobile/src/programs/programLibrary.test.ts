@@ -5,6 +5,7 @@ import {
   entryChoice,
   entryDays,
   entryMatches,
+  entryVariations,
   LIBRARY_FREQUENCIES,
   LIBRARY_SPLIT_COUNT,
   libraryProblems,
@@ -32,7 +33,7 @@ describe('the Workout Split Library', () => {
   it('keeps the list’s nine sections in its order', () => {
     expect(PROGRAM_LIBRARY.map((section) => [section.title, section.entries.length])).toEqual([
       ['Traditional Workout Splits', 16],
-      ['Upper / Lower Variations', 15],
+      ['Upper / Lower Variations', 17],
       ['Glute-Focused & Lower-Body Specialization', 20],
       ['Upper-Body & Preference-Based Splits', 19],
       ['Muscle Specialization', 19],
@@ -42,7 +43,7 @@ describe('the Workout Split Library', () => {
       ['Athletic & Hybrid Training', 14],
     ]);
     // A title in two sections is one split.
-    expect(LIBRARY_SPLIT_COUNT).toBe(133);
+    expect(LIBRARY_SPLIT_COUNT).toBe(135);
   });
 
   it('gives each title the days a week the list names', () => {
@@ -102,11 +103,16 @@ describe('the Workout Split Library', () => {
         equipment: 'bodyweight',
       }),
     ).toBe(true);
-    expect(
-      librarySections({ ...NO_FILTERS, exclusion: 'chest' })
-        .flatMap(({ entries }) => entries.map((e) => e.title))
-        .every((title) => /No (Direct )?Chest/.test(title)),
-    ).toBe(true);
+    // Leaving chest out: only titles with a variation that leaves it out, by name or by Harbir's
+    // own (Glute Priority).
+    const noChest = librarySections({ ...NO_FILTERS, exclusion: 'chest' }).flatMap(
+      ({ entries }) => entries,
+    );
+    expect(noChest.length).toBeGreaterThan(0);
+    for (const shown of noChest) {
+      expect(entryVariations(shown).some((v) => v.excludes.includes('chest'))).toBe(true);
+    }
+    expect(noChest.map((e) => e.title)).toContain('Upper / Lower (Glute Priority)');
   });
 
   it('opens a title only once a variation of it is written, on the days chosen', () => {

@@ -1,124 +1,165 @@
-import { useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { useAuth } from '../auth/AuthProvider';
+import { Feather } from '@expo/vector-icons';
+import { StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
-import { ListRow } from '../design/ListRow';
-import { LoadingState } from '../design/LoadingState';
+import { EmptyState } from '../design/EmptyState';
+import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
+import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
-import { useProfile } from '../profile/ProfileProvider';
-import { ProgramBrowser } from '../programs/ProgramBrowser';
-import { preferencesFromProfile } from '../programs/programPreferences';
+import { WORKOUT_PROGRAMS } from '../programs/programCatalog';
+import {
+  daysAWeekTitle,
+  exercisesPerWorkout,
+  programsByDays,
+  weekText,
+} from '../programs/programs';
 import { PROGRAMS_OPEN } from '../programs/programsAvailability';
-import { useProgressTheme } from '../progress/useProgressTheme';
-import { PresetCard, SplitsHeading, WorkoutProgramsCard } from '../workouts/SplitCards';
-import { WORKOUT_SPLIT_PRESETS, type WorkoutSplitPreset } from '../workouts/workoutSplitPresets';
-import { materializeWorkoutSplitPreset } from '../workouts/workoutSplitQueries';
-import { workoutSplitStyles as styles } from './workoutSplitStyles';
+import type { ProgramVariation, WorkoutProgram } from '../programs/programTypes';
+import { useAppTheme } from '../theme/appThemeContext';
+import { SplitDayChips } from '../workouts/SplitDayChips';
+import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
 
 type Props = RootStackScreenProps<'BrowseSplits'>;
 
+/** One complete split to open: its name (and focus), what it is in a few lines, its days in
+ * order, then how long its workouts are and how its week runs where the days go
+ * round more than once. */
+function SplitCard({
+  program,
+  variation,
+  onPress,
+  testID,
+}: {
+  program: WorkoutProgram;
+  variation: ProgramVariation;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { accent } = useAppTheme();
+  // Never who it's written for (Harbir's call, 2026-12-04: a split isn't said to be for men or
+  // women).
+  const meta = exercisesPerWorkout(variation);
+  const week = weekText(variation);
+  const days = variation.days.map((day) => day.name);
+  const description = variation.description ?? program.description;
+  const footer = [meta, week].filter(Boolean).join(' · ');
+  return (
+    <AppCard
+      testID={testID}
+      onPress={onPress}
+      accessibilityLabel={[
+        program.name,
+        variation.focus,
+        description,
+        `Days: ${days.join(', ')}`,
+        meta,
+        week,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+    >
+      <View style={styles.card}>
+        <View style={styles.head}>
+          <View style={styles.words}>
+            <Text style={styles.name} numberOfLines={2}>
+              {program.name}
+            </Text>
+            {variation.focus ? (
+              <Text style={[styles.focus, { color: accent.accent }]}>{variation.focus}</Text>
+            ) : null}
+          </View>
+          <Feather name="chevron-right" size={20} color={colors.textMuted} />
+        </View>
+        {description ? <Text style={styles.description}>{description}</Text> : null}
+        <SplitDayChips names={days} />
+        {footer ? <Text style={styles.footer}>{footer}</Text> : null}
+      </View>
+    </AppCard>
+  );
+}
+
 /**
- * Every split there is to start from, off Workout Splits' Browse All Splits (Harbir's call,
- * 2026-12-04, when that page was simplified): the Split Library (programs/ProgramBrowser.tsx --
- * Coming Soon while PROGRAMS_OPEN is false), then every ready-made split. A ready-made split tapped
- * becomes one of their own and the active one, and its page opens.
+ * Browse Splits, off Workout Splits (Harbir's call, 2026-12-04: "really simplify" it): only the
+ * complete splits he has written -- every program's variations whose days and exercises are all in
+ * (programs/programAssembly.ts) -- grouped by how many days a week they take, and nothing else: no
+ * filters, sections or ready-made splits. A split opens its program's page on that variation.
  */
 export function BrowseSplitsScreen({ navigation }: Props) {
-  const { user } = useAuth();
-  const userId = user?.id ?? '';
-  const { theme, themeLoading } = useProgressTheme();
-  const { profile, updateProfile } = useProfile();
-  const preferences = useMemo(() => preferencesFromProfile(profile), [profile]);
-  // A profile handed back by an API from before these were asked has none of them.
-  const noPreferences =
-    (profile?.trainingPriorities ?? []).length === 0 && (profile?.equipmentAccess ?? null) === null;
-  const [error, setError] = useState<string | null>(null);
-
-  // One ready-made split at a time; the others wait.
-  const [busyPresetId, setBusyPresetId] = useState<string | null>(null);
-  async function choosePreset(preset: WorkoutSplitPreset) {
-    if (!userId || busyPresetId) return;
-    setError(null);
-    setBusyPresetId(preset.id);
-    try {
-      const made = await materializeWorkoutSplitPreset(userId, preset);
-      await updateProfile({ activeWorkoutSplitId: made.id });
-      navigation.replace('WorkoutSplitView', { splitId: made.id });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to select workout split');
-    } finally {
-      setBusyPresetId(null);
-    }
-  }
-
-  if (themeLoading) return <LoadingState testID="browse-splits-loading" />;
+  const groups = PROGRAMS_OPEN ? programsByDays(WORKOUT_PROGRAMS) : [];
 
   return (
     <Screen
       testID="browse-splits"
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={[splitStyles.page, styles.content]}
       header={<AppHeader title="Browse Splits" onBack={() => navigation.goBack()} />}
     >
-      {error ? (
-        <Text testID="browse-splits-error" style={styles.errorText}>
-          {error}
-        </Text>
-      ) : null}
-
-      <SplitsHeading label="Workout Programs" accentColor={theme.accent} />
-      {PROGRAMS_OPEN ? (
-        <ProgramBrowser
-          testID="browse-splits-programs"
-          preferences={preferences}
-          chosen={null}
-          onOpen={(choice) => navigation.navigate('ProgramDetail', choice)}
-          onEditHomeEquipment={() => navigation.navigate('SettingsWorkoutPreferences')}
-          recommendationsPrompt={
-            noPreferences ? (
-              <AppCard>
-                <ListRow
-                  testID="browse-splits-find"
-                  icon="compass"
-                  title="Find My Split"
-                  subtitle="Answer 4 quick questions for a recommendation."
-                  onPress={() => navigation.navigate('FindSplit')}
-                />
-              </AppCard>
-            ) : undefined
-          }
+      {groups.length === 0 ? (
+        <EmptyState
+          testID="browse-splits-empty"
+          title="Workout programs are on their way"
+          description="Each program is listed here once its workouts are written."
         />
       ) : (
-        <WorkoutProgramsCard
-          testID="browse-splits-programs-soon"
-          open={false}
-          accentColor={theme.accent}
-          onPress={() => undefined}
-        />
+        groups.map(({ daysPerWeek, entries }, i) => (
+          <Part
+            key={daysPerWeek}
+            first={i === 0}
+            title={daysAWeekTitle(daysPerWeek)}
+            testID={`browse-splits-days-${daysPerWeek}`}
+          >
+            {entries.map(({ program, variation }) => (
+              <SplitCard
+                key={`${program.id}/${variation.id}`}
+                testID={`browse-splits-split-${program.id}-${variation.id}`}
+                program={program}
+                variation={variation}
+                onPress={() =>
+                  navigation.navigate('ProgramDetail', {
+                    programId: program.id,
+                    variationId: variation.id,
+                  })
+                }
+              />
+            ))}
+          </Part>
+        ))
       )}
-
-      <View style={styles.sectionGap}>
-        <SplitsHeading
-          testID="browse-splits-presets-heading"
-          label="Ready-Made Splits"
-          accentColor={theme.accent}
-        />
-      </View>
-      <View testID="browse-splits-presets" style={styles.cardStack}>
-        {WORKOUT_SPLIT_PRESETS.map((preset) => (
-          <PresetCard
-            key={preset.id}
-            testID={`browse-splits-preset-${preset.id}`}
-            preset={preset}
-            busy={busyPresetId === preset.id}
-            disabled={busyPresetId !== null && busyPresetId !== preset.id}
-            accentColor={theme.accent}
-            onPress={() => void choosePreset(preset)}
-          />
-        ))}
-      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  content: {
+    gap: spacing.xl,
+  },
+  card: {
+    gap: spacing.md,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  words: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  name: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+  },
+  focus: {
+    ...typeScale.footnote,
+  },
+  description: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  footer: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+});

@@ -263,8 +263,10 @@ export function weekText(variation: Pick<ProgramVariation, 'days' | 'daysPerWeek
   const rounds = variation.days.length > 0 ? variation.daysPerWeek / variation.days.length : 1;
   if (rounds <= 1 || !Number.isInteger(rounds)) return null;
   const names = variation.days.map((day) => day.name);
-  const listed =
-    names.length === 1
+  // Names with commas of their own ("Chest, Back & Abs") can't be listed in a sentence clearly.
+  const listed = names.some((name) => name.includes(','))
+    ? `The ${names.length} workouts`
+    : names.length === 1
       ? names[0]
       : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   const times = rounds === 2 ? 'twice' : rounds === 3 ? 'three times' : `${rounds} times`;
@@ -278,6 +280,40 @@ export function daysLabel(program: WorkoutProgram): string {
   const counts = [...new Set(schedulesOf(program).map((s) => s.daysPerWeek))].sort((a, b) => a - b);
   if (counts.length === 1) return `${counts[0]} ${counts[0] === 1 ? 'day' : 'days'}`;
   return `${counts.slice(0, -1).join(', ')} or ${counts[counts.length - 1]} days`;
+}
+
+/** Every program's variations by how many days a week they take, fewest first -- Browse Splits'
+ * only categories (Harbir's call, 2026-12-04: "only categories should be split by days, for
+ * now"). Within one, the catalogue's order. */
+export function programsByDays(
+  programs: readonly WorkoutProgram[],
+): { daysPerWeek: number; entries: { program: WorkoutProgram; variation: ProgramVariation }[] }[] {
+  const byDays = new Map<number, { program: WorkoutProgram; variation: ProgramVariation }[]>();
+  for (const program of programs) {
+    for (const variation of program.variations) {
+      const entries = byDays.get(variation.daysPerWeek) ?? [];
+      entries.push({ program, variation });
+      byDays.set(variation.daysPerWeek, entries);
+    }
+  }
+  return [...byDays.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([daysPerWeek, entries]) => ({ daysPerWeek, entries }));
+}
+
+/** "3 Days a Week", "1 Day a Week". */
+export function daysAWeekTitle(daysPerWeek: number): string {
+  return `${daysPerWeek} ${daysPerWeek === 1 ? 'Day' : 'Days'} a Week`;
+}
+
+/** How many exercises a workout holds ("5–6 exercises a workout", "1 exercise a workout"). */
+export function exercisesPerWorkout(variation: Pick<ProgramVariation, 'days'>): string | null {
+  const counts = variation.days.map((day) => day.exercises.length);
+  if (counts.length === 0) return null;
+  const least = Math.min(...counts);
+  const most = Math.max(...counts);
+  const amount = least === most ? `${least}` : `${least}–${most}`;
+  return `${amount} ${most === 1 ? 'exercise' : 'exercises'} a workout`;
 }
 
 /** "Beginner to Advanced", "Intermediate", "Beginner and Advanced". */
@@ -469,14 +505,13 @@ export const GOAL_CHOICES = FITNESS_GOAL_OPTIONS.map((option) => ({
   label: option.label,
 }));
 
-/** The name a split made from this variation gets: the program's, and its schedule's and
- * focus's where it has more than one. */
+/** The name a split made from this variation gets: the program's, its schedule's where it has
+ * more than one, and its focus. */
 export function splitNameFor(program: WorkoutProgram, variation: ProgramVariation): string {
   const parts: string[] = [];
   if (schedulesOf(program).length > 1) parts.push(variation.schedule);
-  if (variation.focus && variationsOn(program, variation.schedule).length > 1) {
-    parts.push(variation.focus);
-  }
+  // Its focus always: it's what this split is ("Upper / Lower (Chest & Quad Priority)").
+  if (variation.focus) parts.push(variation.focus);
   return parts.length > 0 ? `${program.name} (${parts.join(', ')})` : program.name;
 }
 

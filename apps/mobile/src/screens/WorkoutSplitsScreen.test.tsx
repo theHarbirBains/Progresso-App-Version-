@@ -66,72 +66,116 @@ beforeEach(() => {
   mockFetchMyProfile.mockReset().mockResolvedValue(baseProfile);
   (updateMyProfile as jest.Mock).mockReset().mockResolvedValue(baseProfile);
   mockFetchWorkoutSplits.mockReset().mockResolvedValue([
-    { id: 'split-1', name: 'PPL - Hypertrophy', dayCount: 3 },
-    { id: 'split-2', name: 'Upper/Lower', dayCount: 4 },
+    {
+      id: 'split-1',
+      name: 'PPL - Hypertrophy',
+      dayCount: 3,
+      dayNames: ['Push', 'Pull', 'Legs'],
+    },
+    {
+      id: 'split-2',
+      name: 'Upper/Lower',
+      dayCount: 4,
+      dayNames: ['Upper', 'Lower', 'Upper', 'Lower'],
+    },
+    { id: 'split-3', name: 'Old Split', dayCount: 2 },
   ]);
   mockNavigate.mockClear();
   mockGoBack.mockClear();
 });
 
-// Simplified (Harbir's call, 2026-12-04): Find Your Split, their splits as rows, Create Split and
-// Browse All Splits -- no tabs, no cards of actions, no ready-made splits on the page.
+// A better first page (Harbir's call, 2026-12-04): the active split leads, then the two ways to a
+// new one, then their other splits and Create Split -- no tabs, no ready-made splits on the page.
 describe('WorkoutSplitsScreen', () => {
-  it('reads top to bottom: Find Your Split, My Splits, then Browse All Splits -- no tabs', async () => {
+  it('leads with the active split and its days, then Find a New Split, then the others', async () => {
     renderScreen();
-    await screen.findByTestId('workout-splits-split-split-1');
+    const active = await screen.findByTestId('workout-splits-active');
 
-    expect(screen.getByTestId('workout-splits-find')).toHaveTextContent(
-      /Find Your Split.*Answer 4 quick questions and Progresso recommends a split for you\..*Find My Split/,
+    expect(active).toHaveTextContent(
+      /^Upper\/Lower.*Your active split.*Upper.*Lower.*Upper.*Lower$/,
     );
-    expect(screen.getByTestId('workout-splits-heading-mine')).toHaveTextContent('My Splits');
+    expect(
+      screen.getByRole('button', {
+        name: 'Upper/Lower. your active split. Days: Upper, Lower, Upper, Lower',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByTestId('workout-splits-heading-new')).toHaveTextContent('Find a New Split');
+    expect(screen.getByTestId('workout-splits-find-start')).toHaveTextContent(
+      /Find My Split.*Answer 4 quick questions for the split that suits you\./,
+    );
     expect(screen.getByTestId('workout-splits-browse-all')).toHaveTextContent(
-      /Browse All Splits.*Programs and ready-made splits/,
+      /Browse Splits.*Complete programs, by days a week\./,
     );
+    expect(screen.getByTestId('workout-splits-heading-mine')).toHaveTextContent('Other Splits');
     expect(screen.queryByTestId('workout-splits-tabs')).toBeNull();
     expect(screen.queryByTestId('workout-splits-presets')).toBeNull();
   });
 
-  it('lists the active split first, marked Active, each with how many days it has', async () => {
+  it('lists the other splits by their days, never the active one twice', async () => {
     renderScreen();
-    const active = await screen.findByTestId('workout-splits-split-split-2');
-    expect(active).toHaveTextContent(/Upper\/Lower.*4 days.*Active/);
-    expect(screen.getByTestId('workout-splits-split-split-1')).toHaveTextContent(
-      /PPL - Hypertrophy.*3 days/,
-    );
-    expect(screen.getByTestId('workout-splits-split-split-1')).not.toHaveTextContent(/Active/);
+    await screen.findByTestId('workout-splits-active');
 
     const rows = within(screen.getByTestId('workout-splits-mine')).getAllByTestId(
       /^workout-splits-split-split-\d$/,
     );
     expect(rows.map((row) => row.props.testID)).toEqual([
-      'workout-splits-split-split-2',
       'workout-splits-split-split-1',
+      'workout-splits-split-split-3',
     ]);
-    expect(
-      screen.getByRole('button', { name: /Upper\/Lower, 4 days, your active split/ }),
-    ).toBeTruthy();
+    expect(screen.getByTestId('workout-splits-split-split-1')).toHaveTextContent(
+      /PPL - Hypertrophy.*Push · Pull · Legs/,
+    );
+    // Its days' names unread: how many it has.
+    expect(screen.getByTestId('workout-splits-split-split-3')).toHaveTextContent(
+      /Old Split.*2 days/,
+    );
+  });
+
+  it('says how many days the active split has where their names were not read', async () => {
+    mockFetchWorkoutSplits.mockResolvedValue([{ id: 'split-2', name: 'Upper/Lower', dayCount: 4 }]);
+    renderScreen();
+    expect(await screen.findByTestId('workout-splits-active')).toHaveTextContent(
+      /Upper\/Lower.*Your active split · 4 days/,
+    );
+    expect(screen.queryByTestId('workout-splits-active-days')).toBeNull();
   });
 
   it('opens a split on its own page, where it is edited, duplicated or deleted', async () => {
     renderScreen();
-    fireEvent.press(await screen.findByTestId('workout-splits-split-split-1'));
+    fireEvent.press(await screen.findByTestId('workout-splits-active'));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplitView', { splitId: 'split-2' });
 
+    fireEvent.press(screen.getByTestId('workout-splits-split-split-1'));
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplitView', { splitId: 'split-1' });
     // None of that on the list itself.
     expect(screen.queryByText('Duplicate')).toBeNull();
     expect(screen.queryByText('Delete')).toBeNull();
   });
 
-  it('goes to Find My Split, Create Split and Browse All Splits', async () => {
+  it('goes to Find My Split, Browse Splits and Create Split', async () => {
     renderScreen();
     fireEvent.press(await screen.findByTestId('workout-splits-find-start'));
     expect(mockNavigate).toHaveBeenCalledWith('FindSplit');
 
-    fireEvent.press(screen.getByTestId('workout-splits-create'));
-    expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplitForm', {});
-
     fireEvent.press(screen.getByTestId('workout-splits-browse-all'));
     expect(mockNavigate).toHaveBeenCalledWith('BrowseSplits');
+
+    fireEvent.press(screen.getByTestId('workout-splits-create'));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutSplitForm', {});
+  });
+
+  it('starts with the ways to a split, and calls the list My Splits, with none active', async () => {
+    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, activeWorkoutSplitId: null });
+    renderScreen();
+    await screen.findByTestId('workout-splits-split-split-2');
+
+    expect(screen.queryByTestId('workout-splits-active')).toBeNull();
+    expect(screen.getByTestId('workout-splits-heading-mine')).toHaveTextContent('My Splits');
+    expect(
+      within(screen.getByTestId('workout-splits-mine')).getAllByTestId(
+        /^workout-splits-split-split-\d$/,
+      ),
+    ).toHaveLength(3);
   });
 
   it('says there are none yet, keeping Create Split, with no splits', async () => {
@@ -139,9 +183,10 @@ describe('WorkoutSplitsScreen', () => {
     renderScreen();
 
     expect(await screen.findByTestId('workout-splits-empty')).toHaveTextContent(
-      'No splits yet. Find one above, or create your own.',
+      'No splits yet. Find or browse one above, or create your own.',
     );
     expect(screen.getByTestId('workout-splits-create')).toBeTruthy();
+    expect(screen.queryByTestId('workout-splits-active')).toBeNull();
   });
 
   it('has the title and Back on the shared header, and no menu button', async () => {

@@ -1,14 +1,12 @@
 import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
-import { ListRow } from '../design/ListRow';
 import { Text } from '../design/Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { ExerciseThumbnail } from '../exercises/illustrations/ExerciseIllustration';
 import { hasIllustration } from '../exercises/illustrations/exerciseArt';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
-import { ProgramFigure } from './ProgramFigure';
 import {
   daysLabel,
   defaultVariation,
@@ -18,15 +16,15 @@ import {
   programLevels,
   restLabel,
   styleLabel,
-  variationMuscles,
 } from './programs';
 import { missingFor, needLabel, type HomeEquipment } from './homeEquipment';
 import type { ProgramDay, ProgramVariation, WorkoutProgram } from './programTypes';
 
 /**
- * A program in the library: its figure, badge, name, days and style, its variation's focus, and
- * who it suits -- on the variation given (a frequency section's, a recommendation's), else its
- * default. A recommendation's reasons show as pills under it.
+ * A program in the library: its badge, name, days and style, its variation's focus, and who it
+ * suits -- no body diagram (Harbir's call, 2026-12-04) -- on the variation given (a frequency
+ * section's, a recommendation's), else its default. A recommendation's reasons show as pills
+ * under it.
  */
 export function ProgramCard({
   program,
@@ -60,9 +58,6 @@ export function ProgramCard({
       accessibilityLabel={`${program.name}${focus ? `, ${focus}` : ''}. ${days}, ${styleLabel(shown)}. ${levels}.${reasons && reasons.length > 0 ? ` ${reasons.join('. ')}.` : ''}${chosen ? ' Chosen.' : ''}`}
     >
       <View style={styles.cardRow}>
-        <View style={[styles.figureWell, { backgroundColor: withAlpha(accent, 0.08) }]}>
-          <ProgramFigure groups={variationMuscles(shown)} height={68} sides="front" />
-        </View>
         <View style={styles.cardBody}>
           {program.badge ? <Badge label={program.badge} /> : null}
           <Text style={styles.cardName}>{program.name}</Text>
@@ -111,93 +106,85 @@ export function ExerciseThumb({ slug, size = 48 }: { slug: string; size?: number
 }
 
 /**
- * A day's exercises, as planned: each its picture, name, sets and reps (and rest), and note --
- * and, in a home program, "Needs a Bench" where it needs what they haven't said they have. With
- * `onSwap`, an exercise with alternatives has **Swap** at its end (and as a VoiceOver action):
- * each shows the one picked (`picked`), and one swapped in says what it's instead of.
+ * A day's exercises, as planned, as rows on hairlines: each its picture, name, sets and reps (and
+ * rest), what it's for, and -- in a home program -- "Needs a Bench" where it needs what they
+ * haven't said they have; then its alternatives, named (Harbir's call, 2026-12-04: the program
+ * shows what an exercise could be swapped for, never a Swap button). A row opens the exercise's
+ * page, where each alternative opens too.
  */
 export function ProgramExerciseList({
   day,
   onOpen,
   owned = null,
-  picked,
-  onSwap,
   testID,
 }: {
   day: ProgramDay;
   onOpen: (exerciseIndex: number) => void;
   /** What they have at home, in a home program; null elsewhere, or when they haven't said. */
   owned?: readonly HomeEquipment[] | null;
-  /** The exercise picked for each place, where one can be swapped in (programSwaps.ts). */
-  picked?: (exerciseIndex: number) => string;
-  /** Opens an exercise's choices. */
-  onSwap?: (exerciseIndex: number) => void;
   testID?: string;
 }) {
   const { accent } = useAppTheme();
   return (
-    <AppCard testID={testID} style={styles.listCard}>
+    <View testID={testID}>
       {day.exercises.map((exercise, i) => {
-        const slug = picked?.(i) ?? exercise.slug;
-        const swapped = slug !== exercise.slug;
-        const info = exerciseInfo(slug);
-        const name = info?.name ?? slug;
+        const name = exerciseInfo(exercise.slug)?.name ?? exercise.slug;
         const rest = exercise.restSeconds ? ` · ${restLabel(exercise.restSeconds)}` : '';
-        const missing = owned && owned.length > 0 ? missingFor({ ...exercise, slug }, owned) : [];
+        const sets = `${prescription(exercise)}${rest}`;
+        const missing = owned && owned.length > 0 ? missingFor(exercise, owned) : [];
         const needs =
           missing.length > 0
             ? `Needs ${missing.map((need) => needLabel(need)).join(' and ')}`
             : null;
-        const instead = swapped
-          ? `Instead of ${exerciseInfo(exercise.slug)?.name ?? exercise.slug}`
-          : null;
-        const canSwap = Boolean(onSwap) && (exercise.alternatives?.length ?? 0) > 0;
-        const subtitle = `${prescription(exercise)}${rest}`;
+        const alternatives = (exercise.alternatives ?? []).map(
+          (slug) => exerciseInfo(slug)?.name ?? slug,
+        );
         return (
-          <ListRow
+          <Pressable
             key={`${exercise.slug}-${i}`}
             testID={testID ? `${testID}-${i}` : undefined}
-            leading={<ExerciseThumb slug={slug} />}
-            title={name}
-            subtitle={subtitle}
-            detail={[needs, instead ?? exercise.note].filter(Boolean).join(' · ') || undefined}
             onPress={() => onOpen(i)}
-            divider={i > 0}
-            accessibilityLabel={[name, subtitle, instead ?? exercise.note]
+            // Pressed, the row lights the moment the finger lands, as every list row does.
+            style={({ pressed }) => [
+              styles.exerciseRow,
+              i > 0 && styles.exerciseDivider,
+              pressed && styles.exercisePressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={[
+              name,
+              sets,
+              exercise.note,
+              needs,
+              alternatives.length > 0 ? `Alternatives: ${alternatives.join(', ')}` : null,
+            ]
               .filter(Boolean)
-              .join(', ')}
-            accessibilityActions={canSwap ? [{ name: 'swap', label: 'Swap exercise' }] : undefined}
-            onAccessibilityAction={(event) => {
-              if (event.nativeEvent.actionName === 'swap') onSwap?.(i);
-            }}
-            trailing={
-              canSwap ? (
-                <Pressable
-                  testID={testID ? `${testID}-${i}-swap` : undefined}
-                  onPress={() => onSwap?.(i)}
-                  hitSlop={6}
-                  style={({ pressed }) => [
-                    styles.swap,
-                    swapped
-                      ? {
-                          borderColor: withAlpha(accent.accent, 0.55),
-                          backgroundColor: withAlpha(accent.accent, 0.12),
-                        }
-                      : null,
-                    pressed && styles.swapPressed,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Swap ${name}`}
-                >
-                  <Feather name="repeat" size={14} color={accent.accent} />
-                  <Text style={[styles.swapText, { color: accent.accent }]}>Swap</Text>
-                </Pressable>
-              ) : undefined
-            }
-          />
+              .join('. ')}
+            accessibilityHint="Opens the exercise"
+          >
+            <ExerciseThumb slug={exercise.slug} />
+            <View style={styles.exerciseWords}>
+              <Text style={styles.exerciseName}>{name}</Text>
+              <Text style={styles.exerciseSets}>{sets}</Text>
+              {exercise.note || needs ? (
+                <Text style={styles.exerciseNote}>
+                  {exercise.note}
+                  {exercise.note && needs ? ' · ' : ''}
+                  {needs ? <Text style={{ color: accent.accent }}>{needs}</Text> : null}
+                </Text>
+              ) : null}
+              {alternatives.length > 0 ? (
+                <Text style={styles.alternatives}>
+                  <Text style={styles.alternativesLabel}>Alternatives: </Text>
+                  {alternatives.join(', ')}
+                </Text>
+              ) : null}
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
+          </Pressable>
         );
       })}
-    </AppCard>
+    </View>
   );
 }
 
@@ -246,14 +233,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  figureWell: {
-    width: 76,
-    height: 84,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
   cardBody: {
     flex: 1,
     gap: 2,
@@ -295,26 +274,45 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
     overflow: 'hidden',
   },
-  listCard: {
-    paddingVertical: spacing.xs,
-  },
-  // Swap: an outlined pill (the library's filters' shape), tinted in the accent once swapped.
-  swap: {
+  // An exercise of a day: its picture, then its words, on a hairline.
+  exerciseRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 32,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorderStrong,
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
   },
-  swapPressed: {
+  exerciseDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+  },
+  exercisePressed: {
     backgroundColor: colors.surfaceRaised,
   },
-  swapText: {
-    ...typeScale.caption,
-    fontFamily: fonts.semibold,
+  exerciseWords: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  exerciseName: {
+    ...typeScale.headline,
+    color: colors.textPrimary,
+  },
+  exerciseSets: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  exerciseNote: {
+    ...typeScale.footnote,
+    color: colors.textSecondaryBright,
+  },
+  alternatives: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  alternativesLabel: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
   },
   noteRow: {
     flexDirection: 'row',

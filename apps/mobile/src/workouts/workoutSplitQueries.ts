@@ -15,6 +15,8 @@ export interface WorkoutSplitSummary {
   name: string;
   /** How many days it has -- the split list says it ("6 days / week"); absent where not read. */
   dayCount?: number;
+  /** Its days' names in order (Workout Splits shows them); absent where not read. */
+  dayNames?: string[];
 }
 
 export interface WorkoutSplitDay {
@@ -28,22 +30,27 @@ export interface WorkoutSplitDetail extends WorkoutSplitSummary {
   days: WorkoutSplitDay[];
 }
 
-/** Every workout split this user has created, in creation order, with how many days each has. */
+/**
+ * Every workout split this user has created, in creation order, with its days' names in order
+ * (and so how many it has) -- one query.
+ */
 export async function fetchWorkoutSplits(userId: string): Promise<WorkoutSplitSummary[]> {
   const { data, error } = await supabase
     .from('workout_splits')
-    .select('id, name, workout_split_days(count)')
+    .select('id, name, workout_split_days(name, order_index)')
     .eq('user_id', userId)
     .order('created_at', { ascending: true });
   if (error) throw new Error(error.message);
-  type Row = { id: string; name: string; workout_split_days?: { count: number }[] | null };
+  type Row = {
+    id: string;
+    name: string;
+    workout_split_days?: { name: string; order_index: number }[] | null;
+  };
   return ((data ?? []) as Row[]).map((row) => {
-    const counted = row.workout_split_days?.[0]?.count;
-    return {
-      id: row.id,
-      name: row.name,
-      ...(typeof counted === 'number' ? { dayCount: counted } : {}),
-    };
+    const days = row.workout_split_days;
+    if (!Array.isArray(days)) return { id: row.id, name: row.name };
+    const dayNames = [...days].sort((a, b) => a.order_index - b.order_index).map((day) => day.name);
+    return { id: row.id, name: row.name, dayCount: dayNames.length, dayNames };
   });
 }
 

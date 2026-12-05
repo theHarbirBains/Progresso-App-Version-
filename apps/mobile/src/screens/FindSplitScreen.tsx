@@ -105,8 +105,11 @@ function exerciseName(slug: string): string {
  */
 function SuggestedSplit({ suggestion, accent }: { suggestion: SplitSuggestion; accent: string }) {
   const program = suggestion.kind === 'program' ? suggestion.recommendation : null;
+  // A program's focus is part of what it is ("Upper / Lower (Chest & Quad Priority)").
   const name = program
-    ? program.program.name
+    ? program.variation.focus
+      ? `${program.program.name} (${program.variation.focus})`
+      : program.program.name
     : suggestion.kind === 'preset'
       ? suggestion.preset.name
       : '';

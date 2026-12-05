@@ -167,17 +167,14 @@ export type RootStackParamList = {
   /** `forClient`: a trainer making or editing a client's split -- theirs, made active as theirs. */
   WorkoutSplitForm: { splitId?: string; activateOnCreate?: boolean; forClient?: SplitForClient };
   ChooseWorkoutSplit: undefined;
-  /** Workout Programs on a page of their own: onboarding's programs sheet (in the app they're
-   * Workout Splits' Programs tab). */
+  /** The Split Library on a page of its own: onboarding's programs sheet (in the app, only a link
+   * opens it -- Workout Splits' Browse Splits lists the complete splits by days a week). */
   WorkoutPrograms: undefined;
-  /** One program, on the variation given (its default when absent) and the tab given. */
+  /** One program, on the variation given (its default when absent): the whole split on one page. */
   ProgramDetail: {
     programId: string;
     variationId?: string;
-    tab?: 'overview' | 'schedule' | 'workouts' | 'guidance';
   };
-  /** One day of a program's variation: its exercises, as planned. */
-  ProgramDay: { programId: string; variationId: string; dayIndex: number };
   /** A built-in exercise as a program shows it; with the program's place, its sets and reps,
    * alternatives and tips too. */
   ProgramExercise: {

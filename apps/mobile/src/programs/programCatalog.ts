@@ -145,8 +145,10 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
     name: 'Arnold Split',
     profile: TRADITIONAL,
     variations: [
-      v('3-day', 3, { default: true }),
-      v('6-day', 6),
+      // Harbir's Men's Arnold Split (2026-12-04): written for men, as his Push / Pull / Legs is --
+      // so recommended to men only.
+      v('3-day', 3, { default: true, audience: 'men' }),
+      v('6-day', 6, { audience: 'men' }),
       ...schedules('glute-focused', [3, 6], glutes('Glute-Focused')),
       ...schedules('no-direct-glutes', [3, 6], noDirectGlutes()),
       v('hypertrophy', 6, asHypertrophy()),
@@ -183,6 +185,12 @@ export const PROGRAM_CATALOG: readonly CatalogProgram[] = [
             ['chest'],
             ['glutes'],
           ],
+          // Harbir's Chest & Quad Priority (2026-12-04): chest and quads first, hamstrings
+          // trained, no glute exercise of its own.
+          ['chest-quad-priority', 'Chest & Quad Priority', ['chest', 'legs'], ['glutes']],
+          // Harbir's Glute Priority (2026-12-04): glutes first, back, shoulders and arms, no
+          // direct chest.
+          ['glute-priority', 'Glute Priority', ['glutes'], ['chest']],
         ] as [string, string, PriorityArea[], TrainingExclusion[]][]
       ).map(([id, label, emphasis, excludes]) =>
         v(id, 4, focus(label, { emphasis, excludes, categories: ['upper_lower'] })),

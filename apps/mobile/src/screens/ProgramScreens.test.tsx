@@ -9,7 +9,6 @@ import type { WorkoutProgram } from '../programs/programTypes';
 import { NO_PREFERENCES, type ProgramPreferences } from '../programs/recommendations';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
 import { ProgramAddedScreen } from './ProgramAddedScreen';
-import { ProgramDayScreen } from './ProgramDayScreen';
 import { ProgramDetailScreen } from './ProgramDetailScreen';
 import { ProgramExerciseScreen } from './ProgramExerciseScreen';
 import { ProgramGuidanceScreen } from './ProgramGuidanceScreen';
@@ -308,9 +307,10 @@ describe('Home workouts', () => {
       /You Don't Have.*Bench, Pull-Up Bar/,
     );
 
-    fireEvent.press(screen.getByTestId('program-detail-tabs-workouts'));
-    expect(screen.getByTestId('program-detail-exercise-0')).toHaveTextContent(/Needs Bench/);
-    expect(screen.getByTestId('program-detail-exercise-1')).toHaveTextContent(/Needs Pull-Up Bar/);
+    expect(screen.getByTestId('program-detail-day-0-exercise-0')).toHaveTextContent(/Needs Bench/);
+    expect(screen.getByTestId('program-detail-day-0-exercise-1')).toHaveTextContent(
+      /Needs Pull-Up Bar/,
+    );
   });
 
   it("marks nothing for someone who hasn't said what they have", () => {
@@ -323,59 +323,48 @@ describe('Home workouts', () => {
 });
 
 describe('ProgramDetailScreen', () => {
-  it('overviews the program: what it is, how often, who for, each day, and why', () => {
+  it('says what the program is, then the whole split, on one page with no tabs', () => {
     render(<ProgramDetailScreen {...props({ programId: 'test-split' })} />);
 
-    expect(screen.getByTestId('program-detail-hero')).toHaveTextContent(
-      /Popular.*Test Split.*3-Day · Balanced · Traditional.*Tag One.*Tag Two.*Use Program/,
+    expect(screen.getByTestId('program-detail-head')).toHaveTextContent(
+      /Beginner to Advanced · Full Gym.*A program made up for the tests\..*Popular.*Tag One.*Tag Two/,
     );
-    const page = screen.getByTestId('program-detail');
-    expect(page).toHaveTextContent(/A program made up for the tests\./);
-    expect(page).toHaveTextContent(/Frequency.*3 or 6 days per week/);
-    expect(page).toHaveTextContent(/Experience.*Beginner to Advanced.*Equipment.*Full Gym/);
-    expect(screen.queryByTestId('program-detail-focus')).toBeNull();
-    expect(page).toHaveTextContent(/Push.*Chest, Shoulders, Triceps.*Pull.*Back, Biceps/);
-    expect(page).toHaveTextContent(/Why Choose This Split\?.*Benefit one.*Benefit two/);
-    expectNoBareText();
-  });
-
-  it('switches schedules, opens the variations and each day', () => {
-    render(<ProgramDetailScreen {...props({ programId: 'test-split', tab: 'schedule' })} />);
-
-    expect(screen.getByTestId('program-detail-day-0')).toHaveTextContent(
-      /^Push.*Chest, Shoulders, Triceps.*2 exercises/,
-    );
-    // Named, never numbered (Harbir's call).
-    expect(screen.getByTestId('program-detail-day-0')).not.toHaveTextContent(/Day \d/);
+    expect(screen.queryByTestId('program-detail-tabs')).toBeNull();
+    expect(screen.getByTestId('program-detail-week')).toHaveTextContent('3 days a week');
     expect(screen.getByTestId('program-detail-note')).toHaveTextContent(
       /A note on the three-day schedule/,
     );
+    // Every day, named -- never numbered (Harbir's call) -- with what it trains and its exercises.
+    expect(screen.getByTestId('program-detail-day-0')).toHaveTextContent(
+      /^Push.*Chest, Shoulders, Triceps · 2 exercises · 6 sets.*Barbell Bench Press.*3 sets · 6–8 reps · Rest 2 min.*A note on this exercise/,
+    );
+    expect(screen.getByTestId('program-detail-day-0')).not.toHaveTextContent(/Day \d/);
+    expect(screen.getByTestId('program-detail-day-1-exercise-1')).toHaveTextContent(
+      /2 sets · 30–45 s/,
+    );
+    expect(screen.getByTestId('program-detail-day-2')).toHaveTextContent(/^Legs/);
+    expect(screen.getByTestId('program-detail-benefits')).toHaveTextContent(
+      /Why Choose This Split\?.*Benefit one.*Benefit two/,
+    );
+    expectNoBareText();
+  });
+
+  it('switches schedules, and opens the variations and each exercise', () => {
+    render(<ProgramDetailScreen {...props({ programId: 'test-split' })} />);
+
     fireEvent.press(screen.getByTestId('program-detail-schedule-6-Day'));
     expect(navigation.setParams).toHaveBeenCalledWith({ variationId: 'six' });
 
+    // Two variations on this schedule: the row says which, and the focus isn't said twice.
+    expect(screen.getByTestId('program-detail-variation')).toHaveTextContent(/Variation.*Balanced/);
+    expect(screen.getByTestId('program-detail-meta')).not.toHaveTextContent(/Balanced/);
     fireEvent.press(screen.getByTestId('program-detail-variation'));
     expect(navigation.navigate).toHaveBeenCalledWith('ProgramVariations', {
       programId: 'test-split',
       variationId: 'three-balanced',
     });
-    fireEvent.press(screen.getByTestId('program-detail-day-1'));
-    expect(navigation.navigate).toHaveBeenCalledWith('ProgramDay', {
-      programId: 'test-split',
-      variationId: 'three-balanced',
-      dayIndex: 1,
-    });
-  });
 
-  it("shows each day's exercises, as planned, a day at a time", () => {
-    render(<ProgramDetailScreen {...props({ programId: 'test-split', tab: 'workouts' })} />);
-
-    expect(screen.getByTestId('program-detail-day-title')).toHaveTextContent(/^Push$/);
-    expect(screen.getByTestId('program-detail-exercise-0')).toHaveTextContent(
-      /Barbell Bench Press.*3 sets · 6–8 reps · Rest 2 min.*A note on this exercise/,
-    );
-    fireEvent.press(screen.getByTestId('program-detail-day-1'));
-    expect(screen.getByTestId('program-detail-exercise-1')).toHaveTextContent(/2 sets · 30–45 s/);
-    fireEvent.press(screen.getByTestId('program-detail-exercise-0'));
+    fireEvent.press(screen.getByTestId('program-detail-day-1-exercise-0'));
     expect(navigation.navigate).toHaveBeenCalledWith('ProgramExercise', {
       slug: 'db-bent-over-row',
       programId: 'test-split',
@@ -385,15 +374,30 @@ describe('ProgramDetailScreen', () => {
     });
   });
 
-  it('lists the guidance topics and the variations', () => {
-    render(<ProgramDetailScreen {...props({ programId: 'test-split', tab: 'guidance' })} />);
+  it("lists only the guidance topics the program has written, never one it hasn't", () => {
+    render(<ProgramDetailScreen {...props({ programId: 'test-split' })} />);
 
-    fireEvent.press(screen.getByTestId('program-detail-guidance-recovery'));
+    expect(screen.queryByTestId('program-detail-guidance-recovery')).toBeNull();
+    fireEvent.press(screen.getByTestId('program-detail-guidance-progression'));
     expect(navigation.navigate).toHaveBeenCalledWith('ProgramGuidance', {
       programId: 'test-split',
-      topic: 'recovery',
+      topic: 'progression',
     });
-    expect(screen.getByTestId('program-detail-guidance-variations')).toBeTruthy();
+  });
+
+  it('says nothing it has not been given: no description, benefits or guidance', () => {
+    render(<ProgramDetailScreen {...props({ programId: 'second-program' })} />);
+
+    expect(screen.getByTestId('program-detail-meta')).toHaveTextContent(
+      /^Beginner · Dumbbells Only$/,
+    );
+    expect(screen.getByTestId('program-detail-focus')).toHaveTextContent(
+      'Glutes first · No Direct Chest',
+    );
+    expect(screen.queryByTestId('program-detail-benefits')).toBeNull();
+    expect(screen.queryByTestId('program-detail-guidance')).toBeNull();
+    expect(screen.queryByTestId('program-detail-schedule')).toBeNull();
+    expect(screen.queryByTestId('program-detail-variation')).toBeNull();
   });
 
   it('uses the program, once confirmed, as a split of their own and their active one', async () => {
@@ -453,35 +457,29 @@ describe('ProgramDetailScreen', () => {
   });
 });
 
-describe("Swapping a program's exercises", () => {
+describe("A program's exercises and their alternatives", () => {
   afterEach(() => forgetSwaps());
 
-  it('offers each exercise with alternatives its choices, and shows the one picked in its place', () => {
+  it("shows each exercise's alternatives by name, with no Swap to pick one (Harbir's call)", () => {
     render(
-      <ProgramDayScreen
-        {...props({ programId: 'test-split', variationId: 'three-balanced', dayIndex: 0 })}
+      <ProgramDetailScreen
+        {...props({ programId: 'test-split', variationId: 'three-balanced' })}
       />,
     );
-    // The lateral raise has no alternatives: nothing to swap.
-    expect(screen.queryByTestId('program-day-exercise-1-swap')).toBeNull();
+    expect(screen.getByTestId('program-detail-day-0-exercise-0')).toHaveTextContent(
+      /Barbell Bench Press.*3 sets · 6–8 reps · Rest 2 min.*A note on this exercise\..*Alternatives: Dumbbell Bench Press/,
+    );
+    // The lateral raise has none written: none are named.
+    expect(screen.getByTestId('program-detail-day-0-exercise-1')).not.toHaveTextContent(
+      /Alternatives/,
+    );
+    expect(screen.queryByTestId('program-detail-day-0-exercise-0-swap')).toBeNull();
+    expect(screen.queryByText('Swap')).toBeNull();
 
-    fireEvent.press(screen.getByTestId('program-day-exercise-0-swap'));
-    expect(screen.getByTestId('program-swap-aim')).toHaveTextContent(
-      'A note on this exercise. · 3 sets · 6–8 reps',
-    );
-    expect(screen.getByTestId('program-swap-option-bb-bench-press')).toHaveTextContent(
-      /The program's first choice/,
-    );
-    expect(screen.getByTestId('program-swap-in-use')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('program-swap-option-db-bench-press'));
-
-    expect(screen.getByTestId('program-day-exercise-0')).toHaveTextContent(
-      /Dumbbell Bench Press.*Instead of Barbell Bench Press/,
-    );
-    // Its page is the one picked, with the place's other choices.
-    fireEvent.press(screen.getByTestId('program-day-exercise-0'));
+    // An exercise opens its own page, where its alternatives open too.
+    fireEvent.press(screen.getByTestId('program-detail-day-0-exercise-0'));
     expect(navigation.navigate).toHaveBeenLastCalledWith('ProgramExercise', {
-      slug: 'db-bench-press',
+      slug: 'bb-bench-press',
       programId: 'test-split',
       variationId: 'three-balanced',
       dayIndex: 0,
@@ -539,38 +537,21 @@ describe("Swapping a program's exercises", () => {
       .requireActual('../programs/programCatalog')
       .WORKOUT_PROGRAMS.filter((program: WorkoutProgram) => program.id === 'push-pull-legs');
     render(
-      <ProgramDetailScreen
-        {...props({ programId: 'push-pull-legs', variationId: '6-day', tab: 'schedule' })}
-      />,
+      <ProgramDetailScreen {...props({ programId: 'push-pull-legs', variationId: '6-day' })} />,
     );
-    expect(screen.getByTestId('program-detail-week')).toBeTruthy();
-    expect(
-      screen.getByText('Push, Pull and Legs, twice through each week, then a rest day.'),
-    ).toBeTruthy();
-    expect(screen.getByTestId('program-detail-day-2')).toHaveTextContent(/Legs/);
+    expect(screen.getByTestId('program-detail-week')).toHaveTextContent(
+      'Push, Pull and Legs, twice through each week, then a rest day.',
+    );
+    // Never who it's written for (Harbir's call).
+    expect(screen.getByTestId('program-detail-meta')).toHaveTextContent(/^Full Gym$/);
+    expect(screen.getByTestId('program-detail-day-2')).toHaveTextContent(/^Legs/);
     expect(screen.queryByTestId('program-detail-day-3')).toBeNull();
-  });
-});
-
-describe('ProgramDayScreen', () => {
-  it('lists the day, what it trains, and its exercises to open', () => {
-    render(
-      <ProgramDayScreen
-        {...props({ programId: 'test-split', variationId: 'three-balanced', dayIndex: 0 })}
-      />,
+    // Its own description; no benefits or guidance of its own, so none is shown.
+    expect(screen.getByTestId('program-detail-description')).toHaveTextContent(
+      /^Push, Pull and Legs in turn/,
     );
-
-    const page = screen.getByTestId('program-day');
-    expect(page).toHaveTextContent(/Push.*Chest, Shoulders, Triceps.*2 exercises · 6 sets/);
-    expect(page).not.toHaveTextContent(/Day \d/);
-    expect(screen.getByTestId('program-day-exercise-1')).toHaveTextContent(
-      /Dumbbell Lateral Raise.*3 sets · 12–15 reps/,
-    );
-    fireEvent.press(screen.getByTestId('program-day-exercise-1'));
-    expect(navigation.navigate).toHaveBeenCalledWith(
-      'ProgramExercise',
-      expect.objectContaining({ slug: 'db-lateral-raise', dayIndex: 0, exerciseIndex: 1 }),
-    );
+    expect(screen.queryByTestId('program-detail-benefits')).toBeNull();
+    expect(screen.queryByTestId('program-detail-guidance')).toBeNull();
   });
 });
 

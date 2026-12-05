@@ -28,7 +28,6 @@ const ROUTE_TABS: Partial<Record<keyof RootStackParamList, BottomNavDestination 
   ChooseWorkoutSplit: 'train',
   WorkoutPrograms: 'train',
   ProgramDetail: 'train',
-  ProgramDay: 'train',
   ProgramExercise: 'train',
   ProgramGuidance: 'train',
   ProgramVariations: 'train',

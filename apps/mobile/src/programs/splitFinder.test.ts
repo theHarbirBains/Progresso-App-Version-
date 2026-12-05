@@ -67,10 +67,15 @@ describe('Find My Split', () => {
 
   it("puts a written program first on exactly their days, leaving out the ready-made split it's the same as", () => {
     const man = { ...someone, sex: 'male' as const };
-    expect(names(findSplits(man))).toEqual(['program:push-pull-legs/3-day', 'preset:full-body']);
+    expect(names(findSplits(man))).toEqual([
+      'program:push-pull-legs/3-day',
+      'program:arnold-split/3-day',
+      'preset:full-body',
+    ]);
+    // His Arnold Split written too: the ready-made one is left out.
     expect(names(findSplits({ ...man, daysPerWeek: 6 }))).toEqual([
       'program:push-pull-legs/6-day',
-      'preset:arnold',
+      'program:arnold-split/6-day',
     ]);
     // 7 days a week has the 6-Day program, as the ready-made match runs 6-7 together.
     expect(names(findSplits({ ...man, daysPerWeek: 7 }))[0]).toBe('program:push-pull-legs/6-day');

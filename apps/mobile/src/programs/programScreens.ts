@@ -1,7 +1,6 @@
 import type { ComponentType } from 'react';
 import type { RootStackParamList } from '../navigation/types';
 import { ProgramAddedScreen } from '../screens/ProgramAddedScreen';
-import { ProgramDayScreen } from '../screens/ProgramDayScreen';
 import { ProgramDetailScreen } from '../screens/ProgramDetailScreen';
 import { ProgramExerciseScreen } from '../screens/ProgramExerciseScreen';
 import { ProgramGuidanceScreen } from '../screens/ProgramGuidanceScreen';
@@ -18,7 +17,6 @@ export const PROGRAM_SCREENS: readonly {
 }[] = [
   { name: 'WorkoutPrograms', component: WorkoutProgramsScreen },
   { name: 'ProgramDetail', component: ProgramDetailScreen },
-  { name: 'ProgramDay', component: ProgramDayScreen },
   { name: 'ProgramExercise', component: ProgramExerciseScreen },
   { name: 'ProgramGuidance', component: ProgramGuidanceScreen },
   { name: 'ProgramVariations', component: ProgramVariationsScreen },

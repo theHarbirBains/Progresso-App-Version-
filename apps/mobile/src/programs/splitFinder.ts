@@ -45,7 +45,10 @@ function daysReason(daysPerWeek: number): string {
 /**
  * What to suggest, best first: the written programs on exactly their days, then the two ready-made
  * splits for their days -- leaving out one named as a program suggested is (the program is the
- * same split with its exercises written). Nothing without their days a week.
+ * same split with its exercises written). A program that puts some muscles first (Chest & Quad
+ * Priority) is suggested only to someone who put one of them first -- never as everyone's split
+ * for their days -- and only one with no such focus stands in for a ready-made split. Nothing
+ * without their days a week.
  */
 export function findSplits(
   prefs: ProgramPreferences,
@@ -55,13 +58,22 @@ export function findSplits(
   if (prefs.daysPerWeek === null) return [];
   const days = programDays(prefs.daysPerWeek);
   const written: SplitSuggestion[] = recommendPrograms(programs, prefs)
-    .filter((recommendation) => recommendation.variation.daysPerWeek === days)
+    .filter(({ variation }) => variation.daysPerWeek === days)
+    .filter(
+      ({ variation }) =>
+        variation.emphasis.length === 0 ||
+        variation.emphasis.some((area) => prefs.priorities.includes(area)),
+    )
     .map((recommendation) => ({ kind: 'program', recommendation }));
 
   const match = readyMadeFor(prefs.daysPerWeek, prefs.level === 'beginner');
   const reason = daysReason(prefs.daysPerWeek);
   const programNames = new Set(
-    written.map((s) => (s.kind === 'program' ? s.recommendation.program.name : '')),
+    written.flatMap((s) =>
+      s.kind === 'program' && !s.recommendation.variation.focus
+        ? [s.recommendation.program.name]
+        : [],
+    ),
   );
   const readyMade: SplitSuggestion[] = [match.top, match.also].flatMap((id) => {
     const preset = presets.find((p) => p.id === id);

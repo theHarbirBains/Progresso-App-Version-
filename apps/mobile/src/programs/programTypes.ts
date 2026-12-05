@@ -135,6 +135,9 @@ export interface ProgramVariation extends VariationProfile {
   default?: boolean;
   /** A line under the schedule ("The 3-day version is a balanced approach..."). */
   note?: string;
+  /** What this split is, in a sentence or two: what it focuses on, who it suits, and what it puts
+   * first or leaves out -- shown over its program's own description, where it has one. */
+  description?: string;
   /** About how long a session takes, in minutes. */
   sessionMinutes?: { min: number; max: number };
   days: ProgramDay[];
@@ -204,6 +207,7 @@ export interface VariationContent {
   scheduleNote?: string;
   focusNote?: string;
   note?: string;
+  description?: string;
   sessionMinutes?: { min: number; max: number };
 }
 

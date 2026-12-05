@@ -91,6 +91,8 @@ export const PROGRAM_LIBRARY: readonly LibrarySection[] = [
         'upper-lower',
         'chest-emphasis-no-direct-glutes',
       ),
+      e('Upper / Lower (Chest & Quad Priority)', 'upper-lower', 'chest-quad-priority'),
+      e('Upper / Lower (Glute Priority)', 'upper-lower', 'glute-priority'),
     ],
   },
   {

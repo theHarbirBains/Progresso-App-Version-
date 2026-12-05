@@ -69,19 +69,30 @@ beforeEach(() => {
 });
 
 describe('fetchWorkoutSplits', () => {
-  it('returns the list of splits, each with how many days it has', async () => {
-    mockTable({
+  it("returns the list of splits, each with its days' names in order and how many", async () => {
+    const builder = mockTable({
       data: [
-        { id: 's1', name: 'PPL', workout_split_days: [{ count: 6 }] },
-        { id: 's2', name: 'Old', workout_split_days: null },
+        {
+          id: 's1',
+          name: 'PPL',
+          workout_split_days: [
+            { name: 'Legs', order_index: 2 },
+            { name: 'Push', order_index: 0 },
+            { name: 'Pull', order_index: 1 },
+          ],
+        },
+        { id: 's2', name: 'Empty', workout_split_days: [] },
+        { id: 's3', name: 'Old', workout_split_days: null },
       ],
       error: null,
     });
 
     await expect(fetchWorkoutSplits('user-1')).resolves.toEqual([
-      { id: 's1', name: 'PPL', dayCount: 6 },
-      { id: 's2', name: 'Old' },
+      { id: 's1', name: 'PPL', dayCount: 3, dayNames: ['Push', 'Pull', 'Legs'] },
+      { id: 's2', name: 'Empty', dayCount: 0, dayNames: [] },
+      { id: 's3', name: 'Old' },
     ]);
+    expect(builder.select).toHaveBeenCalledWith('id, name, workout_split_days(name, order_index)');
   });
 
   it('throws on a query error', async () => {

@@ -4,16 +4,15 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
-import { PrimaryButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { LoadingState } from '../design/LoadingState';
 import { Part } from '../design/Part';
 import { Screen } from '../design/Screen';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
-import { withAlpha } from '../theme/accentColor';
+import { SplitDayChips } from '../workouts/SplitDayChips';
 import { fetchWorkoutSplits, type WorkoutSplitSummary } from '../workouts/workoutSplitQueries';
 import { workoutSplitStyles as styles } from './workoutSplitStyles';
 
@@ -25,11 +24,18 @@ function daysLabel(split: WorkoutSplitSummary): string | undefined {
   return `${split.dayCount} ${split.dayCount === 1 ? 'day' : 'days'}`;
 }
 
-// Workout Splits, simplified (Harbir's call, 2026-12-04 -- the page was too complicated): one
-// page, no tabs. Find Your Split first -- a few questions, then the split to use (FindSplitScreen)
-// -- then their splits as plain rows, the active one first and marked, each opening its own page
-// (where it's edited, made active, duplicated or deleted), Create Split, and Browse All Splits:
-// the programs and every ready-made split on a page of their own (BrowseSplitsScreen).
+/** A split's row line: its days by name ("Push · Pull · Legs"), else how many, else nothing. */
+function daysLine(split: WorkoutSplitSummary): string | undefined {
+  if (split.dayNames && split.dayNames.length > 0) return split.dayNames.join(' · ');
+  if (split.dayCount === 0) return 'No days yet';
+  return daysLabel(split);
+}
+
+// Workout Splits (Harbir's calls, 2026-12-04 -- simpler, then a better first page): one page, no
+// tabs. The active split leads, its days in order, opening its own page; then the two ways to a
+// new split -- Find My Split (a few questions, then the split to use) and Browse Splits (every
+// complete program, by days a week); then their other splits as plain rows, each opening its own
+// page (where it's edited, made active, duplicated or deleted), and Create Split.
 export function WorkoutSplitsScreen({ navigation }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
@@ -38,7 +44,7 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
   const [splits, setSplits] = useState<WorkoutSplitSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Only the very first load replaces the page with a spinner; coming back to it refreshes the
+  // Only the very first load replaces the page with placeholders; coming back to it refreshes the
   // list in place.
   const hasLoadedOnce = useRef(false);
 
@@ -67,16 +73,19 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
     return <LoadingState testID="workout-splits-loading" />;
   }
 
-  // The active split first, the rest in the order they came.
   const activeSplit = splits.find((split) => split.id === activeWorkoutSplitId) ?? null;
-  const ordered = activeSplit
-    ? [activeSplit, ...splits.filter((split) => split.id !== activeSplit.id)]
-    : splits;
+  const activeDayNames = activeSplit?.dayNames ?? [];
+  // How many days, only where their names aren't there to show it.
+  const activeDayCount =
+    activeSplit && activeDayNames.length === 0 ? daysLabel(activeSplit) : undefined;
+  const others = splits.filter((split) => split.id !== activeSplit?.id);
+  const open = (split: WorkoutSplitSummary) =>
+    navigation.navigate('WorkoutSplitView', { splitId: split.id });
 
   return (
     <Screen
       scrollTestID="workout-splits-scroll"
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={[styles.listContent, local.content]}
       header={
         <AppHeader
           testID="workout-splits-header"
@@ -91,120 +100,131 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
         </Text>
       ) : null}
 
-      <AppCard hero testID="workout-splits-find">
-        <View style={local.find}>
-          <Text accessibilityRole="header" style={local.findTitle}>
-            Find Your Split
-          </Text>
-          <Text style={local.findLine}>
-            Answer 4 quick questions and Progresso recommends a split for you.
-          </Text>
-          <PrimaryButton
-            testID="workout-splits-find-start"
-            label="Find My Split"
-            icon="compass"
-            onPress={() => navigation.navigate('FindSplit')}
-            accentColor={theme.accent}
-            onAccentColor={theme.onAccent}
-          />
-        </View>
-      </AppCard>
+      {activeSplit ? (
+        <AppCard
+          hero
+          testID="workout-splits-active"
+          onPress={() => open(activeSplit)}
+          accessibilityLabel={[
+            activeSplit.name,
+            'your active split',
+            activeDayNames.length > 0 ? `Days: ${activeDayNames.join(', ')}` : activeDayCount,
+          ]
+            .filter(Boolean)
+            .join('. ')}
+        >
+          <View style={local.activeBody}>
+            <View style={local.activeHead}>
+              <View style={local.activeWords}>
+                <Text
+                  testID="workout-splits-active-name"
+                  style={local.activeName}
+                  numberOfLines={2}
+                >
+                  {activeSplit.name}
+                </Text>
+                <Text style={[local.activeLine, { color: theme.accent }]}>
+                  {activeDayCount ? `Your active split · ${activeDayCount}` : 'Your active split'}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={20} color={colors.textMuted} />
+            </View>
+            <SplitDayChips testID="workout-splits-active-days" names={activeDayNames} />
+          </View>
+        </AppCard>
+      ) : null}
 
       <Part
-        title="My Splits"
+        title="Find a New Split"
+        first={!activeSplit}
+        titleTestID="workout-splits-heading-new"
+        testID="workout-splits-new"
+      >
+        <View>
+          <ListRow
+            testID="workout-splits-find-start"
+            icon="compass"
+            title="Find My Split"
+            subtitle="Answer 4 quick questions for the split that suits you."
+            onPress={() => navigation.navigate('FindSplit')}
+          />
+          <ListRow
+            testID="workout-splits-browse-all"
+            icon="grid"
+            title="Browse Splits"
+            subtitle="Complete programs, by days a week."
+            divider
+            onPress={() => navigation.navigate('BrowseSplits')}
+          />
+        </View>
+      </Part>
+
+      <Part
+        title={activeSplit ? 'Other Splits' : 'My Splits'}
         titleTestID="workout-splits-heading-mine"
         testID="workout-splits-mine"
       >
-        {ordered.length === 0 ? (
-          <Text testID="workout-splits-empty" style={local.empty}>
-            No splits yet. Find one above, or create your own.
-          </Text>
-        ) : (
-          ordered.map((split, index) => {
-            const active = split.id === activeSplit?.id;
-            return (
-              <ListRow
-                key={split.id}
-                testID={`workout-splits-split-${split.id}`}
-                titleTestID={`workout-splits-split-${split.id}-name`}
-                divider={index > 0}
-                title={split.name}
-                subtitle={daysLabel(split)}
-                chevron
-                trailing={
-                  active ? (
-                    <View style={local.trailing}>
-                      <View
-                        testID={`workout-splits-split-${split.id}-active`}
-                        style={[
-                          local.activePill,
-                          { backgroundColor: withAlpha(theme.accent, 0.16) },
-                        ]}
-                      >
-                        <Text style={[local.activeText, { color: theme.accent }]}>Active</Text>
-                      </View>
-                      <Feather name="chevron-right" size={18} color={colors.textMuted} />
-                    </View>
-                  ) : undefined
-                }
-                accessibilityLabel={`${split.name}${daysLabel(split) ? `, ${daysLabel(split)}` : ''}${active ? ', your active split' : ''}`}
-                onPress={() => navigation.navigate('WorkoutSplitView', { splitId: split.id })}
-              />
-            );
-          })
-        )}
-        <ListRow
-          testID="workout-splits-create"
-          leading={<Feather name="plus" size={20} color={theme.accent} />}
-          title="Create Split"
-          chevron={false}
-          divider={ordered.length > 0}
-          onPress={() => navigation.navigate('WorkoutSplitForm', {})}
-        />
-      </Part>
-
-      <Part testID="workout-splits-browse">
-        <ListRow
-          testID="workout-splits-browse-all"
-          title="Browse All Splits"
-          subtitle="Programs and ready-made splits"
-          chevron
-          onPress={() => navigation.navigate('BrowseSplits')}
-        />
+        <View>
+          {splits.length === 0 ? (
+            <Text testID="workout-splits-empty" style={local.empty}>
+              No splits yet. Find or browse one above, or create your own.
+            </Text>
+          ) : null}
+          {others.map((split, index) => (
+            <ListRow
+              key={split.id}
+              testID={`workout-splits-split-${split.id}`}
+              titleTestID={`workout-splits-split-${split.id}-name`}
+              divider={index > 0}
+              title={split.name}
+              subtitle={daysLine(split)}
+              chevron
+              accessibilityLabel={`${split.name}${daysLine(split) ? `, ${daysLine(split)}` : ''}`}
+              onPress={() => open(split)}
+            />
+          ))}
+          <ListRow
+            testID="workout-splits-create"
+            leading={<Feather name="plus" size={20} color={theme.accent} />}
+            title="Create Split"
+            chevron={false}
+            divider={others.length > 0}
+            onPress={() => navigation.navigate('WorkoutSplitForm', {})}
+          />
+        </View>
       </Part>
     </Screen>
   );
 }
 
 const local = StyleSheet.create({
-  find: {
-    gap: spacing.sm,
+  // The parts of the page apart from each other, as Meet Day's pages are.
+  content: {
+    gap: spacing.xl,
   },
-  findTitle: {
-    ...typeScale.title3,
+  activeBody: {
+    gap: spacing.md,
+  },
+  activeHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  activeWords: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  activeName: {
+    ...typeScale.title2,
     color: colors.textPrimary,
   },
-  findLine: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
+  activeLine: {
+    ...typeScale.footnote,
   },
   empty: {
     ...typeScale.subhead,
     color: colors.textSecondary,
-    paddingVertical: spacing.sm,
-  },
-  trailing: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  activePill: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-  },
-  activeText: {
-    ...typeScale.caption,
+    paddingBottom: spacing.sm,
   },
 });

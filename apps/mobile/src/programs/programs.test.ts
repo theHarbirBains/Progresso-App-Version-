@@ -2,11 +2,13 @@ import { SECOND_PROGRAM, TEST_PROGRAM } from './__fixtures__/programs';
 import { assemblePrograms } from './programAssembly';
 import {
   catalogProblems,
+  daysAWeekTitle,
   daysLabel,
   defaultVariation,
   equipmentFits,
   equipmentLabel,
   exerciseInfo,
+  exercisesPerWorkout,
   filtersSet,
   focusSummary,
   levelInitial,
@@ -18,6 +20,7 @@ import {
   priorityFull,
   programLevels,
   programProblems,
+  programsByDays,
   restLabel,
   schedulesOf,
   splitNameFor,
@@ -30,6 +33,31 @@ import {
   type ProgramFilters,
 } from './programs';
 import type { CatalogProgram, ProgramContent, WorkoutProgram } from './programTypes';
+
+describe('Browse Splits: every split by days a week', () => {
+  it("groups every program's variations by their days a week, fewest first, in catalogue order", () => {
+    const groups = programsByDays([TEST_PROGRAM, SECOND_PROGRAM]);
+    expect(
+      groups.map(({ daysPerWeek, entries }) => [
+        daysPerWeek,
+        entries.map(({ program, variation }) => `${program.id}/${variation.id}`),
+      ]),
+    ).toEqual([
+      [3, ['test-split/three-balanced', 'test-split/three-strength']],
+      [4, ['second-program/four']],
+      [6, ['test-split/six']],
+    ]);
+    expect(programsByDays([])).toEqual([]);
+  });
+
+  it('names a group, and how many exercises a workout holds', () => {
+    expect(daysAWeekTitle(3)).toBe('3 Days a Week');
+    expect(daysAWeekTitle(1)).toBe('1 Day a Week');
+    expect(exercisesPerWorkout(TEST_PROGRAM.variations[0]!)).toBe('1–2 exercises a workout');
+    expect(exercisesPerWorkout(SECOND_PROGRAM.variations[0]!)).toBe('1 exercise a workout');
+    expect(exercisesPerWorkout({ days: [] })).toBeNull();
+  });
+});
 
 describe('reading a program', () => {
   it('finds its schedules in the order written, each with its days a week', () => {

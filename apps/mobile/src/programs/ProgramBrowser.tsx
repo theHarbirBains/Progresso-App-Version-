@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { BottomSheet } from '../design/BottomSheet';
@@ -48,7 +48,6 @@ import {
   variationMatches,
   type ProgramFilters,
 } from './programs';
-import { HOME_EQUIPMENT_LABELS } from './homeEquipment';
 import type { ProgramSetting, ResolvedVariation } from './programTypes';
 import { recommendPrograms, type ProgramPreferences } from './recommendations';
 
@@ -309,12 +308,6 @@ interface Props {
   preferences: ProgramPreferences;
   /** The one chosen already (onboarding), to tick. */
   chosen: ProgramChoice | null;
-  /** Where Recommended for You goes while there's nothing to recommend (Workout Splits' way to
-   * Workout Preferences). */
-  recommendationsPrompt?: ReactNode;
-  /** Opens where their home equipment is set (Settings > Workout Preferences); none in
-   * onboarding, which asks it as a question of its own. */
-  onEditHomeEquipment?: () => void;
   testID?: string;
 }
 
@@ -324,17 +317,11 @@ interface Props {
  * filters under it (experience, goal, muscle focus, style, equipment, what's left out), all
  * applying together, then Recommended for You from what they've told us, then the library's
  * sections in Harbir's order -- each its titles in one widget, a few at a time, each title's days
- * a week beside it. A title opens its program once its workouts are in. Workout Splits' Programs
- * tab and onboarding's programs sheet.
+ * a week beside it. A title opens its program once its workouts are in. Onboarding's programs
+ * sheet (and the WorkoutPrograms page a link opens); Workout Splits' Browse Splits lists the
+ * complete splits by days a week instead (BrowseSplitsScreen).
  */
-export function ProgramBrowser({
-  onOpen,
-  preferences,
-  chosen,
-  recommendationsPrompt,
-  onEditHomeEquipment,
-  testID = 'program-browser',
-}: Props) {
+export function ProgramBrowser({ onOpen, preferences, chosen, testID = 'program-browser' }: Props) {
   const { accent } = useAppTheme();
   const programs = WORKOUT_PROGRAMS;
   // Gym or home programs: home first for someone who trains with dumbbells or nothing.
@@ -419,31 +406,11 @@ export function ProgramBrowser({
       onAccentColor={accent.onAccent}
     />
   );
-  // At home: what they have, which decides what's recommended -- changed where it's set.
-  const owned = preferences.homeEquipment;
-  const homeEquipment =
-    setting === 'home' && onEditHomeEquipment ? (
-      <AppCard>
-        <ListRow
-          testID={`${testID}-home-equipment`}
-          icon="tool"
-          title="Your Home Equipment"
-          subtitle={
-            owned.length > 0
-              ? owned.map((item) => HOME_EQUIPMENT_LABELS[item]).join(', ')
-              : 'Tell us what you have, for home workouts that use it.'
-          }
-          onPress={onEditHomeEquipment}
-        />
-      </AppCard>
-    ) : null;
-
   // None written yet here: say so, honestly -- nothing is made up to fill it.
   if (splitCount === 0) {
     return (
       <View testID={testID} style={styles.browser}>
         {settingSwitch}
-        {homeEquipment}
         {setting === 'home' ? (
           <EmptyState
             testID={`${testID}-home-empty`}
@@ -470,7 +437,6 @@ export function ProgramBrowser({
         }.`}
         {allReady ? '' : ' Each one opens here once its workouts are in.'}
       </Text>
-      {homeEquipment}
 
       {/* How many days a week: the first thing to choose. */}
       <View style={styles.days}>
@@ -546,9 +512,7 @@ export function ProgramBrowser({
             />
           ))}
         </View>
-      ) : (
-        (recommendationsPrompt ?? null)
-      )}
+      ) : null}
 
       {sections.length === 0 ? (
         <EmptyState

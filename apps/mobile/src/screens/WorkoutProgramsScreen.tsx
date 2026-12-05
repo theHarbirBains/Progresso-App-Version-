@@ -10,8 +10,8 @@ type Props = RootStackScreenProps<'WorkoutPrograms'>;
 /**
  * The Split Library on a page of its own (programs/ProgramBrowser.tsx) -- days a week, filters,
  * Recommended for You and the library's sections. The first page of onboarding's programs sheet
- * (its `x` closes it); in the app the same browser is Workout Splits' Split Library tab, and this
- * page is only reached by a link.
+ * (its `x` closes it); in the app this page is only reached by a link -- Workout Splits' Browse
+ * Splits lists the complete splits by days a week (BrowseSplitsScreen).
  */
 export function WorkoutProgramsScreen({ navigation }: Props) {
   const host = useProgramHost();
