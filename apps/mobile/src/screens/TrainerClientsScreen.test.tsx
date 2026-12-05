@@ -17,6 +17,7 @@ jest.mock('../progress/useProgressTheme', () => ({
 jest.mock('../lib/api', () => ({
   getTrainerStatus: jest.fn(),
   listTrainerClients: jest.fn(),
+  listGroups: jest.fn(async () => []),
 }));
 
 jest.mock('../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
@@ -80,9 +81,9 @@ describe('TrainerClientsScreen', () => {
     ]);
     renderScreen();
 
-    expect(await screen.findByTestId('trainer-client-client-1')).toHaveTextContent(
-      /Managed account/,
-    );
+    expect(await screen.findByTestId('trainer-client-client-1')).toHaveTextContent(/Sam/);
+    // On Progresso: no saying so.
+    expect(screen.getByTestId('trainer-client-client-1')).not.toHaveTextContent(/account/);
     expect(screen.getByTestId('trainer-client-client-2')).toHaveTextContent(
       /Waiting for them to accept/,
     );
@@ -168,7 +169,7 @@ describe('TrainerClientsScreen roster', () => {
     expect(within(plain).queryByTestId(/gold|bronze|silver/, hidden)).toBeNull();
   });
 
-  it("lights each client's week, says when they last trained, and leads with who's trained", async () => {
+  it("says when each client last trained, and leads with who's trained this week", async () => {
     mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
     mockListTrainerClients.mockResolvedValue([
       managed,
@@ -191,14 +192,46 @@ describe('TrainerClientsScreen roster', () => {
     );
     renderScreen();
 
-    expect(await screen.findByTestId('trainer-client-client-1-last')).toHaveTextContent('Today');
-    expect(screen.getByTestId('trainer-client-client-1-week-0-lit')).toBeTruthy();
-    expect(screen.getByTestId('trainer-client-client-1-week-2-lit')).toBeTruthy();
-    expect(screen.getByTestId('trainer-client-client-2-last')).toHaveTextContent('Not in 90 days');
+    expect(await screen.findByTestId('trainer-client-client-1-last')).toHaveTextContent(
+      'Trained today',
+    );
+    // The roster shows no week of days -- that's on their page.
+    expect(screen.queryByTestId('trainer-client-client-1-week-0-lit')).toBeNull();
+    expect(screen.getByTestId('trainer-client-client-2-last')).toHaveTextContent(
+      'No workouts in 90 days',
+    );
     expect(screen.getByTestId('trainer-clients-hero')).toHaveTextContent(/1\s*of 2/);
     expect(screen.getByTestId('trainer-clients-count-workouts')).toHaveTextContent(/2/);
     expect(screen.getByTestId('trainer-clients-count-month')).toHaveTextContent(/9/);
     expect(fetchClientsTraining).toHaveBeenCalledWith(['client-1', 'client-2']);
+  });
+
+  it('opens a group workout of your clients from the page itself', async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([managed]);
+    renderScreen();
+
+    fireEvent.press(await screen.findByTestId('trainer-clients-group'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainerGroupStart');
+  });
+
+  it('lists what you are running now, to pick back up', async () => {
+    mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
+    mockListTrainerClients.mockResolvedValue([managed]);
+    const { listGroups } = jest.requireMock('../lib/api') as { listGroups: jest.Mock };
+    listGroups.mockResolvedValueOnce([
+      {
+        id: 'g1',
+        name: 'Bootcamp',
+        hostId: 'trainer',
+        startedAt: '2026-12-05T09:00:00Z',
+        myRole: 'host',
+      },
+    ]);
+    renderScreen();
+
+    fireEvent.press(await screen.findByTestId('trainer-clients-group-g1'));
+    expect(mockNavigate).toHaveBeenCalledWith('GroupSession', { groupId: 'g1' });
   });
 
   it("filters the roster by this week's training, and finds a client by name", async () => {
@@ -219,15 +252,15 @@ describe('TrainerClientsScreen roster', () => {
       );
     renderScreen();
 
-    fireEvent.press(await screen.findByText('Trained This Week'));
+    fireEvent.press(await screen.findByTestId('trainer-clients-filters-week'));
     expect(screen.getByTestId('trainer-client-client-1')).toBeTruthy();
     expect(screen.queryByTestId('trainer-client-client-2')).toBeNull();
 
-    fireEvent.press(screen.getByText('Not Yet This Week'));
+    fireEvent.press(screen.getByTestId('trainer-clients-filters-quiet'));
     expect(screen.queryByTestId('trainer-client-client-1')).toBeNull();
     expect(screen.getByTestId('trainer-client-client-2')).toBeTruthy();
 
-    fireEvent.press(screen.getByText('All'));
+    fireEvent.press(screen.getByTestId('trainer-clients-filters-all'));
     fireEvent.changeText(screen.getByTestId('trainer-clients-search'), 'ra');
     expect(screen.getByTestId('trainer-client-client-6')).toBeTruthy();
     expect(screen.queryByTestId('trainer-client-client-1')).toBeNull();
@@ -276,8 +309,8 @@ describe('TrainerClientsScreen grouping', () => {
     );
     renderScreen();
 
-    expect(await screen.findByText('Managed account · Next: Push')).toBeTruthy();
-    expect(screen.getByText('Linked account · No split yet')).toBeTruthy();
+    expect(await screen.findByText('Next: Push')).toBeTruthy();
+    expect(screen.getByText('No split yet')).toBeTruthy();
     // Only those you train: a request waiting to be accepted isn't read.
     expect(fetchClientsNextDays).toHaveBeenCalledWith(['client-1', 'client-2']);
     expect(screen.getByTestId('trainer-client-client-3')).toHaveTextContent(
@@ -285,7 +318,7 @@ describe('TrainerClientsScreen grouping', () => {
     );
   });
 
-  it('files each client under what needs doing for them', async () => {
+  it("lists your clients -- saying only who's not on Progresso -- then who you're waiting on", async () => {
     mockGetTrainerStatus.mockResolvedValue({ isTrainer: true });
     mockListTrainerClients.mockResolvedValue([
       { ...managed, clientId: 'client-2', displayName: 'Purnima', awaitingClaim: true },
@@ -295,10 +328,13 @@ describe('TrainerClientsScreen grouping', () => {
     ]);
     renderScreen();
 
-    expect(await screen.findByTestId('trainer-clients-tracked')).toHaveTextContent(/Purnima/);
-    expect(screen.getByTestId('trainer-clients-pending')).toHaveTextContent(/Ana/);
-    expect(screen.getByTestId('trainer-clients-invited')).toHaveTextContent(/Pat/);
-    expect(screen.getByTestId('trainer-clients-active')).toHaveTextContent(/Sam/);
+    const yours = await screen.findByTestId('trainer-clients-list');
+    expect(yours).toHaveTextContent(/Purnima/);
+    expect(yours).toHaveTextContent(/Sam/);
+    expect(screen.getByTestId('trainer-client-client-2')).toHaveTextContent(/Not on Progresso yet/);
+    const waiting = screen.getByTestId('trainer-clients-waiting');
+    expect(waiting).toHaveTextContent(/Ana/);
+    expect(waiting).toHaveTextContent(/Pat/);
     expect(screen.getByTestId('trainer-clients-count-waiting')).toHaveTextContent(/2\s*Waiting/);
   });
 });

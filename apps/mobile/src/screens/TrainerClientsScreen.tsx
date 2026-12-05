@@ -3,75 +3,82 @@ import { StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
-import { PrimaryButton } from '../design/Button';
+import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
-import { FilterChips } from '../design/FilterChips';
 import { Screen } from '../design/Screen';
 import { SkeletonRows } from '../design/Skeleton';
-import { HeroFigure, StatStrip } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
+import { UnderlineTabs } from '../design/UnderlineTabs';
 import { colors, spacing, typeScale } from '../design/theme';
-import { getTrainerStatus, listTrainerClients, type TrainerClient } from '../lib/api';
+import {
+  getTrainerStatus,
+  listGroups,
+  listTrainerClients,
+  type GroupSummary,
+  type TrainerClient,
+} from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SettingsGroup, SettingsNote, settingsListStyles } from '../settings/SettingsList';
+import { CenteredFigures } from '../trainer/CenteredFigures';
 import { ClientRosterRow } from '../trainer/ClientRosterRow';
 import { clientName } from '../trainer/clientPicker';
-import { fetchMyOpenLiveSessions } from '../trainer/clientQueries';
+import { fetchMyOpenLiveSessions, type TrainerOpenSession } from '../trainer/clientQueries';
 import { fetchClientsNextDays } from '../trainer/clientSplit';
 import { fetchClientsTraining, type ClientTraining } from '../trainer/clientTraining';
-import { trainerClientStatusLabel } from '../trainer/trainerLabels';
+import { LiveNowSection } from '../trainer/LiveNowSection';
 import type { NextWorkoutPlan } from '../workouts/nextWorkout';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { WorkspaceSwitcher } from '../workspace/WorkspaceSwitcher';
 
 type Props = RootStackScreenProps<'TrainerClients'>;
 
-/** The groups a client list is split into, in the order they are shown. */
-interface ClientGroups {
-  active: TrainerClient[];
-  tracked: TrainerClient[];
-  pending: TrainerClient[];
-  invited: TrainerClient[];
-}
+const byName = (a: TrainerClient, b: TrainerClient) =>
+  clientName(a).localeCompare(clientName(b), undefined, { sensitivity: 'base' });
 
-/**
- * Sorts each client into the one group that says what needs doing for them: a tracked
- * client with no account yet, an active client, a link they have not accepted, or an
- * invite that has not been opened. Each group is sorted by name.
- */
-function groupClients(clients: TrainerClient[]): ClientGroups {
-  const byName = (a: TrainerClient, b: TrainerClient) =>
-    clientName(a).localeCompare(clientName(b), undefined, { sensitivity: 'base' });
-  const groups: ClientGroups = { active: [], tracked: [], pending: [], invited: [] };
-  for (const client of clients) {
-    if (client.status === 'invited') groups.invited.push(client);
-    else if (client.awaitingClaim) groups.tracked.push(client);
-    else if (client.status === 'pending') groups.pending.push(client);
-    else groups.active.push(client);
-  }
-  groups.active.sort(byName);
-  groups.tracked.sort(byName);
-  groups.pending.sort(byName);
-  groups.invited.sort(byName);
-  return groups;
+/** Whether you train them: active, with an account or tracked. */
+function trains(client: TrainerClient): boolean {
+  return client.status === 'active' && client.clientId !== null;
 }
 
 type NextDays = ReadonlyMap<string, NextWorkoutPlan | null>;
 
-/** A client's line: their link, and for one you train, their next split day (or that they've none). */
+/**
+ * A client's line on the roster: their next split day -- and first, only where it sets them apart,
+ * that they're not on Progresso yet, or still to accept, or only invited (Harbir's call,
+ * 2026-12-05: someone on Progresso needs no saying so).
+ */
 export function clientLine(client: TrainerClient, nextDays: NextDays): string {
-  const status = trainerClientStatusLabel(client);
-  if (!client.clientId || !nextDays.has(client.clientId)) return status;
-  const next = nextDays.get(client.clientId);
-  return `${status} · ${next ? `Next: ${next.day.name}` : 'No split yet'}`;
+  const apart =
+    client.status === 'invited'
+      ? 'Invite sent'
+      : client.status === 'pending'
+        ? 'Waiting for them to accept'
+        : client.awaitingClaim
+          ? 'Not on Progresso yet'
+          : null;
+  const next =
+    client.clientId && nextDays.has(client.clientId)
+      ? nextDays.get(client.clientId)
+        ? `Next: ${nextDays.get(client.clientId)!.day.name}`
+        : 'No split yet'
+      : null;
+  return [apart, next].filter(Boolean).join(' · ');
 }
 
 /** The roster's filters: everyone, by this week's training, or by what's waiting on them. */
 export type RosterFilter = 'all' | 'week' | 'quiet' | 'tracked' | 'waiting';
+
+const FILTER_LABELS: Record<RosterFilter, string> = {
+  all: 'All',
+  week: 'Trained This Week',
+  quiet: 'Not Yet This Week',
+  tracked: 'Not on Progresso',
+  waiting: 'Waiting',
+};
 
 /** Whether a client is under a filter -- this week's training from `training`, where read. */
 export function inFilter(
@@ -79,15 +86,14 @@ export function inFilter(
   filter: RosterFilter,
   training: ReadonlyMap<string, ClientTraining>,
 ): boolean {
-  const trains = client.status === 'active' && client.clientId !== null;
   const thisWeek = client.clientId ? (training.get(client.clientId)?.thisWeek ?? 0) : 0;
   switch (filter) {
     case 'all':
       return true;
     case 'week':
-      return trains && thisWeek > 0;
+      return trains(client) && thisWeek > 0;
     case 'quiet':
-      return trains && thisWeek === 0;
+      return trains(client) && thisWeek === 0;
     case 'tracked':
       return client.awaitingClaim;
     case 'waiting':
@@ -104,10 +110,10 @@ export function matchesSearch(client: TrainerClient, query: string): boolean {
   );
 }
 
-const NO_TRAINING: ReadonlyMap<string, ClientTraining> = new Map();
-
 /** A search box earns its place once the list is long enough to look through. */
 const SEARCH_FROM = 6;
+
+const NO_TRAINING: ReadonlyMap<string, ClientTraining> = new Map();
 
 interface Roster {
   isTrainer: boolean;
@@ -115,15 +121,17 @@ interface Roster {
 }
 
 /**
- * The Trainer Workspace's home: every client at a glance (Harbir's ask, 2026-12-05 -- "a good way
- * to view all clients"). The pool in figures -- clients, how many have trained this week, their
- * workouts this week, who's waiting -- and Add Client; then, past a handful of clients, a search;
- * filters for this week's training and what's waiting; and the roster, grouped by what needs doing
- * for each: every client's picture in its rank frame, their link and next split day, their week as
- * lights and when they last trained, Live while you're running their workout. Read each time the
- * page comes into view (they train, and their splits change, elsewhere), starting from what it
- * showed last; only the first read shows placeholders, and an extra that can't be read (the week,
- * the next day, who's live) leaves the rows without it.
+ * The Trainer Workspace's home: every client at a glance (Harbir's asks, 2026-12-05). Centred at
+ * the top, the coaching figure -- how many of your clients have trained this week -- with this
+ * week's workouts, the last 30 days' and who's waiting; then **Group Workout** (your clients
+ * training together, coached by you -- the page's first action) beside Add Client; what you're
+ * running now (Live now); past a handful of clients, a search; tabs as Progress has them -- All,
+ * Trained This Week, Not Yet This Week, Not on Progresso, Waiting; and the roster -- your clients,
+ * then those you're waiting on -- each with their picture in its rank frame, their next split day,
+ * when they last trained, and Live while you're running their workout. Read each time the page
+ * comes into view (they train, and their splits change, elsewhere), starting from what it showed
+ * last; only the first read shows placeholders, and an extra that can't be read (their training,
+ * next days, what's live) leaves the page without it.
  */
 export function TrainerClientsScreen({ navigation }: Props) {
   const { session, user } = useAuth();
@@ -141,16 +149,15 @@ export function TrainerClientsScreen({ navigation }: Props) {
   const [read, setTraining] = useState<ReadonlyMap<string, ClientTraining> | null>(null);
   const training = read ?? NO_TRAINING;
   const [nextDays, setNextDays] = useState<NextDays>(new Map());
-  const [live, setLive] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<TrainerOpenSession[]>([]);
+  const [groupsLive, setGroupsLive] = useState<GroupSummary[]>([]);
   const [filter, setFilter] = useState<RosterFilter>('all');
   const [query, setQuery] = useState('');
 
   const loadExtras = useCallback(
     async (clients: TrainerClient[]) => {
-      const trains = clients.filter((c) => c.status === 'active' && c.clientId !== null);
-      const trainedIds = trains.map((c) => c.clientId!);
-      // Next split days only for those you train with an account or tracked alike; each extra on
-      // its own, so one failing never takes the others with it.
+      const trainedIds = clients.filter(trains).map((c) => c.clientId!);
+      // Each extra on its own, so one failing never takes the others with it.
       await Promise.all([
         fetchClientsTraining(trainedIds)
           .then(setTraining)
@@ -162,12 +169,17 @@ export function TrainerClientsScreen({ navigation }: Props) {
           : Promise.resolve(),
         userId
           ? fetchMyOpenLiveSessions(userId)
-              .then((open) => setLive(new Set(open.map((session) => session.clientId))))
+              .then(setOpen)
+              .catch(() => undefined)
+          : Promise.resolve(),
+        accessToken
+          ? listGroups(accessToken)
+              .then(setGroupsLive)
               .catch(() => undefined)
           : Promise.resolve(),
       ]);
     },
-    [userId],
+    [userId, accessToken],
   );
 
   const load = useCallback(async () => {
@@ -197,45 +209,33 @@ export function TrainerClientsScreen({ navigation }: Props) {
 
   const clients = useMemo(() => roster?.clients ?? [], [roster]);
   const isTrainer = roster?.isTrainer === true;
-  const groups = useMemo(() => groupClients(clients), [clients]);
-  const shown = useMemo(() => {
-    const keep = (client: TrainerClient) =>
-      inFilter(client, filter, training) && matchesSearch(client, query);
-    return {
-      active: groups.active.filter(keep),
-      tracked: groups.tracked.filter(keep),
-      pending: groups.pending.filter(keep),
-      invited: groups.invited.filter(keep),
-    };
-  }, [groups, filter, training, query]);
-  const shownCount =
-    shown.active.length + shown.tracked.length + shown.pending.length + shown.invited.length;
+  // Your clients (with an account or tracked), then those you're waiting on.
+  const yours = useMemo(() => clients.filter(trains).sort(byName), [clients]);
+  const waiting = useMemo(() => clients.filter((c) => !trains(c)).sort(byName), [clients]);
+  const keep = (client: TrainerClient) =>
+    inFilter(client, filter, training) && matchesSearch(client, query);
+  const shownYours = yours.filter(keep);
+  const shownWaiting = waiting.filter(keep);
+  const live = new Set(open.map((session) => session.clientId));
 
   // The pool in figures.
   const trainedThisWeek = [...training.values()].filter((t) => t.thisWeek > 0).length;
   const workoutsThisWeek = [...training.values()].reduce((sum, t) => sum + t.thisWeek, 0);
   const workoutsThisMonth = [...training.values()].reduce((sum, t) => sum + t.last30, 0);
-  // The clients you train: active, with an account or tracked.
-  const trainingCount = groups.active.length + groups.tracked.length;
-  const waitingCount = groups.pending.length + groups.invited.length;
   const filters = useMemo(() => {
     const has = (f: RosterFilter) => clients.some((c) => inFilter(c, f, training));
-    return [
-      { value: 'all' as const, label: 'All' },
-      ...(has('week') ? [{ value: 'week' as const, label: 'Trained This Week' }] : []),
-      ...(has('quiet') ? [{ value: 'quiet' as const, label: 'Not Yet This Week' }] : []),
-      ...(has('tracked') ? [{ value: 'tracked' as const, label: 'Not on Progresso' }] : []),
-      ...(has('waiting') ? [{ value: 'waiting' as const, label: 'Waiting' }] : []),
-    ];
+    return (['all', 'week', 'quiet', 'tracked', 'waiting'] as const)
+      .filter((f) => f === 'all' || has(f))
+      .map((key) => ({ key, label: FILTER_LABELS[key], icon: 'users' as const }));
   }, [clients, training]);
   // A filter that's emptied (they all trained) goes back to All.
-  const activeFilter = filters.some((f) => f.value === filter) ? filter : 'all';
+  const activeFilter = filters.some((f) => f.key === filter) ? filter : 'all';
   useEffect(() => {
     if (activeFilter !== filter) setFilter(activeFilter);
   }, [activeFilter, filter]);
 
-  const today = (new Date().getDay() + 6) % 7;
   const goToAdd = () => navigation.navigate('TrainerClientForm');
+  const goToGroup = () => navigation.navigate('TrainerGroupStart');
 
   function openDetail(client: TrainerClient) {
     if (!client.clientId) return;
@@ -245,15 +245,10 @@ export function TrainerClientsScreen({ navigation }: Props) {
     });
   }
 
-  function group(title: string, testID: string, rows: TrainerClient[], hint?: string) {
+  function list(title: string, testID: string, rows: TrainerClient[]) {
     if (rows.length === 0) return null;
     return (
       <SettingsGroup testID={testID} title={title}>
-        {hint ? (
-          <SettingsNote>
-            <Text style={styles.hint}>{hint}</Text>
-          </SettingsNote>
-        ) : null}
         {rows.map((client, index) => {
           const openable = client.clientId !== null;
           return (
@@ -264,8 +259,9 @@ export function TrainerClientsScreen({ navigation }: Props) {
               }
               client={client}
               line={clientLine(client, nextDays)}
-              training={client.clientId ? training.get(client.clientId) : undefined}
-              today={today}
+              training={
+                client.clientId && trains(client) ? training.get(client.clientId) : undefined
+              }
               live={client.clientId !== null && live.has(client.clientId)}
               first={index === 0}
               onPress={openable ? () => openDetail(client) : undefined}
@@ -286,8 +282,7 @@ export function TrainerClientsScreen({ navigation }: Props) {
           subtitle="Track workouts for the people you train"
           titleContent={workspace?.isTrainer ? <WorkspaceSwitcher /> : undefined}
           menu
-          // In the Trainer Workspace, Add Client is in the side menu (Harbir's call: nothing
-          // doubled up); anywhere else it stays here.
+          // In the Trainer Workspace, Add Client is in the side menu too; anywhere else it's here.
           rightAction={
             isTrainer && workspace?.workspace !== 'trainer'
               ? {
@@ -337,19 +332,23 @@ export function TrainerClientsScreen({ navigation }: Props) {
 
       {isTrainer && clients.length > 0 ? (
         <>
-          {/* The pool at a glance: a strip of figures, then Add Client. */}
-          <SettingsNote testID="trainer-clients-summary">
-            {/* The coaching figure: how many of the clients you train have trained this week. */}
+          {/* The pool at a glance, centred: the coaching figure, then the week and month. */}
+          <View testID="trainer-clients-summary" style={styles.summary}>
             {read ? (
-              <HeroFigure
+              <View
                 testID="trainer-clients-hero"
-                value={String(trainedThisWeek)}
-                tail={` of ${trainingCount}`}
-                label="trained this week"
-                accessibilityLabel={`${trainedThisWeek} of ${trainingCount} clients trained this week`}
-              />
+                style={styles.hero}
+                accessible
+                accessibilityLabel={`${trainedThisWeek} of ${yours.length} clients trained this week`}
+              >
+                <Text style={styles.heroValue}>
+                  {trainedThisWeek}
+                  <Text style={styles.heroTail}> of {yours.length}</Text>
+                </Text>
+                <Text style={styles.heroLabel}>trained this week</Text>
+              </View>
             ) : null}
-            <StatStrip
+            <CenteredFigures
               figures={[
                 {
                   testID: 'trainer-clients-count-workouts',
@@ -363,20 +362,55 @@ export function TrainerClientsScreen({ navigation }: Props) {
                 },
                 {
                   testID: 'trainer-clients-count-waiting',
-                  value: String(waitingCount),
+                  value: String(waiting.length),
                   label: 'Waiting',
                 },
               ]}
             />
-            <PrimaryButton
-              testID="trainer-clients-add-another"
-              label="Add Client"
-              icon="user-plus"
-              onPress={goToAdd}
-              accentColor={theme.accent}
-              onAccentColor={theme.onAccent}
-            />
-          </SettingsNote>
+            {/* Training clients together: the page's first action (Harbir's ask). */}
+            <View style={styles.actions}>
+              <View style={styles.action}>
+                <PrimaryButton
+                  testID="trainer-clients-group"
+                  label="Group Workout"
+                  icon="users"
+                  disabled={yours.length === 0}
+                  onPress={goToGroup}
+                  accentColor={theme.accent}
+                  onAccentColor={theme.onAccent}
+                />
+              </View>
+              <View style={styles.action}>
+                <SecondaryButton
+                  testID="trainer-clients-add-another"
+                  label="Add Client"
+                  icon="user-plus"
+                  onPress={goToAdd}
+                />
+              </View>
+            </View>
+          </View>
+
+          <LiveNowSection
+            testID="trainer-clients"
+            open={open}
+            groups={groupsLive}
+            clients={yours.map((client) => ({
+              clientId: client.clientId!,
+              name: clientName(client),
+              avatarUrl: client.avatarUrl ?? null,
+              rankPeak: client.rankPeak,
+            }))}
+            accent={theme.accent}
+            onResume={(session) =>
+              navigation.navigate('TrainerLiveWorkout', {
+                workoutId: session.workoutId,
+                clientId: session.clientId,
+                clientName: session.clientName,
+              })
+            }
+            onOpenGroup={(groupId) => navigation.navigate('GroupSession', { groupId })}
+          />
 
           <View style={styles.tools}>
             {clients.length >= SEARCH_FROM ? (
@@ -393,34 +427,27 @@ export function TrainerClientsScreen({ navigation }: Props) {
               </View>
             ) : null}
             {filters.length > 2 ? (
-              <FilterChips
+              <UnderlineTabs<RosterFilter>
                 testID="trainer-clients-filters"
-                options={filters}
-                value={activeFilter}
-                onChange={setFilter}
+                categories={filters}
+                active={activeFilter}
+                onSelect={setFilter}
                 accentColor={theme.accent}
-                onAccentColor={theme.onAccent}
+                compact
               />
             ) : null}
           </View>
 
-          {shownCount === 0 ? (
+          {shownYours.length + shownWaiting.length === 0 ? (
             <SettingsNote testID="trainer-clients-none-match">
-              <Text style={styles.hint}>
+              <Text style={styles.none}>
                 {query.trim() ? `No clients match “${query.trim()}”.` : 'No clients here.'}
               </Text>
             </SettingsNote>
           ) : null}
 
-          {group('Active', 'trainer-clients-active', shown.active)}
-          {group(
-            'Not on Progresso yet',
-            'trainer-clients-tracked',
-            shown.tracked,
-            'Their history waits here. They can link it later with a claim code.',
-          )}
-          {group('Waiting to accept', 'trainer-clients-pending', shown.pending)}
-          {group('Invites sent', 'trainer-clients-invited', shown.invited)}
+          {list('Your Clients', 'trainer-clients-list', shownYours)}
+          {list('Waiting', 'trainer-clients-waiting', shownWaiting)}
         </>
       ) : null}
     </Screen>
@@ -428,15 +455,43 @@ export function TrainerClientsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  hint: {
+  summary: {
+    gap: spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
+  hero: {
+    alignItems: 'center',
+  },
+  heroValue: {
+    ...typeScale.figureHero,
+    fontSize: 44,
+    lineHeight: 48,
+    color: colors.textPrimary,
+  },
+  heroTail: {
+    ...typeScale.figureL,
+    color: colors.textMuted,
+  },
+  heroLabel: {
     ...typeScale.subhead,
     color: colors.textSecondary,
   },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  action: {
+    flex: 1,
+  },
   tools: {
     gap: spacing.md,
-    marginTop: -spacing.sm,
   },
   gutter: {
     paddingHorizontal: spacing.lg,
+  },
+  none: {
+    ...typeScale.subhead,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
 });

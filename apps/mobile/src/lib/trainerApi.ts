@@ -30,6 +30,8 @@ export interface TrainerClient {
    * active client with an account who shows their rank; absent otherwise.
    */
   rankPeak?: number;
+  /** When the link became active -- "Your client since" -- for an active client. */
+  clientSince?: string | null;
   birthday: string | null;
   heightValue: number | null;
   heightUnit: HeightUnit;

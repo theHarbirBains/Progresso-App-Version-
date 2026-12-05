@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton } from '../design/Button';
@@ -8,7 +7,7 @@ import { ErrorState } from '../design/ErrorState';
 import { Screen } from '../design/Screen';
 import { SkeletonCards } from '../design/Skeleton';
 import { Text } from '../design/Text';
-import { colors, radii, spacing, typeScale } from '../design/theme';
+import { colors, spacing, typeScale } from '../design/theme';
 import { listGroups, listTrainerClients, type GroupSummary } from '../lib/api';
 import { recallShown, rememberShown } from '../lib/lastShown';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -19,8 +18,8 @@ import {
   SettingsRow,
   settingsListStyles,
 } from '../settings/SettingsList';
-import { withAlpha } from '../theme/accentColor';
 import { ClientAvatar } from '../trainer/ClientAvatar';
+import { GroupWell, LiveNowSection } from '../trainer/LiveNowSection';
 import { clientName, pickableClients } from '../trainer/clientPicker';
 import {
   fetchMyOpenLiveSessions,
@@ -37,13 +36,6 @@ interface SessionsData {
   /** The live group workouts you're in -- coaching your clients, or training with them. */
   groups: GroupSummary[];
   clients: ActivityClient[];
-}
-
-function startedLabel(iso: string): string {
-  return `Started ${new Date(iso).toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  })}`;
 }
 
 /**
@@ -107,7 +99,6 @@ export function TrainerSessionsScreen({ navigation }: Props) {
   // while one is open the other clients' Start waits for it to finish.
   const running = data?.open[0];
   const groups = data?.groups ?? [];
-  const faces = new Map((data?.clients ?? []).map((client) => [client.clientId, client]));
 
   function resume(open: TrainerOpenSession) {
     navigation.navigate('TrainerLiveWorkout', {
@@ -146,66 +137,21 @@ export function TrainerSessionsScreen({ navigation }: Props) {
         </SettingsNote>
       ) : null}
 
-      {running || groups.length > 0 ? (
-        <SettingsGroup testID="trainer-sessions-live" title="Live now">
-          {data?.open.map((open, index) => {
-            const face = faces.get(open.clientId);
-            return (
-              <SettingsRow
-                key={open.workoutId}
-                testID={`trainer-sessions-live-${open.workoutId}`}
-                leading={
-                  <ClientAvatar
-                    name={open.clientName}
-                    avatarUrl={face?.avatarUrl}
-                    rankPeak={face?.rankPeak}
-                    size={44}
-                    live
-                  />
-                }
-                title={open.clientName}
-                subtitle={startedLabel(open.startedAt)}
-                trailing={<ResumePill accent={theme.accent} />}
-                chevron={false}
-                accessibilityLabel={`${open.clientName}, ${startedLabel(open.startedAt)}, resume`}
-                first={index === 0}
-                onPress={() => resume(open)}
-              />
-            );
-          })}
-          {groups.map((group, index) => (
-            <SettingsRow
-              key={group.id}
-              testID={`trainer-sessions-group-${group.id}`}
-              leading={
-                <View
-                  style={[styles.groupWell, { backgroundColor: withAlpha(theme.accent, 0.14) }]}
-                >
-                  <Feather name="users" size={20} color={theme.accent} />
-                </View>
-              }
-              title={group.name}
-              subtitle={`Group workout · ${startedLabel(group.startedAt)}`}
-              trailing={<ResumePill accent={theme.accent} />}
-              chevron={false}
-              accessibilityLabel={`${group.name}, group workout, ${startedLabel(group.startedAt)}, resume`}
-              first={index === 0 && (data?.open.length ?? 0) === 0}
-              onPress={() => navigation.navigate('GroupSession', { groupId: group.id })}
-            />
-          ))}
-        </SettingsGroup>
-      ) : null}
+      <LiveNowSection
+        open={data?.open ?? []}
+        groups={groups}
+        clients={data?.clients ?? []}
+        accent={theme.accent}
+        onResume={resume}
+        onOpenGroup={(groupId) => navigation.navigate('GroupSession', { groupId })}
+      />
 
       {data && data.clients.length > 0 ? (
         <SettingsGroup testID="trainer-sessions-group-start" title="Train together">
           <SettingsRow
             testID="trainer-sessions-start-group"
             first
-            leading={
-              <View style={[styles.groupWell, { backgroundColor: withAlpha(theme.accent, 0.14) }]}>
-                <Feather name="users" size={20} color={theme.accent} />
-              </View>
-            }
+            leading={<GroupWell accent={theme.accent} />}
             title="Group Workout"
             subtitle="Coach several clients at once — just them, not you"
             onPress={() => navigation.navigate('TrainerGroupStart')}
@@ -289,16 +235,6 @@ export function TrainerSessionsScreen({ navigation }: Props) {
   );
 }
 
-/** "Resume", quietly, at a live row's end. */
-function ResumePill({ accent }: { accent: string }) {
-  return (
-    <View style={[styles.resume, { backgroundColor: withAlpha(accent, 0.16) }]}>
-      <Feather name="play" size={12} color={accent} />
-      <Text style={[styles.resumeText, { color: accent }]}>Resume</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   note: {
     ...typeScale.subhead,
@@ -307,23 +243,5 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
-  },
-  groupWell: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resume: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-  },
-  resumeText: {
-    ...typeScale.label,
   },
 });

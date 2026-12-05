@@ -9,7 +9,7 @@ import { fromKg, roundWeight } from '../lib/units';
 import type { RootStackScreenProps } from '../navigation/types';
 import type { HistoricalSetWithExercise } from '../workouts/allExerciseHistoryQueries';
 import { ProgressEmptyState } from './ProgressEmptyState';
-import { useSectionScroll } from './progressPage';
+import { useSectionScroll, useSectionsInline } from './progressPage';
 import { progressStyles as styles } from './progressStyles';
 import { computeTopSets, type TopSetRow as TopSet } from './topSets';
 import { TopSetRow } from './TopSetRow';
@@ -65,6 +65,7 @@ export function TopSetsSection({
   }, [rows, search, muscleGroup]);
   // On Progress's page, under its title and tabs (folding the title); a trainer's view as before.
   const scroll = useSectionScroll({ paddingBottom: spacing.xxl });
+  const inline = useSectionsInline();
 
   // One list: its title, search and muscle chips at its top, so all of it scrolls together.
   const heading = (
@@ -93,6 +94,60 @@ export function TopSetsSection({
     </View>
   );
 
+  const empty =
+    rows.length === 0 ? (
+      <ProgressEmptyState
+        testID="progress-topsets-empty"
+        title="Your best sets will appear here as you train."
+        icon="trending-up"
+      />
+    ) : (
+      <ProgressEmptyState testID="progress-topsets-no-results" title="No matching exercises" />
+    );
+  const row = (item: (typeof filtered)[number]) => (
+    <TopSetRow
+      testID={`progress-topset-row-${item.exerciseId}`}
+      exerciseName={item.exerciseName}
+      muscleGroupLabel={MUSCLE_GROUP_LABELS[item.muscleGroup]}
+      photoUrl={item.photoUrl}
+      gym={item.gym}
+      grip={item.grip}
+      attachment={item.attachment}
+      weightDisplay={roundWeight(fromKg(item.weightKg, weightUnit))}
+      reps={item.reps}
+      unit={weightUnit}
+      accentColor={accentColor}
+      onPress={
+        opensExercise
+          ? () =>
+              navigation.navigate('ProgressExerciseDetail', {
+                exerciseId: item.exerciseId,
+                exerciseName: item.exerciseName,
+              })
+          : undefined
+      }
+      onEdit={onEdit ? () => onEdit(item) : undefined}
+    />
+  );
+
+  // Inside a page that scrolls itself (a trainer's view of a client): the rows in place, never a
+  // list inside its scroll.
+  if (inline) {
+    return (
+      <View testID={rows.length > 0 ? 'progress-topsets-list' : undefined}>
+        {heading}
+        {filtered.length === 0
+          ? empty
+          : filtered.map((item, index) => (
+              <View key={item.exerciseId}>
+                {index > 0 ? <ItemSeparator /> : null}
+                {row(item)}
+              </View>
+            ))}
+      </View>
+    );
+  }
+
   return (
     <Animated.FlatList
       keyboardDismissMode="on-drag"
@@ -104,42 +159,8 @@ export function TopSetsSection({
       keyExtractor={(item) => item.exerciseId}
       ItemSeparatorComponent={ItemSeparator}
       ListHeaderComponent={heading}
-      ListEmptyComponent={
-        rows.length === 0 ? (
-          <ProgressEmptyState
-            testID="progress-topsets-empty"
-            title="Your best sets will appear here as you train."
-            icon="trending-up"
-          />
-        ) : (
-          <ProgressEmptyState testID="progress-topsets-no-results" title="No matching exercises" />
-        )
-      }
-      renderItem={({ item }) => (
-        <TopSetRow
-          testID={`progress-topset-row-${item.exerciseId}`}
-          exerciseName={item.exerciseName}
-          muscleGroupLabel={MUSCLE_GROUP_LABELS[item.muscleGroup]}
-          photoUrl={item.photoUrl}
-          gym={item.gym}
-          grip={item.grip}
-          attachment={item.attachment}
-          weightDisplay={roundWeight(fromKg(item.weightKg, weightUnit))}
-          reps={item.reps}
-          unit={weightUnit}
-          accentColor={accentColor}
-          onPress={
-            opensExercise
-              ? () =>
-                  navigation.navigate('ProgressExerciseDetail', {
-                    exerciseId: item.exerciseId,
-                    exerciseName: item.exerciseName,
-                  })
-              : undefined
-          }
-          onEdit={onEdit ? () => onEdit(item) : undefined}
-        />
-      )}
+      ListEmptyComponent={empty}
+      renderItem={({ item }) => row(item)}
     />
   );
 }

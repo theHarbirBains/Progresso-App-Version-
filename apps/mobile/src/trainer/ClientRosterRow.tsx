@@ -6,36 +6,32 @@ import type { TrainerClient } from '../lib/api';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { ClientAvatar } from './ClientAvatar';
-import { lastTrainedText, weekSpoken, type ClientTraining } from './clientTraining';
-import { WeekLights } from './WeekLights';
+import { trainedText, type ClientTraining } from './clientTraining';
 import { clientName } from './clientPicker';
 
 const AVATAR = 52;
 
 /**
- * One client on the Trainer Workspace's roster (Harbir's ask, 2026-12-05: "a good way to view all
- * clients"): their picture in its rank frame, their name and line (their link, and their next split
- * day for one you train), then their week as lights and when they last trained -- and a Live pill
- * while you're running a workout for them. The row reaches the screen's edges and lights when
- * pressed, as a Settings row does; an invite has nothing to open yet, so it has no chevron.
+ * One client on the Trainer Workspace's roster (Harbir's asks, 2026-12-05): their picture in its
+ * rank frame, their name -- with a Live pill while you're running their workout -- their line (their
+ * next split day; for someone not on Progresso yet, or still to accept, that first), and when they
+ * last trained. The row reaches the screen's edges and lights when pressed, as a Settings row does;
+ * an invite has nothing to open yet, so it has no chevron.
  */
 export function ClientRosterRow({
   client,
   line,
   training,
-  today,
   live = false,
   first = false,
   onPress,
   testID,
 }: {
   client: TrainerClient;
-  /** Their link and next split day (TrainerClientsScreen's clientLine). */
+  /** Their next split day, and what sets them apart (TrainerClientsScreen's clientLine). */
   line: string;
-  /** Their week and latest workout -- absent for an invite or a request still waiting. */
+  /** Their latest workout -- absent for an invite or a request still waiting. */
   training?: ClientTraining;
-  /** Today's place in the week, Monday 0. */
-  today: number;
   live?: boolean;
   first?: boolean;
   onPress?: () => void;
@@ -48,8 +44,7 @@ export function ClientRosterRow({
     name,
     line,
     live ? 'Live workout going' : null,
-    training ? weekSpoken(training.week) : null,
-    training ? `Last trained ${lastTrainedText(training.lastTrainedAt).toLowerCase()}` : null,
+    training ? trainedText(training.lastTrainedAt) : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -82,20 +77,13 @@ export function ClientRosterRow({
           {line}
         </Text>
         {training ? (
-          <View style={styles.weekRow}>
-            <WeekLights
-              week={training.week}
-              today={today}
-              testID={testID ? `${testID}-week` : undefined}
-            />
-            <Text
-              testID={testID ? `${testID}-last` : undefined}
-              style={styles.last}
-              numberOfLines={1}
-            >
-              {lastTrainedText(training.lastTrainedAt)}
-            </Text>
-          </View>
+          <Text
+            testID={testID ? `${testID}-last` : undefined}
+            style={styles.last}
+            numberOfLines={1}
+          >
+            {trainedText(training.lastTrainedAt)}
+          </Text>
         ) : null}
       </View>
       {onPress ? <Feather name="chevron-right" size={18} color={colors.textMuted} /> : null}
@@ -168,15 +156,9 @@ const styles = StyleSheet.create({
     ...typeScale.footnote,
     color: colors.textSecondary,
   },
-  weekRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
   last: {
     ...typeScale.figureS,
     color: colors.textMuted,
-    flexShrink: 1,
+    marginTop: 2,
   },
 });

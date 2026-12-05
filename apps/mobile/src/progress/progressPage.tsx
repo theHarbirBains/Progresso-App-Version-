@@ -35,6 +35,11 @@ const ProgressPageContext = createContext<ProgressPage | null>(null);
 // its sections lay out in place rather than each scrolling by itself.
 const SectionInlineContext = createContext(false);
 
+/** Whether a section is laid out in place, inside a page that scrolls it (SectionsInline). */
+export function useSectionsInline(): boolean {
+  return useContext(SectionInlineContext);
+}
+
 /** Lays the Progress sections inside out in place, for a page that scrolls them itself. */
 export function SectionsInline({ children }: { children: ReactNode }) {
   return <SectionInlineContext.Provider value>{children}</SectionInlineContext.Provider>;

@@ -12,6 +12,7 @@ jest.mock('../lib/api', () => ({
   endTrainerClient: jest.fn(),
   listTrainerClients: jest.fn(),
   regenerateTrainerClaimCode: jest.fn(),
+  updateTrainerClientProfile: jest.fn(),
 }));
 
 jest.mock('../trainer/clientQueries', () => ({
@@ -166,7 +167,7 @@ function workout(id: string, name: string) {
 }
 
 /** Opens one of the page's tabs (it opens on Stats). */
-function openTab(key: 'stats' | 'workouts' | 'progress' | 'split' | 'records') {
+function openTab(key: 'overview' | 'workouts' | 'progress' | 'split') {
   fireEvent.press(screen.getByTestId(`trainer-client-tabs-${key}`));
 }
 
@@ -203,21 +204,57 @@ beforeEach(() => {
 });
 
 describe('TrainerClientDetailScreen', () => {
-  it("shows the client's profile, stats and records", async () => {
+  it("shows the client's profile, body and overview, with their 1 rep maxes", async () => {
+    mockListTrainerClients.mockResolvedValue([
+      { ...client, clientSince: '2026-03-04T12:00:00.000Z' },
+    ]);
     renderDetail();
 
-    expect(await screen.findByTestId('trainer-client-profile')).toHaveTextContent(
-      /Managed account/,
+    // On Progresso: no saying so -- how long they've been your client instead.
+    const profile = await screen.findByTestId('trainer-client-profile');
+    expect(profile).not.toHaveTextContent(/Managed account/);
+    expect(screen.getByTestId('trainer-client-status')).toHaveTextContent(
+      'Your client since Mar 4, 2026',
     );
-    // Opens on Stats: their training figures and their body.
-    expect(screen.getByTestId('trainer-client-training')).toBeTruthy();
     expect(screen.getByTestId('trainer-client-height-value')).toHaveTextContent(/5 ft 11 in/);
     expect(screen.getByTestId('trainer-client-weight-value')).toHaveTextContent(/176.4 lb/);
-    openTab('records');
+    // Opens on Overview, with their true 1RMs in it.
+    expect(screen.getByTestId('client-overview')).toBeTruthy();
     expect(screen.getByTestId('trainer-client-record-ex-squat')).toHaveTextContent(
-      /Barbell Back Squat.*1 Rep Max/,
+      /Barbell Back Squat/,
     );
+    expect(screen.queryByTestId('trainer-client-tabs-records')).toBeNull();
     expect(mockFetchWorkouts).toHaveBeenCalledWith('client-1', 0);
+  });
+
+  it('says a tracked client is not on Progresso yet', async () => {
+    mockListTrainerClients.mockResolvedValue([{ ...client, awaitingClaim: true }]);
+    renderDetail();
+    expect(await screen.findByTestId('trainer-client-status')).toHaveTextContent(
+      'Not on Progresso yet',
+    );
+  });
+
+  it('changes their height and weight from their page, keeping their own unit', async () => {
+    const { updateTrainerClientProfile } = jest.requireMock('../lib/api') as {
+      updateTrainerClientProfile: jest.Mock;
+    };
+    updateTrainerClientProfile.mockResolvedValue({ ok: true });
+    renderDetail();
+
+    fireEvent.press(await screen.findByTestId('trainer-client-body-edit'));
+    fireEvent.changeText(screen.getByTestId('trainer-client-body-weight'), '180');
+    fireEvent.changeText(screen.getByTestId('trainer-client-body-feet'), '6');
+    fireEvent.changeText(screen.getByTestId('trainer-client-body-inches'), '0');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('trainer-client-body-save'));
+    });
+
+    // Sam keeps kg: 180 lb is 81.6 kg; 6 ft is 183 cm.
+    expect(updateTrainerClientProfile).toHaveBeenCalledWith('token-123', 'client-1', {
+      heightValue: 183,
+      weightValue: 81.6,
+    });
   });
 
   it('has a Split tab for a client you train: editing and making their split, as theirs', async () => {
@@ -416,10 +453,12 @@ describe('TrainerClientDetailScreen', () => {
     const hidden = { includeHiddenElements: true };
     expect(await screen.findByTestId('trainer-client-avatar-frame-gold', hidden)).toBeTruthy();
     expect(screen.getByTestId('trainer-client-username')).toHaveTextContent('@sam_lifts');
-    expect(await screen.findByText('Managed account · Next: Push')).toBeTruthy();
-    expect(screen.getByTestId('trainer-client-last-trained')).toHaveTextContent('Today');
-    expect(screen.getByTestId('trainer-client-figure-week')).toHaveTextContent(/1\s*This Week/);
-    expect(screen.getByTestId('trainer-client-figure-total')).toHaveTextContent(/1\s*All Workouts/);
+    expect(await screen.findByTestId('trainer-client-next')).toHaveTextContent(/Next: Push/);
+    expect(screen.getByTestId('trainer-client-last-trained')).toHaveTextContent(
+      '1 workout this week · Last trained today',
+    );
+    const today = (new Date().getDay() + 6) % 7;
+    expect(screen.getByTestId(`trainer-client-week-days-${today}-trained`)).toBeTruthy();
   });
 
   it("shows the client's Muscles and Cardio on their page, opening a cardio workout as theirs", async () => {
@@ -518,10 +557,11 @@ describe('TrainerClientDetailScreen -- Progress tab', () => {
     expect(fetchAllOneRepMaxes).toHaveBeenCalledWith('client-1');
     // Progress's tabs, less Nutrition (a trainer doesn't see a client's food) and Steps and Health
     // (on the client's phone only -- here they'd be the trainer's own); no Strength.
-    for (const section of ['Overview', 'TopSets', 'Muscles', 'Cardio', 'AllTime']) {
+    for (const section of ['TopSets', 'Muscles', 'Cardio', 'AllTime']) {
       expect(screen.getByTestId(`trainer-client-progress-tabs-${section}`)).toBeTruthy();
     }
-    for (const missing of ['Strength', 'Nutrition', 'Steps', 'Health']) {
+    // Overview's records are on the page's own Overview.
+    for (const missing of ['Overview', 'Strength', 'Nutrition', 'Steps', 'Health']) {
       expect(screen.queryByTestId(`trainer-client-progress-tabs-${missing}`)).toBeNull();
     }
   });

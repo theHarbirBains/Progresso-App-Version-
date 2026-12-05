@@ -89,6 +89,12 @@ export function lastTrainedText(at: string | null, now: Date = new Date()): stri
   return `${Math.floor(days / 7)} weeks ago`;
 }
 
+/** "Trained today", "Trained 3 days ago" -- or "No workouts in 90 days": a roster row's last line. */
+export function trainedText(at: string | null, now: Date = new Date()): string {
+  if (!at) return `No workouts in ${ROSTER_DAYS} days`;
+  return `Trained ${lastTrainedText(at, now).toLowerCase()}`;
+}
+
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /** What VoiceOver hears for a week's lights: "Trained Monday and Wednesday this week". */
