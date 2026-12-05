@@ -13,7 +13,8 @@ import {
   useAppleHealthSync,
   type AppleHealthSyncState,
 } from '../sync/appleHealthSyncStore';
-import { heartHighlights, HealthOverview } from './HealthOverview';
+import { HealthOverview } from './HealthOverview';
+import { heartHighlights } from './WearableOverview';
 import { periodColumns } from '../pages/MetricPage';
 import { sectionsFor } from '../pages/SetupPage';
 import { NO_DEVICES, setupNames, type DeviceSetup, type MetricKey } from './healthCatalog';
