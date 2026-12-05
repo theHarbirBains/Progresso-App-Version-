@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { AppHeader } from '../design/AppHeader';
@@ -10,11 +10,9 @@ import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
 import { colors, fonts, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
-import { useProfile } from '../profile/ProfileProvider';
-import { WORKOUT_PROGRAMS } from '../programs/programCatalog';
-import { exercisesPerWorkout, openingDays, programsByDays, weekText } from '../programs/programs';
-import { PROGRAMS_OPEN } from '../programs/programsAvailability';
+import { exercisesPerWorkout, variationLine, weekText } from '../programs/programs';
 import type { ProgramVariation, WorkoutProgram } from '../programs/programTypes';
+import { useSplitsForDays } from '../programs/useSplitsForDays';
 import { useAppTheme } from '../theme/appThemeContext';
 import { SplitDayChips } from '../workouts/SplitDayChips';
 import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
@@ -43,7 +41,7 @@ function SplitCard({
   const days = variation.days.map((day) => day.name);
   // Its one-liner leads (Harbir's ask, 2026-12-04); its full description is on its page -- a split
   // with no line yet shows that instead.
-  const line = variation.tagline ?? variation.description ?? program.description;
+  const line = variationLine(program, variation);
   const footer = [meta, week].filter(Boolean).join(' · ');
   return (
     <AppCard
@@ -96,19 +94,12 @@ function SplitCard({
  * variation.
  */
 export function BrowseSplitsScreen({ navigation, route }: Props) {
-  const { profile } = useProfile();
-  const groups = useMemo(() => (PROGRAMS_OPEN ? programsByDays(WORKOUT_PROGRAMS) : []), []);
-  const counts = groups.map((group) => group.daysPerWeek);
   // What they picked here (or Workout Splits' tile did), and the side it came in from; until then,
   // their own days.
   const [picked, setPicked] = useState<{ days: number; from?: 'left' | 'right' } | null>(() =>
     route.params?.days !== undefined ? { days: route.params.days } : null,
   );
-  const days =
-    picked && counts.includes(picked.days)
-      ? picked.days
-      : openingDays(counts, profile?.workoutFrequencyDays ?? null);
-  const group = groups.find((entry) => entry.daysPerWeek === days);
+  const { counts, days, group } = useSplitsForDays(picked?.days ?? null);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const pick = (next: number) => {

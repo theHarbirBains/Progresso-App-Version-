@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
@@ -12,11 +12,9 @@ import { SegmentedControl } from '../design/SegmentedControl';
 import { Text } from '../design/Text';
 import { colors, fonts, spacing, typeScale } from '../design/theme';
 import type { RootStackScreenProps } from '../navigation/types';
-import { useProfile } from '../profile/ProfileProvider';
-import { WORKOUT_PROGRAMS } from '../programs/programCatalog';
-import { openingDays, programsByDays } from '../programs/programs';
-import { PROGRAMS_OPEN } from '../programs/programsAvailability';
+import { variationLine } from '../programs/programs';
 import type { ProgramVariation, WorkoutProgram } from '../programs/programTypes';
+import { useSplitsForDays } from '../programs/useSplitsForDays';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { fetchNextWorkoutDay } from '../workouts/nextWorkoutQueries';
 import { shortDayName, SplitDayChips } from '../workouts/SplitDayChips';
@@ -54,7 +52,7 @@ function FitCard({
   onPress: () => void;
 }) {
   const { theme } = useProgressTheme();
-  const line = variation.tagline ?? variation.description ?? program.description;
+  const line = variationLine(program, variation);
   const days = variation.days.map((day) => day.name).join(' · ');
   return (
     <AppCard
@@ -101,16 +99,10 @@ export function WorkoutSplitsScreen({ navigation }: Props) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const { theme, activeWorkoutSplitId, themeLoading } = useProgressTheme();
-  const { profile } = useProfile();
-  // The complete splits by days a week (the catalogue, in the app -- nothing to read).
-  const groups = useMemo(() => (PROGRAMS_OPEN ? programsByDays(WORKOUT_PROGRAMS) : []), []);
-  const ownDays = profile?.workoutFrequencyDays ?? null;
-  const counts = groups.map((group) => group.daysPerWeek);
-  // The days a week picked on the switch; until then, their own (or the nearest there are).
+  // The complete splits for the days a week picked on the switch; until then, their own (or the
+  // nearest there are).
   const [pickedDays, setPickedDays] = useState<number | null>(null);
-  const fitDays =
-    pickedDays !== null && counts.includes(pickedDays) ? pickedDays : openingDays(counts, ownDays);
-  const fits = groups.find((group) => group.daysPerWeek === fitDays);
+  const { counts, group: fits } = useSplitsForDays(pickedDays);
 
   const [splits, setSplits] = useState<WorkoutSplitSummary[]>([]);
   const [loading, setLoading] = useState(true);

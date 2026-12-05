@@ -321,6 +321,14 @@ export function programsByDays(
     .map(([daysPerWeek, entries]) => ({ daysPerWeek, entries }));
 }
 
+/** A variation's line on a split's card: its one-liner, else its description, else its program's. */
+export function variationLine(
+  program: WorkoutProgram,
+  variation: ProgramVariation,
+): string | undefined {
+  return variation.tagline ?? variation.description ?? program.description;
+}
+
 /** Which days a week Browse Splits opens on: the person's own, else the nearest a split has (1 opens
  * on 2, 7 on 6 -- the fewer on a tie), else, with none saved, the fewest. Null with no splits. */
 export function openingDays(counts: readonly number[], ownDays: number | null): number | null {
