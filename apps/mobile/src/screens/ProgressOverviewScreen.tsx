@@ -102,6 +102,32 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
   } = useAllTimeStats();
   // Your rep ranges: each top set is the heaviest within yours (topSetRanges.ts).
   const rangeFor = useRangeFor(useAuth().user?.id);
+
+  // The Muscles tab reads its own 90 days as it opens, and again -- so the heat map follows what's
+  // logged -- on coming back to Progress from a page over it, and whenever the shared history
+  // changes while it's open (a workout finished, edited or deleted).
+  const [musclesReads, setMusclesReads] = useState(0);
+  useEffect(() => {
+    let away = false;
+    const offBlur = navigation.addListener('blur', () => {
+      away = true;
+    });
+    const offFocus = navigation.addListener('focus', () => {
+      if (!away) return;
+      away = false;
+      setMusclesReads((count) => count + 1);
+    });
+    return () => {
+      offBlur();
+      offFocus();
+    };
+  }, [navigation]);
+  const historySeen = useRef(completedWorkouts);
+  useEffect(() => {
+    if (historySeen.current === completedWorkouts) return;
+    historySeen.current = completedWorkouts;
+    setMusclesReads((count) => count + 1);
+  }, [completedWorkouts]);
   const loading = statsLoading || prsLoading;
   const error = statsError ?? prsError;
 
@@ -333,6 +359,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
             {/* Muscles: Muscle Activity, from the person's own sets -- read as the tab opens. */}
             {contentReady && activeSection === 'Muscles' ? (
               <MuscleActivitySection
+                readAgain={musclesReads}
                 accentColor={theme.accent}
                 onAccentColor={theme.onAccent}
                 weightUnit={weightUnit}

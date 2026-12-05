@@ -15,6 +15,7 @@ import {
   type AllTimeStatsContextValue,
 } from '../progress/AllTimeStatsProvider';
 import { fetchAllCompletedWorkouts } from '../progress/progressStatsQueries';
+import { fetchMuscleActivity } from '../progress/muscleActivityQueries';
 import { fetchAllExerciseHistory } from '../workouts/allExerciseHistoryQueries';
 import { fetchAllOneRepMaxes, fetchAllRepPRs } from '../workouts/prSummaryQueries';
 import { ProgressOverviewScreen } from './ProgressOverviewScreen';
@@ -323,6 +324,31 @@ describe('ProgressOverviewScreen shell', () => {
       exerciseId: 'bench',
       exerciseName: 'Bench Press',
     });
+  });
+
+  it('reads the Muscles heat map again on coming back to Progress, so it follows what was logged', async () => {
+    const listeners: Record<string, () => void> = {};
+    navigation.addListener.mockImplementation((event: string, cb: () => void) => {
+      listeners[event] = cb;
+      if (event === 'focus') cb();
+      return jest.fn();
+    });
+    mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
+    renderScreen();
+    await screen.findByTestId('progress-overview-scroll');
+    goToSection('Muscles');
+    await screen.findByTestId('muscle-activity-map');
+    const reads = jest.mocked(fetchMuscleActivity).mock.calls.length;
+
+    // A focus with no blur before it (the first) reads nothing more.
+    await act(async () => listeners.focus?.());
+    expect(jest.mocked(fetchMuscleActivity).mock.calls.length).toBe(reads);
+    // Away to a page over it and back: read again.
+    await act(async () => {
+      listeners.blur?.();
+      listeners.focus?.();
+    });
+    expect(jest.mocked(fetchMuscleActivity).mock.calls.length).toBe(reads + 1);
   });
 
   it('lists its sections (Overview, Top Sets, Muscles, Cardio, Health), opening on Muscles', async () => {

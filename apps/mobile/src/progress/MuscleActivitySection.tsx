@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  AppState,
+  Easing,
+  Pressable,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
@@ -423,14 +431,21 @@ function GroupDetails({
  * - **Training Balance**: upper body against lower body, by training volume;
  * - **Muscle Breakdown**: every group's sessions, sets, volume and last trained, sorted Recent,
  *   Sets, Volume or Frequency, six to start and View All Muscles; a row opens to its exercises.
- * All from one read: the person's own last 90 days, each time the tab opens.
+ * All from one read: the person's own last 90 days, as the tab opens and again whenever what's
+ * logged may have changed -- `readAgain` changing (coming back to Progress, the shared history
+ * changing) and the app coming back to the front -- each worked out against that read's moment,
+ * so a muscle's level follows today. What's shown stays while it reads; only the latest read is
+ * kept.
  */
 export function MuscleActivitySection({
+  readAgain = 0,
   accentColor,
   onAccentColor,
   weightUnit,
   onOpenExercise,
 }: {
+  /** Changes when the 90 days should be read again (Progress says when). */
+  readAgain?: number;
   accentColor: string;
   onAccentColor: string;
   weightUnit: 'kg' | 'lb';
@@ -448,22 +463,36 @@ export function MuscleActivitySection({
   const [read, setRead] = useState<{ entries: ActivityEntry[]; at: Date } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the latest read is kept: one that lands after a newer one began is dropped.
+  const latestRead = useRef(0);
   const load = useCallback(async () => {
     if (!userId) return;
+    const mine = ++latestRead.current;
     setError(null);
     try {
       const at = new Date();
       // Each exercise comes with the muscles it also works, built-in or custom.
       const entries = await fetchMuscleActivity(userId, periodStart(90, at));
-      setRead({ entries, at });
+      if (mine === latestRead.current) setRead({ entries, at });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load your training.");
+      if (mine === latestRead.current) {
+        setError(err instanceof Error ? err.message : "Couldn't load your training.");
+      }
     }
   }, [userId]);
 
-  // Read as the tab opens (it's drawn afresh each time it's chosen).
+  // Read as the tab opens (it's drawn afresh each time it's chosen), and again when asked.
   useEffect(() => {
     void load();
+  }, [load, readAgain]);
+
+  // And on coming back to the front: a workout may have been logged meanwhile (by a trainer, in a
+  // group) and the day may have turned.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void load();
+    });
+    return () => subscription.remove();
   }, [load]);
 
   const activity = useMemo(

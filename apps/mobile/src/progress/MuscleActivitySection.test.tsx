@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import type { ActivityEntry } from './muscleActivityQueries';
 import { MuscleActivitySection } from './MuscleActivitySection';
 
@@ -250,5 +251,77 @@ describe("MuscleActivitySection -- Progress's Muscles tab", () => {
     mockFetch.mockRejectedValueOnce(new Error('Network down'));
     renderSection();
     expect(await screen.findByTestId('muscle-activity-error')).toBeTruthy();
+  });
+});
+
+// The heat map follows what's logged: it reads again whenever that may have changed (Harbir, 2026-12-04
+// -- it wasn't updating as people trained, read only once as the tab first opened).
+describe('MuscleActivitySection -- reading again', () => {
+  // Chest, 12 working sets today: Fatigued.
+  const chestDay: ActivityEntry[] = [
+    {
+      workoutId: 'w3',
+      performedAt: earlierToday(),
+      exerciseId: 'press',
+      exerciseName: 'Machine Chest Press',
+      muscleGroup: 'chest',
+      secondaryMuscleGroups: [],
+      measurementType: 'weight_reps',
+      sets: Array.from({ length: 12 }, () => ({ weightKg: 60, reps: 10, isDrop: false })),
+    },
+  ];
+  const frontLabel = () =>
+    String(screen.getAllByTestId('muscle-activity-figure-front')[0]!.props.accessibilityLabel);
+
+  function renderWith(readAgain: number) {
+    return (
+      <MuscleActivitySection
+        readAgain={readAgain}
+        accentColor="#D99A50"
+        onAccentColor="#12110F"
+        weightUnit="kg"
+        onOpenExercise={mockOpenExercise}
+      />
+    );
+  }
+
+  it('reads again when Progress says to, and the map shows the workout logged since', async () => {
+    const view = render(renderWith(0));
+    await screen.findByTestId('muscle-activity-map');
+    expect(frontLabel()).toMatch(/Chest: Worked/);
+
+    mockFetch.mockResolvedValue(chestDay);
+    view.rerender(renderWith(1));
+    await waitFor(() => expect(frontLabel()).toMatch(/Chest: Fatigued/));
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads again as the app comes back to the front', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_, handler) => {
+      onChange = handler as (state: string) => void;
+      return { remove: jest.fn() } as never;
+    });
+    render(renderWith(0));
+    await screen.findByTestId('muscle-activity-map');
+
+    mockFetch.mockResolvedValue(chestDay);
+    await act(async () => onChange?.('active'));
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(frontLabel()).toMatch(/Chest: Fatigued/));
+    // Back to a listener that can be removed (restoring jest's own stand-in would leave none).
+    listen.mockImplementation(() => ({ remove: jest.fn() }) as never);
+  });
+
+  it('keeps only the latest read, never an older one landing late', async () => {
+    let finishFirst!: (value: ActivityEntry[]) => void;
+    mockFetch.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
+    const view = render(renderWith(0));
+    mockFetch.mockResolvedValueOnce(chestDay);
+    view.rerender(renderWith(1));
+    await waitFor(() => expect(frontLabel()).toMatch(/Chest: Fatigued/));
+
+    await act(async () => finishFirst(entries));
+    expect(frontLabel()).toMatch(/Chest: Fatigued/);
   });
 });
