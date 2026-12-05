@@ -7285,6 +7285,68 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
       },
     ],
   },
+  'ot-balance-dome-crunch': {
+    rows: [
+      'Sit on the dome and lie back until its top is under your lower back, knees bent and feet flat. Hands lightly behind your head.',
+      'Curl your shoulders up toward your hips.',
+      'Lower slowly back into the stretch.',
+    ],
+    tips: [
+      'Let your shoulders ease back over the dome into a stretch.',
+      'Keep your neck relaxed; don’t pull on your head.',
+      'Breathe out as you crunch.',
+    ],
+    technique: [
+      {
+        title: 'Over the Dome',
+        text: 'Lie back so the top of the dome is under your lower back, feet flat on the floor.',
+        visual: { kind: 'closeup', focus: 'hips', frame: 0 },
+      },
+    ],
+  },
+  'bw-bench-leg-pull-in': {
+    rows: [
+      'Sit on the end of a flat bench, hands gripping its sides behind your hips. Lean back a little and lift your feet off the floor, legs long.',
+      'Pull your knees in toward your chest, leaning in to meet them.',
+      'Push your legs back out long without touching the floor.',
+    ],
+    tips: [
+      'Squeeze your abs.',
+      'Control your legs; no swinging.',
+      'Curl your ribs toward your hips.',
+    ],
+    technique: [
+      {
+        title: 'Hands Behind',
+        text: 'Grip the bench behind your hips and lean back a little; your feet stay off the floor.',
+        visual: { kind: 'closeup', focus: 'hands', frame: 0 },
+      },
+    ],
+  },
+  'bw-cat-cow': {
+    rows: [
+      'Start on your hands and knees, hands under your shoulders and knees under your hips. Keep your arms straight.',
+      'Round your back up toward the ceiling, tucking your chin and tailbone (cat).',
+      'Let your stomach sink as you lift your chest and tailbone, looking forward (cow).',
+    ],
+    tips: [
+      'Move slowly from one into the other.',
+      'Keep your shoulders over your hands.',
+      'Breathe in as you arch, and out as you round.',
+    ],
+    technique: [
+      {
+        title: 'Hands and Knees',
+        text: 'Hands right under your shoulders and knees under your hips, arms straight.',
+        visual: { kind: 'closeup', focus: 'hands', frame: 0 },
+      },
+      {
+        title: 'Round, Then Arch',
+        text: 'Round your whole back up, then let it sink as your chest lifts -- slowly, with your breath.',
+        visual: { kind: 'closeup', focus: 'torso', frame: 1 },
+      },
+    ],
+  },
   'bw-bicycle-crunch': {
     rows: [
       'Lie on your back, hands behind your head, shoulders off the floor. Lift your legs, knees bent.',
@@ -7439,6 +7501,30 @@ export const BUILTIN_GUIDES: Record<string, BuiltinGuideEntry> = {
         title: 'Lean Back',
         text: 'Lean back to about 45° with a straight back, and turn from your ribs, not just your arms.',
         visual: { kind: 'closeup', focus: 'torso', frame: 0, mark: 'line' },
+      },
+    ],
+  },
+  'bd-lateral-walk': {
+    rows: [
+      'Put a mini band around your legs just above the knees or ankles. Sink into a half squat, feet hip-width.',
+      'Step sideways, keeping tension on the band.',
+      'Bring the other foot in, never letting the feet touch.',
+    ],
+    tips: [
+      'Count each step; go both ways.',
+      'Keep your knees in line with your toes.',
+      'Keep your hips and shoulders square.',
+    ],
+    technique: [
+      {
+        title: 'Band and Stance',
+        text: 'A mini band just above your knees (or round your ankles), sunk into a half squat, feet hip-width.',
+        visual: { kind: 'closeup', focus: 'feet', frame: 0 },
+      },
+      {
+        title: 'Upright Torso',
+        text: 'Keep your torso still; only your leg moves.',
+        visual: { kind: 'closeup', focus: 'hips', frame: 1 },
       },
     ],
   },

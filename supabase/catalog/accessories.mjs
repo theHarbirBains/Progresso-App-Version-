@@ -528,6 +528,69 @@ export default [
     steps: ['Curl your shoulders up off the floor.', 'Squeeze your abs.', 'Lower slowly.'],
     mistakes: ['Pulling on the neck.', 'Sitting all the way up.', 'Rushing.'],
   }),
+  // Made for Harbir's demonstration videos (2026-12-05).
+  {
+    slug: 'ot-balance-dome-crunch',
+    name: 'Balance Dome Crunch',
+    equipment: 'other',
+    measure: 'bodyweight',
+    muscle: 'core',
+    pattern: 'core_flexion',
+    highlight: { primary: ['abs'], secondary: ['obliques'] },
+    aliases: ['bosu crunch', 'bosu ball crunch', 'dome crunch', 'balance ball crunch'],
+    summary:
+      'A crunch lying back over a balance dome, so the abs work from a stretch through a longer range.',
+    setup: [
+      'Sit on the dome and lie back until its top is under your lower back, knees bent and feet flat.',
+      'Hands lightly behind your head.',
+    ],
+    steps: [
+      'Let your shoulders ease back over the dome into a stretch.',
+      'Curl your shoulders up toward your hips.',
+      'Lower slowly back into the stretch.',
+    ],
+    mistakes: ['Pulling on the neck.', 'Sliding off the top of the dome.', 'Rushing.'],
+  },
+  bw({
+    slug: 'bw-bench-leg-pull-in',
+    name: 'Bench Leg Pull-In',
+    muscle: 'core',
+    pattern: 'core_flexion',
+    highlight: { primary: ['abs'], secondary: ['obliques'] },
+    aliases: ['seated knee tuck', 'bench knee tuck', 'seated leg tuck', 'leg pull in', 'knee pull in'],
+    summary:
+      'Sitting on the end of a bench and drawing the knees in to the chest from straight legs, for the abs.',
+    setup: [
+      'Sit on the end of a flat bench, hands gripping its sides behind your hips.',
+      'Lean back a little and lift your feet off the floor, legs long.',
+    ],
+    steps: [
+      'Pull your knees in toward your chest, leaning in to meet them.',
+      'Squeeze your abs.',
+      'Push your legs back out long without touching the floor.',
+    ],
+    mistakes: ['Swinging the legs.', 'Rounding the shoulders forward.', 'Resting the feet between reps.'],
+  }),
+  bw({
+    slug: 'bw-cat-cow',
+    name: 'Cat-Cow',
+    muscle: 'back',
+    pattern: 'core_flexion',
+    highlight: { primary: ['lowerBack'], secondary: ['abs'] },
+    aliases: ['cat cow', 'cat and cow', 'cat camel', 'cat cow stretch'],
+    summary:
+      'Rounding and arching the back on hands and knees, slowly, to move the spine through its range.',
+    setup: [
+      'Start on your hands and knees, hands under your shoulders and knees under your hips.',
+      'Keep your arms straight.',
+    ],
+    steps: [
+      'Round your back up toward the ceiling, tucking your chin and tailbone (cat).',
+      'Let your stomach sink as you lift your chest and tailbone, looking forward (cow).',
+      'Move slowly from one into the other.',
+    ],
+    mistakes: ['Bending the elbows.', 'Rushing through it.', 'Moving only the neck.'],
+  }),
   bw({
     slug: 'bw-bicycle-crunch',
     name: 'Bicycle Crunch',
@@ -747,7 +810,6 @@ export default [
   band({
     slug: 'bd-lateral-walk',
     name: 'Banded Lateral Walk',
-    retired: true,
     muscle: 'glutes',
     pattern: 'hip_abduction',
     action: 'Step',

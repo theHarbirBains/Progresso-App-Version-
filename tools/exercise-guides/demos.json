@@ -1,5 +1,5 @@
 {
-  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug: the pilot, then those Harbir has sent a demonstration video for (2026-12-04 -- six new built-ins made for his videos; 2026-12-05 -- eleven more, existing built-ins, Mountain Climber brought back for its). publish.py reads this.",
+  "_comment": "The exercises whose guide is the Exercise Guide (exercises/guide/ExerciseDemoGuide.tsx), by catalogue slug: the pilot, then those Harbir has sent a demonstration video for (2026-12-04 -- six new built-ins made for his videos; 2026-12-05 -- twenty-one more: Mountain Climber and Banded Lateral Walk brought back, Balance Dome Crunch, Bench Leg Pull-In and Cat-Cow made for theirs). publish.py reads this.",
   "exercises": [
     "pl-t-bar-row-upper",
     "cb-pushdown-single-arm",
@@ -20,6 +20,16 @@
     "db-incline-curl",
     "bb-front-squat",
     "bw-pull-up",
-    "bw-mountain-climber"
+    "bw-mountain-climber",
+    "db-curl",
+    "bw-ab-wheel-rollout",
+    "ot-balance-dome-crunch",
+    "bw-cat-cow",
+    "bd-lateral-walk",
+    "db-cross-body-hammer-curl",
+    "db-concentration-curl",
+    "bb-reverse-lunge",
+    "bw-bench-leg-pull-in",
+    "db-bent-over-row"
   ]
 }

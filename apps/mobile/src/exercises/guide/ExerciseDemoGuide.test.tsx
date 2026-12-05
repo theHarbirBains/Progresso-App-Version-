@@ -116,7 +116,8 @@ beforeEach(() => {
 describe('the guide data', () => {
   it('lists the pilot and the exercises Harbir sent a video for, each video bundled', () => {
     // His videos (2026-12-04): two for exercises the library had, six for new built-ins made for
-    // them; then (2026-12-05) eleven for exercises the library had, Mountain Climber brought back.
+    // them; then (2026-12-05) twenty-one more -- Mountain Climber and Banded Lateral Walk brought
+    // back, Balance Dome Crunch, Bench Leg Pull-In and Cat-Cow made for theirs.
     const videos = [
       'cb-pushdown-single-arm',
       'mc-pec-deck',
@@ -137,6 +138,16 @@ describe('the guide data', () => {
       'bb-front-squat',
       'bw-pull-up',
       'bw-mountain-climber',
+      'db-curl',
+      'bw-ab-wheel-rollout',
+      'ot-balance-dome-crunch',
+      'bw-cat-cow',
+      'bd-lateral-walk',
+      'db-cross-body-hammer-curl',
+      'db-concentration-curl',
+      'bb-reverse-lunge',
+      'bw-bench-leg-pull-in',
+      'db-bent-over-row',
     ];
     expect(Object.keys(EXERCISE_DEMOS)).toEqual([PILOT, ...videos]);
     // Square, a few seconds a loop, silent, with a first frame to show while each loads.

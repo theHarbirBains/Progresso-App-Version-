@@ -113,6 +113,60 @@ export function ball(cam: Camera, center: V3, r: number, material: Material, bia
   };
 }
 
+/**
+ * A balance dome (Harbir's video, 2026-12-05): half a grey ball on its dark, flat base, the base's
+ * `at` on the floor. Drawn as the dome's outline -- the ball's upper half, closed by the front of
+ * its base -- over the base's ring.
+ */
+export function balanceDome(at: V3, r = 30): PropBuilder {
+  return ({ cam }) => {
+    const rim = (radius: number, y: number): P2[] =>
+      Array.from({ length: 32 }, (_, i) => {
+        const t = (i / 32) * Math.PI * 2;
+        return cam.toScreen(add(at, [Math.cos(t) * radius, y, Math.sin(t) * radius]));
+      });
+    const c = cam.toScreen(at);
+    const top = cam.toScreen(add(at, [0, r, 0]));
+    const sr = Math.max(0.5, Math.abs(top[1] - c[1]));
+    const base = rim(r + 2, 0);
+    // The dome's silhouette: the screen circle's upper half, then the front of the base.
+    const upper: P2[] = Array.from({ length: 17 }, (_, i) => {
+      const t = Math.PI + (i / 16) * Math.PI;
+      return [c[0] + Math.cos(t) * sr, c[1] + Math.sin(t) * sr];
+    });
+    const front = rim(r, 0)
+      .filter((p) => p[1] >= c[1])
+      .sort((a, b) => b[0] - a[0]);
+    const outline = [...upper, ...front];
+    const depth = cam.toView(at)[2];
+    const ring: Piece = {
+      depth: depth + 2,
+      layer: 1,
+      shapes: [
+        { d: polygonPath(base), fill: midTone(MATERIALS.iron), stroke: ART.rim, strokeWidth: 0.5 },
+      ],
+      points: base,
+      anchor: at,
+    };
+    const dome: Piece = {
+      depth: depth + 1,
+      layer: 1,
+      shapes: [
+        {
+          d: polygonPath(outline),
+          fill: midTone(MATERIALS.metal),
+          gradient: sphereGradient(c, sr, MATERIALS.metal),
+          stroke: ART.rim,
+          strokeWidth: 0.5,
+        },
+      ],
+      points: outline,
+      anchor: add(at, [0, r / 2, 0]),
+    };
+    return [ring, dome];
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Cables
 

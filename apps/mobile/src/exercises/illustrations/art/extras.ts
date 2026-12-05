@@ -1,5 +1,6 @@
 import { add, lerp3, scale, type V3 } from '../geometry';
 import {
+  balanceDome,
   band,
   bandToHands,
   battleRopes,
@@ -358,6 +359,78 @@ function lyingLegRaise(): SceneSpec {
     hands: hands({ at: [-6, 3, 24], pole: [0, 1, 0.3] }),
   });
   return two(pose([94, 14, 9]), pose([16, 98, 9]), [floorMat], THREE_QUARTER, motion.foot);
+}
+
+/** Hands behind the head, for a torso position (a crunch's). */
+function handsBehindHead(pose: Pick<PoseSpec, 'pelvis' | 'pitch'>): Record<Side, LimbTarget> {
+  const s = torsoOf(pose);
+  const behind = (side: Side) => add(s.head, [-4, 2, side === 'r' ? 9 : -9]);
+  return {
+    r: { at: behind('r'), pole: [0.5, 0.3, 1] },
+    l: { at: behind('l'), pole: [0.5, 0.3, -1] },
+  };
+}
+
+/**
+ * Lying back over a balance dome, feet flat and hands behind the head: eased back into a stretch,
+ * then curled up (Harbir's video, 2026-12-05).
+ */
+function domeCrunch(): SceneSpec {
+  const pose = (pitch: number): PoseSpec => {
+    const t = { pelvis: [16, 30, 0] as V3, pitch };
+    return {
+      ...t,
+      feet: feet({ at: [60, 8, 14], pole: [0, 1, 0.15] }),
+      hands: handsBehindHead(t),
+    };
+  };
+  return two(pose(-96), pose(-56), [balanceDome([-6, 0, 0], 32)], THREE_QUARTER, motion.head);
+}
+
+/**
+ * Sitting on the end of a flat bench, hands gripping it behind the hips: legs out long, then the
+ * knees drawn in to the chest as the torso leans in (Harbir's video, 2026-12-05).
+ */
+function benchLegPullIn(): SceneSpec {
+  const grip = hands({ at: [-14, 46, 15], pole: [-1, 0.2, 0.3] });
+  const pose = (pitch: number, foot: V3): PoseSpec => ({
+    pelvis: [8, 52, 0],
+    pitch,
+    feet: feet({ at: foot, pole: [0, 1, 0], toe: [0.6, 0.8, 0] }),
+    hands: grip,
+  });
+  return two(
+    pose(-40, [96, 50, 9]),
+    pose(-16, [44, 70, 9]),
+    [bench({ at: [-34, 44, 0], length: 110 })],
+    THREE_QUARTER,
+    motion.foot,
+  );
+}
+
+/**
+ * On hands and knees, the back rounded up with the head tucked (cat), then the stomach sinking and
+ * the chest and head lifting (cow) -- the rig's straight torso tipping, the head saying which
+ * (Harbir's video, 2026-12-05).
+ */
+function catCow(): SceneSpec {
+  const knees = feet({ at: [-42, 8, 11], pole: [0.3, -1, 0], toe: [-1, -0.05, 0] });
+  const pose = (pitch: number, headPitch: number, hipHeight: number): PoseSpec => {
+    const t = { pelvis: [0, hipHeight, 0] as V3, pitch };
+    const s = torsoOf(t);
+    const under = (side: Side): LimbTarget => ({
+      at: [s.shoulders[side][0] + 2, 3, s.shoulders[side][2]],
+      pole: [-1, 0, side === 'r' ? 0.3 : -0.3],
+    });
+    return { ...t, headPitch, feet: knees, hands: { r: under('r'), l: under('l') } };
+  };
+  return two(
+    pose(88, 42, 56),
+    pose(80, -30, 51),
+    [mat([-6, 0, 0], { x: 170, z: 66 })],
+    SIDE,
+    motion.head,
+  );
 }
 
 function bicycle(): SceneSpec {
@@ -1009,6 +1082,9 @@ export const EXTRAS_ART: Record<string, SceneSpec> = {
   'bw-crunch': regear(CORE_ART['db-weighted-crunch'], []),
   'bw-bicycle-crunch': bicycle(),
   'bw-lying-leg-raise': lyingLegRaise(),
+  'ot-balance-dome-crunch': domeCrunch(),
+  'bw-bench-leg-pull-in': benchLegPullIn(),
+  'bw-cat-cow': catCow(),
   'bw-hanging-knee-raise': kneeRaise(false),
   'bw-toes-to-bar': kneeRaise(true),
   'bw-side-plank': sidePlank(),

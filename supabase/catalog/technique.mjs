@@ -1052,6 +1052,39 @@ const OWN = {
   ],
   // Core and carries
   'bw-plank': [BODY_LINE],
+  'bd-lateral-walk': [
+    card(
+      'Band and Stance',
+      'A mini band just above your knees (or round your ankles), sunk into a half squat, feet hip-width.',
+      closeup('feet', 0),
+    ),
+  ],
+  'ot-balance-dome-crunch': [
+    card(
+      'Over the Dome',
+      'Lie back so the top of the dome is under your lower back, feet flat on the floor.',
+      closeup('hips', 0),
+    ),
+  ],
+  'bw-bench-leg-pull-in': [
+    card(
+      'Hands Behind',
+      'Grip the bench behind your hips and lean back a little; your feet stay off the floor.',
+      closeup('hands', 0),
+    ),
+  ],
+  'bw-cat-cow': [
+    card(
+      'Hands and Knees',
+      'Hands right under your shoulders and knees under your hips, arms straight.',
+      closeup('hands', 0),
+    ),
+    card(
+      'Round, Then Arch',
+      'Round your whole back up, then let it sink as your chest lifts -- slowly, with your breath.',
+      closeup('torso', 1),
+    ),
+  ],
   'bw-mountain-climber': [
     card(
       'Shoulders Over Hands',
