@@ -54,7 +54,7 @@ describe('WorkspaceSwitcher', () => {
     fireEvent.press(screen.getByTestId('workspace-switcher'));
     fireEvent.press(screen.getByTestId('workspace-switcher-panel-trainer'));
 
-    expect(switchTo).toHaveBeenCalledWith('trainer');
+    expect(switchTo).toHaveBeenCalledWith('trainer', undefined);
   });
 
   it("doesn't switch when you pick the one you're already in", () => {

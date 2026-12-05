@@ -36,6 +36,10 @@ import { PageArrival } from './src/navigation/useAfterTransition';
 import { forgetShown } from './src/lib/lastShown';
 import { forgetSearches } from './src/nutrition/foodSearchMemory';
 import { WorkspaceContext, type Workspace } from './src/workspace/WorkspaceContext';
+import {
+  WorkspaceTransition,
+  type WorkspaceSwitchRequest,
+} from './src/workspace/WorkspaceTransition';
 import { isNutritionRoute } from './src/navigation/nutritionMenuSections';
 import type { RootStackParamList } from './src/navigation/types';
 import { FoodLogProvider } from './src/nutrition/FoodLogProvider';
@@ -279,13 +283,20 @@ function Root() {
   // Everyone else is always in their personal workspace.
   const [workspaceChoice, setWorkspaceChoice] = useState<Workspace>('personal');
   const workspace: Workspace = isTrainer ? workspaceChoice : 'personal';
-  const switchWorkspace = useCallback(
+  // A switch plays its animation (workspace/WorkspaceTransition.tsx), which swaps the workspace
+  // under its cover; one asked for while another plays is ignored.
+  const [workspaceSwitch, setWorkspaceSwitch] = useState<WorkspaceSwitchRequest | null>(null);
+  const switchWorkspace = useCallback((next: Workspace, origin?: { x: number; y: number }) => {
+    setWorkspaceSwitch((current) => current ?? { to: next, origin, key: Date.now() });
+  }, []);
+  const landWorkspace = useCallback(
     (next: Workspace) => {
       setWorkspaceChoice(next);
       openSection(next === 'trainer' ? 'TrainerClients' : 'Feed');
     },
     [openSection],
   );
+  const endWorkspaceSwitch = useCallback(() => setWorkspaceSwitch(null), []);
   const workspaceValue = useMemo(
     () => ({ workspace, isTrainer, switchTo: switchWorkspace }),
     [workspace, isTrainer, switchWorkspace],
@@ -676,6 +687,14 @@ function Root() {
                 onClose={closeMenu}
                 accentColor={shownTheme.accent}
                 onAccentColor={shownTheme.onAccent}
+              />
+
+              <WorkspaceTransition
+                request={workspaceSwitch}
+                onCovered={landWorkspace}
+                onDone={endWorkspaceSwitch}
+                avatarUrl={profile?.avatarUrl ?? null}
+                initial={(profile?.displayName ?? '').trim().charAt(0).toUpperCase() || null}
               />
             </TutorialProvider>
           </View>

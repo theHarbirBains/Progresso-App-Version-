@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  Modal,
+  Pressable,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  type HostInstance,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../design/Avatar';
@@ -9,6 +17,7 @@ import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { withAlpha } from '../theme/accentColor';
+import { TrainerEmblem } from './TrainerEmblem';
 import { WORKSPACES, useWorkspace, type Workspace } from './WorkspaceContext';
 import { useAppTheme } from '../theme/appThemeContext';
 
@@ -25,7 +34,20 @@ export function WorkspaceSwitcher({ testID = 'workspace-switcher' }: { testID?: 
   const workspace = useWorkspace();
   const { displayName, avatarUrl } = useProgressTheme();
   const [open, setOpen] = useState(false);
+  // Where the pill is, for the switch to grow from.
+  const pill = useRef<HostInstance>(null);
+  const origin = useRef<{ x: number; y: number } | undefined>(undefined);
   if (!workspace?.isTrainer) return null;
+
+  function openPanel() {
+    const node = pill.current;
+    if (node && typeof node.measureInWindow === 'function') {
+      node.measureInWindow((x, y, width, height) => {
+        if (width > 0) origin.current = { x: x + width / 2, y: y + height / 2 };
+      });
+    }
+    setOpen(true);
+  }
 
   const current = WORKSPACES[workspace.workspace];
   const initial = (displayName ?? '').trim().charAt(0).toUpperCase() || null;
@@ -33,9 +55,10 @@ export function WorkspaceSwitcher({ testID = 'workspace-switcher' }: { testID?: 
   return (
     <>
       <TouchableOpacity
+        ref={pill}
         testID={testID}
         style={styles.pill}
-        onPress={() => setOpen(true)}
+        onPress={openPanel}
         activeOpacity={0.8}
         accessibilityRole="button"
         accessibilityLabel={`${current.title}, ${current.subtitle}. Switch workspace`}
@@ -62,15 +85,15 @@ export function WorkspaceSwitcher({ testID = 'workspace-switcher' }: { testID?: 
         onClose={() => setOpen(false)}
         onPick={(next) => {
           setOpen(false);
-          if (next !== workspace.workspace) workspace.switchTo(next);
+          if (next !== workspace.workspace) workspace.switchTo(next, origin.current);
         }}
       />
     </>
   );
 }
 
-// The personal workspace is the person's own picture; the trainer workspace a
-// group glyph in an accent-tinted circle.
+// The personal workspace is the person's own picture; the trainer workspace its whistle
+// medallion (TrainerEmblem).
 function WorkspaceAvatar({
   which,
   uri,
@@ -82,15 +105,8 @@ function WorkspaceAvatar({
   initial: string | null;
   size: number;
 }) {
-  const accent = useAppTheme().accent.accent;
   const frame = { width: size, height: size, borderRadius: size / 2 };
-  if (which === 'trainer') {
-    return (
-      <View style={[styles.avatar, frame, { backgroundColor: withAlpha(accent, 0.16) }]}>
-        <Feather name="users" size={Math.round(size * 0.5)} color={accent} />
-      </View>
-    );
-  }
+  if (which === 'trainer') return <TrainerEmblem size={size} />;
   return (
     <View style={[styles.avatar, frame]}>
       <Avatar

@@ -11,8 +11,11 @@ export interface WorkspaceValue {
   workspace: Workspace;
   /** Whether this person can switch at all -- only trainers have a trainer workspace. */
   isTrainer: boolean;
-  /** Switches workspace and goes to its home: Feed, or the trainer's Clients page. */
-  switchTo: (workspace: Workspace) => void;
+  /**
+   * Switches workspace and goes to its home: Feed, or the trainer's Clients page -- through the
+   * switch's animation (WorkspaceTransition), grown from `origin` (a point on screen) where given.
+   */
+  switchTo: (workspace: Workspace, origin?: { x: number; y: number }) => void;
 }
 
 export const WorkspaceContext = createContext<WorkspaceValue | null>(null);
