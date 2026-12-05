@@ -208,7 +208,12 @@ describe('GroupsService', () => {
     it('refuses a group of clients with anyone else in it, or without a Trainer subscription', async () => {
       const { mock, service } = setup();
       await expect(
-        service.create(HOST, { name: 'B', clientsOnly: true, clientIds: ['c1'], guestNames: ['Al'] }),
+        service.create(HOST, {
+          name: 'B',
+          clientsOnly: true,
+          clientIds: ['c1'],
+          guestNames: ['Al'],
+        }),
       ).rejects.toThrow(BadRequestException);
       await expect(
         service.create(HOST, { name: 'B', clientsOnly: true, friendUsernames: ['sam_lifts'] }),

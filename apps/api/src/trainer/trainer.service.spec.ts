@@ -533,7 +533,10 @@ describe('TrainerService', () => {
     it('still lists the clients, without frames, when the rank peaks cannot be read', async () => {
       const { mock, service } = setup();
       mock.queue('subscriptions', activeTrainer());
-      mock.queue('trainer_clients', ok([{ client_id: CLIENT, status: 'active', source: 'linked' }]));
+      mock.queue(
+        'trainer_clients',
+        ok([{ client_id: CLIENT, status: 'active', source: 'linked' }]),
+      );
       mock.queue('trainer_invites', ok([]));
       mock.queue('trainer_placeholder_clients', ok([]));
       mock.queue('users', ok([{ id: CLIENT, display_name: 'Sam', show_rank: true }]));
