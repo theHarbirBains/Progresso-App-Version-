@@ -18,8 +18,11 @@ describe('the Privacy Policy’s Apple Health wording', () => {
     expect(page).toContain(
       'Disconnect Apple Health, and delete the health data kept in your account',
     );
-    expect(page).not.toContain('never leave it');
-    expect(page).toContain('Last updated November 27, 2026');
+    // An iPhone alone's measures are read on the phone and never kept; naps are part of sleep.
+    expect(page).toContain('If you use Health with just your iPhone');
+    expect(page).toContain('its stages, and any naps');
+    expect(page).not.toContain('It reads nothing else from Apple Health');
+    expect(page).toContain('Last updated December 5, 2026');
     expect(page).not.toContain('Oura Ring');
   });
 });
@@ -39,6 +42,6 @@ describe('the Privacy Policy’s Oura wording', () => {
     expect(page).toContain('to train any AI');
     expect(page).toContain('withdraws our access at Oura and deletes everything kept from it');
     expect(page).toContain('Disconnect your Oura Ring, which deletes everything kept from it');
-    expect(page).toContain('Last updated December 4, 2026');
+    expect(page).toContain('Last updated December 5, 2026');
   });
 });
