@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { SecondaryButton } from '../design/Button';
 import { SkeletonCards } from '../design/Skeleton';
-import { HeroFigure, StatStrip } from '../design/StatStrip';
+import { FigureLine } from '../design/FigureLine';
+import { HeroFigure } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
@@ -138,24 +139,20 @@ export function StepsSection({ accentColor, now = () => new Date(), embedded = f
   const body = (
     <>
       <ProgressCardHeader title="Steps" subtitle="From Apple Health, on this phone" />
-      {/* Today's as the one big figure; the week's and the average in a strip under it. */}
+      {/* Today's as the one big figure, the 7 days before's average one line under it -- then
+          each day's bars (this week's total is Weekly Totals' own row). */}
       <View style={styles.figures}>
         <HeroFigure
           testID="progress-steps-today"
           value={history.today.toLocaleString()}
           label="Steps today"
         />
-        <StatStrip
+        <FigureLine
           figures={[
-            {
-              testID: 'progress-steps-this-week',
-              value: history.thisWeek.toLocaleString(),
-              label: 'This Week',
-            },
             {
               testID: 'progress-steps-average',
               value: history.sevenDayAverage.toLocaleString(),
-              label: '7-Day Average',
+              words: 'a day over the 7 days before',
             },
           ]}
         />
@@ -234,7 +231,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   figures: {
-    gap: spacing.lg,
+    gap: spacing.xs,
   },
   // A part: a section on a hairline (Meet Day), its title plain.
   part: {

@@ -40,15 +40,18 @@ afterEach(() => {
   jest.mocked(queryStatisticsCollectionForQuantity).mockResolvedValue([]);
 });
 
-it('shows today, this week and the 7-day average, then each day and each week', async () => {
+it("shows today and the 7 days before's average, then each day and each week", async () => {
   jest
     .mocked(queryStatisticsCollectionForQuantity)
     .mockResolvedValue(dailyTotals(Array.from({ length: 26 }, (_, i) => 1000 + i * 100)) as never);
   renderSection();
 
   expect(await screen.findByTestId('progress-steps-today')).toHaveTextContent('3,500');
-  expect(screen.getByTestId('progress-steps-this-week')).toHaveTextContent('16,500This Week');
-  expect(screen.getByTestId('progress-steps-average')).toHaveTextContent('3,1007-Day Average');
+  expect(screen.getByTestId('progress-steps-average')).toHaveTextContent(
+    '3,100 a day over the 7 days before',
+  );
+  // This week's total is Weekly Totals' own row, not repeated under the big figure.
+  expect(screen.queryByTestId('progress-steps-this-week')).toBeNull();
   expect(screen.getByTestId('progress-steps-day-2026-11-13')).toHaveTextContent('Today3,500');
   expect(screen.getByTestId('progress-steps-day-2026-11-12')).toHaveTextContent('Thu, Nov 123,400');
   expect(screen.getByTestId('progress-steps-week-current')).toHaveTextContent(

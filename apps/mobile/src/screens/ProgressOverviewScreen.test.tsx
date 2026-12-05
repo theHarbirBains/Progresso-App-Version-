@@ -472,7 +472,6 @@ describe('ProgressOverviewScreen shell', () => {
 
     goToAllTime();
     expect(await screen.findByTestId('progress-all-time-stat-workouts')).toHaveTextContent(/1/);
-    expect(screen.getByTestId('progress-all-time-stat-exercises')).toHaveTextContent(/1/);
     expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/2/);
   });
 

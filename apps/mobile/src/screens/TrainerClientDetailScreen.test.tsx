@@ -548,9 +548,9 @@ describe('TrainerClientDetailScreen -- Progress tab', () => {
     fireEvent.press(await screen.findByTestId('trainer-client-progress-tabs-AllTime'));
     // The workouts are All Time's one big figure.
     expect(await screen.findByTestId('progress-all-time-stat-workouts')).toHaveTextContent('2');
-    expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/3Sets/);
+    expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/3 sets/);
     // Its true 1RM -- a rep-count best is never a PR.
-    expect(screen.getByTestId('progress-all-time-stat-prs')).toHaveTextContent(/1Records/);
+    expect(screen.getByTestId('progress-all-time-stat-prs')).toHaveTextContent(/1 record/);
 
     expect(fetchAllCompletedWorkouts).toHaveBeenCalledWith('client-1');
     expect(fetchAllExerciseHistory).toHaveBeenCalledWith('client-1');

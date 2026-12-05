@@ -308,8 +308,9 @@ export const progressStyles = StyleSheet.create({
     fontFamily: fonts.mono,
     color: colors.textPrimary,
   },
-  stripGap: {
-    marginTop: spacing.lg,
+  // The big figure's own figures, one line under its words (`FigureLine`).
+  figureLine: {
+    marginTop: spacing.xs,
   },
   partNote: {
     ...typeScale.footnote,

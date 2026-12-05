@@ -171,11 +171,16 @@ describe('AllTimeSection', () => {
     expect(screen.getByTestId('progress-all-time-muscle-chest')).toHaveTextContent(/500 kg/);
   });
 
-  it('shows Total Exercises and Avg Workouts/Week instead of a fabricated streak', () => {
+  it('shows Avg Workouts/Week instead of a fabricated streak, and its figures as one line', () => {
     renderAllTime();
 
-    expect(screen.getByTestId('progress-all-time-stat-exercises')).toHaveTextContent(/2/);
     expect(screen.getByTestId('progress-all-time-stat-frequency')).toHaveTextContent(/3\.5/);
+    // Sets, weight lifted and records under the big figure as words -- no strip of columns, and
+    // no count of exercises (it changes nothing).
+    expect(screen.getByTestId('progress-all-time-figures')).toHaveTextContent(
+      /2 sets · 1,200 kg lifted · 1 record/,
+    );
+    expect(screen.queryByTestId('progress-all-time-stat-exercises')).toBeNull();
     expect(screen.queryByText(/Workout Streak/)).toBeNull();
   });
 

@@ -97,7 +97,7 @@ describe('NutritionProgressSection', () => {
     const { onOpenHistory } = renderSection();
 
     expect(await screen.findByTestId('progress-nutrition-logged')).toHaveTextContent(
-      /^2Days Logged$/,
+      /^2 days logged$/,
     );
     expect(
       screen.getByTestId('progress-nutrition-range-all').props.accessibilityState.selected,

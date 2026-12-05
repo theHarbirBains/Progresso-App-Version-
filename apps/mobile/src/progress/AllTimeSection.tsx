@@ -2,7 +2,8 @@ import { NO_RANGES, type RangeFor } from '../workouts/topSetRule';
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
-import { HeroFigure, StatStrip } from '../design/StatStrip';
+import { FigureLine } from '../design/FigureLine';
+import { HeroFigure } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
@@ -165,32 +166,29 @@ export function AllTimeSection({
           </Text>
         }
       />
-      <View style={styles.stripGap}>
-        <StatStrip
-          figures={[
-            {
-              testID: 'progress-all-time-stat-sets',
-              value: String(totalCompletedSets),
-              label: 'Sets',
-            },
-            {
-              testID: 'progress-all-time-stat-volume',
-              value: `${formatVolume(totalVolumeKg, weightUnit)} ${weightUnit}`,
-              label: 'Volume',
-            },
-            {
-              testID: 'progress-all-time-stat-prs',
-              value: String(totalPRs),
-              label: 'Records',
-            },
-            {
-              testID: 'progress-all-time-stat-exercises',
-              value: String(groups.length),
-              label: 'Exercises',
-            },
-          ]}
-        />
-      </View>
+      {/* Its figures as one line under it (not a strip of columns), then straight on to the
+          records themselves. */}
+      <FigureLine
+        testID="progress-all-time-figures"
+        style={styles.figureLine}
+        figures={[
+          {
+            testID: 'progress-all-time-stat-sets',
+            value: totalCompletedSets.toLocaleString(),
+            words: totalCompletedSets === 1 ? 'set' : 'sets',
+          },
+          {
+            testID: 'progress-all-time-stat-volume',
+            value: `${formatVolume(totalVolumeKg, weightUnit)} ${weightUnit}`,
+            words: 'lifted',
+          },
+          {
+            testID: 'progress-all-time-stat-prs',
+            value: totalPRs.toLocaleString(),
+            words: totalPRs === 1 ? 'record' : 'records',
+          },
+        ]}
+      />
 
       {topRecords.length > 0 ? (
         <Part testID="progress-all-time-prs" title="Heaviest Lifts">

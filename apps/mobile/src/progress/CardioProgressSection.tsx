@@ -21,7 +21,8 @@ import { FilterChips } from '../design/FilterChips';
 import { ListRow } from '../design/ListRow';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonCards } from '../design/Skeleton';
-import { HeroFigure, StatStrip } from '../design/StatStrip';
+import { FigureLine } from '../design/FigureLine';
+import { HeroFigure } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
@@ -246,28 +247,24 @@ export function CardioProgressSection({
         </View>
       ) : null}
 
-      {/* Its time as the one big figure, the sessions and distance beside it in a strip. */}
+      {/* Its time as the one big figure, the sessions and distance one line under it -- then its
+          own bars. */}
       <View style={styles.figures}>
         <HeroFigure
           testID="progress-cardio-time"
           value={formatMinutes(totals.seconds)}
           label={`${activity === 'all' ? 'Cardio' : CARDIO_INFO[activity].label} ${HERO_WORDS[range]}`}
         />
-        <StatStrip
+        <FigureLine
+          testID="progress-cardio-figures"
           figures={[
             {
               testID: 'progress-cardio-sessions',
               value: String(totals.sessions),
-              label: totals.sessions === 1 ? 'Session' : 'Sessions',
+              words: totals.sessions === 1 ? 'session' : 'sessions',
             },
             ...(totals.withDistance > 0
-              ? [
-                  {
-                    testID: 'progress-cardio-distance',
-                    value: formatKm(totals.distanceM),
-                    label: 'Distance',
-                  },
-                ]
+              ? [{ testID: 'progress-cardio-distance', value: formatKm(totals.distanceM) }]
               : []),
           ]}
         />
@@ -673,7 +670,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   figures: {
-    gap: spacing.lg,
+    gap: spacing.xs,
     marginTop: spacing.xs,
   },
   // A part: a section on a hairline (Meet Day), its title plain.

@@ -6,7 +6,8 @@ import { TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonRows } from '../design/Skeleton';
-import { HeroFigure, StatStrip } from '../design/StatStrip';
+import { FigureLine } from '../design/FigureLine';
+import { HeroFigure } from '../design/StatStrip';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { dayFromKey, dayKey } from '../lib/dayKey';
@@ -232,25 +233,26 @@ export function NutritionProgressSection({
             </View>
           </View>
 
-          <View style={styles.blocks}>
-            <StatStrip
-              figures={[
-                {
-                  value: span !== null ? `${days.length} of ${span}` : days.length.toLocaleString(),
-                  label: 'Days Logged',
-                  testID: 'progress-nutrition-logged',
-                },
-                {
-                  value:
-                    withTarget.length > 0
-                      ? `${withTarget.filter(onTarget).length} of ${withTarget.length}`
-                      : '—',
-                  label: 'Days on Calories',
-                  testID: 'progress-nutrition-on-target',
-                },
-              ]}
-            />
-          </View>
+          {/* The days behind the average, as one line -- a day without a target isn't counted
+              either way, so with none set the line says only the days logged. */}
+          <FigureLine
+            figures={[
+              {
+                value: span !== null ? `${days.length} of ${span}` : days.length.toLocaleString(),
+                words: days.length === 1 && span === null ? 'day logged' : 'days logged',
+                testID: 'progress-nutrition-logged',
+              },
+              ...(withTarget.length > 0
+                ? [
+                    {
+                      value: `${withTarget.filter(onTarget).length} of ${withTarget.length}`,
+                      words: 'on calories',
+                      testID: 'progress-nutrition-on-target',
+                    },
+                  ]
+                : []),
+            ]}
+          />
           <Text testID="progress-nutrition-note" style={styles.caption}>
             {range === 'all' && firstDay
               ? `Since ${dayFromKey(firstDay).toLocaleDateString(undefined, {
@@ -323,7 +325,7 @@ export function NutritionProgressSection({
 }
 
 // Meet Day (section 5): the average day's calories as the big figure with its bar, the three
-// macros as a strip, the days logged and on target as a strip between hairlines, then the days.
+// macros as a strip, the days logged and on target as one line, then the days.
 const styles = StyleSheet.create({
   content: {
     gap: spacing.lg,
@@ -337,12 +339,6 @@ const styles = StyleSheet.create({
   },
   macros: {
     marginTop: spacing.xs,
-  },
-  blocks: {
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   caption: {
     ...typeScale.footnote,
