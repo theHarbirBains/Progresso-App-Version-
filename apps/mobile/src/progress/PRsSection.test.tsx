@@ -33,7 +33,7 @@ describe('PRsSection', () => {
     );
 
     expect(screen.getByTestId('progress-prs-empty')).toHaveTextContent(
-      'Your personal records will appear here as you progress.',
+      "No records yet. Each exercise's best is kept here once it's logged.",
     );
   });
 

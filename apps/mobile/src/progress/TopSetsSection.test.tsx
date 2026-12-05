@@ -87,7 +87,7 @@ describe('TopSetsSection', () => {
     renderTopSets([]);
 
     expect(screen.getByTestId('progress-topsets-empty')).toHaveTextContent(
-      'Your best sets will appear here as you train.',
+      "No top sets yet. Each exercise's best set shows here once it's logged.",
     );
   });
 

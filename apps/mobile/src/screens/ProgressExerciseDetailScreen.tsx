@@ -202,7 +202,7 @@ export function ProgressExerciseDetailScreen({ route, navigation }: Props) {
   const empty = (
     <ProgressEmptyState
       testID="progress-exercise-detail-empty"
-      title="Complete a workout to start tracking this exercise."
+      title="Not logged yet. Its top sets and records show here once it is."
       icon="trending-up"
     />
   );

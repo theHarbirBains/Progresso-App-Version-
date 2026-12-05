@@ -70,7 +70,7 @@ export function OverviewSection({
     const empty = (
       <ProgressEmptyState
         testID="progress-overview-empty"
-        title="Your progression starts here."
+        title="No workouts yet. A week fills in as workouts are finished."
         icon="trending-up"
       />
     );

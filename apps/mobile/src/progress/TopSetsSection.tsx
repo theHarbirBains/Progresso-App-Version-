@@ -98,7 +98,7 @@ export function TopSetsSection({
     rows.length === 0 ? (
       <ProgressEmptyState
         testID="progress-topsets-empty"
-        title="Your best sets will appear here as you train."
+        title="No top sets yet. Each exercise's best set shows here once it's logged."
         icon="trending-up"
       />
     ) : (

@@ -113,7 +113,7 @@ describe('ProgressExerciseDetailScreen', () => {
 
     expect(await screen.findByText('Bench Press')).toBeTruthy();
     expect(await screen.findByTestId('progress-exercise-detail-empty')).toHaveTextContent(
-      'Complete a workout to start tracking this exercise.',
+      'Not logged yet. Its top sets and records show here once it is.',
     );
   });
 

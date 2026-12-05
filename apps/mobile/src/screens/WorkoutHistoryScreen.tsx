@@ -726,7 +726,8 @@ export function WorkoutHistoryScreen({ navigation }: Props) {
           ) : showEmptyState ? (
             <EmptyState
               testID="workout-history-empty"
-              title="No workouts yet. Complete your first workout and your training history will appear here."
+              title="No workouts yet"
+              description="Finished workouts show here, newest first."
             />
           ) : showFilteredEmpty && muscleFilter ? (
             <EmptyState

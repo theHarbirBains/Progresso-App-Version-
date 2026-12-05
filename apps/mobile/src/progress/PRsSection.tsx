@@ -111,7 +111,7 @@ export function PRsSection({
       <View style={styles.sectionFill}>
         <ProgressEmptyState
           testID="progress-prs-empty"
-          title="Your personal records will appear here as you progress."
+          title="No records yet. Each exercise's best is kept here once it's logged."
           icon="award"
         />
       </View>

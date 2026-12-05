@@ -144,7 +144,7 @@ export function AllTimeSection({
       <View style={styles.sectionFill}>
         <ProgressEmptyState
           testID="progress-all-time-empty"
-          title="Your all-time record starts here."
+          title="No workouts yet. Totals and heaviest lifts build from every finished workout."
           icon="calendar"
         />
       </View>
