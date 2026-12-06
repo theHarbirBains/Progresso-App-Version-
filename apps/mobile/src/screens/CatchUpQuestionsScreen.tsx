@@ -195,12 +195,14 @@ export function CatchUpQuestionsScreen({
               : "A few questions you haven't answered yet. Answer them, or skip any."}
           </Text>
         ) : null}
-        <Text style={styles.stepExplanation}>
-          {text.line}
-          {question === 'fitnessGoal' && (answers.fitnessGoals?.length ?? 0) > 0
-            ? ` ${answers.fitnessGoals!.length} of ${MAX_FITNESS_GOALS} picked.`
-            : ''}
-        </Text>
+        {text.line ? (
+          <Text style={styles.stepExplanation}>
+            {text.line}
+            {question === 'fitnessGoal' && (answers.fitnessGoals?.length ?? 0) > 0
+              ? ` ${answers.fitnessGoals!.length} of ${MAX_FITNESS_GOALS} picked.`
+              : ''}
+          </Text>
+        ) : null}
 
         <View
           style={NO_OUTER_SCROLL.has(question) ? local.fill : null}

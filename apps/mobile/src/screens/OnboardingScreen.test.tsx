@@ -476,11 +476,8 @@ describe('OnboardingScreen', () => {
     await screen.findByTestId('onboarding-step-gender');
     // Two answers, for the calorie estimate's formula -- said, with Nutrition in the membership.
     expect(screen.getByText('What is your sex?')).toBeTruthy();
-    expect(
-      screen.getByText(
-        "It's used for your calorie and nutrient targets, and the body on your muscle map.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('It helps recommend your calories and macronutrients.')).toBeTruthy();
+    expect(screen.queryByText(/muscle map/)).toBeNull();
     expect(screen.getByTestId('onboarding-gender-male')).toHaveTextContent(/Man/);
     expect(screen.getByTestId('onboarding-gender-female')).toHaveTextContent(/Woman/);
     expect(screen.queryByTestId('onboarding-gender-other')).toBeNull();
@@ -1520,7 +1517,7 @@ describe('OnboardingScreen -- finding your way', () => {
       selectedSplitPresetId: 'ppl',
     });
     await screen.findByTestId('onboarding-step-gender');
-    expect(screen.getByText('It sets the body shown on your muscle map.')).toBeTruthy();
+    expect(screen.queryByText(/muscle map/)).toBeNull();
     expect(screen.queryByText(/calorie|nutrient|protein/)).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-gender-female'));
 

@@ -406,7 +406,9 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
           {step === 'gender' ? (
             <>
               <Text style={styles.stepTitle}>{ask('gender').title}</Text>
-              <Text style={styles.stepExplanation}>{ask('gender').line}</Text>
+              {ask('gender').line ? (
+                <Text style={styles.stepExplanation}>{ask('gender').line}</Text>
+              ) : null}
               <SexAnswers
                 testID="onboarding-step-gender"
                 answerPrefix="onboarding-gender"

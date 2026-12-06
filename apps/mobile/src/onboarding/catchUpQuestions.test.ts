@@ -152,9 +152,10 @@ describe('questionsToCatchUp', () => {
 
 describe('questionText', () => {
   it("is onboarding's wording, its line following Nutrition where onboarding's does", () => {
-    expect(questionText('gender', false).line).toBe('It sets the body shown on your muscle map.');
+    // Calories and macronutrients with Nutrition, never the muscle map; nothing without it.
+    expect(questionText('gender', false).line).toBe('');
     expect(questionText('gender', true).line).toBe(
-      "It's used for your calorie and nutrient targets, and the body on your muscle map.",
+      'It helps recommend your calories and macronutrients.',
     );
     expect(questionText('birthday', false).line).toBe('Progresso is for people 13 and up.');
     expect(questionText('fitnessGoal', false).line).toBe(

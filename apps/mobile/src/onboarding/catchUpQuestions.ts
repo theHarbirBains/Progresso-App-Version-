@@ -91,6 +91,7 @@ const QUESTIONS: {
 
 export interface QuestionText {
   title: string;
+  /** The line under it -- empty where there's nothing to say (the sex question without Nutrition). */
   line: string;
 }
 
@@ -130,9 +131,9 @@ export function questionText(question: CatchUpQuestion, nutrition: boolean): Que
     case 'gender':
       return {
         title: 'What is your sex?',
-        line: nutrition
-          ? "It's used for your calorie and nutrient targets, and the body on your muscle map."
-          : 'It sets the body shown on your muscle map.',
+        // Only what it's for with Nutrition -- never the muscle map (Harbir, 2026-12-06) -- and
+        // nothing without it (nothing about food without Nutrition).
+        line: nutrition ? 'It helps recommend your calories and macronutrients.' : '',
       };
     case 'birthday':
       return {

@@ -21,9 +21,9 @@ export function LocationAsk({ onAnswer }: AskProps) {
       testID="onboarding-step-location"
       icon="map-pin"
       title="Find your country"
-      description="Allow your location and the country you're in goes to the top of the list."
+      // Never what it does to the list -- that's a given (Harbir, 2026-12-06).
+      description="Progresso can find the country you're in from your location."
       points={[
-        { icon: 'navigation', text: 'Your country first, ready to tap' },
         { icon: 'clock', text: 'Used just this once, while you sign up' },
         { icon: 'shield', text: 'Never sent to Progresso or kept' },
       ]}
