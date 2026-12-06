@@ -15,7 +15,4 @@ export const profileStyles = StyleSheet.create({
     color: colors.destructive,
   },
   // Your workout parts of Stats are social/TrainingFigures' (a friend's show the same).
-  pressed: {
-    opacity: 0.7,
-  },
 });

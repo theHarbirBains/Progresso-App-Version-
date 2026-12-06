@@ -418,23 +418,7 @@ describe('ProfileScreen -- your profile as your friends see it', () => {
 });
 
 describe('ProfileScreen Stats tab -- yours alone, under the six figures', () => {
-  it("shows today's calories and macros against your targets, opening Nutrition", async () => {
-    mockFetchTodaysFoodLogs.mockResolvedValue([
-      {
-        id: 'l1',
-        foodId: 'f1',
-        foodNameSnapshot: 'Chicken',
-        servingSize: 100,
-        servingUnit: 'g',
-        quantity: 1,
-        calories: 400,
-        proteinG: 40,
-        carbsG: 10,
-        fatG: 8,
-        mealType: 'lunch',
-        loggedAt: '2026-09-01T12:00:00Z',
-      },
-    ]);
+  it('shows no nutrition on your profile, even with Nutrition in your membership', async () => {
     mockFetchNutritionGoals.mockResolvedValue({
       calories: 2200,
       proteinG: 180,
@@ -444,42 +428,9 @@ describe('ProfileScreen Stats tab -- yours alone, under the six figures', () => 
     renderProfile();
     await openTab('stats');
 
-    expect(screen.getByTestId('person-profile-stats-month')).toHaveTextContent(/14.*Busiest Month/);
-    expect(screen.getByTestId('profile-nutrition-calories')).toHaveTextContent(
-      /^400of 2,200 Calories$/,
-    );
-    expect(screen.getByTestId('profile-nutrition-protein')).toHaveTextContent(
-      /^40gof 180g Protein$/,
-    );
-    expect(screen.getByTestId('profile-nutrition-carbs')).toHaveTextContent(/^10gof 200g Carbs$/);
-    expect(screen.getByTestId('profile-nutrition-fat')).toHaveTextContent(/^8gof 70g Fat$/);
-
-    fireEvent.press(screen.getByTestId('profile-nutrition'));
-    expect(mockNavigate).toHaveBeenCalledWith('Nutrition');
-  });
-
-  it('shows just the amount eaten, with no "of" a target, when no target is set', async () => {
-    renderProfile();
-    await openTab('stats');
-
-    expect(screen.getByTestId('profile-nutrition-calories')).toHaveTextContent(/^0Calories$/);
-  });
-
-  it('has no calories card when Nutrition is not in your membership', async () => {
-    renderProfile('workouts');
-    await openTab('stats');
-
     expect(screen.getByTestId('profile-training')).toBeTruthy();
     expect(screen.queryByTestId('profile-nutrition')).toBeNull();
-  });
-
-  it('shows a nutrition load error without crashing the rest of the page', async () => {
-    mockFetchNutritionGoals.mockRejectedValue(new Error('nutrition down'));
-    renderProfile();
-    await openTab('stats');
-
-    expect(screen.getByTestId('profile-nutrition-error')).toHaveTextContent('nutrition down');
-    expect(screen.getByTestId('person-profile-name')).toBeTruthy();
+    expect(screen.queryByText(/Calories/)).toBeNull();
   });
 
   it('shows your total sets, this week and your most-trained muscle groups -- no charts', async () => {

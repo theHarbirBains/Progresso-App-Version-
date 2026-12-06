@@ -1,17 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
 import { SkeletonCards } from '../design/Skeleton';
-import { Part } from '../design/Part';
-import { StatStrip } from '../design/StatStrip';
-import { useMembership } from '../membership/useMembership';
 import type { ProfileTraining } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
-import { useFoodLog } from '../nutrition/FoodLogProvider';
-import { sumDailyTotals } from '../nutrition/nutritionCalculations';
-import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { useProfile } from '../profile/ProfileProvider';
 import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { PRsSection } from '../progress/PRsSection';
@@ -22,57 +16,8 @@ import { shareProfile } from '../social/shareProfile';
 import { TrainingFigures } from '../social/TrainingFigures';
 import { PersonProfilePage } from './PersonProfileScreen';
 import { profileStyles as styles } from './profileStyles';
-import { wholeFigureText } from '../nutrition/wholeFigures';
 
 type Props = RootStackScreenProps<'Profile'>;
-
-// Today's calories and macros against your targets, atop Stats -- real data
-// from the shared food log and goals, the same NutritionToday itself uses.
-// Each is a block like Stats' own figures: what's eaten as the figure, "of
-// 2,200 Calories" under it (just "Calories" with no target). Tapping it opens
-// Nutrition Today.
-function TodaysNutritionCard({ navigation }: { navigation: Props['navigation'] }) {
-  const { goals, loading: goalsLoading, error: goalsError } = useNutritionGoals();
-  const { logs, loading: logsLoading, error: logsError } = useFoodLog();
-  const totals = useMemo(() => sumDailyTotals(logs), [logs]);
-  if (goalsLoading || logsLoading) return <SkeletonCards heights={[150]} />;
-  const error = goalsError ?? logsError;
-  const figures = [
-    { id: 'calories', label: 'Calories', unit: '', eaten: totals.calories, goal: goals?.calories },
-    { id: 'protein', label: 'Protein', unit: 'g', eaten: totals.proteinG, goal: goals?.proteinG },
-    { id: 'carbs', label: 'Carbs', unit: 'g', eaten: totals.carbsG, goal: goals?.carbsG },
-    { id: 'fat', label: 'Fat', unit: 'g', eaten: totals.fatG, goal: goals?.fatG },
-  ];
-
-  return (
-    // A part of Stats on a hairline (Meet Day); a tap opens Nutrition Today.
-    <Pressable
-      testID="profile-nutrition"
-      onPress={() => navigation.navigate('Nutrition')}
-      accessibilityRole="button"
-      accessibilityHint="Opens Nutrition"
-      style={({ pressed }) => pressed && styles.pressed}
-    >
-      <Part title="Today's Calories & Macros" first>
-        {error ? (
-          <Text testID="profile-nutrition-error" style={styles.errorText}>
-            {error}
-          </Text>
-        ) : null}
-        <StatStrip
-          figures={figures.map((figure) => ({
-            testID: `profile-nutrition-${figure.id}`,
-            value: `${wholeFigureText(figure.eaten)}${figure.unit}`,
-            label:
-              figure.goal != null
-                ? `of ${wholeFigureText(figure.goal)}${figure.unit} ${figure.label}`
-                : figure.label,
-          }))}
-        />
-      </Part>
-    </Pressable>
-  );
-}
 
 // Your own training, under Stats' six figures: this week, your total sets and
 // time, and your most-trained muscle groups -- all worked out from the shared
@@ -137,8 +82,8 @@ function YourRecords({ navigation }: { navigation: Props['navigation'] }) {
 // exactly as the people who follow you see it (PersonProfilePage) -- photo,
 // name, bio, counts, the four figures, and Achievements / Workouts / PRs /
 // Stats -- plus what's yours alone, inside the same tabs: your full records
-// under PRs, and under Stats today's calories and macros (with Nutrition in
-// your membership), this week and your muscle groups. The header has Find
+// under PRs, and under Stats this week and your muscle groups -- never
+// nutrition (Harbir, 2026-12-05: it's the Nutrition tab's). The header has Find
 // People, your @username, "..." (Edit Profile and Share Profile, kept off the
 // page itself) and Settings. Your photo is changed in Edit Profile (Harbir's
 // call, 2026-12-03): tapped here, it opens full screen like anyone's.
@@ -147,9 +92,6 @@ export function ProfileScreen({ navigation }: Props) {
   const userId = user?.id ?? '';
   const { themeLoading } = useProgressTheme();
   const { profile, error: profileError } = useProfile();
-  const { nutrition } = useMembership();
-  const { loading: goalsLoading } = useNutritionGoals();
-  const { loading: logsLoading } = useFoodLog();
   const { statsLoading, prsLoading } = useAllTimeStats();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -194,18 +136,11 @@ export function ProfileScreen({ navigation }: Props) {
               }
             : null,
           notices,
-          stats: (
-            <>
-              {nutrition ? <TodaysNutritionCard navigation={navigation} /> : null}
-              <YourTraining />
-            </>
-          ),
+          // Training only: no nutrition on a profile, yours included (Harbir, 2026-12-05) --
+          // it's the Nutrition tab's.
+          stats: <YourTraining />,
           prs: <YourRecords navigation={navigation} />,
-          ready:
-            !themeLoading &&
-            !statsLoading &&
-            !prsLoading &&
-            (!nutrition || (!goalsLoading && !logsLoading)),
+          ready: !themeLoading && !statsLoading && !prsLoading,
         }}
       />
 
