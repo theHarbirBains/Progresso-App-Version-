@@ -43,7 +43,8 @@ const SIZE_STYLE = {
 // extended (not its appearance) to meet it.
 const SM_HIT_SLOP = { top: 4, bottom: 4, left: 0, right: 0 } as const;
 
-const LABEL_SIZE = { lg: 16, md: 15, sm: 14 } as const;
+// Meet Day's button label is 17pt at full size; each size down is a step smaller, never under 15.
+const LABEL_SIZE = { lg: 17, md: 16, sm: 15 } as const;
 const ICON_SIZE = { lg: 18, md: 17, sm: 16 } as const;
 
 function Frame({
@@ -211,7 +212,7 @@ const styles = StyleSheet.create({
   },
   textLink: {
     color: colors.textSecondary,
-    fontSize: 14,
+    fontSize: 15,
   },
   textLinkDestructive: {
     color: colors.destructive,

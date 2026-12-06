@@ -53,14 +53,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl,
     gap: spacing.sm,
   },
+  // Meet Day's empty state: what's missing says so plainly, in ink -- never a muted apology --
+  // with what to do about it a step quieter under it.
   title: {
-    ...typeScale.subhead,
-    color: colors.textMuted,
+    ...typeScale.headline,
+    color: colors.textPrimary,
     textAlign: 'center',
   },
   description: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
+    ...typeScale.subhead,
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   action: {

@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   },
   message: {
     ...typeScale.subhead,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   retry: {
