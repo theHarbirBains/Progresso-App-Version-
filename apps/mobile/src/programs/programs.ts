@@ -364,12 +364,6 @@ export function levelsLabel(levels: readonly ProgramLevel[]): string {
   return contiguous ? `${names[0]} to ${names[names.length - 1]}` : names.join(' and ');
 }
 
-/** The level badge on a library card: its first letter of the lowest level ("B", "I", "A"). */
-export function levelInitial(levels: readonly ProgramLevel[]): string | null {
-  const lowest = PROGRAM_LEVELS.find((level) => levels.includes(level));
-  return lowest ? PROGRAM_LEVEL_LABELS[lowest][0]! : null;
-}
-
 /** A variation's name among its program's: its focus, or Standard. */
 export function variationLabel(variation: ProgramVariation): string {
   return variation.focus ?? 'Standard';
@@ -526,10 +520,6 @@ export function matchingVariations(
 ): ProgramVariation[] {
   const fit = program.variations.filter((variation) => variationMatches(variation, filters));
   return [...fit.filter((v) => v.default), ...fit.filter((v) => !v.default)];
-}
-
-export function matchesFilters(program: WorkoutProgram, filters: ProgramFilters): boolean {
-  return matchingVariations(program, filters).length > 0;
 }
 
 /** The goals a filter can pick, in onboarding's order, with their names. */

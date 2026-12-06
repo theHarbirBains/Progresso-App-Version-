@@ -10,9 +10,7 @@ import {
   exercisesPerWorkout,
   filtersSet,
   focusSummary,
-  levelInitial,
   levelsLabel,
-  matchesFilters,
   matchingVariations,
   NO_FILTERS,
   openingDays,
@@ -91,7 +89,6 @@ describe('reading a program', () => {
     expect(levelsLabel(['beginner', 'intermediate', 'advanced'])).toBe('Beginner to Advanced');
     expect(levelsLabel(['advanced', 'beginner'])).toBe('Beginner and Advanced');
     expect(levelsLabel(['intermediate'])).toBe('Intermediate');
-    expect(levelInitial(['intermediate', 'advanced'])).toBe('I');
   });
 
   it('says what is planned for an exercise, and its rest', () => {
@@ -131,7 +128,9 @@ describe('reading a program', () => {
 describe('filtering the library', () => {
   const programs = [TEST_PROGRAM, SECOND_PROGRAM];
   const shown = (filters: Partial<ProgramFilters>) =>
-    programs.filter((p) => matchesFilters(p, { ...NO_FILTERS, ...filters })).map((p) => p.id);
+    programs
+      .filter((p) => matchingVariations(p, { ...NO_FILTERS, ...filters }).length > 0)
+      .map((p) => p.id);
 
   it('by days a week, experience, goal, muscle focus, style, equipment and what is left out', () => {
     expect(shown({})).toEqual(['test-split', 'second-program']);
