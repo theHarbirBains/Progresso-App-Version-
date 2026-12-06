@@ -15,6 +15,7 @@ import type { WeekSummaries } from './useWeeklySummaries';
 import { shareDisplayNames } from '../sharing/shareNames';
 import { TopSetsCycle } from './TopSetsCycle';
 import { countText } from '../lib/countText';
+import { CrossFade, useSlideFrom } from '../design/CrossFade';
 
 type Week = 'thisWeek' | 'lastWeek';
 
@@ -158,6 +159,9 @@ function SummaryTiles({
   );
 }
 
+/** Last week sits before this one: stepping back comes in from the left. */
+const WEEK_ORDER: readonly Week[] = ['lastWeek', 'thisWeek'];
+
 /**
  * Progress Overview's This Week (Harbir's ask, 2026-12-05: simpler, no bar charts, square widgets):
  * this week so far, or last week, Monday to Sunday, in plain numbers. It leads with the week's
@@ -175,6 +179,7 @@ export function WeeklySummaryBlock({
   now = new Date(),
 }: Props) {
   const [week, setWeek] = useState<Week>('thisWeek');
+  const from = useSlideFrom(week, WEEK_ORDER);
   const shown = summaries?.[week];
   const step = (to: Week) => {
     if (to === week) return;
@@ -237,24 +242,31 @@ export function WeeklySummaryBlock({
             }
           />
           {days ? (
-            <WeekStrip
-              testID="weekly-summary-days"
-              week={days}
-              weekStart={shown.range.start}
-              now={now}
-              spoken={daysSpoken(shown.range, days)}
-            />
+            <CrossFade blend swapKey={week} from={from}>
+              <WeekStrip
+                testID="weekly-summary-days"
+                week={days}
+                weekStart={shown.range.start}
+                now={now}
+                spoken={daysSpoken(shown.range, days)}
+              />
+            </CrossFade>
           ) : null}
         </View>
       )}
 
       {shown && !error ? (
-        <SummaryTiles
-          summary={shown.summary}
-          before={week === 'thisWeek' ? (summaries?.lastWeek.summary ?? null) : null}
-          week={week}
-          weightUnit={weightUnit}
-        />
+        // A week stepped to comes in from its side as the other eases out (Harbir, 2026-12-05).
+        <CrossFade blend swapKey={week} from={from}>
+          <View style={styles.block}>
+            <SummaryTiles
+              summary={shown.summary}
+              before={week === 'thisWeek' ? (summaries?.lastWeek.summary ?? null) : null}
+              week={week}
+              weightUnit={weightUnit}
+            />
+          </View>
+        </CrossFade>
       ) : null}
     </View>
   );

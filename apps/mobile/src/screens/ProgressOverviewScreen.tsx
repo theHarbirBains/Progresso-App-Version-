@@ -27,7 +27,7 @@ import { useWeeklySummaries } from '../progress/useWeeklySummaries';
 import { WeeklySummaryBlock } from '../progress/WeeklySummaryBlock';
 import { NutritionProgressSection } from '../progress/NutritionProgressSection';
 import { ProgressHeader } from '../progress/ProgressHeader';
-import { CrossFade } from '../design/CrossFade';
+import { CrossFade, useSlideFrom } from '../design/CrossFade';
 import { ownProgressSections, type ProgressSection } from '../progress/progressSections';
 import { progressStyles as styles } from '../progress/progressStyles';
 import { useMembership } from '../membership/useMembership';
@@ -47,6 +47,8 @@ const DEFAULT_SECTION: ProgressSection = 'Muscles';
 
 /** Overview's three views: this week, all time (what was the All Time tab), nutrition. */
 type OverviewView = 'week' | 'allTime' | 'nutrition';
+/** Overview's views left to right, as its switch shows them. */
+const OVERVIEW_VIEWS: readonly OverviewView[] = ['week', 'allTime', 'nutrition'];
 
 // The tabs' height until it's measured (and in tests).
 const TOP_ESTIMATE = 48;
@@ -201,6 +203,11 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
     if (askedFor === 'AllTime') setOverviewView('allTime');
   }, [asked, askedFor]);
   const membership = useMembership();
+  // The view shown (Nutrition only with a membership that includes it), and the side a switch
+  // comes in from.
+  const shownView: OverviewView =
+    overviewView === 'nutrition' && !membership.nutrition ? 'week' : overviewView;
+  const viewFrom = useSlideFrom(shownView, OVERVIEW_VIEWS);
   // A top set opened to fix it (Top Sets' pencil); saving reads the history and PRs again.
   const [editing, setEditing] = useState<TopSetToEdit | null>(null);
   // This week's and last week's summaries, read once as Progress opens.
@@ -278,50 +285,52 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                       ? [{ label: 'Nutrition', value: 'nutrition' as const }]
                       : []),
                   ]}
-                  value={
-                    overviewView === 'nutrition' && !membership.nutrition ? 'week' : overviewView
-                  }
+                  value={shownView}
                   onChange={setOverviewView}
                   accentColor={theme.accent}
                   onAccentColor={theme.onAccent}
                   stretch
                   sliding
                 />
-                {overviewView === 'allTime' ? (
-                  <AllTimeSection
-                    rangeFor={rangeFor}
-                    embedded
-                    groups={groups}
-                    history={history}
-                    completedWorkouts={completedWorkouts}
-                    lifetimeStats={lifetimeStats}
-                    totalCompletedSets={workingSets(history).length}
-                    totalPRs={totalPRs}
-                    weightUnit={weightUnit}
-                    navigation={navigation}
-                  />
-                ) : overviewView === 'nutrition' && membership.nutrition ? (
-                  <NutritionProgressSection
-                    embedded
-                    accentColor={theme.accent}
-                    onAccentColor={theme.onAccent}
-                    onOpenDay={(date) => navigation.navigate('NutritionHistory', { date })}
-                    onOpenHistory={() => navigation.navigate('NutritionHistory')}
-                  />
-                ) : (
-                  <OverviewSection
-                    embedded
-                    groups={groups}
-                    top={
-                      <WeeklySummaryBlock
-                        summaries={weekSummaries}
-                        error={weekError}
-                        weightUnit={weightUnit}
-                        workouts={completedWorkouts}
-                      />
-                    }
-                  />
-                )}
+                {/* A view switched to comes in from its side as the last eases out (Harbir,
+                    2026-12-05: "smoother and more natural"). */}
+                <CrossFade blend swapKey={shownView} from={viewFrom}>
+                  {shownView === 'allTime' ? (
+                    <AllTimeSection
+                      rangeFor={rangeFor}
+                      embedded
+                      groups={groups}
+                      history={history}
+                      completedWorkouts={completedWorkouts}
+                      lifetimeStats={lifetimeStats}
+                      totalCompletedSets={workingSets(history).length}
+                      totalPRs={totalPRs}
+                      weightUnit={weightUnit}
+                      navigation={navigation}
+                    />
+                  ) : shownView === 'nutrition' ? (
+                    <NutritionProgressSection
+                      embedded
+                      accentColor={theme.accent}
+                      onAccentColor={theme.onAccent}
+                      onOpenDay={(date) => navigation.navigate('NutritionHistory', { date })}
+                      onOpenHistory={() => navigation.navigate('NutritionHistory')}
+                    />
+                  ) : (
+                    <OverviewSection
+                      embedded
+                      groups={groups}
+                      top={
+                        <WeeklySummaryBlock
+                          summaries={weekSummaries}
+                          error={weekError}
+                          weightUnit={weightUnit}
+                          workouts={completedWorkouts}
+                        />
+                      }
+                    />
+                  )}
+                </CrossFade>
               </SectionScroll>
             ) : null}
 
