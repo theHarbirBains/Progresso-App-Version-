@@ -15,8 +15,8 @@ import { NO_RANGES, reachesRange, type RangeFor } from '../workouts/topSetRule';
 export const COMPARISON_WEEKS = 4;
 /** A day's calories count as within the target when they're no more than this share off it. */
 export const CALORIE_TOLERANCE = 0.1;
-/** How many top sets Overview's Top Sets shows at once, the rest of the week's taking turns. */
-export const MAIN_LIFTS = 3;
+/** How many top sets Overview's Top Sets shows at once -- two by two -- the rest taking turns. */
+export const MAIN_LIFTS = 4;
 
 /** A completed set, with the workout and exercise it belongs to (and that exercise's machine). */
 export interface SummarySet extends MachineDetails {

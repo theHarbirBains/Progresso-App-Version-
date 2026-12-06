@@ -24,4 +24,23 @@ describe('StatTiles', () => {
     expect(screen.getByTestId('c-value')).toHaveTextContent('1');
     expect(screen.getByTestId('c-note')).toHaveTextContent('a note');
   });
+
+  it('even: every tile one size, its words a line each, so changing what it holds never changes its shape', () => {
+    const long = {
+      key: 'long',
+      testID: 'long',
+      label: 'A very long exercise name that would wrap onto a second line',
+      value: '100 kg × 8',
+      note: 'Before: 95 kg × 8',
+    };
+    render(<StatTiles even tiles={[tile('a'), long, tile('c')]} />);
+
+    const heights = ['a', 'long', 'c'].map(
+      (id) => StyleSheet.flatten(screen.getByTestId(id).props.style).height,
+    );
+    expect(new Set(heights).size).toBe(1);
+    expect(heights[0]).toBeGreaterThan(0);
+    expect(screen.getByText(long.label).props.numberOfLines).toBe(1);
+    expect(screen.getByTestId('long-note').props.numberOfLines).toBe(1);
+  });
 });

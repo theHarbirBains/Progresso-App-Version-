@@ -144,6 +144,27 @@ describe('WeeklySummaryBlock', () => {
     );
   });
 
+  it("condenses an exercise's name to its everyday one, so it fits its tile on a line", () => {
+    const thisWeek = summaries.thisWeek;
+    renderBlock({
+      summaries: {
+        ...summaries,
+        thisWeek: {
+          ...thisWeek,
+          summary: {
+            ...thisWeek.summary,
+            strength: [
+              { ...thisWeek.summary.strength[1]!, exerciseName: 'Bar Pushdowns (Normal Stack)' },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(screen.getByText('Bar Pushdowns')).toBeTruthy();
+    expect(screen.queryByText(/Normal Stack/)).toBeNull();
+  });
+
   it('switches to last week, which says when nothing was logged', () => {
     renderBlock();
 

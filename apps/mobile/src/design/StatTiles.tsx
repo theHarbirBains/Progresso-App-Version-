@@ -42,6 +42,8 @@ const MOST_MS = 440;
 const RISE = 14;
 /** A pair's height: just its label, figure and note, never room left over. */
 const TILE_MIN_HEIGHT = 92;
+/** An even tile's one height: its label, figure and note, a line each, and its padding. */
+const TILE_EVEN_HEIGHT = 104;
 
 /**
  * Widgets (Harbir's asks, 2026-12-05: "relevant and related stats in the form of square widgets
@@ -59,6 +61,7 @@ export function StatTiles({
   action,
   arrive = false,
   firstIndex = 0,
+  even = false,
   testID,
 }: {
   tiles: readonly StatTile[];
@@ -69,6 +72,11 @@ export function StatTiles({
   arrive?: boolean;
   /** Where this grid's tiles come in a page's arrival, so a second grid follows the first. */
   firstIndex?: number;
+  /**
+   * Every tile one fixed size, its label and note a line each (Overview's Top Sets, Harbir's ask,
+   * 2026-12-05: "even rectangles ... that never lose their shape" as what's in them changes).
+   */
+  even?: boolean;
   testID?: string;
 }) {
   if (tiles.length === 0) return null;
@@ -98,10 +106,10 @@ export function StatTiles({
             <Arrive key={tile.key} index={index++} arrive={arrive} style={styles.cell}>
               {tile.fade ? (
                 <Animated.View style={[styles.cell, { opacity: tile.fade }]}>
-                  <Tile tile={tile} roll={arrive} alone={row.length === 1} />
+                  <Tile tile={tile} roll={arrive} alone={row.length === 1} even={even} />
                 </Animated.View>
               ) : (
-                <Tile tile={tile} roll={arrive} alone={row.length === 1} />
+                <Tile tile={tile} roll={arrive} alone={row.length === 1} even={even} />
               )}
             </Arrive>
           ))}
@@ -111,7 +119,19 @@ export function StatTiles({
   );
 }
 
-function Tile({ tile, roll, alone }: { tile: StatTile; roll: boolean; alone: boolean }) {
+function Tile({
+  tile,
+  roll,
+  alone,
+  even,
+}: {
+  tile: StatTile;
+  roll: boolean;
+  alone: boolean;
+  even: boolean;
+}) {
+  // An even tile's words are a line each, so it never grows as they change.
+  const lines = even ? 1 : 2;
   const accent = useAppTheme().accent.accent;
   const valueStyle = [styles.value, tile.accent && { color: accent }];
   const spoken =
@@ -151,7 +171,7 @@ function Tile({ tile, roll, alone }: { tile: StatTile; roll: boolean; alone: boo
     <Text
       testID={tile.testID ? `${tile.testID}-note` : undefined}
       style={styles.note}
-      numberOfLines={2}
+      numberOfLines={lines}
     >
       {tile.note}
     </Text>
@@ -161,7 +181,7 @@ function Tile({ tile, roll, alone }: { tile: StatTile; roll: boolean; alone: boo
   const body = across ? (
     <View style={styles.across}>
       <View style={styles.acrossWords}>
-        <Text style={styles.label} numberOfLines={2}>
+        <Text style={styles.label} numberOfLines={lines}>
           {tile.label}
         </Text>
         {note}
@@ -170,7 +190,7 @@ function Tile({ tile, roll, alone }: { tile: StatTile; roll: boolean; alone: boo
     </View>
   ) : (
     <>
-      <Text style={styles.label} numberOfLines={2}>
+      <Text style={styles.label} numberOfLines={lines}>
         {tile.label}
       </Text>
       <View style={tile.beside ? styles.footWide : undefined}>
@@ -188,14 +208,14 @@ function Tile({ tile, roll, alone }: { tile: StatTile; roll: boolean; alone: boo
       onPress={tile.onPress}
       accessibilityRole="button"
       accessibilityLabel={spoken}
-      style={[styles.tile, across && styles.tileAcross]}
+      style={[styles.tile, across && styles.tileAcross, even && styles.tileEven]}
     >
       {body}
     </Press>
   ) : (
     <View
       testID={tile.testID}
-      style={[styles.tile, across && styles.tileAcross]}
+      style={[styles.tile, across && styles.tileAcross, even && styles.tileEven]}
       accessible
       accessibilityLabel={spoken}
     >
@@ -288,6 +308,11 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderCurve: 'continuous',
     backgroundColor: colors.surfaceLift,
+  },
+  // One size whatever it holds: a label, a figure and a note, a line each.
+  tileEven: {
+    height: TILE_EVEN_HEIGHT,
+    minHeight: 0,
   },
   tileAcross: {
     minHeight: 0,
