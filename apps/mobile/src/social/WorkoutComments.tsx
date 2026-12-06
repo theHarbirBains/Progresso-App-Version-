@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Animated, StyleSheet, View } from 'react-native';
+import { Alert, Animated, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from './RankFrame';
@@ -60,6 +60,7 @@ export function WorkoutComments({
   onAccentColor,
   onOpenPerson,
   onPosted,
+  inSheet = false,
   testID = 'workout-comments',
 }: {
   workoutId: string;
@@ -68,6 +69,11 @@ export function WorkoutComments({
   onOpenPerson: (userId: string) => void;
   /** After a comment you sent has landed on the page: the page can bring it into view. */
   onPosted?: () => void;
+  /**
+   * In the comment sheet (CommentsSheet): just the comments and the box, ready to type -- the
+   * likes stay on the card, and the sheet's own header names it.
+   */
+  inSheet?: boolean;
   testID?: string;
 }) {
   const { user, session } = useAuth();
@@ -82,6 +88,15 @@ export function WorkoutComments({
   // The comments you just sent, landing: they spring into place.
   const [landing, setLanding] = useState<ReadonlySet<string>>(new Set());
   const likePop = useLikePop();
+  // In the sheet, the box is ready to type in as soon as the comments are in -- once.
+  const inputRef = useRef<TextInputInstance>(null);
+  const focused = useRef(false);
+  const ready = social !== null;
+  useEffect(() => {
+    if (!inSheet || !ready || focused.current) return;
+    focused.current = true;
+    inputRef.current?.focus();
+  }, [inSheet, ready]);
 
   const load = useCallback(async (): Promise<WorkoutSocial | null> => {
     if (!accessToken) return null;
@@ -186,45 +201,50 @@ export function WorkoutComments({
   return (
     <Part
       testID={testID}
+      first={inSheet}
       title={
-        social.comments.length > 0
-          ? `${social.comments.length} ${social.comments.length === 1 ? 'Comment' : 'Comments'}`
-          : 'Comments'
+        inSheet
+          ? undefined
+          : social.comments.length > 0
+            ? `${social.comments.length} ${social.comments.length === 1 ? 'Comment' : 'Comments'}`
+            : 'Comments'
       }
     >
-      <View style={styles.likeRow}>
-        <Press
-          testID={`${testID}-like`}
-          style={styles.likeButton}
-          onPress={() => void toggleLike()}
-          accessibilityRole="button"
-          accessibilityLabel={social.likedByMe ? 'Unlike' : 'Like'}
-          accessibilityState={{ selected: social.likedByMe }}
-        >
-          <LikeHeart
-            liked={social.likedByMe}
-            accentColor={accentColor}
-            size={22}
-            pop={likePop}
-            sparkTestID={`${testID}-like-spark`}
-          />
-        </Press>
-        {likedBy ? (
+      {inSheet ? null : (
+        <View style={styles.likeRow}>
           <Press
-            testID={`${testID}-liked-by`}
-            style={styles.likedBy}
-            onPress={() => setLikersOpen(true)}
+            testID={`${testID}-like`}
+            style={styles.likeButton}
+            onPress={() => void toggleLike()}
             accessibilityRole="button"
-            accessibilityHint="Shows everyone who liked it"
+            accessibilityLabel={social.likedByMe ? 'Unlike' : 'Like'}
+            accessibilityState={{ selected: social.likedByMe }}
           >
-            <Text style={styles.likedByText} numberOfLines={1}>
-              {likedBy}
-            </Text>
+            <LikeHeart
+              liked={social.likedByMe}
+              accentColor={accentColor}
+              size={22}
+              pop={likePop}
+              sparkTestID={`${testID}-like-spark`}
+            />
           </Press>
-        ) : (
-          <Text style={styles.muted}>Be the first to like it</Text>
-        )}
-      </View>
+          {likedBy ? (
+            <Press
+              testID={`${testID}-liked-by`}
+              style={styles.likedBy}
+              onPress={() => setLikersOpen(true)}
+              accessibilityRole="button"
+              accessibilityHint="Shows everyone who liked it"
+            >
+              <Text style={styles.likedByText} numberOfLines={1}>
+                {likedBy}
+              </Text>
+            </Press>
+          ) : (
+            <Text style={styles.muted}>Be the first to like it</Text>
+          )}
+        </View>
+      )}
 
       {social.comments.length === 0 ? (
         <Text testID={`${testID}-none`} style={styles.muted}>
@@ -290,6 +310,7 @@ export function WorkoutComments({
             testID={`${testID}-input`}
             placeholder="Add a comment"
             accessibilityLabel="Add a comment"
+            inputRef={inputRef}
             value={draft}
             onChangeText={setDraft}
             multiline

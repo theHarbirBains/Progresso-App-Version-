@@ -828,7 +828,7 @@ describe('FeedScreen -- merged Friends activity', () => {
     expect(mockNavigate).toHaveBeenCalledWith('PersonProfile', { userId: 'user-2' });
   });
 
-  it('shows each card its likes and comments, liking at a tap and opening its comments', async () => {
+  it('shows each card its likes and comments, liking at a tap and opening its comments in a sheet', async () => {
     const { getSocialSummary, likeWorkout } = jest.requireMock('../lib/api') as {
       getSocialSummary: jest.Mock;
       likeWorkout: jest.Mock;
@@ -846,12 +846,12 @@ describe('FeedScreen -- merged Friends activity', () => {
     expect(screen.getByTestId('feed-item-workout-fw1-social-like-count')).toHaveTextContent('3');
     await waitFor(() => expect(likeWorkout).toHaveBeenCalledWith('token-123', 'fw1'));
 
+    // Comments open in a sheet over Feed, ready to type -- never the whole workout's page.
     fireEvent.press(screen.getByTestId('feed-item-workout-fw1-social-comments'));
-    expect(mockNavigate).toHaveBeenCalledWith('WorkoutDetail', {
-      workoutId: 'fw1',
-      authorId: 'user-2',
-      focusComments: true,
-    });
+    expect(screen.getByTestId('comments-sheet')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalledWith('WorkoutDetail', expect.anything());
+    fireEvent.press(screen.getByTestId('comments-sheet-close'));
+    expect(screen.queryByTestId('comments-sheet')).toBeNull();
     getSocialSummary.mockResolvedValue({});
   });
 

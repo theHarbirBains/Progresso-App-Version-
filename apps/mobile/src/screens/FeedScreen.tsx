@@ -64,6 +64,7 @@ import { recallLiveWorkout, rememberLiveWorkout } from '../feed/liveWorkoutMemor
 import { fetchNextWorkout } from '../workouts/nextWorkoutQueries';
 import { feedStyles as styles } from './feedStyles';
 import { ProfileContext } from '../profile/profileContext';
+import { CommentsSheet } from '../social/CommentsSheet';
 
 type Props = RootStackScreenProps<'Feed'>;
 
@@ -172,6 +173,8 @@ export function FeedScreen({ navigation }: Props) {
   }));
 
   const [items, setItems] = useState<FeedItem[]>(shown.feed?.items ?? []);
+  // The workout whose comments are open in the sheet, if any.
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(shown.feed?.hasMore ?? false);
   const [loading, setLoading] = useState(!shown.feed);
@@ -574,8 +577,8 @@ export function FeedScreen({ navigation }: Props) {
     avatarUrl,
     rankPeak: ownPeak,
     onPress: () => navigation.navigate('WorkoutDetail', { workoutId: item.workout.id }),
-    onComments: () =>
-      navigation.navigate('WorkoutDetail', { workoutId: item.workout.id, focusComments: true }),
+    // Comments open in a sheet over Feed, ready to type -- never the whole workout's page.
+    onComments: () => setCommentsFor(item.workout.id),
     workout: feedCardWorkout(item.workout),
   }));
 
@@ -593,12 +596,7 @@ export function FeedScreen({ navigation }: Props) {
         authorId: item.author.id,
       }),
     onAuthorPress: () => navigation.navigate('PersonProfile', { userId: item.author.id }),
-    onComments: () =>
-      navigation.navigate('WorkoutDetail', {
-        workoutId: item.workout.id,
-        authorId: item.author.id,
-        focusComments: true,
-      }),
+    onComments: () => setCommentsFor(item.workout.id),
     workout: feedCardWorkout(item.workout),
   }));
 
@@ -611,6 +609,9 @@ export function FeedScreen({ navigation }: Props) {
     'feed.social',
   );
   const accent = useAppTheme().accent;
+  // A card comes in with its likes and comments, never before them (Harbir, 2026-12-05:
+  // "everything should be in sync") -- a read that hangs is waited out (SOCIAL_WAIT_MS).
+  const syncedItems = displayItems.filter((item) => social.known(item.workout.id));
   // Both sources load together on every focus (see the effect above), so
   // the very first load is "in progress" until both have settled at least
   // once -- same reasoning useSignedInResource's own loading flag uses.
@@ -898,7 +899,7 @@ export function FeedScreen({ navigation }: Props) {
         ) : (
           <TutorialTarget id="feed.activity">
             <View testID="feed-activity">
-              {displayItems.map((item) => (
+              {syncedItems.map((item) => (
                 <Arrive key={item.key} rises={risesIn}>
                   <WorkoutFeedCard
                     divider
@@ -937,6 +938,20 @@ export function FeedScreen({ navigation }: Props) {
           </TutorialTarget>
         )}
       </RiseInGroup>
+
+      <CommentsSheet
+        workoutId={commentsFor}
+        onClose={() => {
+          setCommentsFor(null);
+          void social.refresh();
+        }}
+        onOpenPerson={(userId) => {
+          setCommentsFor(null);
+          navigation.navigate('PersonProfile', { userId });
+        }}
+        accentColor={accent.accent}
+        onAccentColor={accent.onAccent}
+      />
     </Screen>
   );
 }
