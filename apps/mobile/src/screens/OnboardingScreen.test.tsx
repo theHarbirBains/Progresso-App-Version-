@@ -165,7 +165,6 @@ const GOALS_AND_TRAINING: Partial<OnboardingDraft> = {
   membershipTier: 'everything',
   trainingComfort: 'knows_basics',
   workoutFrequencyDays: 4,
-  averageWorkoutLength: '45_60',
   trainingPriorities: ['glutes'],
   equipmentAccess: 'full_gym',
   selectedSplitPresetId: 'ppl',
@@ -353,7 +352,6 @@ describe('OnboardingScreen', () => {
           skippedNutritionTargets: true,
           trainingComfort: 'knows_basics',
           workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
           selectedSplitPresetId: 'ppl',
@@ -396,7 +394,6 @@ describe('OnboardingScreen', () => {
           hasTrainerCode: false,
           trainingComfort: 'knows_basics',
           workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
         },
@@ -444,8 +441,8 @@ describe('OnboardingScreen', () => {
     await screen.findByTestId('onboarding-step-workout-frequency');
     fireEvent.press(screen.getByTestId('onboarding-frequency-4'));
 
-    await screen.findByTestId('onboarding-step-average-workout-length');
-    fireEvent.press(screen.getByTestId('onboarding-workout-length-45_60'));
+    // No workout length (Harbir's call, 2026-12-06): straight on to priorities.
+    expect(screen.queryByTestId('onboarding-step-average-workout-length')).toBeNull();
 
     // Up to three of the six areas (Harbir's, 2026-12-04), each on the figure.
     await screen.findByTestId('onboarding-step-training-priorities');
@@ -585,7 +582,6 @@ describe('OnboardingScreen', () => {
           repRangeMin: 8,
           repRangeMax: 12,
           workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes', 'back'],
           equipmentAccess: 'full_gym',
           // 176 lb, typed.
@@ -643,7 +639,6 @@ describe('OnboardingScreen', () => {
           repRangeMin: 8,
           repRangeMax: 12,
           workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
           selectedSplitPresetId: 'ppl',
@@ -733,7 +728,6 @@ describe('OnboardingScreen', () => {
           repRangeMin: 8,
           repRangeMax: 12,
           workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
           selectedSplitPresetId: 'ppl',
@@ -874,7 +868,6 @@ describe('OnboardingScreen', () => {
           repRangeMin: 8,
           repRangeMax: 12,
           workoutFrequencyDays: 4,
-          averageWorkoutLength: '45_60',
           trainingPriorities: ['glutes'],
           equipmentAccess: 'full_gym',
           selectedSplitPresetId: 'ppl',
@@ -929,7 +922,6 @@ describe('OnboardingScreen', () => {
     hasTrainerCode: false,
     trainingComfort: 'knows_basics',
     workoutFrequencyDays: 4,
-    averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
     selectedSplitPresetId: 'ppl',
@@ -1006,7 +998,6 @@ describe('OnboardingScreen -- notifications step', () => {
     hasTrainerCode: false,
     trainingComfort: 'knows_basics',
     workoutFrequencyDays: 4,
-    averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
     selectedSplitPresetId: 'ppl',
@@ -1100,7 +1091,6 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     fitnessGoals: ['lose_fat'],
     trainingComfort: 'knows_basics',
     workoutFrequencyDays: 4,
-    averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
     membershipTier: 'workouts_nutrition',
@@ -1494,7 +1484,6 @@ describe('OnboardingScreen -- finding your way', () => {
     fitnessGoals: ['lose_fat'],
     trainingComfort: 'knows_basics',
     workoutFrequencyDays: 4,
-    averageWorkoutLength: '45_60',
     trainingPriorities: ['glutes'],
     equipmentAccess: 'full_gym',
     membershipTier: 'workouts',
@@ -1559,7 +1548,7 @@ describe('OnboardingScreen -- finding your way', () => {
   it('takes an answered question forward with Continue after going back to it', async () => {
     await startAt('workoutFrequency', { workoutFrequencyDays: null });
     await screen.findByTestId('onboarding-step-workout-frequency');
-    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('Your Training · 2 of 6');
+    expect(screen.getByTestId('onboarding-section')).toHaveTextContent('Your Training · 2 of 5');
 
     fireEvent.press(screen.getByTestId('onboarding-back'));
     // A pick-one question, already answered: Continue, rather than answering again.

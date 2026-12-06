@@ -14,7 +14,6 @@ import {
 import { WORKOUT_SPLIT_PRESETS } from '../workouts/workoutSplitPresets';
 import type { OnboardingDraft, OnboardingStep } from './onboardingDraft';
 import {
-  AVERAGE_WORKOUT_LENGTH_OPTIONS,
   FITNESS_GOAL_OPTIONS,
   TRAINING_COMFORT_OPTIONS,
   WORKOUT_FREQUENCY_OPTIONS,
@@ -54,17 +53,6 @@ function itemsFor(draft: OnboardingDraft): Item[] {
       icon: 'calendar',
       label: 'Training',
       value: `${frequency.label} a week`,
-    });
-  }
-  const length = AVERAGE_WORKOUT_LENGTH_OPTIONS.find(
-    (option) => option.value === draft.averageWorkoutLength,
-  );
-  if (length) {
-    items.push({
-      step: 'averageWorkoutLength',
-      icon: 'clock',
-      label: 'Workouts',
-      value: length.label,
     });
   }
   const comfort = TRAINING_COMFORT_OPTIONS.find((option) => option.value === draft.trainingComfort);

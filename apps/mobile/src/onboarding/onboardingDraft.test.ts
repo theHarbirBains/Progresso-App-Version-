@@ -81,7 +81,6 @@ const FULL_DRAFT: OnboardingDraft = {
   summarySeen: true,
   trainingComfort: 'knows_basics',
   workoutFrequencyDays: 4,
-  averageWorkoutLength: '45_60',
   selectedSplitPresetId: 'ppl',
   emailOptIn: true,
   pushNotificationsOptIn: false,
@@ -259,7 +258,6 @@ describe('submitOnboardingDraft', () => {
         repRangeMin: 8,
         repRangeMax: 12,
         workoutFrequencyDays: 4,
-        averageWorkoutLength: '45_60',
         trainingPriorities: ['glutes', 'back'],
         equipmentAccess: 'dumbbells',
         activeWorkoutSplitId: 'split-new',
@@ -430,7 +428,8 @@ describe('the questions programs are recommended from', () => {
       equipment: 'dumbbells',
       // Onboarding no longer asks what they'd leave out.
       exclusions: [],
-      sessionMinutes: { min: 45, max: 60 },
+      // How long a workout runs isn't asked any more.
+      sessionMinutes: null,
       // Onboarding never asks what they have at home.
       homeEquipment: [],
       sex:
@@ -454,13 +453,13 @@ describe('onboarding in named parts', () => {
     // Purpose first: Your Goals, then Your Training, the split last of it.
     expect(stepPlace('workoutSplit', asked)).toEqual({
       section: 'Your Training',
-      stepInSection: 6,
-      stepsInSection: 6,
+      stepInSection: 5,
+      stepsInSection: 5,
       progress: [
         // Goals and the membership.
         { steps: 2, done: 2 },
-        // Experience, days, length, priorities, where they train, the split.
-        { steps: 6, done: 6 },
+        // Experience, days, priorities, where they train, the split.
+        { steps: 5, done: 5 },
         // Without Nutrition or location: country, sex, birthday, kg or lb.
         { steps: 4, done: 0 },
         { steps: 1, done: 0 },

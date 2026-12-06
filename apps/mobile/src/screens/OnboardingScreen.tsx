@@ -17,7 +17,6 @@ import { GoalSelector } from '../onboarding/GoalSelector';
 import { HeightWheelPicker } from '../onboarding/HeightWheelPicker';
 import { HowItWorksStep } from '../onboarding/HowItWorksStep';
 import {
-  AVERAGE_WORKOUT_LENGTH_OPTIONS,
   REFERRAL_SOURCE_OPTIONS,
   WEIGHT_UNIT_OPTIONS,
   WORKOUT_FREQUENCY_OPTIONS,
@@ -559,23 +558,6 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                 }))}
                 isSelected={(value) => draft.workoutFrequencyDays === value}
                 onPress={(workoutFrequencyDays) => choose({ workoutFrequencyDays })}
-              />
-            </>
-          ) : null}
-
-          {step === 'averageWorkoutLength' ? (
-            <>
-              <Text style={styles.stepTitle}>{ask('averageWorkoutLength').title}</Text>
-              <Text style={styles.stepExplanation}>{ask('averageWorkoutLength').line}</Text>
-              <OnboardingAnswers
-                testID="onboarding-step-average-workout-length"
-                answerPrefix="onboarding-workout-length"
-                options={AVERAGE_WORKOUT_LENGTH_OPTIONS.map((option) => ({
-                  ...option,
-                  unit: 'minutes',
-                }))}
-                isSelected={(value) => draft.averageWorkoutLength === value}
-                onPress={(averageWorkoutLength) => choose({ averageWorkoutLength })}
               />
             </>
           ) : null}

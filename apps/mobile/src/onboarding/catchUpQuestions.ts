@@ -1,7 +1,6 @@
 import type { DeviceSetup } from '../health/preview/healthCatalog';
 import type {
   ActivityLevel,
-  AverageWorkoutLength,
   FitnessGoal,
   Gender,
   HeightUnit,
@@ -31,7 +30,6 @@ export type CatchUpQuestion =
   | 'fitnessGoal'
   | 'trainingComfort'
   | 'workoutFrequency'
-  | 'averageWorkoutLength'
   | 'trainingPriorities'
   | 'equipmentAccess'
   | 'country'
@@ -70,7 +68,6 @@ const QUESTIONS: {
   },
   { key: 'trainingComfort', answered: (profile) => profile.trainingComfort != null },
   { key: 'workoutFrequency', answered: (profile) => profile.workoutFrequencyDays != null },
-  { key: 'averageWorkoutLength', answered: (profile) => profile.averageWorkoutLength != null },
   {
     key: 'trainingPriorities',
     answered: (profile) => (profile.trainingPriorities?.length ?? 0) > 0,
@@ -114,11 +111,6 @@ export function questionText(question: CatchUpQuestion, nutrition: boolean): Que
       return {
         title: 'How often do you usually want to train?',
         line: "Days a week. It's your weekly goal, which Progress keeps count of.",
-      };
-    case 'averageWorkoutLength':
-      return {
-        title: "What's your average workout length?",
-        line: 'So the programs Progresso suggests fit your time.',
       };
     case 'trainingPriorities':
       return {
@@ -198,7 +190,6 @@ export interface CatchUpAnswers {
   fitnessGoals?: FitnessGoal[];
   trainingComfort?: TrainingComfort;
   workoutFrequencyDays?: number;
-  averageWorkoutLength?: AverageWorkoutLength;
   trainingPriorities?: PriorityArea[];
   equipmentAccess?: EquipmentAccess;
   country?: string;
@@ -223,7 +214,6 @@ export const ANSWER_KEYS: Record<CatchUpQuestion, (keyof CatchUpAnswers)[]> = {
   fitnessGoal: ['fitnessGoals'],
   trainingComfort: ['trainingComfort'],
   workoutFrequency: ['workoutFrequencyDays'],
-  averageWorkoutLength: ['averageWorkoutLength'],
   trainingPriorities: ['trainingPriorities'],
   equipmentAccess: ['equipmentAccess'],
   country: ['country'],

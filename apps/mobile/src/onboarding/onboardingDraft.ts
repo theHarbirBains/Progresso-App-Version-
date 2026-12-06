@@ -7,7 +7,6 @@ import {
   registerPushToken,
   updateMyProfile,
   type ActivityLevel,
-  type AverageWorkoutLength,
   type FitnessGoal,
   type Gender,
   type HeightUnit,
@@ -92,7 +91,6 @@ export interface OnboardingDraft {
   /** Also sets the starting rep range: see defaultRepRange. */
   trainingComfort: TrainingComfort | null;
   workoutFrequencyDays: number | null;
-  averageWorkoutLength: AverageWorkoutLength | null;
   /** A WORKOUT_SPLIT_PRESETS id -- not yet materialized into a real,
    * user-owned split row (that needs a real user id, so it only happens
    * inside submitOnboardingDraft, after the account exists). */
@@ -167,7 +165,6 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   healthDevicesSkipped: false,
   trainingComfort: null,
   workoutFrequencyDays: null,
-  averageWorkoutLength: null,
   selectedSplitPresetId: null,
   wantsCustomSplit: false,
   skippedSplit: false,
@@ -196,7 +193,7 @@ export const STEP_ORDER = [
   'membership',
   'trainingComfort',
   'workoutFrequency',
-  'averageWorkoutLength',
+  // How long a workout runs isn't asked (Harbir's call, 2026-12-06); an answer saved before stays.
   // What they'd like to prioritize and where they train: what the workout programs are
   // recommended from (programs/recommendations.ts).
   'trainingPriorities',
@@ -246,7 +243,6 @@ export const STEP_SECTIONS: readonly { title: string; steps: readonly Onboarding
     steps: [
       'trainingComfort',
       'workoutFrequency',
-      'averageWorkoutLength',
       'trainingPriorities',
       'equipmentAccess',
       'workoutSplit',
@@ -427,8 +423,6 @@ export function isStepAnswered(step: OnboardingStep, draft: OnboardingDraft): bo
       return draft.trainingComfort != null;
     case 'workoutFrequency':
       return draft.workoutFrequencyDays != null;
-    case 'averageWorkoutLength':
-      return draft.averageWorkoutLength != null;
     case 'workoutSplit':
       return (
         draft.selectedSplitPresetId != null ||
@@ -490,7 +484,6 @@ function draftToProfileInput(draft: OnboardingDraft): UpdateProfileInput {
     input.repRangeMax = range.max;
   }
   if (draft.workoutFrequencyDays != null) input.workoutFrequencyDays = draft.workoutFrequencyDays;
-  if (draft.averageWorkoutLength != null) input.averageWorkoutLength = draft.averageWorkoutLength;
   if (draft.emailOptIn != null) input.emailOptIn = draft.emailOptIn;
   if (draft.pushNotificationsOptIn != null) {
     input.pushNotificationsOptIn = draft.pushNotificationsOptIn;
@@ -508,7 +501,7 @@ export function draftPreferences(draft: OnboardingDraft): ProgramPreferences {
     workoutFrequencyDays: draft.workoutFrequencyDays,
     trainingComfort: draft.trainingComfort,
     fitnessGoals: draft.fitnessGoals,
-    averageWorkoutLength: draft.averageWorkoutLength,
+    averageWorkoutLength: null,
     trainingPriorities: draft.trainingPriorities,
     equipmentAccess: draft.equipmentAccess,
     trainingExclusions: [],

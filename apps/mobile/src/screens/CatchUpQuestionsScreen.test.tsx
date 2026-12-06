@@ -60,7 +60,7 @@ describe('CatchUpQuestionsScreen', () => {
     const onLater = jest.fn();
     render(
       <CatchUpQuestionsScreen
-        questions={['trainingComfort', 'workoutFrequency', 'averageWorkoutLength']}
+        questions={['trainingComfort', 'workoutFrequency', 'equipmentAccess']}
         onLater={onLater}
       />,
     );
@@ -82,16 +82,14 @@ describe('CatchUpQuestionsScreen', () => {
     // Skipped: nothing saved for it.
     fireEvent.press(screen.getByTestId('catch-up-skip'));
 
-    expect(screen.getByTestId('catch-up-title')).toHaveTextContent(
-      "What's your average workout length?",
-    );
-    fireEvent.press(screen.getByTestId('catch-up-workout-length-45_60'));
+    expect(screen.getByTestId('catch-up-title')).toHaveTextContent('Where do you train?');
+    fireEvent.press(screen.getByTestId('catch-up-equipment-full_gym'));
     await settle();
 
     await waitFor(() => expect(markQuestionsAsked).toHaveBeenCalled());
     expect(updateProfile).toHaveBeenCalledWith({
       trainingComfort: 'plans_and_progresses',
-      averageWorkoutLength: '45_60',
+      equipmentAccess: 'full_gym',
       // The range every account starts with gives way to confidence's, as in onboarding.
       repRangeMin: 5,
       repRangeMax: 10,
@@ -99,7 +97,7 @@ describe('CatchUpQuestionsScreen', () => {
     expect(markQuestionsAsked).toHaveBeenCalledWith([
       'trainingComfort',
       'workoutFrequency',
-      'averageWorkoutLength',
+      'equipmentAccess',
     ]);
     expect(onLater).not.toHaveBeenCalled();
   });
@@ -107,7 +105,7 @@ describe('CatchUpQuestionsScreen', () => {
   it('goes back to change an answer', async () => {
     render(
       <CatchUpQuestionsScreen
-        questions={['workoutFrequency', 'averageWorkoutLength']}
+        questions={['workoutFrequency', 'equipmentAccess']}
         onLater={jest.fn()}
       />,
     );
@@ -130,7 +128,7 @@ describe('CatchUpQuestionsScreen', () => {
   it('goes back a question with a swipe right', async () => {
     render(
       <CatchUpQuestionsScreen
-        questions={['workoutFrequency', 'averageWorkoutLength']}
+        questions={['workoutFrequency', 'equipmentAccess']}
         onLater={jest.fn()}
       />,
     );
@@ -148,21 +146,21 @@ describe('CatchUpQuestionsScreen', () => {
   });
 
   it('saves nothing but the questions asked when every one is skipped', async () => {
-    render(<CatchUpQuestionsScreen questions={['averageWorkoutLength']} onLater={jest.fn()} />);
+    render(<CatchUpQuestionsScreen questions={['equipmentAccess']} onLater={jest.fn()} />);
     expect(screen.getByTestId('catch-up-intro')).toHaveTextContent(
       /There's a question you haven't answered yet\./,
     );
     fireEvent.press(screen.getByTestId('catch-up-skip'));
 
-    await waitFor(() => expect(markQuestionsAsked).toHaveBeenCalledWith(['averageWorkoutLength']));
+    await waitFor(() => expect(markQuestionsAsked).toHaveBeenCalledWith(['equipmentAccess']));
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
   it("says so when the answers can't be saved: Try Again, or Later into the app", async () => {
     markQuestionsAsked.mockRejectedValue(new Error('Network request failed'));
     const onLater = jest.fn();
-    render(<CatchUpQuestionsScreen questions={['averageWorkoutLength']} onLater={onLater} />);
-    fireEvent.press(screen.getByTestId('catch-up-workout-length-45_60'));
+    render(<CatchUpQuestionsScreen questions={['equipmentAccess']} onLater={onLater} />);
+    fireEvent.press(screen.getByTestId('catch-up-equipment-full_gym'));
     await settle();
 
     expect(await screen.findByTestId('catch-up-error')).toHaveTextContent('Network request failed');

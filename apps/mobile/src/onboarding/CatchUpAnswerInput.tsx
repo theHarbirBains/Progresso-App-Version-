@@ -11,7 +11,6 @@ import { GoalSelector } from './GoalSelector';
 import { HeightWheelPicker } from './HeightWheelPicker';
 import { OnboardingAnswers } from './OnboardingAnswers';
 import {
-  AVERAGE_WORKOUT_LENGTH_OPTIONS,
   MAX_FITNESS_GOALS,
   REFERRAL_SOURCE_OPTIONS,
   WORKOUT_FREQUENCY_OPTIONS,
@@ -72,19 +71,6 @@ export function CatchUpAnswerInput({
           options={WORKOUT_FREQUENCY_OPTIONS.map((option) => ({ ...option, unit: 'days' }))}
           isSelected={(value) => answers.workoutFrequencyDays === value}
           onPress={(workoutFrequencyDays) => answer({ workoutFrequencyDays })}
-        />
-      );
-    case 'averageWorkoutLength':
-      return (
-        <OnboardingAnswers
-          testID="catch-up-workout-length"
-          answerPrefix="catch-up-workout-length"
-          options={AVERAGE_WORKOUT_LENGTH_OPTIONS.map((option) => ({
-            ...option,
-            unit: 'minutes',
-          }))}
-          isSelected={(value) => answers.averageWorkoutLength === value}
-          onPress={(averageWorkoutLength) => answer({ averageWorkoutLength })}
         />
       );
     case 'trainingPriorities':

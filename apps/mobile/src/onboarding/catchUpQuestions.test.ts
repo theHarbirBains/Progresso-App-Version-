@@ -41,15 +41,16 @@ describe('questionsToCatchUp', () => {
       workoutFrequencyDays: null,
       averageWorkoutLength: null,
     };
-    expect(questionsToCatchUp(profile(basics))).toEqual([
-      'trainingComfort',
-      'workoutFrequency',
-      'averageWorkoutLength',
-    ]);
+    expect(questionsToCatchUp(profile(basics))).toEqual(['trainingComfort', 'workoutFrequency']);
     expect(questionsToCatchUp(profile({ ...basics, workoutFrequencyDays: 3 }))).toEqual([
       'trainingComfort',
-      'averageWorkoutLength',
     ]);
+  });
+
+  it('never asks how long a workout runs -- onboarding no longer does (Harbir, 2026-12-06)', () => {
+    expect(questionsToCatchUp(profile({ averageWorkoutLength: null }))).not.toContain(
+      'averageWorkoutLength',
+    );
   });
 
   it("asks every question with an answer to keep that the account hasn't got, in onboarding's order", () => {
@@ -76,7 +77,6 @@ describe('questionsToCatchUp', () => {
       'fitnessGoal',
       'trainingComfort',
       'workoutFrequency',
-      'averageWorkoutLength',
       'trainingPriorities',
       'equipmentAccess',
       'country',
@@ -131,7 +131,7 @@ describe('questionsToCatchUp', () => {
           trainingComfort: null,
           averageWorkoutLength: null,
           equipmentAccess: null,
-          questionsAsked: ['trainingComfort', 'averageWorkoutLength', 'healthDevices'],
+          questionsAsked: ['trainingComfort', 'healthDevices'],
         }),
         { health: 'unanswered' },
       ),

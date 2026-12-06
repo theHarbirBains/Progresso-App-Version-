@@ -1,7 +1,6 @@
 import type { Feather } from '@expo/vector-icons';
 import type {
   ActivityLevel,
-  AverageWorkoutLength,
   FitnessGoal,
   Gender,
   ReferralSource,
@@ -96,17 +95,6 @@ export const REFERRAL_SOURCE_OPTIONS: { value: ReferralSource; label: string; ic
   { value: 'google_search', label: 'Google Search', icon: 'search' },
   { value: 'creator', label: 'A creator', icon: 'video' },
   { value: 'other', label: 'Somewhere else', icon: 'more-horizontal' },
-];
-
-export const AVERAGE_WORKOUT_LENGTH_OPTIONS: {
-  value: AverageWorkoutLength;
-  label: string;
-  figure: string;
-}[] = [
-  { value: '20_30', label: '20-30 min', figure: '20-30' },
-  { value: '30_45', label: '30-45 min', figure: '30-45' },
-  { value: '45_60', label: '45-60 min', figure: '45-60' },
-  { value: '60_plus', label: '60+ min', figure: '60+' },
 ];
 
 // "How active are you?" in everyday terms: about how many steps a day, and what a day like it
