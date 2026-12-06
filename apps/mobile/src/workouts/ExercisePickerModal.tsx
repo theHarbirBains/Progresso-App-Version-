@@ -27,7 +27,7 @@ import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
-import { PreviousExercisesSection } from './PreviousExercisesSection';
+import { PreviousExercisesSection, type PreviousPerson } from './PreviousExercisesSection';
 import type { PreviousExercisesState } from './usePreviousExercises';
 
 interface Props {
@@ -54,6 +54,8 @@ interface Props {
     weightUnit: 'kg' | 'lb';
     /** The session's own name (the split day's), for Last Time's session card. */
     sessionName?: string | null;
+    /** Whose they are, when they aren't the signed-in person's (a trainer coaching a client). */
+    person?: PreviousPerson | null;
   };
   /** Defaults to the static brand accent -- pass the user's Workout accent. */
   accentColor?: string;
@@ -319,6 +321,7 @@ export function ExercisePickerModal({
                   alreadyAddedIds={alreadyAddedIdSet}
                   weightUnit={previous.weightUnit}
                   sessionName={previous.sessionName}
+                  person={previous.person}
                   onSelect={(exercise) => void choose(exercise)}
                 />
                 <TextButton

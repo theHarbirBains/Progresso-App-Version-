@@ -26,6 +26,7 @@ import {
 } from './liveWorkoutDraft';
 import { ExerciseCard, type PreviousSessionDisplay } from './ExerciseCard';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import type { PreviousPerson } from './PreviousExercisesSection';
 import type { PreviousExercisesState } from './usePreviousExercises';
 import {
   buildPreviousSessionDisplay,
@@ -87,6 +88,8 @@ interface Props {
   onAccentColor: string;
   /** The signed-in person's previous exercises, listed first in Add Exercise (usePreviousExercises). */
   previousExercises?: PreviousExercisesState;
+  /** Whose previous exercises they are, when not the signed-in person's (a trainer coaching). */
+  previousPerson?: PreviousPerson | null;
   /**
    * Warm-ups and drop sets, as in Active Workout: a set's number tapped marks it a warm-up, and
    * Drop Set adds a drop under the last set filled in -- on any person's tab, for that person's
@@ -133,6 +136,7 @@ export function GroupWorkoutEditor({
   accentColor,
   onAccentColor,
   previousExercises,
+  previousPerson,
   warmupsAndDrops = false,
   slim = false,
   selectedPerson,
@@ -725,6 +729,7 @@ export function GroupWorkoutEditor({
             state: previousExercises,
             addedGroups: exercises.map((ex) => ex.muscleGroup),
             weightUnit,
+            person: previousPerson,
           }
         }
         visible={pickerOpen}

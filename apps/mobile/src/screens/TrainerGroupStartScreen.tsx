@@ -7,11 +7,12 @@ import { PrimaryButton, TextButton } from '../design/Button';
 import { EmptyState } from '../design/EmptyState';
 import { ErrorState } from '../design/ErrorState';
 import { haptic } from '../design/haptics';
+import { Press } from '../design/Press';
 import { Screen } from '../design/Screen';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 import { createGroup, listTrainerClients, type TrainerClient } from '../lib/api';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useProgressTheme } from '../progress/useProgressTheme';
@@ -19,6 +20,12 @@ import { SettingsGroup, SettingsNote, SettingsRow } from '../settings/SettingsLi
 import { ClientAvatar } from '../trainer/ClientAvatar';
 import { clientName, pickableClients } from '../trainer/clientPicker';
 import { trainerClientStatusLabel } from '../trainer/trainerLabels';
+import { rememberCoachedMuscles } from '../workouts/coachedGroupMuscles';
+import {
+  SPLIT_MUSCLE_GROUP_LABELS,
+  SPLIT_MUSCLE_GROUPS,
+  type SplitMuscleGroup,
+} from '../workouts/splitMuscleGroups';
 
 type Props = RootStackScreenProps<'TrainerGroupStart'>;
 
@@ -44,6 +51,9 @@ export function TrainerGroupStartScreen({ navigation, route }: Props) {
   // Clients chosen already: a client's page opens here with them ticked.
   const [picked, setPicked] = useState<Set<string>>(() => new Set(route.params?.clientIds ?? []));
   const [name, setName] = useState(DEFAULT_GROUP_NAME);
+  // What they're training (Harbir's ask, 2026-12-05): Add Exercise opens on each client's
+  // exercises from the last time they trained these, as a split day's muscle groups do.
+  const [muscles, setMuscles] = useState<SplitMuscleGroup[]>([]);
   const [starting, setStarting] = useState(false);
 
   async function load() {
@@ -67,6 +77,13 @@ export function TrainerGroupStartScreen({ navigation, route }: Props) {
   const canStart = chosen.length > 0 && trimmed !== '' && !starting;
   const everyone = pickable.length > 0 && chosen.length === pickable.length;
 
+  function toggleMuscle(group: SplitMuscleGroup) {
+    haptic('selection');
+    setMuscles((prev) =>
+      prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group],
+    );
+  }
+
   function toggle(clientId: string) {
     haptic('selection');
     setPicked((prev) => {
@@ -87,6 +104,7 @@ export function TrainerGroupStartScreen({ navigation, route }: Props) {
         clientsOnly: true,
         clientIds,
       });
+      await rememberCoachedMuscles(groupId, muscles);
       if (skipped.length > 0) {
         const names = skipped.map((id) => {
           const client = chosen.find((c) => c.clientId === id);
@@ -140,6 +158,37 @@ export function TrainerGroupStartScreen({ navigation, route }: Props) {
             maxLength={80}
           />
         </SettingsNote>
+
+        <SettingsGroup testID="trainer-group-start-muscles" title="What are they training?">
+          <SettingsNote>
+            <Text style={styles.note}>
+              Add Exercise shows each client’s exercises from the last time they trained these.
+            </Text>
+            <View style={styles.chips}>
+              {SPLIT_MUSCLE_GROUPS.map((group) => {
+                const on = muscles.includes(group);
+                return (
+                  <Press
+                    key={group}
+                    testID={`trainer-group-start-muscle-${group}`}
+                    onPress={() => toggleMuscle(group)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    style={[
+                      styles.chip,
+                      on && { backgroundColor: theme.accent, borderColor: theme.accent },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, on && { color: theme.onAccent }]}>
+                      {SPLIT_MUSCLE_GROUP_LABELS[group]}
+                    </Text>
+                  </Press>
+                );
+              })}
+            </View>
+          </SettingsNote>
+        </SettingsGroup>
 
         {error && !clients ? (
           <SettingsNote>
@@ -253,6 +302,31 @@ const styles = StyleSheet.create({
   },
   lead: {
     ...typeScale.subhead,
+    color: colors.textSecondary,
+  },
+  note: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  // The split editor's muscle chips (workoutSplitStyles): the chosen ones filled in the accent.
+  chip: {
+    minHeight: minTouchTarget - spacing.sm,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+  },
+  chipText: {
+    ...typeScale.footnote,
+    fontFamily: typeScale.label.fontFamily,
     color: colors.textSecondary,
   },
   footer: {

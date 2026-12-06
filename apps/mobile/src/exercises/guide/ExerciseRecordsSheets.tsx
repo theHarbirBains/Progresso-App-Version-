@@ -132,10 +132,18 @@ function LogRow({
   );
 }
 
-/** A set as History lists it: one figure, or a unilateral set's two sides where they differ. */
+/**
+ * A set as History lists it: its figure -- a unilateral set's two sides named, Left first ("L 40 kg
+ * × 10 · R 35 kg × 8"), or "each" where both sides were the same.
+ */
 function groupFigure(group: readonly SetRecord[], type: MeasurementType, unit: Unit): string {
-  const figures = group.map((set) => setFigure(set, type, unit));
-  return figures.every((figure) => figure === figures[0]) ? figures[0]! : figures.join(' / ');
+  const sided = [...group]
+    .filter((set) => set.side === 'left' || set.side === 'right')
+    .sort((a, b) => (a.side === 'left' ? 0 : 1) - (b.side === 'left' ? 0 : 1));
+  if (sided.length < 2) return setFigure(group[0]!, type, unit);
+  const figures = sided.map((set) => setFigure(set, type, unit));
+  if (figures.every((figure) => figure === figures[0])) return `${figures[0]} each`;
+  return sided.map((set, i) => `${set.side === 'left' ? 'L' : 'R'} ${figures[i]}`).join(' · ');
 }
 
 /** Its PR as it stands, big in the accent, and a true 1 Rep Max where one's logged (PRs, History). */

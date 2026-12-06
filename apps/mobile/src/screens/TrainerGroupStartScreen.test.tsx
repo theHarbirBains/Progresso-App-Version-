@@ -2,6 +2,7 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { createGroup, listTrainerClients } from '../lib/api';
+import { readCoachedMuscles } from '../workouts/coachedGroupMuscles';
 import { TrainerGroupStartScreen } from './TrainerGroupStartScreen';
 
 jest.mock('../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
@@ -81,6 +82,24 @@ describe('TrainerGroupStartScreen', () => {
       clientsOnly: true,
       clientIds: ['client-2', 'client-1'],
     });
+    expect(mockReplace).toHaveBeenCalledWith('GroupSession', { groupId: 'g1' });
+  });
+
+  it('remembers the muscle groups picked, for Add Exercise to open on their last time', async () => {
+    renderScreen(['client-1']);
+    await screen.findByTestId('trainer-group-start-client-client-1');
+    fireEvent.press(screen.getByTestId('trainer-group-start-muscle-chest'));
+    fireEvent.press(screen.getByTestId('trainer-group-start-muscle-back'));
+    fireEvent.press(screen.getByTestId('trainer-group-start-muscle-chest'));
+    fireEvent.press(screen.getByTestId('trainer-group-start-muscle-quads'));
+    expect(screen.getByTestId('trainer-group-start-muscle-back')).toBeSelected();
+    expect(screen.getByTestId('trainer-group-start-muscle-chest')).not.toBeSelected();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('trainer-group-start-go'));
+    });
+
+    expect(await readCoachedMuscles('g1')).toEqual(['back', 'quadriceps']);
     expect(mockReplace).toHaveBeenCalledWith('GroupSession', { groupId: 'g1' });
   });
 

@@ -32,7 +32,18 @@ interface Props {
   onSelect: (exercise: ExerciseRow) => void;
   /** The session's own name -- the split day's ("Lower Body") -- for its card's title. */
   sessionName?: string | null;
+  /**
+   * Whose sessions they are when they aren't the signed-in person's: a trainer coaching a client
+   * sees "Pat's previous session" and Pat's picture.
+   */
+  person?: PreviousPerson | null;
   testID?: string;
+}
+
+/** Someone else's previous exercises: their first name and picture. */
+export interface PreviousPerson {
+  firstName: string;
+  avatarUrl: string | null;
 }
 
 /** "3 sets · Top set 80 kg × 8" -- "Best 12 reps", "Best 1:30" -- and who logged it. */
@@ -109,9 +120,11 @@ export function PreviousExercisesSection({
   weightUnit,
   onSelect,
   sessionName,
+  person,
   testID = 'previous-exercises',
 }: Props) {
   const profile = useProfileIfAny();
+  const whose = person ? `${person.firstName}’s` : 'Your';
   const [expanded, setExpanded] = useState(false);
   const plan = useMemo(
     () => planPreviousExercises(previous.groups, { dayGroups: previous.dayGroups, addedGroups }),
@@ -176,7 +189,7 @@ export function PreviousExercisesSection({
         <View style={styles.sessionTop}>
           <View style={styles.sessionWords}>
             <Text style={styles.kicker}>
-              {plan.mode === 'day' ? 'Your previous session' : 'Your previous sessions'}
+              {plan.mode === 'day' ? `${whose} previous session` : `${whose} previous sessions`}
             </Text>
             <Text
               testID={`${testID}-title`}
@@ -195,8 +208,10 @@ export function PreviousExercisesSection({
           {/* Their own sessions: their profile picture, or their initials without one. */}
           <View testID={`${testID}-avatar`} style={styles.avatar} pointerEvents="none">
             <Avatar
-              uri={profile?.avatarUrl ?? null}
-              initial={profileInitials(profile)}
+              uri={person ? person.avatarUrl : (profile?.avatarUrl ?? null)}
+              initial={
+                person ? person.firstName.charAt(0).toUpperCase() || null : profileInitials(profile)
+              }
               size={AVATAR}
               iconSize={24}
               iconColor={colors.textSecondary}

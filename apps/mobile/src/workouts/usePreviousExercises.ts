@@ -17,11 +17,13 @@ export interface PreviousExercisesState {
  * group, and the split day's muscle groups when it's one. Read once as the workout opens -- the
  * finished workouts they come from don't change while it's going -- so by the time Add
  * Exercise is tapped they're in. `splitDayId` undefined means the workout isn't read yet; null,
- * that it's no split day.
+ * that it's no split day. `chosenGroups`, where given, are the muscle groups the workout is for in
+ * place of a split day's (a trainer's pick for a group of their clients -- coachedGroupMuscles.ts).
  */
 export function usePreviousExercises(
   userId: string | undefined,
   splitDayId: string | null | undefined,
+  chosenGroups?: MuscleGroup[] | null,
 ): PreviousExercisesState {
   const [groups, setGroups] = useState<PreviousMuscleGroup[] | null>(null);
   const [dayGroups, setDayGroups] = useState<MuscleGroup[] | null>(null);
@@ -72,7 +74,7 @@ export function usePreviousExercises(
   return {
     status: failed ? 'error' : groups === null || dayGroups === null ? 'loading' : 'ready',
     groups: groups ?? [],
-    dayGroups: dayGroups ?? [],
+    dayGroups: chosenGroups && chosenGroups.length > 0 ? chosenGroups : (dayGroups ?? []),
     retry,
   };
 }

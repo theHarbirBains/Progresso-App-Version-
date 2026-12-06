@@ -22,6 +22,7 @@ import { useAllTimeStats } from '../progress/AllTimeStatsProvider';
 import { firstName, hasLoggedSets } from '../workouts/groupWorkoutHistory';
 import { GroupInvitations } from '../workouts/GroupInvitations';
 import { GroupWorkoutEditor, type LiveWorkoutFinish } from '../workouts/GroupWorkoutEditor';
+import { forgetCoachedMuscles, useCoachedMuscles } from '../workouts/coachedGroupMuscles';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
 import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
 import { showNextWorkoutWidget } from '../widgets/widgetUpdates';
@@ -57,12 +58,20 @@ export function GroupSessionScreen({ navigation, route }: Props) {
     group !== null &&
     group.hostId === userId &&
     !group.members.some((member) => member.userId === userId && member.workoutId);
+  // The person shown (their tab pinned under the bar), and the sets they've done, for the bar.
+  const [shownPerson, setShownPerson] = useState(userId);
+  const [shownSets, setShownSets] = useState(0);
   // Whose previous exercises Add Exercise offers: the signed-in person's own, with their split
   // day's muscles when their group workout is one (unknown until the group is read) -- or, for a
-  // trainer coaching, the first client's in the group (their trainer can read them).
+  // trainer coaching, the client whose tab is shown (the first, until one's chosen; their trainer
+  // can read them), on the muscle groups the trainer picked as it started (coachedGroupMuscles.ts).
+  const isTraining = (member: GroupDetail['members'][number]) =>
+    member.status === 'joined' && member.workoutId !== null;
   const coached = coaching
-    ? group.members.find((member) => member.status === 'joined' && member.workoutId)
+    ? (group.members.find((member) => member.userId === shownPerson && isTraining(member)) ??
+      group.members.find(isTraining))
     : undefined;
+  const coachedMuscles = useCoachedMuscles(groupId, coaching);
   const previousExercises = usePreviousExercises(
     coaching ? coached?.userId : userId || undefined,
     group
@@ -70,12 +79,13 @@ export function GroupSessionScreen({ navigation, route }: Props) {
         ? (coached?.workoutSplitDayId ?? null)
         : (group.members.find((member) => member.userId === userId)?.workoutSplitDayId ?? null)
       : undefined,
+    coaching ? coachedMuscles : null,
   );
+  const previousPerson = coached
+    ? { firstName: firstName(coached.displayName), avatarUrl: null }
+    : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The person shown (their tab pinned under the bar), and the sets they've done, for the bar.
-  const [shownPerson, setShownPerson] = useState(userId);
-  const [shownSets, setShownSets] = useState(0);
   const me = useProfileIfAny();
 
   const load = useCallback(async () => {
@@ -119,6 +129,7 @@ export function GroupSessionScreen({ navigation, route }: Props) {
   /** The group ended for you: off the Lock Screen, and Next Workout shows what's next again. */
   function afterEnded() {
     void endWorkoutActivities();
+    void forgetCoachedMuscles(groupId);
     void refreshNextWorkout(userId, activeWorkoutSplitId);
   }
 
@@ -311,6 +322,7 @@ export function GroupSessionScreen({ navigation, route }: Props) {
         {isLive && editorMembers.length > 0 ? (
           <GroupWorkoutEditor
             previousExercises={previousExercises}
+            previousPerson={previousPerson}
             members={editorMembers}
             finishRef={editorFinish}
             startedAt={group.startedAt}

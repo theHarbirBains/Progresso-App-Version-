@@ -6,6 +6,7 @@ import { widgetShown } from '../testUtils/widgetShown';
 import { homeWidgets } from '../widgets/homeWidgets';
 import { refreshNextWorkout } from '../widgets/nextWorkoutRefresh';
 import { endWorkoutActivities } from '../widgets/workoutActivity';
+import { forgetCoachedMuscles, rememberCoachedMuscles } from '../workouts/coachedGroupMuscles';
 import { GroupSessionScreen } from './GroupSessionScreen';
 
 const { nextWorkoutWidget, workoutActivity } = homeWidgets();
@@ -54,17 +55,25 @@ jest.mock('../workouts/GroupWorkoutEditor', () => {
       members,
       warmupsAndDrops,
       selectedPerson,
+      previousExercises,
+      previousPerson,
       testID,
     }: {
       members: { workoutId: string }[];
       warmupsAndDrops?: boolean;
       selectedPerson?: string;
+      previousExercises?: { status: string; dayGroups: string[] };
+      previousPerson?: { firstName: string } | null;
       testID: string;
     }) => (
       <Text testID={testID}>
         editor {members.map((m) => m.workoutId).join(',')}
         {warmupsAndDrops ? ' with warm-ups and drop sets' : ''}
         {selectedPerson ? ` showing ${selectedPerson}` : ''}
+        {previousPerson ? ` last time for ${previousPerson.firstName}` : ''}
+        {previousExercises?.dayGroups.length
+          ? ` on ${previousExercises.dayGroups.join(' and ')}`
+          : ''}
       </Text>
     ),
   };
@@ -355,6 +364,31 @@ describe('GroupSessionScreen -- a trainer coaching their clients alone', () => {
       fetchPreviousExercises: jest.Mock;
     };
     await waitFor(() => expect(fetchPreviousExercises).toHaveBeenCalledWith('sam'));
+  });
+
+  it("offers the client's last time on the muscle groups picked as it started", async () => {
+    await rememberCoachedMuscles('g1', ['quads', 'abs']);
+    mockGetGroup.mockResolvedValue(coachingGroup());
+    renderScreen();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('group-workout')).toHaveTextContent(
+        /last time for Sam on core and quadriceps/,
+      ),
+    );
+    await forgetCoachedMuscles('g1');
+  });
+
+  it('offers the last time of the client whose tab is shown', async () => {
+    mockGetGroup.mockResolvedValue(coachingGroup());
+    renderScreen();
+    await screen.findByTestId('group-workout');
+    const { fetchPreviousExercises } = jest.requireMock('../workouts/previousExerciseQueries') as {
+      fetchPreviousExercises: jest.Mock;
+    };
+    fireEvent.press(screen.getByTestId('group-workout-tabs-ana'));
+    await waitFor(() => expect(fetchPreviousExercises).toHaveBeenCalledWith('ana'));
+    expect(screen.getByTestId('group-workout')).toHaveTextContent(/last time for Ana/);
   });
 
   it('cancels the group workout, by that name', async () => {

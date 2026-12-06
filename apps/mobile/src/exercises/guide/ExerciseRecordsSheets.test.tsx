@@ -99,20 +99,20 @@ describe('the History sheet', () => {
     expect(screen.queryByTestId('history-history-1-pr')).toBeNull();
   });
 
-  it("shows a unilateral set's two sides once where they match, both where they don't", async () => {
+  it("names a unilateral set's sides, Left first -- once with 'each' where they match", async () => {
     jest
       .mocked(fetchExerciseLogs)
       .mockResolvedValue([
         log(3, '2026-11-20T10:00:00Z', [
           set(0, 12, 10, { side: 'left' }),
           set(0, 12, 10, { side: 'right' }),
-          set(1, 12, 9, { side: 'left' }),
           set(1, 12, 8, { side: 'right' }),
+          set(1, 12, 9, { side: 'left' }),
         ]),
       ]);
     renderHistory();
     const session = await screen.findByTestId('history-history-0');
-    expect(session).toHaveTextContent(/12kg × 10.*12kg × 9 \/ 12kg × 8/);
+    expect(session).toHaveTextContent(/12kg × 10 each.*L 12kg × 9 · R 12kg × 8/);
     expect(session).not.toHaveTextContent(/12kg × 10 \/ 12kg × 10/);
   });
 
