@@ -1,16 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Linking,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { AppCard } from '../design/AppCard';
-import { AppHeader } from '../design/AppHeader';
 import { PrimaryButton, SecondaryButton, TextButton } from '../design/Button';
 import { SectionHeader } from '../design/SectionHeader';
 import { Text } from '../design/Text';
@@ -29,6 +21,7 @@ import {
 } from './gymSearch';
 import { fetchRecentGyms } from './workoutGyms';
 import { Press } from '../design/Press';
+import { PageSheet } from '../design/PageSheet';
 
 /** How long typing rests before Apple Maps is searched. */
 const SEARCH_DEBOUNCE_MS = 350;
@@ -278,201 +271,187 @@ export function GymPicker({
       : null;
 
   return (
-    <Modal
+    <PageSheet
       visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      title="Choose Your Gym"
+      onClose={onClose}
+      testID={testID}
+      style={styles.page}
     >
-      <View testID={testID} style={styles.page}>
-        <AppHeader
-          title="Choose Your Gym"
-          safeArea={false}
-          rightAction={{
-            icon: 'x',
-            onPress: onClose,
-            accessibilityLabel: 'Close',
-            testID: `${testID}-close`,
-          }}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        // Scrolling puts the keyboard away, so it never covers the gyms.
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+      >
+        <TextInput
+          testID={`${testID}-search`}
+          placeholder={searchable ? 'Search gyms by name or area' : "Your gym's name"}
+          value={query}
+          onChangeText={setQuery}
+          autoCapitalize="words"
+          returnKeyType="search"
+          leftAccessory={<Feather name="search" size={18} color={colors.textMuted} />}
+          accessibilityLabel={searchable ? 'Search gyms' : "Your gym's name"}
         />
-        <ScrollView
-          contentContainerStyle={styles.content}
-          // Scrolling puts the keyboard away, so it never covers the gyms.
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-        >
-          <TextInput
-            testID={`${testID}-search`}
-            placeholder={searchable ? 'Search gyms by name or area' : "Your gym's name"}
-            value={query}
-            onChangeText={setQuery}
-            autoCapitalize="words"
-            returnKeyType="search"
-            leftAccessory={<Feather name="search" size={18} color={colors.textMuted} />}
-            accessibilityLabel={searchable ? 'Search gyms' : "Your gym's name"}
-          />
 
-          {searchable && typed.length < 2 ? (
-            <View style={styles.nearby}>
-              {nearby.status === 'idle' || nearby.status === 'locating' ? (
-                <SecondaryButton
-                  testID={`${testID}-nearby`}
-                  label="Find Gyms Near Me"
-                  icon="navigation"
-                  size="md"
-                  loading={nearby.status === 'locating'}
-                  onPress={() => void findNearby()}
-                />
-              ) : null}
-              {nearby.status === 'denied' ? (
-                <View testID={`${testID}-denied`} style={styles.notice}>
-                  <Text style={styles.noticeText}>
-                    Location is off for Progresso, so search for your gym by name -- or allow it in
-                    iPhone Settings to find gyms near you.
-                  </Text>
-                  <TextButton
-                    testID={`${testID}-settings`}
-                    label="Open iPhone Settings"
-                    onPress={() => void Linking.openSettings()}
-                  />
-                </View>
-              ) : null}
-              {nearby.status === 'unavailable' || nearby.status === 'failed' ? (
-                <Text testID={`${testID}-nearby-failed`} style={styles.noticeText}>
-                  {"Couldn't find where you are right now. Search for your gym by name instead."}
+        {searchable && typed.length < 2 ? (
+          <View style={styles.nearby}>
+            {nearby.status === 'idle' || nearby.status === 'locating' ? (
+              <SecondaryButton
+                testID={`${testID}-nearby`}
+                label="Find Gyms Near Me"
+                icon="navigation"
+                size="md"
+                loading={nearby.status === 'locating'}
+                onPress={() => void findNearby()}
+              />
+            ) : null}
+            {nearby.status === 'denied' ? (
+              <View testID={`${testID}-denied`} style={styles.notice}>
+                <Text style={styles.noticeText}>
+                  Location is off for Progresso, so search for your gym by name -- or allow it in
+                  iPhone Settings to find gyms near you.
                 </Text>
-              ) : null}
-              {nearby.status === 'found' && nearby.gyms.length === 0 ? (
-                <Text testID={`${testID}-nearby-none`} style={styles.noticeText}>
-                  No gyms found near you. Search for yours by name instead.
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-
-          {!searchable ? (
-            <Text testID={`${testID}-no-maps`} style={styles.noticeText}>
-              Searching Apple Maps for gyms needs an iPhone. Type your gym&apos;s name to use it.
-            </Text>
-          ) : null}
-
-          {onMap.length > 0 && region ? (
-            <View style={styles.mapWrap}>
-              <MapView
-                testID={`${testID}-map`}
-                style={styles.map}
-                region={region}
-                showsUserLocation={here !== null}
-                pitchEnabled={false}
-                rotateEnabled={false}
-                accessibilityLabel={`Map of the ${onMap.length} gyms found`}
-              >
-                {onMap.map((gym, index) => (
-                  <Marker
-                    key={`${gym.name}-${index}`}
-                    coordinate={{ latitude: gym.latitude!, longitude: gym.longitude! }}
-                    title={gym.name}
-                    description={gym.address}
-                    pinColor={chosen && sameGym(chosen, gym) ? accentColor : colors.textMuted}
-                    onPress={() => setChosen(gym)}
-                  />
-                ))}
-              </MapView>
-            </View>
-          ) : null}
-
-          {searching ? <ActivityIndicator style={styles.spinner} color={accentColor} /> : null}
-
-          {shown.map((group) => (
-            <View key={group.key} style={styles.group} testID={`${testID}-${group.key}-list`}>
-              <SectionHeader label={group.title} />
-              <AppCard style={styles.list}>
-                {group.gyms.map((gym, index) => (
-                  <GymRow
-                    key={`${gym.name}-${gym.address}-${index}`}
-                    testID={`${testID}-${group.key}-${index}`}
-                    gym={gym}
-                    chosen={chosen !== null && sameGym(chosen, gym)}
-                    onPress={() => setChosen(gym)}
-                    divider={index > 0}
-                    accentColor={accentColor}
-                  />
-                ))}
-              </AppCard>
-            </View>
-          ))}
-
-          {typed.length >= 2 && results !== null && results.length === 0 && searchable ? (
-            <Text testID={`${testID}-none`} style={styles.noticeText}>
-              {searchFailed
-                ? "Couldn't reach Apple Maps just now."
-                : `No gyms found for "${typed}".`}
-            </Text>
-          ) : null}
-
-          {typedGym ? (
-            <AppCard style={styles.list}>
-              <Press
-                lit
-                testID={`${testID}-typed`}
-                style={styles.row}
-                onPress={() => setChosen(typedGym)}
-                accessibilityRole="button"
-                accessibilityLabel={`Use ${typedGym.name} as your gym`}
-              >
-                <Feather name="edit-3" size={18} color={accentColor} />
-                <View style={styles.rowWords}>
-                  <Text style={styles.rowName}>{`Use "${typedGym.name}"`}</Text>
-                  <Text style={styles.rowAddress}>Saved by its name</Text>
-                </View>
-                <Feather
-                  name={chosen && sameGym(chosen, typedGym) ? 'check-circle' : 'circle'}
-                  size={22}
-                  color={chosen && sameGym(chosen, typedGym) ? accentColor : colors.textMuted}
+                <TextButton
+                  testID={`${testID}-settings`}
+                  label="Open iPhone Settings"
+                  onPress={() => void Linking.openSettings()}
                 />
-              </Press>
-            </AppCard>
-          ) : null}
-        </ScrollView>
-
-        <View style={styles.footer}>
-          {chosen ? (
-            <View
-              testID={`${testID}-chosen`}
-              style={[styles.chosen, { backgroundColor: withAlpha(accentColor, 0.1) }]}
-            >
-              <Feather name="map-pin" size={16} color={accentColor} />
-              <Text style={styles.chosenText} numberOfLines={1}>
-                {chosen.name}
+              </View>
+            ) : null}
+            {nearby.status === 'unavailable' || nearby.status === 'failed' ? (
+              <Text testID={`${testID}-nearby-failed`} style={styles.noticeText}>
+                {"Couldn't find where you are right now. Search for your gym by name instead."}
               </Text>
-            </View>
-          ) : null}
-          <PrimaryButton
-            testID={`${testID}-confirm`}
-            label="Confirm Gym"
-            disabled={!chosen}
-            onPress={() => chosen && onConfirm(chosen)}
-            accentColor={accentColor}
-            onAccentColor={onAccentColor}
+            ) : null}
+            {nearby.status === 'found' && nearby.gyms.length === 0 ? (
+              <Text testID={`${testID}-nearby-none`} style={styles.noticeText}>
+                No gyms found near you. Search for yours by name instead.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {!searchable ? (
+          <Text testID={`${testID}-no-maps`} style={styles.noticeText}>
+            Searching Apple Maps for gyms needs an iPhone. Type your gym&apos;s name to use it.
+          </Text>
+        ) : null}
+
+        {onMap.length > 0 && region ? (
+          <View style={styles.mapWrap}>
+            <MapView
+              testID={`${testID}-map`}
+              style={styles.map}
+              region={region}
+              showsUserLocation={here !== null}
+              pitchEnabled={false}
+              rotateEnabled={false}
+              accessibilityLabel={`Map of the ${onMap.length} gyms found`}
+            >
+              {onMap.map((gym, index) => (
+                <Marker
+                  key={`${gym.name}-${index}`}
+                  coordinate={{ latitude: gym.latitude!, longitude: gym.longitude! }}
+                  title={gym.name}
+                  description={gym.address}
+                  pinColor={chosen && sameGym(chosen, gym) ? accentColor : colors.textMuted}
+                  onPress={() => setChosen(gym)}
+                />
+              ))}
+            </MapView>
+          </View>
+        ) : null}
+
+        {searching ? <ActivityIndicator style={styles.spinner} color={accentColor} /> : null}
+
+        {shown.map((group) => (
+          <View key={group.key} style={styles.group} testID={`${testID}-${group.key}-list`}>
+            <SectionHeader label={group.title} />
+            <AppCard style={styles.list}>
+              {group.gyms.map((gym, index) => (
+                <GymRow
+                  key={`${gym.name}-${gym.address}-${index}`}
+                  testID={`${testID}-${group.key}-${index}`}
+                  gym={gym}
+                  chosen={chosen !== null && sameGym(chosen, gym)}
+                  onPress={() => setChosen(gym)}
+                  divider={index > 0}
+                  accentColor={accentColor}
+                />
+              ))}
+            </AppCard>
+          </View>
+        ))}
+
+        {typed.length >= 2 && results !== null && results.length === 0 && searchable ? (
+          <Text testID={`${testID}-none`} style={styles.noticeText}>
+            {searchFailed ? "Couldn't reach Apple Maps just now." : `No gyms found for "${typed}".`}
+          </Text>
+        ) : null}
+
+        {typedGym ? (
+          <AppCard style={styles.list}>
+            <Press
+              lit
+              testID={`${testID}-typed`}
+              style={styles.row}
+              onPress={() => setChosen(typedGym)}
+              accessibilityRole="button"
+              accessibilityLabel={`Use ${typedGym.name} as your gym`}
+            >
+              <Feather name="edit-3" size={18} color={accentColor} />
+              <View style={styles.rowWords}>
+                <Text style={styles.rowName}>{`Use "${typedGym.name}"`}</Text>
+                <Text style={styles.rowAddress}>Saved by its name</Text>
+              </View>
+              <Feather
+                name={chosen && sameGym(chosen, typedGym) ? 'check-circle' : 'circle'}
+                size={22}
+                color={chosen && sameGym(chosen, typedGym) ? accentColor : colors.textMuted}
+              />
+            </Press>
+          </AppCard>
+        ) : null}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        {chosen ? (
+          <View
+            testID={`${testID}-chosen`}
+            style={[styles.chosen, { backgroundColor: withAlpha(accentColor, 0.1) }]}
+          >
+            <Feather name="map-pin" size={16} color={accentColor} />
+            <Text style={styles.chosenText} numberOfLines={1}>
+              {chosen.name}
+            </Text>
+          </View>
+        ) : null}
+        <PrimaryButton
+          testID={`${testID}-confirm`}
+          label="Confirm Gym"
+          disabled={!chosen}
+          onPress={() => chosen && onConfirm(chosen)}
+          accentColor={accentColor}
+          onAccentColor={onAccentColor}
+        />
+        {current && onRemove ? (
+          <TextButton
+            testID={`${testID}-remove`}
+            label="Remove Gym"
+            destructive
+            onPress={onRemove}
           />
-          {current && onRemove ? (
-            <TextButton
-              testID={`${testID}-remove`}
-              label="Remove Gym"
-              destructive
-              onPress={onRemove}
-            />
-          ) : null}
-        </View>
+        ) : null}
       </View>
-    </Modal>
+    </PageSheet>
   );
 }
 
 const styles = StyleSheet.create({
+  // Under the sheet's header, a little room before its content.
   page: {
-    flex: 1,
-    backgroundColor: colors.background,
     paddingTop: spacing.md,
   },
   content: {

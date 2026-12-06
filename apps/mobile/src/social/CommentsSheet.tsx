@@ -1,8 +1,8 @@
 import { useRef } from 'react';
-import { Modal, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { AppHeader } from '../design/AppHeader';
-import { colors, spacing } from '../design/theme';
+import { ScrollView, StyleSheet, type ScrollViewInstance } from 'react-native';
+import { spacing } from '../design/theme';
 import { WorkoutComments } from './WorkoutComments';
+import { PageSheet } from '../design/PageSheet';
 
 /**
  * A workout's comments in a sheet over Feed (Harbir's ask, 2026-12-05: "easy and quick to just
@@ -30,55 +30,38 @@ export function CommentsSheet({
   // The newest comments and the box stay in view as the comments come in and grow.
   const toEnd = (animated: boolean) => scrollRef.current?.scrollToEnd({ animated });
   return (
-    <Modal
+    <PageSheet
       visible={workoutId !== null}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      title="Comments"
+      onClose={onClose}
+      testID="comments-sheet"
     >
-      <View testID="comments-sheet" style={styles.page}>
-        <AppHeader
-          title="Comments"
-          safeArea={false}
-          rightAction={{
-            icon: 'x',
-            onPress: onClose,
-            accessibilityLabel: 'Close',
-            testID: 'comments-sheet-close',
-          }}
-        />
-        <ScrollView
-          ref={scrollRef}
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          // The keyboard's height is taken off the scroll natively, so the box sits just above it.
-          automaticallyAdjustKeyboardInsets
-          contentContainerStyle={styles.content}
-          onContentSizeChange={() => toEnd(false)}
-        >
-          {workoutId ? (
-            <WorkoutComments
-              inSheet
-              testID="comments-sheet-comments"
-              workoutId={workoutId}
-              accentColor={accentColor}
-              onAccentColor={onAccentColor}
-              onOpenPerson={onOpenPerson}
-              onPosted={() => requestAnimationFrame(() => toEnd(true))}
-            />
-          ) : null}
-        </ScrollView>
-      </View>
-    </Modal>
+      <ScrollView
+        ref={scrollRef}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        // The keyboard's height is taken off the scroll natively, so the box sits just above it.
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.content}
+        onContentSizeChange={() => toEnd(false)}
+      >
+        {workoutId ? (
+          <WorkoutComments
+            inSheet
+            testID="comments-sheet-comments"
+            workoutId={workoutId}
+            accentColor={accentColor}
+            onAccentColor={onAccentColor}
+            onOpenPerson={onOpenPerson}
+            onPosted={() => requestAnimationFrame(() => toEnd(true))}
+          />
+        ) : null}
+      </ScrollView>
+    </PageSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  // A native Modal opens its own window, so it takes the ground itself.
-  page: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl,

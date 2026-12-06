@@ -1,7 +1,7 @@
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { AppHeader } from '../design/AppHeader';
-import { colors, spacing } from '../design/theme';
+import { ScrollView, StyleSheet } from 'react-native';
+import { spacing } from '../design/theme';
 import { RankExplainer } from './RankExplainer';
+import { PageSheet } from '../design/PageSheet';
 
 /**
  * How ranks work, as a page of its own over whatever opened it -- an iPhone page sheet, swiped
@@ -10,35 +10,23 @@ import { RankExplainer } from './RankExplainer';
  */
 export function RankExplainerPage({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
-    <Modal
+    <PageSheet
       visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      title="How Ranks Work"
+      onClose={onClose}
+      testID="rank-explainer-page"
+      style={styles.page}
     >
-      <View testID="rank-explainer-page" style={styles.page}>
-        <AppHeader
-          title="How Ranks Work"
-          safeArea={false}
-          rightAction={{
-            icon: 'x',
-            onPress: onClose,
-            accessibilityLabel: 'Close',
-            testID: 'rank-explainer-page-close',
-          }}
-        />
-        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
-          <RankExplainer />
-        </ScrollView>
-      </View>
-    </Modal>
+      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
+        <RankExplainer />
+      </ScrollView>
+    </PageSheet>
   );
 }
 
 const styles = StyleSheet.create({
+  // Under the sheet's header, a little room before its content.
   page: {
-    flex: 1,
-    backgroundColor: colors.background,
     paddingTop: spacing.md,
   },
   content: {

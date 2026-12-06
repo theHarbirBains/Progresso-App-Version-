@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { AppHeader } from '../design/AppHeader';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
@@ -11,6 +10,7 @@ import { useFramingGesture } from '../profile/montage/useFramingGesture';
 import type { SharePhoto } from './sharePhoto';
 import { ScaledStory } from './ShareCard';
 import { STORY_CANVAS } from './storyLayout';
+import { PageSheet } from '../design/PageSheet';
 
 /** How much of the stage's height the card takes: room to see the rest of the photo round it. */
 const CARD_SHARE = 0.86;
@@ -74,109 +74,88 @@ export function SharePhotoFramer({
   }
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
-      <View testID={testID} style={styles.page}>
-        <AppHeader
-          title="Adjust Photo"
-          safeArea={false}
-          rightAction={{
-            icon: 'x',
-            onPress: onClose,
-            accessibilityLabel: 'Close',
-            testID: `${testID}-close`,
-          }}
-        />
-        <View style={styles.body}>
-          <Text style={styles.hint}>
-            Drag to move it, pinch to zoom. What&apos;s inside the frame is what the card shows.
-          </Text>
-          <View
-            testID={`${testID}-stage`}
-            style={styles.stage}
-            onLayout={handleStageLayout}
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel="Your photo in the card"
-            accessibilityValue={{ text: `Zoom ${(frame?.zoom ?? 1).toFixed(1)} times` }}
-            accessibilityActions={framing.accessibilityActions}
-            onAccessibilityAction={framing.onAccessibilityAction}
-            {...framing.panHandlers}
-          >
-            {rect ? (
-              <>
-                {/* The whole photo, faint, so what's outside the frame shows. */}
-                <Image
-                  source={photo.source}
-                  style={[
-                    styles.around,
-                    {
-                      left: boxLeft + rect.left,
-                      top: boxTop + rect.top,
-                      width: rect.width,
-                      height: rect.height,
-                    },
-                  ]}
-                  contentFit="cover"
-                  cachePolicy="memory-disk"
-                  accessibilityIgnoresInvertColors
-                />
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.card,
-                    { left: boxLeft, top: boxTop, width: box.width, height: box.height },
-                  ]}
-                >
-                  <ScaledStory testID={`${testID}-story`} width={box.width} height={box.height}>
-                    {renderStory({ ...photo, frame })}
-                  </ScaledStory>
-                </View>
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.outline,
-                    {
-                      left: boxLeft,
-                      top: boxTop,
-                      width: box.width,
-                      height: box.height,
-                      borderColor: accentColor,
-                    },
-                  ]}
-                />
-              </>
-            ) : null}
-          </View>
-          <PrimaryButton
-            testID={`${testID}-done`}
-            label="Done"
-            onPress={() => onDone(frame)}
-            accentColor={accentColor}
-            onAccentColor={onAccentColor}
-          />
-          {frame ? (
-            <TextButton
-              testID={`${testID}-reset`}
-              label="Use Automatic"
-              onPress={() => setFrame(null)}
-            />
+    <PageSheet visible={visible} title="Adjust Photo" onClose={onClose} testID={testID}>
+      <View style={styles.body}>
+        <Text style={styles.hint}>
+          Drag to move it, pinch to zoom. What&apos;s inside the frame is what the card shows.
+        </Text>
+        <View
+          testID={`${testID}-stage`}
+          style={styles.stage}
+          onLayout={handleStageLayout}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Your photo in the card"
+          accessibilityValue={{ text: `Zoom ${(frame?.zoom ?? 1).toFixed(1)} times` }}
+          accessibilityActions={framing.accessibilityActions}
+          onAccessibilityAction={framing.onAccessibilityAction}
+          {...framing.panHandlers}
+        >
+          {rect ? (
+            <>
+              {/* The whole photo, faint, so what's outside the frame shows. */}
+              <Image
+                source={photo.source}
+                style={[
+                  styles.around,
+                  {
+                    left: boxLeft + rect.left,
+                    top: boxTop + rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                  },
+                ]}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                accessibilityIgnoresInvertColors
+              />
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.card,
+                  { left: boxLeft, top: boxTop, width: box.width, height: box.height },
+                ]}
+              >
+                <ScaledStory testID={`${testID}-story`} width={box.width} height={box.height}>
+                  {renderStory({ ...photo, frame })}
+                </ScaledStory>
+              </View>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.outline,
+                  {
+                    left: boxLeft,
+                    top: boxTop,
+                    width: box.width,
+                    height: box.height,
+                    borderColor: accentColor,
+                  },
+                ]}
+              />
+            </>
           ) : null}
         </View>
+        <PrimaryButton
+          testID={`${testID}-done`}
+          label="Done"
+          onPress={() => onDone(frame)}
+          accentColor={accentColor}
+          onAccentColor={onAccentColor}
+        />
+        {frame ? (
+          <TextButton
+            testID={`${testID}-reset`}
+            label="Use Automatic"
+            onPress={() => setFrame(null)}
+          />
+        ) : null}
       </View>
-    </Modal>
+    </PageSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   body: {
     flex: 1,
     gap: spacing.lg,
