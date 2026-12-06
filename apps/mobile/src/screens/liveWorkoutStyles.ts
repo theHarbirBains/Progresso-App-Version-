@@ -409,9 +409,12 @@ export const liveWorkoutStyles = StyleSheet.create({
     ...typeScale.label,
     color: colors.textMuted,
   },
+  // A set ticked done where sets don't save as they're typed (Log a Past Workout, Edit Workout, a
+  // group's editor): it fills exactly as a live set does once done -- the raised surface, today's
+  // figure in ink (Meet Day), never an amber tint.
   setInputCompleted: {
-    borderColor: colors.borderHero,
-    backgroundColor: colors.surfaceHero,
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.hairline,
   },
   setCompleteButton: {
     width: minTouchTarget,
