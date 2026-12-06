@@ -1,13 +1,13 @@
-import { Feather } from '@expo/vector-icons';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SecondaryButton } from '../../design/Button';
 import { Glyph } from '../../design/Glyph';
 import { SegmentedControl } from '../../design/SegmentedControl';
 import { Skeleton } from '../../design/Skeleton';
+import { StatTiles, type StatTile } from '../../design/StatTiles';
 import { Text } from '../../design/Text';
 import { colors, radii, spacing, typeScale } from '../../design/theme';
-import { Columns, Ring } from '../preview/healthCharts';
+import { Ring } from '../preview/healthCharts';
 import { HealthFailed, HealthPrompt } from '../preview/healthParts';
 import {
   anythingRead,
@@ -15,7 +15,6 @@ import {
   METRIC_INFO,
   PERIOD_CAPTION,
   steadinessWhen,
-  type Change,
   type HealthPeriod,
   type MetricKey,
   type PeriodFigures,
@@ -24,16 +23,14 @@ import type { IPhoneHealthRead } from './iphoneHealthRead';
 import { useIPhoneHealth, type IPhoneHealth as IPhoneHealthState } from './useIPhoneHealth';
 
 // iPhone-only Health (Harbir's brief, 2026-11-27, approved as a design; made real in Phase 5; Meet
-// Day since 2026-12-05): what Health shows someone whose only device is an iPhone -- what an iPhone
-// measures by itself, at a glance. Activity (steps, walking and running distance, flights climbed)
-// and Mobility (walking speed, steadiness, asymmetry, double support time): steps the one big
-// figure with its ring against the person's typical day (kept -- his pick), the rest rows on
-// hairlines, each its figure in mono, the period's columns in chalk and how it compares with the
-// days before -- for today, the last 7 days or the last 30. Read from Apple Health on the phone,
-// never stored (useIPhoneHealth). No sleep and no heart: an iPhone alone can't measure them
-// reliably. A figure that isn't there says why, never 0.
-
-type FeatherName = ComponentProps<typeof Feather>['name'];
+// Day since 2026-12-05; square widgets since his ask the same day -- "the bar charts are pointless
+// everywhere"): what Health shows someone whose only device is an iPhone -- what an iPhone measures
+// by itself, at a glance. Steps the one wide widget with its ring against the person's typical day
+// (kept -- his pick), then Activity (walking and running distance, flights climbed) and Mobility
+// (walking speed, steadiness, asymmetry, double support time) as square widgets, each its figure
+// in mono over how it compares with the days before -- for today, the last 7 days or the last 30.
+// Read from Apple Health on the phone, never stored (useIPhoneHealth). No sleep and no heart: an
+// iPhone alone can't measure them reliably. A figure that isn't there is a dash and why, never 0.
 
 const PERIODS: { label: string; value: HealthPeriod }[] = [
   { label: 'Day', value: 'day' },
@@ -49,114 +46,49 @@ function formatValue(metric: MetricKey, value: number): string {
   });
 }
 
-/** How it compares: an arrow and a few words, never coloured as good or bad. */
-function ChangeLine({ change, testID }: { change: Change; testID?: string }) {
-  const icon: FeatherName =
-    change.direction === 'up'
-      ? 'arrow-up-right'
-      : change.direction === 'down'
-        ? 'arrow-down-right'
-        : 'minus';
-  return (
-    <View testID={testID} style={styles.change}>
-      <Glyph icon={icon} size={12} color={colors.textSecondary} />
-      <Text style={styles.changeText} numberOfLines={2}>
-        {change.text}
-      </Text>
-    </View>
-  );
+/** A unit as it follows its figure: "%" close, any other a space apart. */
+function unitOf(metric: MetricKey): string {
+  return METRIC_INFO[metric].unit;
 }
 
-/** A chart's start, middle and end, under it. */
-function Axis({ labels }: { labels: [string, string, string] }) {
-  return (
-    <View style={styles.axis}>
-      {labels.map((label, i) => (
-        <Text
-          key={i}
-          style={[styles.axisLabel, i === 1 && styles.axisMiddle, i === 2 && styles.axisEnd]}
-          numberOfLines={1}
-        >
-          {label}
-        </Text>
-      ))}
-    </View>
-  );
-}
-
-/** Where a figure isn't: a dash and why -- never a 0. */
-function NotMeasured({ reason, testID }: { reason: string; testID?: string }) {
-  return (
-    <View testID={testID} style={styles.notMeasured}>
-      <Text style={styles.dash}>—</Text>
-      <View style={styles.notMeasuredLine}>
-        <Glyph icon="clock" size={12} color={colors.textMuted} />
-        <Text style={styles.notMeasuredText} numberOfLines={3}>
-          {reason}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-/** Whether a chart has anything to draw. */
-function drawable(chart: (number | null)[]): boolean {
-  return chart.some((v) => v !== null && v > 0);
-}
-
-/** A part of the page: a section on a hairline with its heading plain, and a line under it. */
-function Part({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <View style={styles.part}>
-      <View style={styles.partHead}>
-        <Text style={styles.partTitle} accessibilityRole="header">
-          {title}
-        </Text>
-        {note ? <Text style={styles.partNote}>{note}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-// --- Activity ---------------------------------------------------------------------------------
-
-/** Steps: the one big figure, its ring against the days before beside it, and the period's columns. */
-function StepsHero({
-  period,
-  figures,
-  accent,
-}: {
-  period: HealthPeriod;
-  figures: PeriodFigures;
-  accent: string;
-}) {
+/** Steps: the one wide widget, its ring against the person's typical day beside it. */
+function stepsTile(period: HealthPeriod, figures: PeriodFigures, accent: string): StatTile {
   const percent = figures.ratio !== null ? Math.round(figures.ratio * 100) : null;
-  return (
-    <View testID="iphone-health-steps" style={styles.hero}>
-      <View style={styles.heroTop}>
-        <View style={styles.flex}>
-          {figures.value === null ? (
-            <NotMeasured reason={figures.missing ?? 'Not measured yet'} />
-          ) : (
-            <>
-              <Text
-                testID="iphone-health-steps-value"
-                style={styles.heroValue}
-                accessibilityLabel={`${formatValue('steps', figures.value)} steps${period === 'day' ? ' today' : ' a day'}`}
-              >
-                {formatValue('steps', figures.value)}
-              </Text>
-              <Text style={styles.heroLabel}>
-                {period === 'day' ? 'Steps today' : 'Steps a day'}
-                {figures.total !== undefined
-                  ? ` · ${figures.total.toLocaleString('en-US')} in all`
-                  : ''}
-              </Text>
-            </>
-          )}
-        </View>
-        {figures.value !== null && figures.ratio !== null && percent !== null ? (
+  const label = period === 'day' ? 'Steps today' : 'Steps a day';
+  if (figures.value === null) {
+    return {
+      key: 'steps',
+      testID: 'iphone-health-steps',
+      wide: true,
+      label,
+      value: '—',
+      note: figures.missing ?? 'Not measured yet',
+    };
+  }
+  const value = formatValue('steps', figures.value);
+  const note = [
+    figures.change?.text ?? null,
+    figures.total !== undefined ? `${figures.total.toLocaleString('en-US')} in all` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    key: 'steps',
+    testID: 'iphone-health-steps',
+    wide: true,
+    label,
+    value,
+    note: note || null,
+    accessibilityLabel: [
+      `${value} steps${period === 'day' ? ' today' : ' a day'}`,
+      percent !== null ? `${percent}% ${figures.ratioLabel}` : null,
+      note || null,
+    ]
+      .filter(Boolean)
+      .join(', '),
+    beside:
+      percent !== null && figures.ratio !== null ? (
+        <View style={styles.ringBlock}>
           <Ring
             testID="iphone-health-steps-ring"
             size={84}
@@ -166,147 +98,74 @@ function StepsHero({
           >
             <Text style={styles.ringValue}>{percent}%</Text>
           </Ring>
-        ) : null}
-      </View>
-      {figures.value !== null ? (
-        <>
-          {percent !== null ? (
-            <Text style={styles.ringCaption}>
-              {percent}% {figures.ratioLabel}
-            </Text>
-          ) : null}
-          {drawable(figures.chart) ? (
-            <View>
-              <Columns
-                testID="iphone-health-steps-chart"
-                values={figures.chart}
-                highlight={figures.chart.length - 1}
-                band={figures.band}
-                bandReplay={period}
-                height={64}
-                color={accent}
-                gap={period === 'month' ? 2 : period === 'day' ? 3 : 8}
-              />
-              <Axis labels={figures.axis} />
-            </View>
-          ) : null}
-          {figures.change ? (
-            <ChangeLine change={figures.change} testID="iphone-health-steps-change" />
-          ) : null}
-        </>
-      ) : null}
-    </View>
-  );
-}
-
-/**
- * A measure as a row on a hairline: its name (and what it is) beside its figure in mono, then the
- * period's columns and how it compares -- or a dash and why.
- */
-function MeasureRow({
-  metric,
-  period,
-  figures,
-  accent,
-  divider,
-  showWhat,
-}: {
-  metric: 'distance' | 'flights' | 'walkingSpeed' | 'asymmetry' | 'doubleSupport';
-  period: HealthPeriod;
-  figures: PeriodFigures;
-  accent: string;
-  divider: boolean;
-  showWhat?: boolean;
-}) {
-  const info = METRIC_INFO[metric];
-  return (
-    <View testID={`iphone-health-${metric}`} style={[styles.measure, divider && styles.rule]}>
-      <View style={styles.measureHead}>
-        <View style={styles.flex}>
-          <Text style={styles.measureName} numberOfLines={1}>
-            {info.name}
+          <Text style={styles.ringCaption} numberOfLines={2}>
+            {percent}% {figures.ratioLabel}
           </Text>
-          {showWhat ? (
-            <Text style={styles.what} numberOfLines={1}>
-              {info.what}
-            </Text>
-          ) : null}
         </View>
-        {figures.value !== null ? (
-          <Text testID={`iphone-health-${metric}-value`} style={styles.measureValue}>
-            {formatValue(metric, figures.value)}
-            <Text style={styles.unit}>{info.unit === '%' ? '%' : ` ${info.unit}`}</Text>
-          </Text>
-        ) : null}
-      </View>
-      {figures.value === null ? (
-        <NotMeasured
-          reason={figures.missing ?? 'Not measured yet'}
-          testID={`iphone-health-${metric}-missing`}
-        />
-      ) : (
-        <>
-          {drawable(figures.chart) ? (
-            <Columns
-              values={figures.chart}
-              highlight={figures.chart.length - 1}
-              band={figures.band}
-              bandReplay={period}
-              height={30}
-              color={accent}
-              gap={figures.chart.length > 7 ? 1 : 4}
-            />
-          ) : null}
-          {figures.change ? <ChangeLine change={figures.change} /> : null}
-        </>
-      )}
-    </View>
-  );
+      ) : undefined,
+  };
 }
 
-// --- Mobility ---------------------------------------------------------------------------------
+/** A measure as a square widget: its figure over how it compares -- or a dash and why. */
+function measureTile(
+  metric: 'distance' | 'flights' | 'walkingSpeed' | 'asymmetry' | 'doubleSupport',
+  figures: PeriodFigures,
+): StatTile {
+  const info = METRIC_INFO[metric];
+  if (figures.value === null) {
+    return {
+      key: metric,
+      testID: `iphone-health-${metric}`,
+      label: info.name,
+      value: '—',
+      note: figures.missing ?? 'Not measured yet',
+      accessibilityLabel: `${info.name}, ${info.what}, not measured: ${figures.missing ?? 'not measured yet'}`,
+    };
+  }
+  const value = formatValue(metric, figures.value);
+  return {
+    key: metric,
+    testID: `iphone-health-${metric}`,
+    label: info.name,
+    value,
+    unit: unitOf(metric),
+    note: figures.change?.text ?? null,
+    accessibilityLabel: [
+      `${info.name}, ${value} ${unitOf(metric)}`,
+      info.what,
+      figures.change?.text ?? null,
+    ]
+      .filter(Boolean)
+      .join(', '),
+  };
+}
 
 /**
  * Walking steadiness: Apple's own figure and when it was worked out (about weekly). Apple's three
  * levels aren't shown: the library offers no way to ask Apple for them, and Progresso never guesses
  * Apple's cut-offs.
  */
-function SteadinessRow({ read, now }: { read: IPhoneHealthRead; now: Date }) {
+function steadinessTile(read: IPhoneHealthRead, now: Date): StatTile {
   const info = METRIC_INFO.steadiness;
   const steadiness = read.steadiness;
-  return (
-    <View testID="iphone-health-steadiness" style={[styles.measure, styles.rule]}>
-      <View style={styles.measureHead}>
-        <View style={styles.flex}>
-          <Text style={styles.measureName} numberOfLines={1}>
-            {info.name}
-          </Text>
-          <Text style={styles.what} numberOfLines={1}>
-            {info.what}
-          </Text>
-        </View>
-        {steadiness !== null ? (
-          <Text testID="iphone-health-steadiness-value" style={styles.measureValue}>
-            {Math.round(steadiness.pct)}
-            <Text style={styles.unit}>%</Text>
-          </Text>
-        ) : null}
-      </View>
-      {steadiness === null ? (
-        <NotMeasured
-          reason="Needs a few weeks of walking with your iPhone in a pocket"
-          testID="iphone-health-steadiness-missing"
-        />
-      ) : (
-        <View style={styles.change}>
-          <Glyph icon="calendar" size={12} color={colors.textSecondary} />
-          <Text style={styles.changeText} numberOfLines={1}>
-            {steadinessWhen(steadiness.at, now)}
-          </Text>
-        </View>
-      )}
-    </View>
-  );
+  if (steadiness === null) {
+    return {
+      key: 'steadiness',
+      testID: 'iphone-health-steadiness',
+      label: info.name,
+      value: '—',
+      note: 'Needs a few weeks of walking with your iPhone in a pocket',
+    };
+  }
+  return {
+    key: 'steadiness',
+    testID: 'iphone-health-steadiness',
+    label: info.name,
+    value: String(Math.round(steadiness.pct)),
+    unit: '%',
+    note: steadinessWhen(steadiness.at, now),
+    accessibilityLabel: `${info.name}, ${Math.round(steadiness.pct)}%, ${info.what}, ${steadinessWhen(steadiness.at, now)}`,
+  };
 }
 
 // --- The page ---------------------------------------------------------------------------------
@@ -403,60 +262,42 @@ export function IPhoneHealth({
             </Text>
           </View>
 
-          <StepsHero
-            period={period}
-            figures={figuresFor('steps', period, read, now)}
-            accent={accent}
+          <StatTiles
+            testID="iphone-health-hero"
+            arrive
+            tiles={[stepsTile(period, figuresFor('steps', period, read, now), accent)]}
           />
 
-          <Part title="Activity">
-            <View>
-              <MeasureRow
-                metric="distance"
-                period={period}
-                figures={figuresFor('distance', period, read, now)}
-                accent={accent}
-                divider={false}
-              />
-              <MeasureRow
-                metric="flights"
-                period={period}
-                figures={figuresFor('flights', period, read, now)}
-                accent={accent}
-                divider
-              />
-            </View>
-          </Part>
+          <StatTiles
+            testID="iphone-health-activity"
+            title="Activity"
+            arrive
+            firstIndex={1}
+            tiles={[
+              measureTile('distance', figuresFor('distance', period, read, now)),
+              measureTile('flights', figuresFor('flights', period, read, now)),
+            ]}
+          />
 
-          <Part title="Mobility" note="From how you walk with your iPhone in a pocket">
-            <View>
-              <MeasureRow
-                metric="walkingSpeed"
-                period={period}
-                figures={figuresFor('walkingSpeed', period, read, now)}
-                accent={accent}
-                divider={false}
-                showWhat
-              />
-              <SteadinessRow read={read} now={now} />
-              <MeasureRow
-                metric="asymmetry"
-                period={period}
-                figures={figuresFor('asymmetry', period, read, now)}
-                accent={accent}
-                divider
-                showWhat
-              />
-              <MeasureRow
-                metric="doubleSupport"
-                period={period}
-                figures={figuresFor('doubleSupport', period, read, now)}
-                accent={accent}
-                divider
-                showWhat
-              />
+          <View style={styles.part}>
+            <View style={styles.partHead}>
+              <Text style={styles.partTitle} accessibilityRole="header">
+                Mobility
+              </Text>
+              <Text style={styles.partNote}>From how you walk with your iPhone in a pocket</Text>
             </View>
-          </Part>
+            <StatTiles
+              testID="iphone-health-mobility"
+              arrive
+              firstIndex={3}
+              tiles={[
+                measureTile('walkingSpeed', figuresFor('walkingSpeed', period, read, now)),
+                steadinessTile(read, now),
+                measureTile('asymmetry', figuresFor('asymmetry', period, read, now)),
+                measureTile('doubleSupport', figuresFor('doubleSupport', period, read, now)),
+              ]}
+            />
+          </View>
           <Text style={styles.footnote}>
             Read from Apple Health on this iPhone, never stored. Changes are against the days
             before, never judged good or bad.
@@ -481,11 +322,7 @@ export function IPhoneHealth({
 
 const styles = StyleSheet.create({
   page: {
-    gap: spacing.lg,
-  },
-  flex: {
-    flex: 1,
-    minWidth: 0,
+    gap: spacing.xl,
   },
   loading: {
     gap: spacing.sm,
@@ -499,36 +336,23 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
   },
-  hero: {
-    gap: spacing.sm,
-  },
-  heroTop: {
-    flexDirection: 'row',
+  // The steps ring beside its figure, what it measures under it.
+  ringBlock: {
+    width: 96,
     alignItems: 'center',
-    gap: spacing.md,
-  },
-  heroValue: {
-    ...typeScale.figureHero,
-    color: colors.textPrimary,
-  },
-  heroLabel: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
+    gap: spacing.xs,
   },
   ringValue: {
     ...typeScale.figureS,
     color: colors.textPrimary,
   },
   ringCaption: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
+    ...typeScale.caption,
+    color: colors.textMuted,
+    textAlign: 'center',
   },
-  // A part: a section on a hairline (Meet Day), its heading plain.
   part: {
-    gap: spacing.xs,
-    paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairlineStrong,
+    gap: spacing.sm,
   },
   partHead: {
     gap: 2,
@@ -540,77 +364,6 @@ const styles = StyleSheet.create({
   partNote: {
     ...typeScale.footnote,
     color: colors.textMuted,
-  },
-  measure: {
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-  },
-  rule: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairline,
-  },
-  measureHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  measureName: {
-    ...typeScale.headline,
-    color: colors.textPrimary,
-  },
-  what: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-  },
-  measureValue: {
-    ...typeScale.figureM,
-    color: colors.textPrimary,
-  },
-  unit: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-  },
-  change: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  changeText: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
-    flexShrink: 1,
-  },
-  axis: {
-    flexDirection: 'row',
-    marginTop: spacing.xs,
-  },
-  axisLabel: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-    flex: 1,
-  },
-  axisMiddle: {
-    textAlign: 'center',
-  },
-  axisEnd: {
-    textAlign: 'right',
-  },
-  notMeasured: {
-    gap: 2,
-  },
-  dash: {
-    ...typeScale.figureM,
-    color: colors.textMuted,
-  },
-  notMeasuredLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 4,
-  },
-  notMeasuredText: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-    flexShrink: 1,
   },
   footnote: {
     ...typeScale.footnote,

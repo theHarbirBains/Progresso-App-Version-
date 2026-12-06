@@ -1,8 +1,5 @@
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { StatStrip } from '../../design/StatStrip';
-import { Text } from '../../design/Text';
-import { colors, spacing, typeScale } from '../../design/theme';
+import { StatTiles, type StatTile } from '../../design/StatTiles';
 import { addDays, dayKey } from '../../lib/dayKey';
 import { fromKg } from '../../lib/units';
 import { useAllTimeStats } from '../../progress/AllTimeStatsProvider';
@@ -12,18 +9,18 @@ import {
   computeWeeklyWorkoutCounts,
 } from '../../progress/trainingOverTime';
 import { useProgressTheme } from '../../progress/useProgressTheme';
-import { averageBetween, metricInfo } from '../data/healthSummary';
+import { averageBetween, averageOf, metricInfo } from '../data/healthSummary';
 import { hasWearable, hoursMinutes } from '../preview/healthCatalog';
-import { Columns } from '../preview/healthCharts';
 import { HealthNote, HealthPart } from '../preview/healthParts';
-import { type PageProps, pageStyles } from './pageParts';
+import { type PageProps } from './pageParts';
 
-// Training & Recovery (Health's deeper pages): this week's training, then the last 4 weeks of
-// it beside a watch's or ring's sleep and HRV.
+// Training & Recovery (Health's deeper pages): this week's training against last week, then the
+// last 4 weeks' averages beside a watch's or ring's sleep and HRV -- square widgets (Harbir's ask,
+// 2026-12-05: no bar charts).
 
 const TRAINING_WEEKS = 4;
 
-export function TrainingPage({ setup, summary, accent }: PageProps) {
+export function TrainingPage({ setup, summary }: PageProps) {
   const { allWorkouts, allSetHistory } = useAllTimeStats();
   const { weightUnit } = useProgressTheme();
   const wearable = setup !== null && hasWearable(setup) && summary !== null;
@@ -46,105 +43,86 @@ export function TrainingPage({ setup, summary, accent }: PageProps) {
     });
   }, [allSetHistory, allWorkouts, summary, weightUnit]);
   const latest = weeks[weeks.length - 1]!;
+  const before = weeks[weeks.length - 2];
   const volumeText = (v: number) =>
     v >= 1000 ? `${(v / 1000).toFixed(1)}k ${weightUnit}` : `${Math.round(v)} ${weightUnit}`;
-  const rows: { label: string; values: (number | null)[]; latest: string }[] = [
-    { label: 'Volume', values: weeks.map((w) => w.volume), latest: volumeText(latest.volume) },
-    { label: 'Workouts', values: weeks.map((w) => w.workouts), latest: `${latest.workouts}` },
+  const thisWeek: StatTile[] = [
+    {
+      key: 'workouts',
+      testID: 'health-training-week-workouts',
+      label: 'Workouts',
+      value: `${latest.workouts}`,
+      note: before ? `${before.workouts} last week` : null,
+    },
+    {
+      key: 'volume',
+      testID: 'health-training-week-volume',
+      label: 'Weight lifted',
+      value: volumeText(latest.volume),
+      note: before ? `${volumeText(before.volume)} last week` : null,
+    },
+    {
+      key: 'sets',
+      testID: 'health-training-week-sets',
+      label: 'Working sets',
+      value: `${latest.sets}`,
+      note: before ? `${before.sets} last week` : null,
+    },
   ];
-  if (wearable && weeks.some((w) => w.sleep !== null)) {
-    rows.push({
-      label: 'Sleep',
-      values: weeks.map((w) => (w.sleep !== null ? w.sleep / 3600 : null)),
-      latest: latest.sleep !== null ? hoursMinutes(latest.sleep) : '—',
-    });
-  }
-  if (wearable && weeks.some((w) => w.hrv !== null)) {
-    rows.push({
-      label: 'HRV',
-      values: weeks.map((w) => w.hrv),
-      latest: latest.hrv !== null ? `${Math.round(latest.hrv)} ms` : '—',
-    });
-  }
+  const average = (values: (number | null)[]) => averageOf(values);
+  const sleep = wearable ? average(weeks.map((w) => w.sleep)) : null;
+  const hrv = wearable ? average(weeks.map((w) => w.hrv)) : null;
+  const perWeek: StatTile[] = [
+    {
+      key: 'workouts',
+      testID: 'health-training-Workouts',
+      label: 'Workouts a week',
+      value: String(Number(average(weeks.map((w) => w.workouts))!.toFixed(1))),
+    },
+    {
+      key: 'volume',
+      testID: 'health-training-Volume',
+      label: 'Lifted a week',
+      value: volumeText(average(weeks.map((w) => w.volume))!),
+    },
+    ...(sleep !== null
+      ? [
+          {
+            key: 'sleep',
+            testID: 'health-training-Sleep',
+            label: 'Sleep a night',
+            value: hoursMinutes(sleep),
+            note: latest.sleep !== null ? `This week ${hoursMinutes(latest.sleep)}` : null,
+          },
+        ]
+      : []),
+    ...(hrv !== null
+      ? [
+          {
+            key: 'hrv',
+            testID: 'health-training-HRV',
+            label: 'HRV',
+            value: String(Math.round(hrv)),
+            unit: 'ms',
+            note: latest.hrv !== null ? `This week ${Math.round(latest.hrv)} ms` : null,
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <HealthPart first title="This week">
-        <StatStrip
-          figures={[
-            { value: `${latest.workouts}`, label: 'Workouts' },
-            { value: volumeText(latest.volume), label: 'Volume' },
-            { value: `${latest.sets}`, label: 'Sets' },
-          ]}
-        />
+        <StatTiles testID="health-training-this-week" tiles={thisWeek} />
       </HealthPart>
 
       <HealthPart title="Last 4 weeks" testID="health-training-weeks">
-        <View style={styles.weekHeader}>
-          <View style={styles.weekLabelCol} />
-          {weeks.map((week) => (
-            <Text key={week.label} style={styles.weekHeaderText}>
-              {week.label}
-            </Text>
-          ))}
-          <View style={styles.weekLatestCol} />
-        </View>
-        {rows.map((row) => (
-          <View key={row.label} testID={`health-training-${row.label}`} style={styles.weekRow}>
-            <Text style={styles.weekLabel}>{row.label}</Text>
-            <View style={pageStyles.flex}>
-              <Columns
-                values={row.values}
-                highlight={row.values.length - 1}
-                height={30}
-                color={accent}
-                gap={10}
-              />
-            </View>
-            <Text style={styles.weekLatest}>{row.latest}</Text>
-          </View>
-        ))}
+        <StatTiles tiles={perWeek} />
         <HealthNote>
-          {rows.length > 2
-            ? 'Training from Progresso, sleep and HRV from your watch or ring, week by week from Monday.'
-            : 'Your training, week by week from Monday, from Progresso.'}
+          {perWeek.length > 2
+            ? 'Averages a week from Monday: training from Progresso, sleep and HRV from your watch or ring.'
+            : 'Averages a week from Monday, from your training in Progresso.'}
         </HealthNote>
       </HealthPart>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  weekHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  weekHeaderText: {
-    ...typeScale.footnote,
-    color: colors.textMuted,
-    flex: 1,
-    textAlign: 'center',
-  },
-  weekLabelCol: {
-    width: 64,
-  },
-  weekLatestCol: {
-    width: 60,
-  },
-  weekRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-  },
-  weekLabel: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
-    width: 64,
-  },
-  weekLatest: {
-    ...typeScale.figureS,
-    color: colors.textPrimary,
-    width: 60,
-    textAlign: 'right',
-  },
-});

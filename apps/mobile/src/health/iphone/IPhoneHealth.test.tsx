@@ -45,16 +45,19 @@ describe('iPhone-only Health', () => {
     expect(screen.getByTestId('iphone-health-steps-ring')).toHaveTextContent('108%');
     // Two months of steps: today against your typical day (Phase 6's usual).
     expect(screen.getByText('108% of your typical day')).toBeTruthy();
-    expect(screen.getByTestId('iphone-health-steps-change')).toHaveTextContent(
+    expect(screen.getByTestId('iphone-health-steps-note')).toHaveTextContent(
       /640 more than your typical day/,
     );
-    expect(screen.getByTestId('iphone-health-distance-value')).toHaveTextContent('6.1 km');
-    expect(screen.getByTestId('iphone-health-flights-value')).toHaveTextContent('9 flights');
-    expect(screen.getByTestId('iphone-health-steadiness-value')).toHaveTextContent('92%');
+    // Each measure a square widget -- no columns.
+    expect(screen.getByTestId('iphone-health-distance')).toHaveTextContent(/6\.1.*km/);
+    expect(screen.getByTestId('iphone-health-flights')).toHaveTextContent(/9.*flights/);
+    expect(screen.getByTestId('iphone-health-steadiness')).toHaveTextContent(/92.*%/);
+    expect(screen.queryByTestId('iphone-health-steps-chart')).toBeNull();
     // Apple's levels aren't guessed: its own percentage, and when it was worked out.
     expect(screen.queryByText('OK')).toBeNull();
     // Walking speed not measured today: a dash and why, never 0.
-    expect(screen.getByTestId('iphone-health-walkingSpeed-missing')).toHaveTextContent(
+    expect(screen.getByTestId('iphone-health-walkingSpeed-value')).toHaveTextContent('—');
+    expect(screen.getByTestId('iphone-health-walkingSpeed-note')).toHaveTextContent(
       /Not measured yet today/,
     );
     expect(screen.getByText(/never stored/)).toBeTruthy();
@@ -67,7 +70,7 @@ describe('iPhone-only Health', () => {
     expect(screen.getByTestId('iphone-health-period-caption')).toHaveTextContent(
       'Last 7 days · daily average',
     );
-    expect(screen.getByTestId('iphone-health-walkingSpeed-value')).toHaveTextContent('4.8 km/h');
+    expect(screen.getByTestId('iphone-health-walkingSpeed')).toHaveTextContent(/4\.8.*km\/h/);
   });
 
   it('offers to connect Apple Health before it’s been asked -- one card, not empty tiles', () => {

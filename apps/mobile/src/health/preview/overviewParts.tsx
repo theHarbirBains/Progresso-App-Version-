@@ -1,68 +1,75 @@
-import { type ReactNode, useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { inlineFigure } from '../../design/FigureLine';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Skeleton } from '../../design/Skeleton';
-import { Text } from '../../design/Text';
+import { StatTiles } from '../../design/StatTiles';
 import { colors, radii, spacing, typeScale } from '../../design/theme';
+import { fromKg } from '../../lib/units';
+import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 import { useAllTimeStats } from '../../progress/AllTimeStatsProvider';
 import { computeWeeklyVolumeKg, computeWeeklyWorkoutCounts } from '../../progress/trainingOverTime';
-import { Columns } from './healthCharts';
-import { HealthOpenPart } from './healthParts';
+import { useProgressTheme } from '../../progress/useProgressTheme';
+import { useAppTheme } from '../../theme/appThemeContext';
 
 // The parts Health's overview shares between its first page and a watch's (HealthOverview,
-// WearableOverview): the page's scroll, its placeholders while it's read, and Training.
+// WearableOverview): the page's scroll and its arrival, its placeholders while it's read, and
+// Training.
 
 /**
- * Training, Progresso's own and always here: this week's workouts over the last 4 weeks' volume.
- * Read from the all-time history already loaded for the app.
+ * Training, Progresso's own and always here: this week's workouts and weight lifted as two
+ * widgets, each against last week (Harbir's ask, 2026-12-05: no bar charts). Read from the
+ * all-time history already loaded for the app; either opens Training & Recovery.
  */
 export function TrainingPart({
-  accent,
   wearable,
-  first,
+  first = false,
   onOpen,
+  firstIndex = 0,
 }: {
-  accent: string;
+  accent?: string;
   wearable: boolean;
+  /** The page's first part: no room above it. */
   first?: boolean;
   onOpen: () => void;
+  /** Where its widgets come in the page's arrival. */
+  firstIndex?: number;
 }) {
   const { allWorkouts, allSetHistory } = useAllTimeStats();
-  const weeks = useMemo(() => computeWeeklyVolumeKg(allSetHistory, 4), [allSetHistory]);
-  const workouts = useMemo(
-    () => computeWeeklyWorkoutCounts(allWorkouts, 1)[0]?.value ?? 0,
-    [allWorkouts],
-  );
-  const anyVolume = weeks.some((week) => week.value > 0);
+  const { weightUnit } = useProgressTheme();
+  // Last week's, then this week's.
+  const volume = useMemo(() => computeWeeklyVolumeKg(allSetHistory, 2), [allSetHistory]);
+  const workouts = useMemo(() => computeWeeklyWorkoutCounts(allWorkouts, 2), [allWorkouts]);
+  const lifted = (kg: number) => Math.round(fromKg(kg, weightUnit)).toLocaleString();
+  const thisWeek = workouts[1]?.value ?? 0;
   return (
-    <HealthOpenPart
-      testID="health-training"
-      title={wearable ? 'Training & Recovery' : 'Training'}
-      first={first}
-      onPress={onOpen}
-    >
-      <Text testID="health-training-title" style={overviewStyles.line}>
-        <Text style={inlineFigure}>{workouts}</Text>
-        {workouts === 1 ? ' workout this week' : ' workouts this week'}
-      </Text>
-      {anyVolume ? (
-        <Columns
-          values={weeks.map((week) => week.value)}
-          labels={weeks.map((week) =>
-            new Date(week.weekStart).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-            }),
-          )}
-          highlight={weeks.length - 1}
-          height={44}
-          color={accent}
-          gap={10}
-        />
-      ) : (
-        <Text style={overviewStyles.note}>Your weekly volume shows here once you’ve trained.</Text>
-      )}
-    </HealthOpenPart>
+    <View testID="health-training" style={!first && styles.part}>
+      <StatTiles
+        testID="health-training-tiles"
+        title={wearable ? 'Training & Recovery' : 'Training'}
+        action={{ label: 'More', onPress: onOpen, testID: 'health-training-more' }}
+        arrive
+        firstIndex={firstIndex}
+        tiles={[
+          {
+            key: 'workouts',
+            testID: 'health-training-title',
+            label: thisWeek === 1 ? 'Workout this week' : 'Workouts this week',
+            value: String(thisWeek),
+            note: `${workouts[0]?.value ?? 0} last week`,
+            onPress: onOpen,
+          },
+          {
+            key: 'volume',
+            testID: 'health-training-volume',
+            label: 'Lifted this week',
+            value: lifted(volume[1]?.value ?? 0),
+            unit: weightUnit,
+            note: `${lifted(volume[0]?.value ?? 0)} ${weightUnit} last week`,
+            onPress: onOpen,
+          },
+        ]}
+      />
+    </View>
   );
 }
 
@@ -88,6 +95,55 @@ export function Loading({ testID }: { testID: string }) {
   );
 }
 
+/** How long the glow takes to bloom as Health opens. */
+const BLOOM_MS = 900;
+
+/**
+ * Health's arrival (Harbir's ask, 2026-12-05: "an aesthetic load in"): as the tab opens, a soft
+ * glow of the theme's colour blooms behind the top of the page -- once, easing out -- while the
+ * page is read; then its figures roll in, the steps ring draws round and the widgets rise in turn
+ * (StatTiles' `arrive`). Under Reduce Motion the glow is simply there.
+ */
+function Bloom() {
+  const accent = useAppTheme().accent.accent;
+  const reduceMotion = useReduceMotionPreference();
+  const shown = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduceMotion) return undefined;
+    const bloom = Animated.timing(shown, {
+      toValue: 1,
+      duration: BLOOM_MS,
+      easing: Easing.out(Easing.exp),
+      useNativeDriver: true,
+    });
+    bloom.start();
+    return () => bloom.stop();
+  }, [reduceMotion, shown]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.bloom,
+        {
+          opacity: shown,
+          transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
+        },
+      ]}
+    >
+      <Svg width="100%" height="100%">
+        <Defs>
+          <RadialGradient id="health-bloom" cx="50%" cy="30%" rx="62%" ry="58%">
+            <Stop offset="0" stopColor={accent} stopOpacity={0.2} />
+            <Stop offset="0.55" stopColor={accent} stopOpacity={0.06} />
+            <Stop offset="1" stopColor={accent} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#health-bloom)" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 export function Page({ children }: { children: ReactNode }) {
   return (
     <ScrollView
@@ -97,6 +153,7 @@ export function Page({ children }: { children: ReactNode }) {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <Bloom />
       {children}
     </ScrollView>
   );
@@ -110,6 +167,17 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl,
+  },
+  // Behind the top of the page, past its gutters, scrolling away with it.
+  bloom: {
+    position: 'absolute',
+    top: -120,
+    left: 0,
+    right: 0,
+    height: 420,
+  },
+  part: {
+    marginTop: spacing.xl,
   },
   loading: {
     gap: spacing.sm,

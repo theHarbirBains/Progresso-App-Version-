@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useAppTheme } from '../theme/appThemeContext';
+import { TextButton } from './Button';
 import { Press } from './Press';
 import { RollingNumber } from './RollingNumber';
 import { Text } from './Text';
@@ -48,6 +49,7 @@ const RISE = 14;
 export function StatTiles({
   tiles,
   title,
+  action,
   arrive = false,
   firstIndex = 0,
   testID,
@@ -55,6 +57,8 @@ export function StatTiles({
   tiles: readonly StatTile[];
   /** A heading over the grid (title3), where the page has more than one. */
   title?: string;
+  /** A link beside the heading ("All"), to what the widgets are a part of. */
+  action?: { label: string; onPress: () => void; testID?: string };
   arrive?: boolean;
   /** Where this grid's tiles come in a page's arrival, so a second grid follows the first. */
   firstIndex?: number;
@@ -72,16 +76,26 @@ export function StatTiles({
   return (
     <View testID={testID} style={styles.grid}>
       {title ? (
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
+        <View style={styles.head}>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          {action ? (
+            <TextButton testID={action.testID} label={action.label} onPress={action.onPress} />
+          ) : null}
+        </View>
       ) : null}
       {rows.map((row) => (
         <View key={row.map((tile) => tile.key).join('+')} style={styles.row}>
           {row.map((tile) => (
-            <Arrival key={tile.key} index={index++} arrive={arrive} wide={tile.wide}>
+            <Arrive
+              key={tile.key}
+              index={index++}
+              arrive={arrive}
+              style={tile.wide ? styles.wideCell : styles.cell}
+            >
               <Tile tile={tile} roll={arrive} />
-            </Arrival>
+            </Arrive>
           ))}
           {/* An odd one out keeps its square. */}
           {row.length === 1 && !row[0]!.wide ? <View style={styles.cell} /> : null}
@@ -166,16 +180,20 @@ function Tile({ tile, roll }: { tile: StatTile; roll: boolean }) {
   );
 }
 
-/** A tile's place in the grid, rising in on the grid's first showing where asked. */
-function Arrival({
+/**
+ * Something that rises into place the first time it shows, `index` steps after a page's first
+ * (Health's load-in: its hero, then each widget in turn) -- critically damped, never bouncing.
+ * Where `arrive` is false, or under Reduce Motion, it's simply there.
+ */
+export function Arrive({
   index,
-  arrive,
-  wide,
+  arrive = true,
+  style,
   children,
 }: {
   index: number;
-  arrive: boolean;
-  wide?: boolean;
+  arrive?: boolean;
+  style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const reduceMotion = useReduceMotionPreference();
@@ -200,7 +218,7 @@ function Arrival({
   return (
     <Animated.View
       style={[
-        wide ? styles.wideCell : styles.cell,
+        style,
         moves && {
           opacity: shown.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1] }),
           transform: [
@@ -219,10 +237,17 @@ const styles = StyleSheet.create({
   grid: {
     gap: spacing.sm,
   },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginBottom: spacing.xs,
+  },
   title: {
     ...typeScale.title3,
     color: colors.textPrimary,
-    marginBottom: spacing.xs,
+    flexShrink: 1,
   },
   row: {
     flexDirection: 'row',

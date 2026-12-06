@@ -15,7 +15,7 @@ import {
 } from '../sync/appleHealthSyncStore';
 import { HealthOverview } from './HealthOverview';
 import { heartHighlights } from './WearableOverview';
-import { periodColumns } from '../pages/MetricPage';
+import { periodFigures } from '../pages/MetricPage';
 import { sectionsFor } from '../pages/SetupPage';
 import { NO_DEVICES, setupNames, type DeviceSetup, type MetricKey } from './healthCatalog';
 import type { HealthPage } from './healthPreview';
@@ -257,7 +257,8 @@ describe('Health’s overview, made for each person’s devices', () => {
     const { onOpen } = renderOverview();
 
     expect(screen.getByTestId('health-set-up')).toBeTruthy();
-    expect(screen.getByTestId('health-training-title')).toHaveTextContent('1 workout this week');
+    expect(screen.getByTestId('health-training-title')).toHaveTextContent(/Workout this week/);
+    expect(screen.getByTestId('health-training-title-value')).toHaveTextContent('1');
     fireEvent.press(screen.getByTestId('health-set-up-button'));
     expect(onOpen).toHaveBeenCalledWith('setup', undefined);
   });
@@ -299,10 +300,12 @@ describe('Health’s overview, made for each person’s devices', () => {
     expect(screen.getByTestId('health-sleep-value')).toHaveTextContent('7h 30m');
     expect(screen.getByTestId('health-day')).toHaveTextContent('Today');
     expect(screen.getByTestId('health-sleep-night')).toHaveTextContent(/8h 0m in bed · .+ – .+/);
-    expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('8,412 steps');
+    expect(screen.getByTestId('health-activity')).toHaveTextContent(/Steps.*8,412/);
+    // No columns or stage bar on the overview: figures as widgets.
+    expect(screen.queryByTestId('health-sleep-stages')).toBeNull();
     expect(screen.getByTestId('health-activity-source')).toHaveTextContent('Apple Watch');
     // VO₂ Max is from two days ago: shown, with its day.
-    expect(screen.getByTestId('health-heart-vo2max')).toHaveTextContent(/47\.2 ml\/kg\/min/);
+    expect(screen.getByTestId('health-heart-vo2max')).toHaveTextContent(/47\.2.*ml\/kg\/min/);
     expect(screen.getByTestId('health-devices')).toHaveTextContent(
       /Apple Watch and iPhone|iPhone and Apple Watch/,
     );
@@ -348,7 +351,7 @@ describe('Health’s overview, made for each person’s devices', () => {
     fireEvent.press(screen.getByTestId('health-day-back'));
     expect(haptic).toHaveBeenCalledWith('selection');
     expect(screen.getByTestId('health-day')).toHaveTextContent('Yesterday');
-    expect(screen.getByTestId('health-activity-steps')).toHaveTextContent('8,000 steps');
+    expect(screen.getByTestId('health-activity')).toHaveTextContent(/Steps.*8,000/);
     // Last night ended today; yesterday's morning has no night kept.
     expect(screen.getByTestId('health-sleep-value')).toHaveTextContent('—');
   });
@@ -420,21 +423,21 @@ describe('Health’s pages', () => {
     expect(screen.getByText('7% above the 7 days before')).toBeTruthy();
     // 13 of the 30 days before have a reading: the usual is still being learned.
     expect(screen.getByText('Learning your usual · 13 of 14 days')).toBeTruthy();
+    // Its days as widgets, never columns.
+    expect(screen.getByTestId('health-metric-average')).toBeTruthy();
+    expect(screen.queryByTestId('health-metric-columns')).toBeNull();
     fireEvent.press(screen.getByTestId('health-metric-period-90'));
-    expect(screen.getByText('Weekly averages')).toBeTruthy();
+    expect(screen.getByTestId('health-metric-measured')).toHaveTextContent(/Days measured/);
   });
 
-  it('a metric: its usual range, shaded on its days but never on weekly averages', () => {
+  it('a metric: its usual range, under its average too', () => {
     given({ setup: setups.watch, summary: monthSummary() });
     renderPage('metric', 'hrv');
 
     expect(screen.getByTestId('health-metric-usual')).toHaveTextContent(
       'Your usual: 55–61 ms · from the 30 days before',
     );
-    expect(screen.getByText('Each day · shaded: your usual')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('health-metric-period-90'));
-    expect(screen.getByText('Weekly averages')).toBeTruthy();
-    expect(screen.queryByText(/shaded/)).toBeNull();
+    expect(screen.getByTestId('health-metric-average-note')).toHaveTextContent('Usual 55–61');
   });
 
   it('a metric measured now and then: against the reading before', () => {
@@ -725,11 +728,16 @@ describe('Health’s helpers', () => {
     expect(heartHighlights(setups.otherWatch, watchSummary())).toEqual(['restingHr', 'hrv']);
   });
 
-  it('charts 90 days as weekly averages, a week with nothing left empty', () => {
-    const series = Array.from({ length: 90 }, (_, i) => (i < 20 ? null : 10));
-    const weeks = periodColumns(series, 90);
-    expect(weeks).toHaveLength(12);
-    expect(weeks[0]).toBeNull();
-    expect(weeks[weeks.length - 1]).toBe(10);
+  it("sums up a period's days: the average, lowest and highest -- an empty day never a 0", () => {
+    const series = [5, null, 8, 3, null, 8, 6];
+    expect(periodFigures(series, 30)).toEqual({
+      average: 6,
+      low: { value: 3, index: 3 },
+      // The latest of equals.
+      high: { value: 8, index: 5 },
+      measured: 5,
+    });
+    expect(periodFigures(series, 3)).toMatchObject({ measured: 2, average: 7 });
+    expect(periodFigures([null, null], 7)).toMatchObject({ measured: 0, low: null, high: null });
   });
 });

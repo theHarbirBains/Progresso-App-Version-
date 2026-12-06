@@ -5,6 +5,7 @@ import { FigureLine } from '../../design/FigureLine';
 import { Glyph } from '../../design/Glyph';
 import { IconButton } from '../../design/IconButton';
 import { HeroFigure } from '../../design/StatStrip';
+import { StatTiles } from '../../design/StatTiles';
 import { Text } from '../../design/Text';
 import { haptic } from '../../design/haptics';
 import { colors, fonts, spacing, typeScale } from '../../design/theme';
@@ -14,10 +15,8 @@ import {
   hasData,
   type HealthSummary,
   metricInfo,
-  type MetricReading,
   nightOn,
   readingFor,
-  seriesOf,
 } from '../data/healthSummary';
 import { insightsFor, trainingDaysOf } from '../data/insights';
 import { recoveryLine, SIGNAL_KEYS } from '../data/recovery';
@@ -36,16 +35,14 @@ import {
   needsAppleHealthSync,
   setupNames,
 } from './healthCatalog';
-import { Columns, StackedBar, stageParts } from './healthCharts';
 import {
   HealthFailed,
   HealthOpenPart,
-  HealthPart,
   HealthPrompt,
   healthRules,
   InsightRow,
-  MetricRow,
   readingLabel,
+  readingTile,
 } from './healthParts';
 import { type HealthPage } from './healthPreview';
 import { Loading, overviewStyles, Page, TrainingPart } from './overviewParts';
@@ -76,21 +73,6 @@ export function heartHighlights(setup: DeviceSetup, summary: HealthSummary): Met
 }
 
 /** A recovery signal in its part: its name, and its figure over how it compares. */
-function SignalRow({ reading, divider }: { reading: MetricReading; divider: boolean }) {
-  return (
-    <View testID={`health-signal-${reading.key}`} style={[styles.signal, divider && styles.rule]}>
-      <Text style={styles.signalName}>{reading.short}</Text>
-      <View style={styles.signalFigures}>
-        <Text style={styles.signalValue}>
-          {reading.value ?? '—'}
-          {reading.value && reading.unit ? <Text style={styles.unit}> {reading.unit}</Text> : null}
-        </Text>
-        {reading.change ? <Text style={styles.signalChange}>{reading.change}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
 /** A watch's or ring's Health: what Apple Health sync and Oura keep, one day at a time. */
 export function WearableOverview({
   setup,
@@ -203,7 +185,6 @@ export function WearableOverview({
   const recovery = recoveryLine(signalReadings);
   const night = nightOn(summary, i);
   const steps = readingFor('steps', summary, i);
-  const stepsWeek = seriesOf(summary, 'steps').slice(Math.max(0, i - 6), i + 1);
   const heart = heartHighlights(setup, summary);
   // Last night leads (Harbir's pick); with no sleep from these devices at all, the day's steps.
   const sleepLeads = hasData(summary, 'sleep_asleep_s');
@@ -255,15 +236,6 @@ export function WearableOverview({
     </View>
   );
   const stepsValue = steps.value !== null && !steps.asOf ? steps.value : '—';
-  const stepsColumns = stepsWeek.some((v) => v !== null) ? (
-    <Columns
-      values={stepsWeek}
-      highlight={stepsWeek.length - 1}
-      height={32}
-      color={accent}
-      gap={3}
-    />
-  ) : null;
   const stepsSource = (
     <Text testID="health-activity-source" style={overviewStyles.note}>
       {steps.source ?? 'From Apple Health'}
@@ -325,6 +297,7 @@ export function WearableOverview({
                   style={({ pressed }) => [styles.heroPress, pressed && styles.faded]}
                 >
                   <HeroFigure
+                    roll
                     testID="health-sleep-value"
                     value={night?.asleepS != null ? hoursMinutes(night.asleepS) : '—'}
                     label={<Text style={styles.heroLabel}>Asleep · {dayWords}</Text>}
@@ -343,9 +316,6 @@ export function WearableOverview({
                 </Pressable>
                 {arrows}
               </View>
-              {night && stageParts(night).length > 0 ? (
-                <StackedBar height={8} parts={stageParts(night).reverse()} />
-              ) : null}
             </View>
           ) : (
             <View style={styles.hero}>
@@ -358,6 +328,7 @@ export function WearableOverview({
                   style={({ pressed }) => [styles.heroPress, pressed && styles.faded]}
                 >
                   <HeroFigure
+                    roll
                     testID="health-activity-steps"
                     value={stepsValue}
                     tail=" steps"
@@ -367,25 +338,29 @@ export function WearableOverview({
                 </Pressable>
                 {arrows}
               </View>
-              {stepsColumns}
             </View>
           )}
 
-          {/* Recovery: the signals behind it, each against its usual, named and never scored. */}
+          {/* Recovery: the signals behind it, each against its usual, named and never scored --
+              a square widget each (Harbir's ask, 2026-12-05). */}
           {signals.length > 0 ? (
-            <HealthOpenPart
-              testID="health-recovery-signals"
-              title="Recovery"
-              onPress={() => open('recovery')}
-              accessibilityLabel={[
-                'Recovery signals',
-                recovery?.line,
-                ...signals.map(readingLabel),
-                recovery?.note,
-              ]
-                .filter(Boolean)
-                .join('. ')}
-            >
+            <View testID="health-recovery-signals" style={styles.part}>
+              <StatTiles
+                title="Recovery"
+                action={{
+                  label: 'More',
+                  onPress: () => open('recovery'),
+                  testID: 'health-recovery-more',
+                }}
+                arrive
+                firstIndex={1}
+                tiles={signals.map((reading) =>
+                  readingTile(reading, {
+                    testID: `health-signal-${reading.key}`,
+                    onPress: () => open('recovery'),
+                  }),
+                )}
+              />
               {recovery ? (
                 <View style={styles.recovery}>
                   <Text testID="health-recovery-line" style={styles.lineBright}>
@@ -398,44 +373,49 @@ export function WearableOverview({
                   ) : null}
                 </View>
               ) : null}
-              <View>
-                {signals.map((reading, n) => (
-                  <SignalRow key={reading.key} reading={reading} divider={n > 0} />
-                ))}
-              </View>
-            </HealthOpenPart>
+            </View>
           ) : null}
 
-          {sleepLeads ? (
-            <HealthOpenPart
-              testID="health-activity"
-              title="Activity"
-              onPress={() => open('activity')}
-              accessibilityLabel={`Activity. ${readingLabel(steps)}`}
-            >
-              <Text testID="health-activity-steps" style={styles.partFigure}>
-                {stepsValue}
-                <Text style={styles.unit}> steps</Text>
-              </Text>
-              {stepsColumns}
-              {stepsSource}
-            </HealthOpenPart>
-          ) : null}
-
-          {heart.length > 0 ? (
-            <HealthPart title="Heart" action="All" onAction={() => open('heart')}>
-              <View>
-                {heart.map((key, n) => (
-                  <MetricRow
-                    key={key}
-                    testID={`health-heart-${key}`}
-                    reading={readingFor(key, summary, i)}
-                    divider={n > 0}
-                    onPress={() => open('metric', key)}
-                  />
-                ))}
-              </View>
-            </HealthPart>
+          {/* Activity and the heart: the day's steps (when sleep leads) and the heart's highlights,
+              each a widget opening its page. */}
+          {sleepLeads || heart.length > 0 ? (
+            <View style={styles.part}>
+              <StatTiles
+                testID="health-activity-heart"
+                title={sleepLeads ? (heart.length > 0 ? 'Activity & Heart' : 'Activity') : 'Heart'}
+                action={
+                  heart.length > 0
+                    ? { label: 'Heart', onPress: () => open('heart'), testID: 'health-heart-all' }
+                    : undefined
+                }
+                arrive
+                firstIndex={1 + signals.length}
+                tiles={[
+                  ...(sleepLeads
+                    ? [
+                        {
+                          ...readingTile(steps, {
+                            testID: 'health-activity',
+                            label: 'Steps',
+                            onPress: () => open('activity'),
+                          }),
+                          value: stepsValue,
+                          unit: undefined,
+                          // Its own figure even before it's measured: Activity opens either way.
+                          onPress: () => open('activity'),
+                        },
+                      ]
+                    : []),
+                  ...heart.map((key) =>
+                    readingTile(readingFor(key, summary, i), {
+                      testID: `health-heart-${key}`,
+                      onPress: () => open('metric', key),
+                    }),
+                  ),
+                ]}
+              />
+              {sleepLeads ? stepsSource : null}
+            </View>
           ) : null}
 
           {/* What their own data shows: at most three here, all on Insights. */}
@@ -464,7 +444,12 @@ export function WearableOverview({
         </Animated.View>
       )}
 
-      <TrainingPart accent={accent} wearable onOpen={() => open('training')} />
+      <TrainingPart
+        accent={accent}
+        wearable
+        firstIndex={2 + signals.length + heart.length}
+        onOpen={() => open('training')}
+      />
 
       <Pressable
         testID="health-devices"
@@ -533,6 +518,11 @@ const styles = StyleSheet.create({
   },
   recovery: {
     gap: 2,
+  },
+  // A part of the page: its widgets, 20pt below the one before.
+  part: {
+    marginTop: spacing.xl,
+    gap: spacing.md,
   },
   signal: {
     flexDirection: 'row',

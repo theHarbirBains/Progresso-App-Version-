@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SegmentedControl } from '../../design/SegmentedControl';
 import { HeroFigure } from '../../design/StatStrip';
+import { StatTiles } from '../../design/StatTiles';
 import { Text } from '../../design/Text';
 import { colors, typeScale } from '../../design/theme';
 import { USUAL_MIN_DAYS } from '../data/baselines';
@@ -19,12 +20,12 @@ import {
   sourceName,
 } from '../data/healthSummary';
 import { type MetricKey, METRICS } from '../preview/healthCatalog';
-import { Columns } from '../preview/healthCharts';
 import { HealthNote, HealthPart, HealthPrompt, SourceTag, TrendChip } from '../preview/healthParts';
 import { type PageProps, pageStyles } from './pageParts';
 
-// A metric's own page (Health's deeper pages): the latest against its usual, its 7, 30 or 90
-// days, which device it's shown from, and what it is.
+// A metric's own page (Health's deeper pages): the latest against its usual, its 7, 30 or 90 days
+// as four widgets (Harbir's ask, 2026-12-05: no bar charts) -- the average, the lowest and highest
+// with their days, and how many days measured it -- which device it's shown from, and what it is.
 
 const PERIODS = [
   { value: '7', label: '7D' },
@@ -32,15 +33,29 @@ const PERIODS = [
   { value: '90', label: '90D' },
 ] as const;
 
-/** A period's columns: each day for 7 or 30, each week's average for 90 (null where empty). */
-export function periodColumns(series: (number | null)[], days: number): (number | null)[] {
-  const slice = series.slice(-days);
-  if (days <= 30) return slice;
-  const weeks: (number | null)[] = [];
-  for (let i = slice.length % 7; i < slice.length; i += 7) {
-    weeks.push(averageOf(slice.slice(i, i + 7)));
+/** A period's figures: the average of the days measured, the lowest and highest (and where). */
+export function periodFigures(
+  series: (number | null)[],
+  days: number,
+): {
+  average: number | null;
+  low: { value: number; index: number } | null;
+  high: { value: number; index: number } | null;
+  measured: number;
+} {
+  const from = Math.max(0, series.length - days);
+  let low: { value: number; index: number } | null = null;
+  let high: { value: number; index: number } | null = null;
+  let measured = 0;
+  for (let index = from; index < series.length; index += 1) {
+    const value = series[index];
+    if (value === null || value === undefined) continue;
+    measured += 1;
+    // The latest of equals: the one nearest now.
+    if (!low || value <= low.value) low = { value, index };
+    if (!high || value >= high.value) high = { value, index };
   }
-  return weeks;
+  return { average: averageOf(series.slice(from)), low, high, measured };
 }
 
 /**
@@ -152,10 +167,7 @@ export function MetricPage({
     ];
   }
   const days = Number(period);
-  const values = periodColumns(series, days);
-  // The usual is a range of days, so it's drawn on days, never on 90D's weekly averages.
-  const band: [number, number] | undefined =
-    usual && days <= 30 ? [usual.low, usual.high] : undefined;
+  const figures = periodFigures(series, days);
   const today = summary.days[last]!;
   return (
     <>
@@ -178,7 +190,7 @@ export function MetricPage({
         />
       </View>
 
-      <HealthPart testID="health-metric-chart">
+      <HealthPart testID="health-metric-days">
         <SegmentedControl
           testID="health-metric-period"
           options={[...PERIODS]}
@@ -188,29 +200,47 @@ export function MetricPage({
           stretch
           sliding
         />
-        {values.some((v) => v !== null) ? (
-          <Columns
-            values={values}
-            highlight={values.length - 1}
-            height={120}
-            color={accent}
-            band={band}
-            bandReplay={period}
-            gap={days === 30 ? 2 : 6}
-            testID="health-metric-columns"
+        {figures.measured > 0 ? (
+          <StatTiles
+            testID="health-metric-figures"
+            tiles={[
+              {
+                key: 'average',
+                testID: 'health-metric-average',
+                label: 'Average',
+                value: info.format(figures.average!),
+                unit: info.unit || undefined,
+                note: usual
+                  ? `Usual ${info.format(usual.low)}–${info.format(usual.high)}`
+                  : `Over ${days} days`,
+              },
+              {
+                key: 'low',
+                testID: 'health-metric-low',
+                label: 'Lowest',
+                value: info.format(figures.low!.value),
+                unit: info.unit || undefined,
+                note: shortDay(summary.days[figures.low!.index]!, today),
+              },
+              {
+                key: 'high',
+                testID: 'health-metric-high',
+                label: 'Highest',
+                value: info.format(figures.high!.value),
+                unit: info.unit || undefined,
+                note: shortDay(summary.days[figures.high!.index]!, today),
+              },
+              {
+                key: 'measured',
+                testID: 'health-metric-measured',
+                label: 'Days measured',
+                value: `${figures.measured} of ${Math.min(days, series.length)}`,
+              },
+            ]}
           />
         ) : (
           <HealthNote>Nothing in these days.</HealthNote>
         )}
-        <View style={styles.spread}>
-          <Text style={pageStyles.footnote}>
-            {days === 90 ? '12 weeks ago' : `${days} days ago`}
-          </Text>
-          <Text style={pageStyles.footnote}>
-            {days === 90 ? 'Weekly averages' : band ? 'Each day · shaded: your usual' : 'Each day'}
-          </Text>
-          <Text style={pageStyles.footnote}>Today</Text>
-        </View>
       </HealthPart>
 
       <ShownFrom metric={key} summary={summary} accent={accent} reload={reload} />
@@ -242,9 +272,5 @@ const styles = StyleSheet.create({
   heroLine: {
     ...typeScale.footnote,
     color: colors.textSecondary,
-  },
-  spread: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
   },
 });

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { RollingNumber } from './RollingNumber';
 import { Text } from './Text';
 import { colors, spacing, typeScale } from './theme';
 
@@ -58,6 +59,7 @@ export function HeroFigure({
   label,
   beside,
   accessibilityLabel,
+  roll = false,
   testID,
 }: {
   value: string;
@@ -65,6 +67,8 @@ export function HeroFigure({
   label: ReactNode;
   beside?: ReactNode;
   accessibilityLabel?: string;
+  /** Its digits roll into place as it first shows (RollingNumber) -- Health's load-in. */
+  roll?: boolean;
   testID?: string;
 }) {
   return (
@@ -74,10 +78,17 @@ export function HeroFigure({
         accessible={accessibilityLabel !== undefined}
         accessibilityLabel={accessibilityLabel}
       >
-        <Text testID={testID} style={styles.hero}>
-          {value}
-          {tail ? <Text style={styles.heroTail}>{tail}</Text> : null}
-        </Text>
+        {roll ? (
+          <View style={styles.heroRolling}>
+            <RollingNumber testID={testID} value={value} style={styles.hero} />
+            {tail ? <Text style={styles.heroTail}>{tail}</Text> : null}
+          </View>
+        ) : (
+          <Text testID={testID} style={styles.hero}>
+            {value}
+            {tail ? <Text style={styles.heroTail}>{tail}</Text> : null}
+          </Text>
+        )}
         {typeof label === 'string' ? <Text style={styles.heroLabel}>{label}</Text> : label}
       </View>
       {beside}
@@ -114,6 +125,10 @@ const styles = StyleSheet.create({
   heroText: {
     flex: 1,
     gap: 2,
+  },
+  heroRolling: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
   },
   hero: {
     ...typeScale.figureHero,

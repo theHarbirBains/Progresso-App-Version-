@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SecondaryButton, TextButton } from '../../design/Button';
 import { Glyph } from '../../design/Glyph';
+import type { StatTile } from '../../design/StatTiles';
 import { Text } from '../../design/Text';
 import { colors, fonts, minTouchTarget, spacing, typeScale } from '../../design/theme';
 import { STANDING_WORDS } from '../data/baselines';
@@ -267,6 +268,30 @@ export function readingLabel(reading: MetricReading): string {
           ? `, ${reading.change} since the reading before`
           : `, ${reading.change} against the 7 days before`;
   return `${reading.name}, ${reading.value}${unit}${day}${change}`;
+}
+
+/**
+ * A metric as a square widget (Harbir's ask, 2026-12-05): its short name, its figure in mono, and
+ * under it how it compares ("Below usual", "+4 ms") and the day it's from where that's
+ * an earlier one -- "Not measured yet" with none, never a 0. It opens where it's given somewhere.
+ */
+export function readingTile(
+  reading: MetricReading,
+  { testID, label, onPress }: { testID: string; label?: string; onPress?: () => void },
+): StatTile {
+  const measured = reading.value !== null;
+  return {
+    key: reading.key,
+    testID,
+    label: label ?? reading.short,
+    value: reading.value ?? '—',
+    unit: measured && reading.unit ? reading.unit : undefined,
+    note: measured
+      ? [reading.change, reading.asOf].filter(Boolean).join(' · ') || null
+      : 'Not measured yet',
+    accessibilityLabel: readingLabel(reading),
+    onPress: measured ? onPress : undefined,
+  };
 }
 
 /**
