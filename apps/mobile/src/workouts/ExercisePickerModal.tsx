@@ -266,6 +266,9 @@ export function ExercisePickerModal({
     <Modal
       visible={visible}
       animationType={reduceMotion ? 'none' : 'slide'}
+      // iPhone's own page sheet (Meet Day: short tasks are native sheets): the workout steps back
+      // behind it, and a swipe down anywhere closes it, as Close does -- GymPicker's pattern.
+      presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
       {/* A native Modal opens its own window, outside AppBackgroundLayer, so it takes the
@@ -276,6 +279,7 @@ export function ExercisePickerModal({
       >
         <AppHeader
           title="Add Exercise"
+          safeArea={false}
           rightAction={{
             icon: 'x',
             onPress: onClose,
