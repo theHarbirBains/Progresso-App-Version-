@@ -4,7 +4,7 @@ import { updateMyProfile } from '../lib/api';
 import { ProfileProvider } from '../profile/ProfileProvider';
 import { fetchMyProfile } from '../profile/profileQueries';
 import { activateProgram } from '../programs/programActivation';
-import { ProgramFigure } from '../programs/ProgramFigure';
+import { HeatmapGroupsFigure } from '../progress/HeatmapGroupsFigure';
 import { materializeWorkoutSplitPreset } from '../workouts/workoutSplitQueries';
 import { FindSplitScreen } from './FindSplitScreen';
 import { swipeRight } from '../testUtils/swipeRight';
@@ -209,7 +209,7 @@ describe('Find My Split', () => {
       /Pec Deck.*3 sets · 8–12 reps.*Alternatives: .+/,
     );
     // No figures on it.
-    expect(screen.UNSAFE_queryAllByType(ProgramFigure)).toHaveLength(0);
+    expect(screen.UNSAFE_queryAllByType(HeatmapGroupsFigure)).toHaveLength(0);
   });
 
   it('makes a written program their split and active, then says so', async () => {

@@ -115,7 +115,7 @@ export function questionText(question: CatchUpQuestion, nutrition: boolean): Que
     case 'trainingPriorities':
       return {
         title: 'What would you like to prioritize in the gym?',
-        line: `Pick up to ${MAX_PRIORITIES}. These get extra attention in the programs we suggest -- you'll still train everything.`,
+        line: `Pick up to ${MAX_PRIORITIES}. These get extra attention in the programs we suggest.`,
       };
     case 'equipmentAccess':
       return {

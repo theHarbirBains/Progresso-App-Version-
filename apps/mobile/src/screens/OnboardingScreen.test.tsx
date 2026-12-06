@@ -447,7 +447,7 @@ describe('OnboardingScreen', () => {
     // Up to three of the six areas (Harbir's, 2026-12-04), each on the figure.
     await screen.findByTestId('onboarding-step-training-priorities');
     expect(screen.getByText('What would you like to prioritize in the gym?')).toBeTruthy();
-    expect(screen.getByText(/you'll still train everything/)).toBeTruthy();
+    expect(screen.queryByText(/still train everything/)).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-priority-glutes'));
     fireEvent.press(screen.getByTestId('onboarding-priority-back'));
     fireEvent.press(screen.getByTestId('onboarding-priority-arms'));

@@ -1,7 +1,8 @@
 import { spacing } from '../design/theme';
 import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
-import type { SplitMuscleGroup } from '../workouts/splitMuscleGroups';
-import { ProgramFigure } from './ProgramFigure';
+import { HeatmapGroupsFigure } from '../progress/HeatmapGroupsFigure';
+import { useAppTheme } from '../theme/appThemeContext';
+import { EXERCISE_MUSCLE_GROUP_OF, type SplitMuscleGroup } from '../workouts/splitMuscleGroups';
 import {
   PRIORITY_CHOICES,
   PRIORITY_GROUPS,
@@ -24,7 +25,13 @@ export const EXCLUSIONS_TEXT = {
   line: 'Splits that put them first are never suggested. One you prioritize can’t be picked here.',
 } as const;
 
-/** The anatomy figure with an area's muscles in gold, at a row's left. */
+/** How tall an area's figure is at a row's left: tall enough to make out its muscles. */
+const AREA_FIGURE_HEIGHT = 52;
+
+/**
+ * An area's muscles lit in the accent on the heat-map figure (the Muscles tab's -- Harbir's call,
+ * 2026-12-06), from the side that shows it best, at a row's left.
+ */
 function AreaFigure({
   groups,
   side,
@@ -32,11 +39,19 @@ function AreaFigure({
   groups: readonly SplitMuscleGroup[];
   side: 'front' | 'back';
 }) {
-  return <ProgramFigure groups={groups} height={44} sides={side} />;
+  const accent = useAppTheme().accent.accent;
+  return (
+    <HeatmapGroupsFigure
+      groups={groups.map((group) => EXERCISE_MUSCLE_GROUP_OF[group])}
+      side={side}
+      height={AREA_FIGURE_HEIGHT}
+      color={accent}
+    />
+  );
 }
 
 /**
- * What to prioritize in the gym, as rows -- each its area on the anatomy figure -- up to three of
+ * What to prioritize in the gym, as rows -- each its area on the heat-map figure -- up to three of
  * the six in the order tapped, Balanced Training (the whole figure) on its own, or none. An area
  * left out (`exclusions`) can't be picked.
  */
