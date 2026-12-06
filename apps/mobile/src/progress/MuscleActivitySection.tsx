@@ -567,7 +567,7 @@ export function MuscleActivitySection({
     <SectionScroll testID="muscle-activity-scroll" contentContainerStyle={styles.content}>
       {/* The heat map first: the days since each muscle was last trained, whatever the period
           (Harbir's call, 2026-12-04) -- the period is only for the figures under it. */}
-      <View testID="muscle-activity-map">
+      <View testID="muscle-activity-map" style={styles.map}>
         <ProgressCardHeader
           title="Muscle Heat Map"
           subtitle={
@@ -795,6 +795,10 @@ export function MuscleActivitySection({
 const styles = StyleSheet.create({
   content: {
     paddingBottom: spacing.xxxl,
+  },
+  // The page's first heading, a breath under the tabs (Harbir's ask, 2026-12-05).
+  map: {
+    paddingTop: spacing.lg,
   },
   // Each part of the tab: a section on a hairline (Meet Day), never a card.
   block: {
