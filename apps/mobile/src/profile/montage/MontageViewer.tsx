@@ -18,7 +18,7 @@ import type { MontageItem } from '../../lib/api';
 import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 import { withAlpha } from '../../theme/accentColor';
 import { photoSource, videoSource } from './montageMedia';
-import { useAppActive } from './ProfileMontage';
+import { useAppActive } from '../../lib/useAppActive';
 
 // A montage full screen, as one video to watch -- yours, or a friend's from their profile (whoever
 // can see the strip can open it). Each photo or video in turn, whole (never cropped), on the

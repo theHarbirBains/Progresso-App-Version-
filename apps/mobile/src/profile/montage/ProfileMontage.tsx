@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
-  AppState,
   Easing,
   StyleSheet,
   View,
@@ -19,6 +18,7 @@ import { mixHex, withAlpha } from '../../theme/accentColor';
 import { framedRect, HEIGHT_RATIO, leanFor, photoSize, SKEW, type Size } from './montageFrame';
 import { photoSource, videoSource } from './montageMedia';
 import { Press } from '../../design/Press';
+import { useAppActive } from '../../lib/useAppActive';
 
 // A profile's montage, after Harbir's reference: one strip the width of the page under its
 // buttons, four slanted panels in view at once, divided by thin light seams, in a frame of the
@@ -33,18 +33,6 @@ import { Press } from '../../design/Press';
 /** How long the strip takes to move one panel along, ms. */
 export const MONTAGE_PANEL_MS = 3200;
 const RADIUS = radii.md;
-
-/** Whether the app is in front (a montage pauses in the background). */
-export function useAppActive(): boolean {
-  const [active, setActive] = useState(AppState.currentState !== 'background');
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) =>
-      setActive(state === 'active'),
-    );
-    return () => subscription.remove();
-  }, []);
-  return active;
-}
 
 /** A muted player for each video, playing while `playing` -- one per video, shared by its panels. */
 function useVideoPlayers(items: MontageItem[], playing: boolean): Map<string, VideoPlayer> {

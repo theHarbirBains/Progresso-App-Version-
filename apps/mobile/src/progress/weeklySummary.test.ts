@@ -218,7 +218,7 @@ describe('computeWeeklySummary -- strength', () => {
     ]);
   });
 
-  it('shows up to three lifts trained this week, the ones with the most sets lately first', () => {
+  it('lists every lift trained this week, the ones with the most sets lately first', () => {
     const lift = (id: string, sets: number, day = 21) =>
       Array.from({ length: sets }, () =>
         set({ performedAt: at(day), exerciseId: id, exerciseName: id }),
@@ -237,7 +237,36 @@ describe('computeWeeklySummary -- strength', () => {
       }),
     );
 
-    expect(summary.strength.map((entry) => entry.exerciseId)).toEqual(['squat', 'bench', 'row']);
+    expect(summary.strength.map((entry) => entry.exerciseId)).toEqual([
+      'squat',
+      'bench',
+      'row',
+      'curl',
+    ]);
+  });
+
+  it("takes each lift's top set by the top-set rule: a set reaching its rep range beats a heavier one short of it", () => {
+    const summary = computeWeeklySummary(
+      input({
+        sets: [
+          set({ performedAt: at(21), exerciseId: 'bench', weightKg: 100, reps: 4 }),
+          set({ performedAt: at(21), exerciseId: 'bench', weightKg: 90, reps: 9 }),
+        ],
+        rangeFor: () => ({ min: 8, max: 12 }),
+      }),
+    );
+    expect(summary.strength[0]!.top).toEqual({ weightKg: 90, reps: 9 });
+
+    // With no range known, the heaviest.
+    const plain = computeWeeklySummary(
+      input({
+        sets: [
+          set({ performedAt: at(21), exerciseId: 'bench', weightKg: 100, reps: 4 }),
+          set({ performedAt: at(21), exerciseId: 'bench', weightKg: 90, reps: 9 }),
+        ],
+      }),
+    );
+    expect(plain.strength[0]!.top).toEqual({ weightKg: 100, reps: 4 });
   });
 
   it('says when a lift was not done in the weeks before, and leaves out bodyweight and timed work', () => {

@@ -134,7 +134,7 @@ describe('WeeklySummaryBlock', () => {
   it("shows the main lifts' top sets in the chosen unit, against the weeks before", () => {
     renderBlock({ weightUnit: 'lb' });
 
-    expect(screen.getByTestId('weekly-summary-strength')).toHaveTextContent(/Top Lifts/);
+    expect(screen.getByTestId('weekly-summary-strength')).toHaveTextContent(/Top Sets/);
     expect(screen.getByTestId('weekly-summary-lift-bench-value')).toHaveTextContent('187.4 lb × 6');
     expect(screen.getByTestId('weekly-summary-lift-bench-note')).toHaveTextContent(
       'Before: 181.9 lb × 8',

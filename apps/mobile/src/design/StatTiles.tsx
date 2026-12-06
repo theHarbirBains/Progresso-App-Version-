@@ -30,6 +30,8 @@ export interface StatTile {
   onPress?: () => void;
   /** What VoiceOver says, where the label, figure and note don't read well together. */
   accessibilityLabel?: string;
+  /** A tile that gives way to another in place (Overview's Top Sets): its opacity as it does. */
+  fade?: Animated.Value;
   testID?: string;
 }
 
@@ -94,7 +96,13 @@ export function StatTiles({
         <View key={row.map((tile) => tile.key).join('+')} style={styles.row}>
           {row.map((tile) => (
             <Arrive key={tile.key} index={index++} arrive={arrive} style={styles.cell}>
-              <Tile tile={tile} roll={arrive} alone={row.length === 1} />
+              {tile.fade ? (
+                <Animated.View style={[styles.cell, { opacity: tile.fade }]}>
+                  <Tile tile={tile} roll={arrive} alone={row.length === 1} />
+                </Animated.View>
+              ) : (
+                <Tile tile={tile} roll={arrive} alone={row.length === 1} />
+              )}
             </Arrive>
           ))}
         </View>

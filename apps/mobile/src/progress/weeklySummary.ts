@@ -5,6 +5,7 @@ import {
   type WeeklyCalorieSummary,
 } from '../nutrition/nutritionCalculations';
 import { wholeFigure } from '../nutrition/wholeFigures';
+import { NO_RANGES, reachesRange, type RangeFor } from '../workouts/topSetRule';
 
 // A week's summary: what was trained and eaten, Monday to Sunday, in plain numbers. Pure, no
 // I/O -- every figure is a count, a sum or an average of what was logged. It describes what
@@ -14,7 +15,7 @@ import { wholeFigure } from '../nutrition/wholeFigures';
 export const COMPARISON_WEEKS = 4;
 /** A day's calories count as within the target when they're no more than this share off it. */
 export const CALORIE_TOLERANCE = 0.1;
-/** How many lifts the Strength part shows. */
+/** How many top sets Overview's Top Sets shows at once, the rest of the week's taking turns. */
 export const MAIN_LIFTS = 3;
 
 /** A completed set, with the workout and exercise it belongs to (and that exercise's machine). */
@@ -55,6 +56,8 @@ export interface WeeklySummaryInput {
   dailyProteinTarget: number | null;
   /** How many days a week the user means to train (Workout Preferences). */
   weeklyWorkoutGoal: number | null;
+  /** Each exercise's rep range, for its top set (the top-set rule); none known, the heaviest. */
+  rangeFor?: RangeFor;
 }
 
 export interface MuscleGroupWeek {
@@ -70,7 +73,10 @@ export interface MuscleGroupWeek {
 export interface LiftWeek extends MachineDetails {
   exerciseId: string;
   exerciseName: string;
-  /** The week's heaviest completed set (most reps breaks a tie). */
+  /**
+   * The week's top set (the top-set rule, `workouts/topSetRule.ts`): the heaviest working set that
+   * reaches its rep range, as heavy going to more reps -- with none reaching it, the heaviest.
+   */
   top: { weightKg: number; reps: number };
   /** The same over the COMPARISON_WEEKS before -- null when it wasn't done then. */
   previousBest: { weightKg: number; reps: number } | null;
@@ -230,20 +236,28 @@ export function computeWeeklySummary(input: WeeklySummaryInput): WeeklySummary {
     entry.count += 1;
     liftSets.set(set.exerciseId, entry);
   }
-  const best = (sets: SummarySet[], exerciseId: string) => {
+  const rangeFor = input.rangeFor ?? NO_RANGES;
+  const heaviestOf = (sets: { weightKg: number; reps: number }[]) => {
     let top: { weightKg: number; reps: number } | null = null;
-    for (const set of sets) {
-      if (set.exerciseId !== exerciseId || !weighted(set)) continue;
-      const candidate = { weightKg: set.weightKg!, reps: set.reps! };
-      if (!top || heavier(candidate, top)) top = candidate;
-    }
+    for (const set of sets) if (!top || heavier(set, top)) top = set;
     return top;
+  };
+  // The top-set rule over a stretch of days: the heaviest set reaching the exercise's range, else
+  // the heaviest of all -- the same as the best of each workout's own top set.
+  const best = (sets: SummarySet[], exerciseId: string) => {
+    const all = sets
+      .filter((set) => set.exerciseId === exerciseId && weighted(set))
+      .map((set) => ({ weightKg: set.weightKg!, reps: set.reps! }));
+    const range = rangeFor(exerciseId);
+    const reaching = range ? all.filter((set) => reachesRange(set.reps, range)) : [];
+    return heaviestOf(reaching.length > 0 ? reaching : all);
   };
   const trainedThisWeek = new Set(weekSets.filter(weighted).map((set) => set.exerciseId));
   const strength = [...liftSets.entries()]
     .filter(([exerciseId]) => trainedThisWeek.has(exerciseId))
+    // Every exercise trained this week, the most-trained first (Top Sets shows MAIN_LIFTS at a
+    // time, the rest taking turns).
     .sort((a, b) => b[1].count - a[1].count || a[1].name.localeCompare(b[1].name))
-    .slice(0, MAIN_LIFTS)
     .map(([exerciseId, entry]) => ({
       exerciseId,
       exerciseName: entry.name,

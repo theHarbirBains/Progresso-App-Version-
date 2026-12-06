@@ -13,6 +13,7 @@ import {
   type SummaryWorkout,
   type WeeklySummary,
 } from './weeklySummary';
+import { useRangeFor } from '../workouts/topSetRanges';
 import { fetchSummaryTraining } from './weeklySummaryQueries';
 
 export interface WeekSummaries {
@@ -95,10 +96,13 @@ export function useWeeklySummaries(now: Date = new Date()): {
     };
   }, [userId, weeks, weekKey]);
 
+  // Each exercise's rep range, so Top Sets follows the top-set rule as everywhere else.
+  const rangeFor = useRangeFor(userId);
   const summaries = useMemo(() => {
     if (!loaded) return null;
     const shared = {
       ...loaded,
+      rangeFor,
       dailyCalorieTarget: goals?.calories ?? null,
       dailyProteinTarget: goals?.proteinG ?? null,
       weeklyWorkoutGoal: profile?.workoutFrequencyDays ?? null,
@@ -113,7 +117,7 @@ export function useWeeklySummaries(now: Date = new Date()): {
         summary: computeWeeklySummary({ ...shared, week: weeks.lastWeek }),
       },
     };
-  }, [loaded, goals, profile, weeks]);
+  }, [loaded, goals, profile, weeks, rangeFor]);
 
   return { summaries, error };
 }

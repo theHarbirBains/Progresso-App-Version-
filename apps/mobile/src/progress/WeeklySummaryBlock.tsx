@@ -11,8 +11,10 @@ import { colors, radii, spacing, typeScale } from '../design/theme';
 import { addDays } from '../lib/dayKey';
 import { formatWeightKg } from '../lib/units';
 import { useMembership } from '../membership/useMembership';
-import { COMPARISON_WEEKS, type WeeklySummary } from './weeklySummary';
+import { COMPARISON_WEEKS, MAIN_LIFTS, type WeeklySummary } from './weeklySummary';
 import type { WeekSummaries } from './useWeeklySummaries';
+import { shareDisplayNames } from '../sharing/shareNames';
+import { TopSetsCycle } from './TopSetsCycle';
 
 type Week = 'thisWeek' | 'lastWeek';
 
@@ -81,7 +83,7 @@ function daysSpoken(range: { start: Date }, days: readonly boolean[]): string {
   return `Trained ${list}`;
 }
 
-/** The week's square widgets: its training, its top lifts and (with Nutrition) its eating. */
+/** The week's square widgets: its training, its top sets and (with Nutrition) its eating. */
 function SummaryTiles({
   summary,
   before,
@@ -133,10 +135,13 @@ function SummaryTiles({
         ]
       : []),
   ];
-  const lifts: StatTile[] = strength.slice(0, 4).map((lift) => ({
+  // Every exercise's top set that week, under its everyday name (two that would read the same keep
+  // what tells them apart) -- MAIN_LIFTS of them in view at a time, the rest taking turns.
+  const names = shareDisplayNames(strength.map((lift) => lift.exerciseName));
+  const lifts: StatTile[] = strength.map((lift, index) => ({
     key: lift.exerciseId,
     testID: `weekly-summary-lift-${lift.exerciseId}`,
-    label: lift.exerciseName,
+    label: names[index] ?? lift.exerciseName,
     value: liftText(lift.top, weightUnit),
     note: lift.previousBest
       ? `Before: ${liftText(lift.previousBest, weightUnit)}`
@@ -173,7 +178,13 @@ function SummaryTiles({
     <>
       <StatTiles testID="weekly-summary-training" tiles={trainingTiles} />
       {lifts.length > 0 ? (
-        <StatTiles testID="weekly-summary-strength" title="Top Lifts" tiles={lifts} />
+        <TopSetsCycle
+          key={week}
+          testID="weekly-summary-strength"
+          title="Top Sets"
+          tiles={lifts}
+          shown={MAIN_LIFTS}
+        />
       ) : null}
       {membership.nutrition ? (
         eating.length > 0 ? (
