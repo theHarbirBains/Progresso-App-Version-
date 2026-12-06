@@ -32,9 +32,6 @@ function input(overrides: Partial<WeeklySummaryInput> = {}): WeeklySummaryInput 
     week: WEEK,
     workouts: [],
     sets: [],
-    foodLogs: [],
-    dailyCalorieTarget: null,
-    dailyProteinTarget: null,
     weeklyWorkoutGoal: null,
     ...overrides,
   };
@@ -80,73 +77,8 @@ describe('computeWeeklySummary -- training', () => {
     expect(summary.isEmpty).toBe(false);
   });
 
-  it('is empty with nothing trained or eaten', () => {
+  it('is empty with nothing trained', () => {
     expect(computeWeeklySummary(input()).isEmpty).toBe(true);
-  });
-});
-
-describe('computeWeeklySummary -- nutrition', () => {
-  const day = (date: number, calories: number, proteinG: number) => ({
-    loggedAt: at(date, 12),
-    calories,
-    proteinG,
-  });
-
-  it('averages over the days food was logged, and counts days within 10% of the target', () => {
-    const summary = computeWeeklySummary(
-      input({
-        dailyCalorieTarget: 2000,
-        dailyProteinTarget: 150,
-        foodLogs: [
-          // Monday: 2,150 over two logs -- within 10%.
-          day(19, 1500, 100),
-          day(19, 650, 60),
-          // Tuesday: 2,250 -- 12.5% over.
-          day(20, 2250, 140),
-          // Wednesday: 1,800 -- exactly 10% under.
-          day(21, 1800, 150),
-          // Last week: not counted.
-          day(18, 5000, 300),
-        ],
-      }),
-    );
-
-    expect(summary.nutrition).toMatchObject({
-      loggedDays: 3,
-      // 6,200 over 3 days is 2,066.7, rounded down.
-      avgCalories: 2066,
-      avgProteinG: 150,
-      daysWithinCalories: 2,
-      daysProteinMet: 2,
-    });
-    expect(summary.nutrition.budget).toMatchObject({
-      consumed: 6200,
-      target: 14000,
-      remaining: 7800,
-    });
-  });
-
-  it('leaves out what needs a target when there is none', () => {
-    const summary = computeWeeklySummary(input({ foodLogs: [day(19, 1800, 120)] }));
-
-    expect(summary.nutrition).toEqual({
-      loggedDays: 1,
-      avgCalories: 1800,
-      avgProteinG: 120,
-      daysWithinCalories: null,
-      daysProteinMet: null,
-      budget: null,
-    });
-  });
-
-  it('has no averages without food logged', () => {
-    const summary = computeWeeklySummary(input({ dailyCalorieTarget: 2000 }));
-
-    expect(summary.nutrition).toMatchObject({
-      loggedDays: 0,
-      avgCalories: null,
-      daysWithinCalories: 0,
-    });
   });
 });
 

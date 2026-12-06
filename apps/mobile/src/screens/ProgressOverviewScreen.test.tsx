@@ -616,14 +616,8 @@ describe('ProgressOverviewScreen -- the page', () => {
 });
 
 describe('ProgressOverviewScreen -- Weekly Summary', () => {
-  it("opens Overview on this week's summary, read from the last few weeks' workouts and the two weeks' food", async () => {
+  it("opens Overview on this week's summary, read from the last few weeks' workouts -- never food", async () => {
     mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
-    mockFetchNutritionGoals.mockResolvedValue({
-      calories: 2000,
-      proteinG: 150,
-      carbsG: null,
-      fatG: null,
-    });
     const today = new Date();
     mockFetchSummaryTraining.mockResolvedValue({
       workouts: [{ id: 'w1', performedAt: today.toISOString() }],
@@ -646,37 +640,38 @@ describe('ProgressOverviewScreen -- Weekly Summary', () => {
     renderScreen();
 
     expect(await screen.findByTestId('weekly-summary-workouts')).toHaveTextContent(/1/);
-    expect(screen.getByTestId('weekly-summary-avg-calories')).toHaveTextContent(/1,900/);
-    expect(screen.getByTestId('weekly-summary-avg-calories')).toHaveTextContent(
-      /1 of 1 day on target/,
-    );
     expect(screen.getByTestId('weekly-summary-lift-ex-bench')).toHaveTextContent(/100 kg × 5/);
+    // Nutrition is the Nutrition view's alone (Harbir, 2026-12-05).
+    expect(screen.queryByTestId('weekly-summary-nutrition')).toBeNull();
+    expect(screen.queryByTestId('weekly-summary-avg-calories')).toBeNull();
 
     // From four weeks before last Monday, to next Monday.
     const [, since, until] = mockFetchSummaryTraining.mock.calls[0]!;
     expect(Math.round(((until as Date).getTime() - (since as Date).getTime()) / 86400000)).toBe(42);
-    // Both weeks' food -- from last Monday, up to the end of today at the latest, since food
-    // planned for a day ahead isn't eaten yet (so on a Monday, just last week and today).
-    const [, foodSince, foodUntil] = mockFetchFoodLogsForRange.mock.calls[0]!;
-    expect(Math.round(((until as Date).getTime() - (foodSince as Date).getTime()) / 86400000)).toBe(
-      14,
-    );
-    const now = new Date();
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    expect((foodUntil as Date).getTime()).toBe(
-      Math.min(tomorrow.getTime(), (until as Date).getTime()),
-    );
   });
 
   it('shows the week even before any weighted lift is logged', async () => {
     mockFetchAllExerciseHistory.mockResolvedValue([]);
+    mockFetchSummaryTraining.mockResolvedValue({
+      workouts: [{ id: 'w1', performedAt: new Date().toISOString() }],
+      sets: [],
+    });
+    renderScreen();
+
+    expect(await screen.findByTestId('weekly-summary-workouts')).toHaveTextContent(/1/);
+    expect(screen.getByTestId('progress-overview-empty')).toBeTruthy();
+  });
+
+  it('counts a week with only food logged as nothing logged -- food is the Nutrition view’s', async () => {
+    mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
     mockFetchFoodLogsForRange.mockResolvedValue([
       { id: 'l1', loggedAt: new Date().toISOString(), calories: 1900, proteinG: 160 },
     ]);
     renderScreen();
 
-    expect(await screen.findByTestId('weekly-summary-avg-calories')).toBeTruthy();
-    expect(screen.getByTestId('progress-overview-empty')).toBeTruthy();
+    expect(await screen.findByTestId('weekly-summary-empty')).toHaveTextContent(
+      'Nothing logged yet this week.',
+    );
   });
 
   it('says why the week could not be shown when it fails to load', async () => {

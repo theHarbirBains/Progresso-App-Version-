@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { recallShown, rememberShown } from '../lib/lastShown';
-import { fetchFoodLogsForRange } from '../nutrition/foodLogQueries';
-import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { useProfile } from '../profile/ProfileProvider';
 import {
   COMPARISON_WEEKS,
   computeWeeklySummary,
   weekRange,
-  type SummaryFoodLog,
   type SummarySet,
   type SummaryWorkout,
   type WeeklySummary,
@@ -24,23 +21,13 @@ export interface WeekSummaries {
 interface Loaded {
   workouts: SummaryWorkout[];
   sets: SummarySet[];
-  foodLogs: SummaryFoodLog[];
-}
-
-function startOfTomorrow(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-}
-
-function earlierOf(a: Date, b: Date): Date {
-  return a.getTime() <= b.getTime() ? a : b;
 }
 
 /**
  * This week's and last week's summaries for Progress. Read once when Progress opens -- it opens
- * fresh on every visit, so a workout or a food logged elsewhere shows the next time -- in two
- * reads: the workouts and sets from COMPARISON_WEEKS before last week to now, and both weeks'
- * food logs. The targets and the weekly workout goal come from what's already loaded. Until the
+ * fresh on every visit, so a workout logged elsewhere shows the next time -- in one read: the
+ * workouts and sets from COMPARISON_WEEKS before last week to now (no food: nutrition is the
+ * Nutrition view's alone). The weekly workout goal comes from what's already loaded. Until the
  * read comes back it shows what Progress last showed this same week (lib/lastShown.ts), so a
  * reopened Progress doesn't load the week from nothing.
  */
@@ -50,7 +37,6 @@ export function useWeeklySummaries(now: Date = new Date()): {
 } {
   const { user } = useAuth();
   const userId = user?.id;
-  const { goals } = useNutritionGoals();
   const { profile } = useProfile();
   const [error, setError] = useState<string | null>(null);
   // The weeks are fixed when Progress opens.
@@ -70,21 +56,10 @@ export function useWeeklySummaries(now: Date = new Date()): {
       lastWeek.start.getMonth(),
       lastWeek.start.getDate() - COMPARISON_WEEKS * 7,
     );
-    Promise.all([
-      fetchSummaryTraining(userId, since, thisWeek.end),
-      // Only what's been eaten: food planned for a day ahead of today isn't counted yet.
-      fetchFoodLogsForRange(userId, lastWeek.start, earlierOf(thisWeek.end, startOfTomorrow())),
-    ])
-      .then(([training, logs]) => {
+    fetchSummaryTraining(userId, since, thisWeek.end)
+      .then((training) => {
         if (cancelled) return;
-        const next = {
-          ...training,
-          foodLogs: logs.map((log) => ({
-            loggedAt: log.loggedAt,
-            calories: log.calories,
-            proteinG: log.proteinG,
-          })),
-        };
+        const next = { workouts: training.workouts, sets: training.sets };
         setLoaded(next);
         rememberShown(userId, 'progress.week', { weekKey, loaded: next });
       })
@@ -103,8 +78,6 @@ export function useWeeklySummaries(now: Date = new Date()): {
     const shared = {
       ...loaded,
       rangeFor,
-      dailyCalorieTarget: goals?.calories ?? null,
-      dailyProteinTarget: goals?.proteinG ?? null,
       weeklyWorkoutGoal: profile?.workoutFrequencyDays ?? null,
     };
     return {
@@ -117,7 +90,7 @@ export function useWeeklySummaries(now: Date = new Date()): {
         summary: computeWeeklySummary({ ...shared, week: weeks.lastWeek }),
       },
     };
-  }, [loaded, goals, profile, weeks, rangeFor]);
+  }, [loaded, profile, weeks, rangeFor]);
 
   return { summaries, error };
 }

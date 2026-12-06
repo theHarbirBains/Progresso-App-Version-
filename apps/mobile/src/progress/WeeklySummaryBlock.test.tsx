@@ -10,14 +10,6 @@ const LAST_WEEK = weekRange(NOW, 1);
 
 const busyWeek: WeeklySummary = {
   training: { workoutDays: 3, workouts: 3, sets: 48, goalDays: 4 },
-  nutrition: {
-    loggedDays: 3,
-    avgCalories: 2067,
-    avgProteinG: 150,
-    daysWithinCalories: 2,
-    daysProteinMet: 2,
-    budget: { consumed: 6200, target: 14000, remaining: 7800, percent: 0.44 },
-  },
   muscleGroups: [{ group: 'chest', label: 'Chest', sets: 14, averageSets: 10 }],
   strength: [
     {
@@ -43,9 +35,6 @@ const emptyWeek = computeWeeklySummary({
   week: LAST_WEEK,
   workouts: [],
   sets: [],
-  foodLogs: [],
-  dailyCalorieTarget: null,
-  dailyProteinTarget: null,
   weeklyWorkoutGoal: null,
 });
 
@@ -102,7 +91,7 @@ describe('WeeklySummaryBlock', () => {
     expect(screen.getByTestId('weekly-summary-week-thisWeek')).not.toBeDisabled();
   });
 
-  it('shows the training as widgets against last week, and nutrition over the days logged', () => {
+  it('shows the training as widgets against last week, and never nutrition -- the Nutrition view’s', () => {
     renderBlock({
       summaries: {
         ...summaries,
@@ -121,14 +110,8 @@ describe('WeeklySummaryBlock', () => {
     expect(screen.getByTestId('weekly-summary-muscles-note')).toHaveTextContent(
       'Most: Chest, 14 sets',
     );
-    expect(screen.getByTestId('weekly-summary-avg-calories-value')).toHaveTextContent('2,067');
-    expect(screen.getByTestId('weekly-summary-avg-calories-note')).toHaveTextContent(
-      '2 of 3 days on target',
-    );
-    expect(screen.getByTestId('weekly-summary-avg-protein-value')).toHaveTextContent('150');
-    expect(screen.getByTestId('weekly-summary-avg-protein-note')).toHaveTextContent(
-      '2 of 3 days on target',
-    );
+    expect(screen.queryByTestId('weekly-summary-nutrition')).toBeNull();
+    expect(screen.queryByText(/calories|protein/i)).toBeNull();
   });
 
   it("shows the main lifts' top sets in the chosen unit, against the weeks before", () => {
@@ -186,22 +169,14 @@ describe('WeeklySummaryBlock', () => {
           summary: {
             ...busyWeek,
             training: { ...busyWeek.training, goalDays: null },
-            nutrition: {
-              ...busyWeek.nutrition,
-              daysWithinCalories: null,
-              daysProteinMet: null,
-              budget: null,
-            },
           },
         },
       },
     });
 
     expect(screen.getByTestId('weekly-summary-workout-days')).toHaveTextContent(/^3/);
-    expect(screen.getByTestId('weekly-summary-avg-calories-note')).toHaveTextContent(
-      '3 days logged',
-    );
-    expect(screen.queryByTestId('weekly-summary-avg-protein-note')).toBeNull();
+    // No weekly goal: the days alone, never "of" one.
+    expect(screen.getByTestId('weekly-summary-workout-days')).not.toHaveTextContent(/of/);
   });
 
   it('shows the loading and error states', () => {

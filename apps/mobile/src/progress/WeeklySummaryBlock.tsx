@@ -10,7 +10,6 @@ import { WeekStrip } from '../design/WeekStrip';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import { addDays } from '../lib/dayKey';
 import { formatWeightKg } from '../lib/units';
-import { useMembership } from '../membership/useMembership';
 import { COMPARISON_WEEKS, MAIN_LIFTS, type WeeklySummary } from './weeklySummary';
 import type { WeekSummaries } from './useWeeklySummaries';
 import { shareDisplayNames } from '../sharing/shareNames';
@@ -80,7 +79,7 @@ function daysSpoken(range: { start: Date }, days: readonly boolean[]): string {
   return `Trained ${list}`;
 }
 
-/** The week's square widgets: its training, its top sets and (with Nutrition) its eating. */
+/** The week's square widgets: its training and its top sets -- never nutrition, the Nutrition view's. */
 function SummaryTiles({
   summary,
   before,
@@ -93,8 +92,6 @@ function SummaryTiles({
   week: Week;
   weightUnit: 'kg' | 'lb';
 }) {
-  // Nutrition's widgets only with a membership that includes it.
-  const membership = useMembership();
   if (summary.isEmpty) {
     return (
       <Text testID="weekly-summary-empty" style={styles.empty}>
@@ -102,7 +99,7 @@ function SummaryTiles({
       </Text>
     );
   }
-  const { training, nutrition, muscleGroups, strength } = summary;
+  const { training, muscleGroups, strength } = summary;
   const trained = muscleGroups.filter((group) => group.sets > 0);
   const most = trained[0];
   const trainingTiles: StatTile[] = [
@@ -144,32 +141,6 @@ function SummaryTiles({
       ? `Before: ${liftText(lift.previousBest, weightUnit)}`
       : `First in ${COMPARISON_WEEKS} weeks`,
   }));
-  const eating: StatTile[] =
-    nutrition.loggedDays === 0
-      ? []
-      : [
-          {
-            key: 'calories',
-            testID: 'weekly-summary-avg-calories',
-            label: 'Avg calories',
-            value: nutrition.avgCalories!.toLocaleString(),
-            note:
-              nutrition.daysWithinCalories !== null
-                ? `${nutrition.daysWithinCalories} of ${countText(nutrition.loggedDays, 'day', 'days')} on target`
-                : countText(nutrition.loggedDays, 'day logged', 'days logged'),
-          },
-          {
-            key: 'protein',
-            testID: 'weekly-summary-avg-protein',
-            label: 'Avg protein',
-            value: String(nutrition.avgProteinG),
-            unit: 'g',
-            note:
-              nutrition.daysProteinMet !== null
-                ? `${nutrition.daysProteinMet} of ${countText(nutrition.loggedDays, 'day', 'days')} on target`
-                : null,
-          },
-        ];
 
   return (
     <>
@@ -183,15 +154,6 @@ function SummaryTiles({
           shown={MAIN_LIFTS}
         />
       ) : null}
-      {membership.nutrition ? (
-        eating.length > 0 ? (
-          <StatTiles testID="weekly-summary-nutrition" title="Nutrition" tiles={eating} />
-        ) : (
-          <Text testID="weekly-summary-no-food" style={styles.empty}>
-            No food logged.
-          </Text>
-        )
-      ) : null}
     </>
   );
 }
@@ -202,8 +164,8 @@ function SummaryTiles({
  * workout days against the weekly goal as the page's one big figure, with arrows to step between
  * the two weeks, and the week's days under it -- each trained one filled in the accent; then its
  * square widgets: workouts and working sets against last week, the muscle groups trained, the main
- * lifts' top sets against their best in the weeks before, and with Nutrition the average calories
- * and protein. It says what happened, never why, and never judges it.
+ * lifts' top sets against their best in the weeks before -- never nutrition (Harbir, 2026-12-05:
+ * it's the Nutrition view's alone). It says what happened, never why, and never judges it.
  */
 export function WeeklySummaryBlock({
   summaries,
