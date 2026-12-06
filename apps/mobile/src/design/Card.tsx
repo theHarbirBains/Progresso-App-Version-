@@ -15,11 +15,9 @@ import { InsideCardContext } from './insideCard';
 interface Props {
   children: ReactNode;
   /**
-   * The one hero card on a screen (e.g. Feed's Next Workout): the warm hero
-   * fill (`colors.surfaceHero`) with its warmer edge (`colors.borderHero`),
-   * AppCard's hero treatment, so it stands out from every other card on the
-   * plain background. Pair with light text inside and a `colors.heroAction`
-   * button (the caller's job, same as AppCard's hero convention).
+   * The one hero card on a screen (e.g. Feed's Next Workout): the surface,
+   * solid, with a hairline at its edge (Meet Day), so it stands out from every
+   * other card on the plain background.
    */
   hero?: boolean;
   onPress?: () => void;

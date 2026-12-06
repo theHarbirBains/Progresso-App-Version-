@@ -10,11 +10,6 @@ export const colors = {
   background: '#12110F',
   surface: '#1C1916',
   surfaceRaised: '#26211C',
-  // Used only for the single "hero" card per screen -- a thin amber-tinted
-  // border over a warm dark tint instead of a fill, so elevation reads as
-  // "this is the important one" without another color block.
-  surfaceHero: '#211A13',
-  borderHero: '#4F3A24',
   border: '#393129',
   divider: '#2C2620',
 
@@ -46,7 +41,6 @@ export const colors = {
   destructive: '#F0555C',
   destructiveBorder: '#3A2226',
 
-  chartAccent: '#D99A50',
   chartMuted: '#393129',
 
   // Glass-surface hairline borders (see GlassBackground.tsx) -- a warm

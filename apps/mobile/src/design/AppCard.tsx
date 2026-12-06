@@ -62,12 +62,9 @@ export function resetNestedCardWarning() {
   warnedNested = false;
 }
 
-// The one card treatment (plus the rare hero variant) -- a glass surface
-// (see GlassBackground): a translucent warm tint over the background (photo
-// included), not an opaque fill. `hero` keeps its own
-// accent-adjacent tint/border (surfaceHero/borderHero) so it still reads as
-// "the important one", just translucent like every other card rather than a
-// flat color block. Use a card where it earns its place -- something the
+// The one card treatment (plus the rare hero variant) -- a solid surface with
+// a hairline edge (GlassBackground's `surface`, Meet Day: no glass on content).
+// `hero` is Card's hero: the same surface with a stronger hairline. Use a card where it earns its place -- something the
 // user taps, or a set of facts that belong together -- not as the default
 // wrapper for every block of content.
 export function AppCard({
@@ -89,12 +86,11 @@ export function AppCard({
   const cardStyle = [styles.card, outline && styles.outline, style];
   // The hero is Card's hero (Meet Day): the raised surface with a stronger hairline, never an amber
   // tint or edge -- amber is earned by the one action and the key number.
-  const tintColor = undefined;
   const borderColor = hero ? colors.hairlineStrong : undefined;
 
   const content = (
     <InsideCardContext.Provider value={true}>
-      {outline ? null : <GlassBackground tintColor={tintColor} borderColor={borderColor} />}
+      {outline ? null : <GlassBackground borderColor={borderColor} />}
       {topAccent ? (
         <View
           testID={testID ? `${testID}-top-accent` : undefined}

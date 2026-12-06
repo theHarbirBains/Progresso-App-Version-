@@ -14,10 +14,6 @@ interface Props {
    * cost is bounded and these are exactly the surfaces DESIGN.md's
    * navigation section calls for blur on. */
   variant?: GlassVariant;
-  /** Overrides the tint's base color instead of the warm surface/
-   * surfaceRaised (e.g. AppCard's hero variant, which uses the
-   * accent-adjacent surfaceHero hue). */
-  tintColor?: string;
   borderColor?: string;
   /** Set false for a surface that draws its own partial border (e.g.
    * BottomNavBar's top-edge-only hairline) instead of this component's
@@ -26,11 +22,6 @@ interface Props {
   testID?: string;
 }
 
-// Every `surface` glass widget (AppCard, controls, etc.) shares Card's fill
-// opacity (`widgetFillAlpha`), so the background photo stays faintly
-// visible through it while its text keeps measured contrast -- see
-// DESIGN.md §3b -- app-wide, from this one shared token rather than
-// per-screen overrides.
 // Meet Day retired glass on content (2026-12-05): a surface is solid, its edge a hairline. Only
 // chrome -- the tab bar, sheets -- keeps the system's blur, one at a time.
 const FILL_ALPHA: Record<GlassVariant, number> = { surface: 1, chrome: 0.8 };
@@ -47,12 +38,11 @@ const BLUR_INTENSITY: Record<GlassVariant, number> = { surface: 24, chrome: 46 }
  */
 export function GlassBackground({
   variant = 'surface',
-  tintColor,
   borderColor,
   bordered = true,
   testID,
 }: Props) {
-  const base = tintColor ?? (variant === 'chrome' ? colors.surfaceRaised : colors.surface);
+  const base = variant === 'chrome' ? colors.surfaceRaised : colors.surface;
   const edge =
     borderColor ?? (variant === 'chrome' ? colors.glassBorderStrong : colors.hairline);
 
