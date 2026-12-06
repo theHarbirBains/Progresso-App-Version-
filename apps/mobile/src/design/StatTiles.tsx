@@ -37,12 +37,16 @@ const STEP_MS = 55;
 const MOST_MS = 440;
 /** Where a tile rises from as it arrives. */
 const RISE = 14;
+/** A pair's height: just its label, figure and note, never room left over. */
+const TILE_MIN_HEIGHT = 92;
 
 /**
- * Square widgets (Harbir's ask, 2026-12-05: "relevant and related stats in the form of square
- * widgets ... instead of a list going down"): two to a row, each a quiet raised square -- its label
- * at the top, its figure in mono at the foot with its note under it, like an iPhone widget. A wide
- * tile takes a whole row at one square's height. An odd one out keeps its square, never stretched.
+ * Widgets (Harbir's asks, 2026-12-05: "relevant and related stats in the form of square widgets
+ * ... instead of a list going down" -- then "the square widgets are super empty ... fill in the
+ * pages without empty spots"): two to a row, each a quiet raised block only as tall as what it
+ * holds -- its label at the top, its figure in mono with its note under it -- the pair in a row
+ * always the same height. A widget alone in its row (a wide one, or an odd one out) takes the whole
+ * row, its words on the left and its figure on the right, so no half-row is ever left bare.
  * `arrive`: the grid's first showing rises in, a tile at a time, its figures rolling into place
  * (Health's load-in); under Reduce Motion they're simply there.
  */
@@ -88,24 +92,17 @@ export function StatTiles({
       {rows.map((row) => (
         <View key={row.map((tile) => tile.key).join('+')} style={styles.row}>
           {row.map((tile) => (
-            <Arrive
-              key={tile.key}
-              index={index++}
-              arrive={arrive}
-              style={tile.wide ? styles.wideCell : styles.cell}
-            >
-              <Tile tile={tile} roll={arrive} />
+            <Arrive key={tile.key} index={index++} arrive={arrive} style={styles.cell}>
+              <Tile tile={tile} roll={arrive} alone={row.length === 1} />
             </Arrive>
           ))}
-          {/* An odd one out keeps its square. */}
-          {row.length === 1 && !row[0]!.wide ? <View style={styles.cell} /> : null}
         </View>
       ))}
     </View>
   );
 }
 
-function Tile({ tile, roll }: { tile: StatTile; roll: boolean }) {
+function Tile({ tile, roll, alone }: { tile: StatTile; roll: boolean; alone: boolean }) {
   const accent = useAppTheme().accent.accent;
   const valueStyle = [styles.value, tile.accent && { color: accent }];
   const spoken =
@@ -141,7 +138,28 @@ function Tile({ tile, roll }: { tile: StatTile; roll: boolean }) {
       ) : null}
     </View>
   );
-  const body = (
+  const note = tile.note ? (
+    <Text
+      testID={tile.testID ? `${tile.testID}-note` : undefined}
+      style={styles.note}
+      numberOfLines={2}
+    >
+      {tile.note}
+    </Text>
+  ) : null;
+  // Alone in its row with nothing drawn beside it: its words on the left, its figure on the right.
+  const across = alone && !tile.beside;
+  const body = across ? (
+    <View style={styles.across}>
+      <View style={styles.acrossWords}>
+        <Text style={styles.label} numberOfLines={2}>
+          {tile.label}
+        </Text>
+        {note}
+      </View>
+      {figure}
+    </View>
+  ) : (
     <>
       <Text style={styles.label} numberOfLines={2}>
         {tile.label}
@@ -149,15 +167,7 @@ function Tile({ tile, roll }: { tile: StatTile; roll: boolean }) {
       <View style={tile.beside ? styles.footWide : undefined}>
         <View style={styles.foot}>
           {figure}
-          {tile.note ? (
-            <Text
-              testID={tile.testID ? `${tile.testID}-note` : undefined}
-              style={styles.note}
-              numberOfLines={2}
-            >
-              {tile.note}
-            </Text>
-          ) : null}
+          {note}
         </View>
         {tile.beside}
       </View>
@@ -169,12 +179,17 @@ function Tile({ tile, roll }: { tile: StatTile; roll: boolean }) {
       onPress={tile.onPress}
       accessibilityRole="button"
       accessibilityLabel={spoken}
-      style={styles.tile}
+      style={[styles.tile, across && styles.tileAcross]}
     >
       {body}
     </Press>
   ) : (
-    <View testID={tile.testID} style={styles.tile} accessible accessibilityLabel={spoken}>
+    <View
+      testID={tile.testID}
+      style={[styles.tile, across && styles.tileAcross]}
+      accessible
+      accessibilityLabel={spoken}
+    >
       {body}
     </View>
   );
@@ -253,22 +268,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
+  // A pair shares the row, stretched to the taller of the two.
   cell: {
     flex: 1,
-    aspectRatio: 1,
-  },
-  // A whole row at one square's height (two squares and the gap between).
-  wideCell: {
-    flex: 1,
-    aspectRatio: 2.05,
   },
   tile: {
     flex: 1,
+    minHeight: TILE_MIN_HEIGHT,
     justifyContent: 'space-between',
+    gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radii.lg,
     borderCurve: 'continuous',
     backgroundColor: colors.surfaceLift,
+  },
+  tileAcross: {
+    minHeight: 0,
+    justifyContent: 'center',
+  },
+  across: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  acrossWords: {
+    flex: 1,
+    gap: 2,
   },
   label: {
     ...typeScale.footnote,

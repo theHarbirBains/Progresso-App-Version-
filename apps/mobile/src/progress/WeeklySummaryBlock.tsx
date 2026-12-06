@@ -153,7 +153,7 @@ function SummaryTiles({
             value: nutrition.avgCalories!.toLocaleString(),
             note:
               nutrition.daysWithinCalories !== null
-                ? `${nutrition.daysWithinCalories} of ${nutrition.loggedDays} days on target`
+                ? `${nutrition.daysWithinCalories} of ${count(nutrition.loggedDays, 'day', 'days')} on target`
                 : count(nutrition.loggedDays, 'day logged', 'days logged'),
           },
           {
@@ -164,7 +164,7 @@ function SummaryTiles({
             unit: 'g',
             note:
               nutrition.daysProteinMet !== null
-                ? `${nutrition.daysProteinMet} of ${nutrition.loggedDays} days on target`
+                ? `${nutrition.daysProteinMet} of ${count(nutrition.loggedDays, 'day', 'days')} on target`
                 : null,
           },
         ];

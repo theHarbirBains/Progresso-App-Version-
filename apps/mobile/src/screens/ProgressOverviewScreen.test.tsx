@@ -648,7 +648,7 @@ describe('ProgressOverviewScreen -- Weekly Summary', () => {
     expect(await screen.findByTestId('weekly-summary-workouts')).toHaveTextContent(/1/);
     expect(screen.getByTestId('weekly-summary-avg-calories')).toHaveTextContent(/1,900/);
     expect(screen.getByTestId('weekly-summary-avg-calories')).toHaveTextContent(
-      /1 of 1 days on target/,
+      /1 of 1 day on target/,
     );
     expect(screen.getByTestId('weekly-summary-lift-ex-bench')).toHaveTextContent(/100 kg × 5/);
 
