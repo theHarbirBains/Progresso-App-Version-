@@ -20,10 +20,11 @@ import { missingFor, needLabel, type HomeEquipment } from './homeEquipment';
 import type { ProgramDay, ProgramVariation, WorkoutProgram } from './programTypes';
 
 /**
- * A program in the library: its badge, name, days and style, its variation's focus, and who it
- * suits -- no body diagram (Harbir's call, 2026-12-04) -- on the variation given (a frequency
- * section's, a recommendation's), else its default. A recommendation's reasons show as pills
- * under it.
+ * A program in the library: its badge, name, its variation's focus, and one line of its days,
+ * style and who it suits -- no body diagram (Harbir's call, 2026-12-04) -- on the variation given
+ * (a frequency section's, a recommendation's), else its default. A recommendation's reasons show
+ * as pills under it. The one chosen (onboarding) is ticked and edged in the accent, as an answer
+ * chosen is.
  */
 export function ProgramCard({
   program,
@@ -50,21 +51,22 @@ export function ProgramCard({
     : `${daysLabel(program)} a week`;
   const levels = levelsLabel(variation ? variation.levels : programLevels(program));
   const focus = variation?.focus;
+  // One line: its days, style and levels.
+  const meta = [days, styleLabel(shown), levels].filter(Boolean).join(' · ');
   return (
     <AppCard
       testID={testID}
       onPress={onPress}
-      accessibilityLabel={`${program.name}${focus ? `, ${focus}` : ''}. ${days}, ${styleLabel(shown)}. ${levels}.${reasons && reasons.length > 0 ? ` ${reasons.join('. ')}.` : ''}${chosen ? ' Chosen.' : ''}`}
+      style={chosen ? [styles.cardChosen, { borderColor: accent }] : undefined}
+      accessibilityState={{ selected: chosen }}
+      accessibilityLabel={`${program.name}${focus ? `, ${focus}` : ''}. ${meta}.${reasons && reasons.length > 0 ? ` ${reasons.join('. ')}.` : ''}${chosen ? ' Chosen.' : ''}`}
     >
       <View style={styles.cardRow}>
         <View style={styles.cardBody}>
           {program.badge ? <Badge label={program.badge} /> : null}
           <Text style={styles.cardName}>{program.name}</Text>
           {focus ? <Text style={[styles.cardFocus, { color: accent }]}>{focus}</Text> : null}
-          <Text style={styles.cardMeta}>
-            {days} · {styleLabel(shown)}
-          </Text>
-          <Text style={styles.cardLevels}>{levels}</Text>
+          <Text style={styles.cardMeta}>{meta}</Text>
         </View>
         {chosen ? (
           <Feather name="check-circle" size={20} color={accent} />
@@ -257,9 +259,9 @@ const styles = StyleSheet.create({
     ...typeScale.footnote,
     color: colors.textSecondaryBright,
   },
-  cardLevels: {
-    ...typeScale.caption,
-    color: colors.textMuted,
+  // Chosen: the accent's edge, as an answer chosen has.
+  cardChosen: {
+    borderWidth: 1,
   },
   reasons: {
     flexDirection: 'row',

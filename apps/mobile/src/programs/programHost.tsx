@@ -14,8 +14,8 @@ export interface ProgramChoice {
 
 /**
  * Where the program pages are open, and what Use Program does there. The same pages are the
- * app's (Workout Splits > Workout Programs, routes of the app's own navigator) and onboarding's
- * (a sheet over Choose your workout split, before there's an account).
+ * app's (routes of the app's own navigator) and onboarding's (pushed over Choose your workout
+ * split in onboarding's own stack, before there's an account -- OnboardingNavigator).
  */
 export interface ProgramHost {
   mode: 'app' | 'onboarding';
@@ -26,15 +26,13 @@ export interface ProgramHost {
   /** Uses a program: in the app, makes it a split of their own and the active one (the split's
    * id); in onboarding, remembers it for when the account's made (null). */
   use: (choice: ProgramChoice) => Promise<string | null>;
-  /** Leaves the programs from their first page (onboarding: closes the sheet). */
-  close?: () => void;
   /** Program Added's way on, in onboarding: on to the next question. */
   finish?: () => void;
 }
 
 const ProgramHostContext = createContext<ProgramHost | null>(null);
 
-/** Onboarding's: the program pages in a sheet, choosing for later. */
+/** Onboarding's: the program pages over onboarding, choosing for later. */
 export function ProgramHostProvider({
   host,
   children,

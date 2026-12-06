@@ -1,27 +1,31 @@
-import { useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { RiseIn } from '../design/RiseIn';
 import { SectionHeader } from '../design/SectionHeader';
 import { TextButton } from '../design/Button';
 import { Text } from '../design/Text';
-import { spacing } from '../design/theme';
-import { OnboardingPrograms } from '../programs/OnboardingPrograms';
+import { colors, spacing } from '../design/theme';
 import { WORKOUT_PROGRAMS } from '../programs/programCatalog';
-import type { ProgramChoice } from '../programs/programHost';
 import { ProgramCard } from '../programs/ProgramParts';
 import { programById, splitNameFor, variationById } from '../programs/programs';
 import { PROGRAMS_OPEN } from '../programs/programsAvailability';
-import { ProgramsEntryCard } from '../programs/ProgramsEntryCard';
+import { ProgramsEntryCard, StepLinkRow } from '../programs/ProgramsEntryCard';
 import { recommendPrograms } from '../programs/recommendations';
 import { useAppTheme } from '../theme/appThemeContext';
 import { WorkoutSplitPresetPicker } from '../workouts/WorkoutSplitPresetPicker';
 import { draftPreferences, type OnboardingDraft } from './onboardingDraft';
+import { useOnboardingPrograms } from './onboardingPrograms';
 import { onboardingStyles as styles } from './onboardingStyles';
 
 /**
- * Onboarding's Choose your workout split: the programs that fit their answers best (none while
- * programs are Coming Soon -- PROGRAMS_OPEN), Workout Programs in a sheet, a ready-made split, one
- * of their own, or none for now.
+ * Onboarding's Choose your workout split (Harbir's brief, 2026-12-06: cleaner, the
+ * recommendations first). The programs that fit their answers best lead, each opening its page;
+ * then **Browse Program Library**, for something different -- the app's own Split Library,
+ * pushed over onboarding (OnboardingNavigator), Back or a swipe coming back to this question as it
+ * was; then, folded away while there are recommendations, **More ways to start** -- a ready-made
+ * split, or one of their own -- and Skip for now. While programs are Coming Soon (PROGRAMS_OPEN)
+ * nothing's recommended and the other ways show at once.
  */
 export function WorkoutSplitStep({
   draft,
@@ -34,32 +38,69 @@ export function WorkoutSplitStep({
   onChange: (patch: Partial<OnboardingDraft>) => void;
   /** An answer that moves on. */
   onAnswer: (patch: Partial<OnboardingDraft>) => void;
-  /** Moves on with the answer already in (a program chosen in the sheet). */
+  /** Moves on with the answer already in (a program chosen on its page). */
   onDone: () => void;
 }) {
   const { accent } = useAppTheme();
-  const [programsOpen, setProgramsOpen] = useState(false);
-  // The program the sheet opens on: a recommendation tapped (null opens on the programs).
-  const [programsInitial, setProgramsInitial] = useState<ProgramChoice | null>(null);
+  const programs = useOnboardingPrograms();
 
-  // The workout program chosen, by the name its split will have.
-  const chosenProgram = draft.selectedProgram ? programById(draft.selectedProgram.programId) : null;
-  const chosenProgramName =
-    chosenProgram && draft.selectedProgram
-      ? splitNameFor(chosenProgram, variationById(chosenProgram, draft.selectedProgram.variationId))
-      : null;
   // What the programs are recommended from, and the best few.
-  const preferences = draftPreferences(draft);
-  const recommended = PROGRAMS_OPEN ? recommendPrograms(WORKOUT_PROGRAMS, preferences) : [];
+  const preferences = useMemo(() => draftPreferences(draft), [draft]);
+  const recommended = useMemo(
+    () => (PROGRAMS_OPEN ? recommendPrograms(WORKOUT_PROGRAMS, preferences) : []),
+    [preferences],
+  );
+  const chosen = draft.selectedProgram;
+  const isChosen = (programId: string, variationId: string) =>
+    chosen?.programId === programId && chosen.variationId === variationId;
+  // A program chosen from the library (not one of the cards here), by the name its split will have.
+  const chosenProgram = chosen ? programById(chosen.programId) : null;
+  const chosenFromLibrary =
+    chosen && chosenProgram && !recommended.some((r) => isChosen(r.program.id, r.variation.id))
+      ? splitNameFor(chosenProgram, variationById(chosenProgram, chosen.variationId))
+      : null;
+
+  // What Use Program does on the program pages: remembers the choice (the split's made with the
+  // account), and Continue after it comes back here and moves on.
+  const latest = useRef({ onChange, onDone });
+  latest.current = { onChange, onDone };
+  useEffect(() => {
+    programs.provide({
+      mode: 'onboarding',
+      chosen: chosen ?? null,
+      preferences,
+      use: async (selectedProgram) => {
+        latest.current.onChange({
+          selectedProgram,
+          selectedSplitPresetId: null,
+          wantsCustomSplit: false,
+          skippedSplit: false,
+        });
+        return null;
+      },
+      finish: () => {
+        programs.back();
+        latest.current.onDone();
+      },
+    });
+  }, [programs, chosen, preferences]);
+
+  // The other ways to start fold away behind the recommendations -- open from the start when
+  // there are none, or when one of them is the answer already.
+  const [moreOpen, setMoreOpen] = useState(
+    () => recommended.length === 0 || draft.selectedSplitPresetId != null || draft.wantsCustomSplit,
+  );
+  const showMore = moreOpen || recommended.length === 0;
 
   return (
     <>
       <Text style={styles.stepTitle}>Choose your workout split</Text>
       <Text style={styles.stepExplanation}>
-        Start from a workout program or a ready-made split, or build your own. Start Workout opens
-        on its next day each time.
+        {recommended.length > 0
+          ? 'Picked from your answers. You can change it any time.'
+          : 'Start from a ready-made split, or build your own. You can change it any time.'}
       </Text>
-      {/* The programs that fit their answers best, each opening its page in the sheet. */}
+
       {recommended.length > 0 ? (
         <View testID="onboarding-recommended" style={local.cards}>
           <SectionHeader label="Recommended for You" />
@@ -70,89 +111,81 @@ export function WorkoutSplitStep({
                 program={recommendation.program}
                 variation={recommendation.variation}
                 reasons={recommendation.reasons}
-                chosen={
-                  draft.selectedProgram?.programId === recommendation.program.id &&
-                  draft.selectedProgram.variationId === recommendation.variation.id
-                }
-                onPress={() => {
-                  setProgramsInitial({
+                chosen={isChosen(recommendation.program.id, recommendation.variation.id)}
+                onPress={() =>
+                  programs.open({
                     programId: recommendation.program.id,
                     variationId: recommendation.variation.id,
-                  });
-                  setProgramsOpen(true);
-                }}
+                  })
+                }
               />
             </RiseIn>
           ))}
         </View>
       ) : null}
-      {/* Workout Programs: the app's own program pages, in a sheet. */}
+
       <RiseIn>
-        <View style={local.programsEntry}>
+        <View style={local.ways}>
           <ProgramsEntryCard
             testID="onboarding-programs-open"
-            chosen={chosenProgramName}
-            onPress={() => {
-              setProgramsInitial(null);
-              setProgramsOpen(true);
-            }}
+            chosen={chosenFromLibrary}
+            last={recommended.length === 0}
+            onPress={() => programs.open()}
           />
+          {recommended.length > 0 ? (
+            <StepLinkRow
+              testID="onboarding-more-ways"
+              icon="layers"
+              title="More ways to start"
+              line="A ready-made split, or build your own."
+              onPress={() => setMoreOpen((open) => !open)}
+              accessibilityState={{ expanded: showMore }}
+              end={
+                <Feather
+                  name={showMore ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={colors.textMuted}
+                />
+              }
+            />
+          ) : null}
         </View>
       </RiseIn>
-      <OnboardingPrograms
-        visible={programsOpen}
-        chosen={draft.selectedProgram}
-        preferences={preferences}
-        initial={programsInitial}
-        onChoose={(selectedProgram) =>
-          onChange({
-            selectedProgram,
-            selectedSplitPresetId: null,
-            wantsCustomSplit: false,
-            skippedSplit: false,
-          })
-        }
-        onClose={() => setProgramsOpen(false)}
-        onFinish={() => {
-          setProgramsOpen(false);
-          onDone();
-        }}
-      />
-      {/* select-only: no account exists yet to own a real split
-          against, so picking a preset only records which one was
-          chosen -- see submitOnboardingDraft, which materializes it
-          for real once the account does exist. "Create Custom Split"
-          can't actually build one here for the same reason, so it
-          just records the intent (wantsCustomSplit) and moves on;
-          with no active split set afterward, NewWorkoutScreen's
-          existing "no active split" gate gets them to a real, working
-          custom-split builder the first time they go to start a
-          workout. */}
-      <WorkoutSplitPresetPicker
-        testID="onboarding-step-workout-split"
-        theme={accent}
-        materializeImmediately={false}
-        presetsLabel="Start From a Preset"
-        selectedPresetId={draft.selectedSplitPresetId}
-        createOwnSelected={draft.wantsCustomSplit}
-        onPresetActivated={(presetId) =>
-          onAnswer({
-            selectedSplitPresetId: presetId,
-            selectedProgram: null,
-            wantsCustomSplit: false,
-            skippedSplit: false,
-          })
-        }
-        onCreateOwn={() =>
-          onAnswer({
-            selectedSplitPresetId: null,
-            selectedProgram: null,
-            wantsCustomSplit: true,
-            skippedSplit: false,
-          })
-        }
-        createOwnHelperText="Name your own days and choose every exercise. It opens as soon as your account is made."
-      />
+
+      {/* select-only: no account exists yet to own a real split against, so picking a preset only
+          records which one was chosen -- submitOnboardingDraft makes it once the account does.
+          Build My Own Split just records the wish (wantsCustomSplit): its builder opens as soon as
+          the account is made. */}
+      {showMore ? (
+        <RiseIn>
+          <WorkoutSplitPresetPicker
+            testID="onboarding-step-workout-split"
+            theme={accent}
+            materializeImmediately={false}
+            presetsLabel="Ready-Made Splits"
+            selectedPresetId={draft.selectedSplitPresetId}
+            createOwnSelected={draft.wantsCustomSplit}
+            onPresetActivated={(presetId) =>
+              onAnswer({
+                selectedSplitPresetId: presetId,
+                selectedProgram: null,
+                wantsCustomSplit: false,
+                skippedSplit: false,
+              })
+            }
+            onCreateOwn={() =>
+              onAnswer({
+                selectedSplitPresetId: null,
+                selectedProgram: null,
+                wantsCustomSplit: true,
+                skippedSplit: false,
+              })
+            }
+            createOwnHelperText="Name your own days and choose every exercise. It opens as soon as your account is made."
+          />
+        </RiseIn>
+      ) : null}
+
       {/* No split for now: Start Workout asks for one the first time it's needed. */}
       <View style={styles.footer}>
         <TextButton
@@ -173,11 +206,13 @@ export function WorkoutSplitStep({
 }
 
 const local = StyleSheet.create({
-  // The recommended programs, while programs are open.
+  // The recommended programs.
   cards: {
     gap: spacing.sm,
   },
-  programsEntry: {
+  // Browse Program Library and More ways to start, between hairlines.
+  ways: {
+    marginTop: spacing.lg,
     marginBottom: spacing.lg,
   },
 });

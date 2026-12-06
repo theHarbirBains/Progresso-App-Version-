@@ -52,6 +52,7 @@ import type { RootStackParamList } from './src/navigation/types';
 import { FoodLogProvider } from './src/nutrition/FoodLogProvider';
 import { NutritionGoalsProvider } from './src/nutrition/NutritionGoalsProvider';
 import { submitOnboardingDraft } from './src/onboarding/onboardingDraft';
+import { OnboardingNavigator } from './src/onboarding/OnboardingNavigator';
 import { clearOnboardingDraft, loadOnboardingDraft } from './src/onboarding/onboardingDraftStorage';
 import { ProfileProvider, useProfile } from './src/profile/ProfileProvider';
 import { AppThemeProvider } from './src/theme/AppThemeProvider';
@@ -103,7 +104,6 @@ import { DayFoodsScreen } from './src/screens/DayFoodsScreen';
 import { MicronutrientsScreen } from './src/screens/MicronutrientsScreen';
 import { NutrientDetailScreen } from './src/screens/NutrientDetailScreen';
 import { NutritionTodayScreen } from './src/screens/NutritionTodayScreen';
-import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { AddPhoneNumberScreen } from './src/screens/AddPhoneNumberScreen';
 import { CatchUpQuestionsScreen } from './src/screens/CatchUpQuestionsScreen';
 import { useCatchUpQuestions } from './src/onboarding/useCatchUpQuestions';
@@ -739,7 +739,7 @@ function Root() {
 
   switch (mode) {
     case 'signUp':
-      return <OnboardingScreen onSwitchToSignIn={() => setMode('signIn')} />;
+      return <OnboardingNavigator onSwitchToSignIn={() => setMode('signIn')} />;
     case 'forgotPassword':
       return <ForgotPasswordScreen onBackToSignIn={() => setMode('signIn')} />;
     case 'signIn':

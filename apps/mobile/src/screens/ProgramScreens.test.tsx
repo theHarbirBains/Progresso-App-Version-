@@ -98,7 +98,8 @@ describe('WorkoutProgramsScreen -- the Split Library', () => {
     mockPrograms = [WRITTEN_PPL];
     renderBrowser();
 
-    expect(screen.getByTestId(id('intro'))).toHaveTextContent('2 splits in 2 categories.');
+    // Never how big the library is (Harbir, 2026-12-06).
+    expect(screen.queryByTestId(id('intro'))).toBeNull();
     // Only the days a week the titles listed have, then All.
     for (const days of ['3', '6', 'all'])
       expect(screen.getByTestId(id(`days-${days}`))).toBeTruthy();
@@ -158,7 +159,7 @@ describe('WorkoutProgramsScreen -- the Split Library', () => {
 
     expect(screen.getByTestId(id('section-traditional'))).toBeTruthy();
     expect(screen.queryByTestId(id('section-time-efficient'))).toBeNull();
-    expect(screen.getByTestId(id('count'))).toHaveTextContent('1 of 2 splits');
+    expect(screen.getByTestId(id('count'))).toHaveTextContent('1 split');
 
     fireEvent.press(screen.getByTestId(id('days-3')));
     expect(screen.getByTestId(id('section-time-efficient'))).toBeTruthy();
@@ -186,7 +187,7 @@ describe('WorkoutProgramsScreen -- the Split Library', () => {
     mockPrograms = [WRITTEN_PPL, TEST_PROGRAM];
     renderBrowser({ ...NO_PREFERENCES, daysPerWeek: 3, goals: ['build_muscle'] });
 
-    expect(screen.getByTestId(id('count'))).toHaveTextContent(/of 2 splits/);
+    expect(screen.getByTestId(id('count'))).toHaveTextContent(/^\d+ splits?$/);
     expect(screen.getByTestId(id('recommended-test-split'))).toHaveTextContent(
       /Test Split.*Fits your 3 days a week.*Built for muscle/,
     );
@@ -219,24 +220,19 @@ describe('WorkoutProgramsScreen -- the Split Library', () => {
     expect(screen.getByTestId(id('section-traditional'))).toBeTruthy();
   });
 
-  it('closes the sheet from its first page in onboarding', () => {
-    const close = jest.fn();
+  it('goes back to the split question from its first page in onboarding -- a page pushed over it', () => {
     render(
       <ProgramHostProvider
-        host={{
-          mode: 'onboarding',
-          chosen: null,
-          preferences: NO_PREFERENCES,
-          use: jest.fn(),
-          close,
-        }}
+        host={{ mode: 'onboarding', chosen: null, preferences: NO_PREFERENCES, use: jest.fn() }}
       >
         <WorkoutProgramsScreen {...props(undefined)} />
       </ProgramHostProvider>,
     );
 
-    fireEvent.press(screen.getByTestId('workout-programs-close'));
-    expect(close).toHaveBeenCalled();
+    expect(screen.queryByTestId('workout-programs-close')).toBeNull();
+    navigation.goBack.mockClear();
+    fireEvent.press(screen.getByTestId('app-header-back'));
+    expect(navigation.goBack).toHaveBeenCalled();
   });
 });
 

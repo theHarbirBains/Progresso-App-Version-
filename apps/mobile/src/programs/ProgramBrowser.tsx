@@ -25,7 +25,6 @@ import {
   librarySections,
   PROGRAM_LIBRARY,
   readyLibrary,
-  readySplitCount,
   splitCountOf,
   splitTitle,
   type LibraryEntry,
@@ -366,7 +365,6 @@ export function ProgramBrowser({ onOpen, preferences, chosen, testID = 'program-
     recommendations.length > 0 && extra === 0 && (daysPerWeek === null || daysPerWeek === ownDays);
   const shownCount = new Set(sections.flatMap((shown) => shown.entries.map((entry) => entry.title)))
     .size;
-  const allReady = readySplitCount(programs, library) === splitCount;
 
   function choose(key: FilterKey, value: string | null) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -433,12 +431,7 @@ export function ProgramBrowser({ onOpen, preferences, chosen, testID = 'program-
   return (
     <View testID={testID} style={styles.browser}>
       {settingSwitch}
-      <Text testID={`${testID}-intro`} style={styles.intro}>
-        {`${splitCount} ${setting === 'home' ? 'home ' : ''}splits in ${library.length} ${
-          library.length === 1 ? 'category' : 'categories'
-        }.`}
-        {allReady ? '' : ' Each one opens here once its workouts are in.'}
-      </Text>
+      {/* No line on how big the library is (Harbir, 2026-12-06): it's met by what it does. */}
 
       {/* How many days a week: the first thing to choose. */}
       <View style={styles.days}>
@@ -554,7 +547,7 @@ export function ProgramBrowser({ onOpen, preferences, chosen, testID = 'program-
 
       {sections.length > 0 && (extra > 0 || daysPerWeek !== null) ? (
         <Text testID={`${testID}-count`} style={styles.count}>
-          {shownCount} of {splitCount} splits
+          {shownCount === 1 ? '1 split' : `${shownCount} splits`}
         </Text>
       ) : null}
 
@@ -591,10 +584,6 @@ export function ProgramBrowser({ onOpen, preferences, chosen, testID = 'program-
 const styles = StyleSheet.create({
   browser: {
     gap: spacing.lg,
-  },
-  intro: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
   },
   days: {
     gap: spacing.sm,

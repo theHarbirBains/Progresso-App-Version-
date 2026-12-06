@@ -8,7 +8,7 @@ import { ProgramVariationsScreen } from '../screens/ProgramVariationsScreen';
 import { WorkoutProgramsScreen } from '../screens/WorkoutProgramsScreen';
 
 /** The program pages, registered with the app's navigator (App.tsx) and onboarding's own
- * (OnboardingPrograms) alike. */
+ * (OnboardingNavigator) alike. */
 export const PROGRAM_SCREENS: readonly {
   name: keyof RootStackParamList;
   // Each is a screen of RootStackParamList; the navigator checks its own route's props.

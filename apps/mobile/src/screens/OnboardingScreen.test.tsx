@@ -17,7 +17,7 @@ import {
 import { getWelcomeStage, setWelcomeStage } from '../onboarding/welcomeStage';
 import { countryFromLocation, locationAvailable } from '../onboarding/countryFromLocation';
 import { materializeWorkoutSplitPreset } from '../workouts/workoutSplitQueries';
-import { OnboardingScreen } from './OnboardingScreen';
+import { OnboardingNavigator } from '../onboarding/OnboardingNavigator';
 
 // The theme provider reads the profile's country (for the seasons); before sign-in there's none.
 jest.mock('../profile/ProfileProvider', () => ({ useProfile: () => ({ profile: null }) }));
@@ -149,8 +149,20 @@ beforeEach(async () => {
   mockSwitchToSignIn.mockClear();
 });
 
+// Onboarding as the app shows it: the first page of its own stack, the program pages pushed over it.
 function renderScreen() {
-  return render(<OnboardingScreen onSwitchToSignIn={mockSwitchToSignIn} />);
+  return render(<OnboardingNavigator onSwitchToSignIn={mockSwitchToSignIn} />);
+}
+
+/**
+ * The split question with its ready-made splits showing -- folded under More ways to start while
+ * there are recommendations (Harbir's brief, 2026-12-06).
+ */
+async function openSplitStep() {
+  await screen.findByTestId('onboarding-skip-workout-split');
+  const more = screen.queryByTestId('onboarding-more-ways');
+  if (more && !screen.queryByTestId('onboarding-step-workout-split')) fireEvent.press(more);
+  return screen.findByTestId('onboarding-step-workout-split');
 }
 
 async function settle() {
@@ -273,7 +285,7 @@ describe('OnboardingScreen', () => {
     fireEvent.press(await screen.findByTestId('onboarding-step-country-option-CA'));
     fireEvent.press(screen.getByTestId('onboarding-back'));
 
-    expect(await screen.findByTestId('onboarding-step-workout-split')).toBeTruthy();
+    expect(await openSplitStep()).toBeTruthy();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 400));
     });
@@ -400,7 +412,7 @@ describe('OnboardingScreen', () => {
       }),
     );
     renderScreen();
-    await screen.findByTestId('onboarding-step-workout-split');
+    await openSplitStep();
 
     fireEvent.press(screen.getByTestId('onboarding-skip-workout-split'));
 
@@ -463,7 +475,7 @@ describe('OnboardingScreen', () => {
 
     // Never what they have at home, or what they'd rather not train (Harbir's calls): straight on
     // to the split.
-    await screen.findByTestId('onboarding-step-workout-split');
+    await openSplitStep();
     expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
     expect(screen.queryByTestId('onboarding-step-training-exclusions')).toBeNull();
     fireEvent.press(screen.getByTestId('onboarding-step-workout-split-preset-ppl'));
@@ -792,7 +804,7 @@ describe('OnboardingScreen', () => {
     });
 
     const { unmount } = renderScreen();
-    await screen.findByTestId('onboarding-step-workout-split');
+    await openSplitStep();
 
     // Chosen, it moves on by itself.
     fireEvent.press(screen.getByTestId('onboarding-step-workout-split-create-own'));
@@ -1109,14 +1121,18 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     renderScreen();
   }
 
-  it('chooses a workout program in a sheet of its own, made their split with the account', async () => {
+  it('chooses a workout program from the library, pushed over the split question, made their split with the account', async () => {
     await startAt('workoutSplit', { selectedSplitPresetId: null, skippedSplit: false });
-    expect(await screen.findByTestId('onboarding-programs-open')).toHaveTextContent(
-      /Split Library.*152 splits in 9 categories/,
+    // What the library is for -- never how big it is (Harbir, 2026-12-06).
+    const browse = await screen.findByTestId('onboarding-programs-open');
+    expect(browse).toHaveTextContent(
+      /Browse Program Library.*Looking for something different\? Explore the program library/,
     );
+    expect(browse).not.toHaveTextContent(/\d+ splits|categories/);
 
-    fireEvent.press(screen.getByTestId('onboarding-programs-open'));
-    // The sheet opens on the Split Library, with what's recommended for them first.
+    fireEvent.press(browse);
+    // The Split Library, a page of the same stack: Back comes back to the question as it was.
+    await screen.findByTestId('workout-programs');
     fireEvent.press(await screen.findByTestId('workout-programs-browser-recommended-test-split'));
     await act(async () => {
       fireEvent.press(await screen.findByTestId('program-detail-use'));
@@ -1133,6 +1149,38 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
         selectedSplitPresetId: null,
       });
     });
+  });
+
+  it('comes back from the library to the split question as it was, nothing chosen or lost', async () => {
+    await startAt('workoutSplit', { selectedSplitPresetId: null, skippedSplit: false });
+    fireEvent.press(await screen.findByTestId('onboarding-programs-open'));
+    await screen.findByTestId('workout-programs');
+
+    fireEvent.press(screen.getAllByTestId('app-header-back').at(-1)!);
+    await waitFor(() => expect(screen.queryByTestId('workout-programs')).toBeNull());
+    expect(screen.getByTestId('onboarding-section')).toHaveTextContent(/Your Training/);
+    expect(screen.getByTestId('onboarding-recommended-test-split')).toBeTruthy();
+    const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
+    expect(stored.draft.selectedProgram ?? null).toBeNull();
+    expect(stored.stepIndex).toBe(STEP_ORDER.indexOf('workoutSplit'));
+  });
+
+  it('marks a recommended split chosen on its card once it is used', async () => {
+    // Picked up at their country, then back to the split question.
+    await startAt('country', {
+      country: null,
+      selectedSplitPresetId: null,
+      skippedSplit: false,
+      selectedProgram: { programId: 'test-split', variationId: 'three-balanced' },
+    });
+    await screen.findByTestId('onboarding-step-country');
+    fireEvent.press(screen.getByTestId('onboarding-back'));
+    const card = await screen.findByTestId('onboarding-recommended-test-split');
+    expect(card.props.accessibilityState).toMatchObject({ selected: true });
+    // Chosen among the recommendations: Browse Program Library still says what it's for.
+    expect(screen.getByTestId('onboarding-programs-open')).toHaveTextContent(
+      /Looking for something/,
+    );
   });
 
   it('shows Workout Programs as Coming Soon on the split question, recommending nothing', async () => {
@@ -1178,7 +1226,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
 
     await startAt('equipmentAccess', { equipmentAccess: null });
     fireEvent.press(await screen.findByTestId('onboarding-skip-equipment-access'));
-    await screen.findByTestId('onboarding-step-workout-split');
+    await openSplitStep();
     await waitFor(async () => {
       const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
       expect(stored.draft).toMatchObject({ equipmentAccess: null, equipmentSkipped: true });
@@ -1188,7 +1236,7 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
   it("never asks what equipment they have at home, or what they'd rather not train", async () => {
     await startAt('equipmentAccess', { equipmentAccess: null });
     fireEvent.press(await screen.findByTestId('onboarding-equipment-dumbbells'));
-    await screen.findByTestId('onboarding-step-workout-split');
+    await openSplitStep();
     expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
     expect(screen.queryByText('What equipment do you have at home?')).toBeNull();
     expect(screen.queryByTestId('onboarding-step-training-exclusions')).toBeNull();
@@ -1219,7 +1267,8 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     jest.mocked(locationAvailable).mockReturnValue(true);
     jest.mocked(countryFromLocation).mockResolvedValue({ status: 'found', country: 'CA' });
     await startAt('workoutSplit', { selectedSplitPresetId: null, country: null });
-    fireEvent.press(await screen.findByTestId('onboarding-step-workout-split-preset-ppl'));
+    await openSplitStep();
+    fireEvent.press(screen.getByTestId('onboarding-step-workout-split-preset-ppl'));
 
     const step = await screen.findByTestId('onboarding-step-location');
     expect(step).toHaveTextContent(/Find your country.*Never sent to Progresso or kept/);
@@ -1245,7 +1294,8 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
   it('goes on to the plain list without asking when Not Now is tapped', async () => {
     jest.mocked(locationAvailable).mockReturnValue(true);
     await startAt('workoutSplit', { selectedSplitPresetId: null, country: null });
-    fireEvent.press(await screen.findByTestId('onboarding-step-workout-split-preset-ppl'));
+    await openSplitStep();
+    fireEvent.press(screen.getByTestId('onboarding-step-workout-split-preset-ppl'));
 
     fireEvent.press(await screen.findByTestId('onboarding-step-location-skip'));
 
@@ -1571,10 +1621,10 @@ describe('OnboardingScreen -- finding your way', () => {
     await startAt('country', { country: null, wantsCustomSplit: true });
     await screen.findByTestId('onboarding-step-country');
     fireEvent.press(screen.getByTestId('onboarding-back'));
-    await screen.findByTestId('onboarding-step-workout-split');
+    await openSplitStep();
 
     expect(screen.getByTestId('onboarding-step-workout-split-presets-heading')).toHaveTextContent(
-      'Start From a Preset',
+      'Ready-Made Splits',
     );
     expect(
       screen.getByTestId('onboarding-step-workout-split-create-own-heading'),

@@ -413,9 +413,10 @@ describe('Authentication flow', () => {
     fireEvent.changeText(screen.getByTestId('sign-in-password'), 'correct-password');
     fireEvent.press(screen.getByTestId('sign-in-submit'));
 
-    // The two it has no answer to; days a week it has.
+    // The one it has no answer to (how confident they are); days a week it has, and how long a
+    // workout runs isn't asked any more (Harbir, 2026-12-06).
     expect(await screen.findByTestId('catch-up-screen')).toBeTruthy();
-    expect(screen.getByTestId('catch-up-section')).toHaveTextContent('Quick Questions · 1 of 2');
+    expect(screen.getByTestId('catch-up-section')).toHaveTextContent('Quick Questions · 1 of 1');
     expect(screen.queryByTestId('feed-screen')).toBeNull();
   });
 
