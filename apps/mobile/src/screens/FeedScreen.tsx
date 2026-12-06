@@ -832,13 +832,11 @@ export function FeedScreen({ navigation }: Props) {
                 testID="feed-next-workout"
                 status="next"
                 title={nextPlan.day.name}
+                // Its muscles -- never the day before it (Harbir's call, 2026-12-05).
                 detail={
-                  [
-                    nextPlan.day.muscleGroups.length > 0 ? musclesLabel(nextPlan.day) : null,
-                    nextPlan.previousDayName ? `after ${nextPlan.previousDayName}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || "Let's get started"
+                  nextPlan.day.muscleGroups.length > 0
+                    ? musclesLabel(nextPlan.day)
+                    : "Let's get started"
                 }
                 preview={nextPreview}
                 unit={weightUnit}

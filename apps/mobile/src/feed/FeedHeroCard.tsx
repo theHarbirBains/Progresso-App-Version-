@@ -2,8 +2,10 @@ import { StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
 import { Glow } from '../design/Glow';
+import { RecordSweep } from '../design/RecordSweep';
 import { Text } from '../design/Text';
-import { colors, spacing, typeScale } from '../design/theme';
+import { colors, radii, spacing, typeScale } from '../design/theme';
+import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import type { WorkoutPreview } from './useNextWorkoutPreview';
 import { WorkoutPlanPreview } from './WorkoutPlanPreview';
@@ -11,9 +13,9 @@ import { WorkoutPlanPreview } from './WorkoutPlanPreview';
 interface Props {
   testID: string;
   title: string;
-  /** Beside the title: the day up next (its lights not yet lit), or a workout under way. */
+  /** Over the title, as an amber pill: the day up next, or a workout under way. */
   status?: 'next' | 'live' | null;
-  /** One line under the title: its muscles, what came before, when it started. */
+  /** One line under the title: its muscles, or when it started. */
   detail?: string | null;
   /** The next day's plan, each exercise with last time's sets in its attempt boxes. */
   preview?: WorkoutPreview | null;
@@ -24,12 +26,46 @@ interface Props {
   accessibilityLabel: string;
 }
 
+/** How long the pill's light waits before it crosses: the card's arrival first. */
+const SWEEP_DELAY_MS = 350;
+
 /**
- * Feed's one hero (Meet Day): the raised card a screen may have. The next workout -- its name,
- * the day up next with its lights not yet lit, and its plan as an attempt card: each exercise with
+ * What the card is, over its title (Harbir's pick, 2026-12-05 -- "Up next" bigger and standing
+ * out): an amber pill, a lit dot and the words in the accent, a light sweeping across "Up next"
+ * once as Feed shows it (none under Reduce Motion).
+ */
+function StatusPill({
+  status,
+  accent,
+  testID,
+}: {
+  status: 'next' | 'live';
+  accent: string;
+  testID: string;
+}) {
+  return (
+    <View
+      testID={testID}
+      style={[
+        styles.pill,
+        { backgroundColor: withAlpha(accent, 0.16), borderColor: withAlpha(accent, 0.45) },
+      ]}
+    >
+      <View style={[styles.dot, { backgroundColor: accent, shadowColor: accent }]} />
+      <Text style={[styles.pillText, { color: accent }]}>
+        {status === 'next' ? 'Up next' : 'In progress'}
+      </Text>
+      {status === 'next' ? <RecordSweep color={accent} delay={SWEEP_DELAY_MS} /> : null}
+    </View>
+  );
+}
+
+/**
+ * Feed's one hero (Meet Day): the raised card a screen may have. The next workout -- the amber
+ * "Up next" pill, its name large, its muscles, and its plan as an attempt card: each exercise with
  * a box per planned set and last time's figure faint inside -- or, while one is going, that one
- * to resume. The whole card is the one tap target; its button is shown for the eye, its own
- * touches off.
+ * to resume ("In progress"). The whole card is the one tap target; its button is shown for the
+ * eye, its own touches off.
  */
 export function FeedHeroCard({
   testID,
@@ -45,20 +81,16 @@ export function FeedHeroCard({
   const { accent } = useAppTheme();
   return (
     <Card hero testID={testID} onPress={onPress} accessibilityLabel={accessibilityLabel}>
-      <View style={styles.head}>
-        <Text style={styles.title} numberOfLines={2}>
-          {title}
-        </Text>
-        {status === 'next' ? (
-          <View testID={`${testID}-up-next`} style={styles.status}>
-            <Text style={styles.statusText}>Up next</Text>
-          </View>
-        ) : status === 'live' ? (
-          <Text testID={`${testID}-live`} style={[styles.statusText, { color: accent.accent }]}>
-            In progress
-          </Text>
-        ) : null}
-      </View>
+      {status ? (
+        <StatusPill
+          status={status}
+          accent={accent.accent}
+          testID={`${testID}-${status === 'next' ? 'up-next' : 'live'}`}
+        />
+      ) : null}
+      <Text style={[styles.title, status ? styles.titleUnderPill : null]} numberOfLines={2}>
+        {title}
+      </Text>
       {detail ? <Text style={styles.detail}>{detail}</Text> : null}
 
       {preview ? (
@@ -81,32 +113,43 @@ export function FeedHeroCard({
 }
 
 const styles = StyleSheet.create({
-  head: {
+  // The status pill: its light sweeps across inside it, clipped to its round ends.
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    alignSelf: 'flex-start',
     gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  // A lit dot, glowing faintly in its own colour.
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    shadowOpacity: 0.9,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  pillText: {
+    ...typeScale.headline,
   },
   title: {
-    ...typeScale.title1,
+    ...typeScale.largeTitle,
     color: colors.textPrimary,
-    flexShrink: 1,
   },
-  status: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  statusText: {
-    ...typeScale.footnote,
-    color: colors.textSecondary,
+  titleUnderPill: {
+    marginTop: spacing.md,
   },
   detail: {
     ...typeScale.subhead,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: spacing.xs,
   },
   action: {
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
   },
 });

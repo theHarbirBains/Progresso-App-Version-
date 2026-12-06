@@ -1204,6 +1204,8 @@ describe('FeedScreen -- Next Workout widget', () => {
     );
     expect(await screen.findByText('100×8')).toBeTruthy();
     expect(screen.getByTestId('feed-next-workout-up-next')).toHaveTextContent('Up next');
+    // Never the day before it (Harbir's call, 2026-12-05).
+    expect(screen.getByTestId('feed-next-workout')).not.toHaveTextContent(/after /);
     jest.mocked(fetchDayPlan).mockResolvedValue([]);
     jest.mocked(fetchPreviousPerformance).mockResolvedValue(null);
   });
@@ -1318,7 +1320,8 @@ describe('FeedScreen live workout', () => {
     renderScreen();
 
     const hero = await screen.findByTestId('feed-live-workout');
-    expect(hero).toHaveTextContent(/Leg Day.*In progress.*Your workout · started/);
+    // Its pill over its name.
+    expect(hero).toHaveTextContent(/In progress.*Leg Day.*Your workout · started/);
     expect(StyleSheet.flatten(hero.props.style).backgroundColor).toBe(colors.surface);
     const button = screen.UNSAFE_getByType(PrimaryButton);
     expect(button.props.label).toBe('Resume Workout');
