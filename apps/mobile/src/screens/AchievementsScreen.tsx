@@ -238,8 +238,8 @@ export function AchievementsScreen({ navigation }: Props) {
                 <View style={styles.noteText}>
                   <Text style={styles.noteTitle}>Nutrition achievements aren&apos;t included</Text>
                   <Text style={styles.noteBody}>
-                    They come with Workouts + Nutrition and Everything. With your membership they
-                    can&apos;t be earned, so they don&apos;t add points to your rank.
+                    They come with Athlete and Coach. With your membership they can&apos;t be
+                    earned, so they don&apos;t add points to your rank.
                   </Text>
                   <Press
                     testID="achievements-nutrition-note-membership"

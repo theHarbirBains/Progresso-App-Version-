@@ -9,7 +9,7 @@ import type { RootStackParamList } from '../navigation/types';
 interface Props {
   /** What's locked: "Nutrition". */
   part: string;
-  /** The memberships that include it: "Workouts + Nutrition and Everything". */
+  /** The memberships that include it: "Athlete and Coach". */
   includedIn: string;
   testID?: string;
 }

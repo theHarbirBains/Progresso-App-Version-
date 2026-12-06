@@ -315,13 +315,13 @@ describe('OnboardingScreen', () => {
 
     // All three at once, each in a few short lines.
     expect(screen.getByTestId('onboarding-step-membership-card-workouts')).toHaveTextContent(
-      /Workouts.*Free.*Workout plans and live tracking/,
+      /Lifter.*Free.*Workout plans and live tracking/,
     );
     expect(
       screen.getByTestId('onboarding-step-membership-card-workouts_nutrition'),
-    ).toHaveTextContent(/Everything in Workouts.*Food logging and barcode scans/);
+    ).toHaveTextContent(/Everything in Lifter.*Food logging and barcode scans/);
     expect(screen.getByTestId('onboarding-step-membership-card-everything')).toHaveTextContent(
-      /Everything in Workouts \+ Nutrition.*A workspace for your clients/,
+      /Everything in Athlete.*A workspace for your clients/,
     );
     fireEvent.press(screen.getByTestId('onboarding-step-membership-workouts'));
 
@@ -541,7 +541,7 @@ describe('OnboardingScreen', () => {
     expect(summary).toHaveTextContent(/Build Muscle, Get Stronger/);
     expect(summary).toHaveTextContent(/4 days a week/);
     expect(summary).toHaveTextContent(/Push \/ Pull \/ Legs/);
-    expect(summary).toHaveTextContent(/Workouts \+ Nutrition/);
+    expect(summary).toHaveTextContent(/Athlete/);
     expect(summary).toHaveTextContent(/140 g protein/);
     fireEvent.press(screen.getByTestId('onboarding-continue'));
 

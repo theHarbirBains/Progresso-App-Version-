@@ -26,9 +26,9 @@ function withTier(tier: MembershipTier, element: React.ReactElement) {
 describe('the memberships', () => {
   it('are three, each with a name, one plain line, and what it includes', () => {
     expect(MEMBERSHIP_OPTIONS.map((option) => option.name)).toEqual([
-      'Workouts',
-      'Workouts + Nutrition',
-      'Everything',
+      'Lifter',
+      'Athlete',
+      'Coach',
     ]);
     for (const option of MEMBERSHIP_OPTIONS) {
       expect(option.summary.length).toBeGreaterThan(0);
@@ -104,14 +104,14 @@ describe('Settings > Membership', () => {
     // ...the next only what it adds, after the one before...
     const nutrition = screen.getByTestId('settings-membership-card-workouts_nutrition');
     expect(screen.getByTestId('settings-membership-workouts_nutrition-plus')).toHaveTextContent(
-      /Everything in Workouts, plus:$/,
+      /Everything in Lifter, plus:$/,
     );
     expect(nutrition).toHaveTextContent(/Food logging/);
     expect(nutrition).not.toHaveTextContent(/Live workout tracking/);
     // ...and the last the same.
     const everything = screen.getByTestId('settings-membership-card-everything');
     expect(screen.getByTestId('settings-membership-everything-plus')).toHaveTextContent(
-      /Everything in Workouts \+ Nutrition, plus:$/,
+      /Everything in Athlete, plus:$/,
     );
     expect(everything).toHaveTextContent(/Trainer Workspace/);
     expect(everything).not.toHaveTextContent(/Food logging/);
@@ -131,10 +131,10 @@ describe('Settings > Membership', () => {
     );
 
     expect(screen.getByTestId('settings-membership-workouts-next')).toHaveTextContent(
-      /Swipe for Workouts \+ Nutrition/,
+      /Swipe for Athlete/,
     );
     expect(screen.getByTestId('settings-membership-workouts_nutrition-next')).toHaveTextContent(
-      /Swipe for Everything/,
+      /Swipe for Coach/,
     );
     expect(screen.queryByTestId('settings-membership-everything-next')).toBeNull();
 
@@ -153,7 +153,7 @@ describe('Settings > Membership', () => {
       ),
     );
 
-    expect(screen.getByTestId('settings-membership-workouts')).toHaveTextContent(/Choose Workouts/);
+    expect(screen.getByTestId('settings-membership-workouts')).toHaveTextContent(/Choose Lifter/);
     fireEvent.press(screen.getByTestId('settings-membership-workouts'));
 
     await waitFor(() => expect(updateProfile).toHaveBeenCalledWith({ membershipTier: 'workouts' }));

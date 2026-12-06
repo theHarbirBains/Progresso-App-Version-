@@ -7,13 +7,13 @@ describe('MembershipChoices', () => {
     render(<MembershipChoices testID="m" value={null} onChoose={jest.fn()} />);
 
     expect(screen.getByTestId('m-card-workouts')).toHaveTextContent(
-      /Workouts\s*Free.*Workout plans and live tracking.*Records, progress and ranks.*Friends and group workouts/,
+      /Lifter\s*Free.*Workout plans and live tracking.*Records, progress and ranks.*Friends and group workouts/,
     );
     expect(screen.getByTestId('m-card-workouts_nutrition')).toHaveTextContent(
-      /Workouts \+ Nutrition\s*Free.*Everything in Workouts.*Food logging and barcode scans.*Calorie and macro targets/,
+      /Athlete\s*Free.*Everything in Lifter.*Food logging and barcode scans.*Calorie and macro targets/,
     );
     expect(screen.getByTestId('m-card-everything')).toHaveTextContent(
-      /Everything\s*Free.*Everything in Workouts \+ Nutrition.*A workspace for your clients.*Log and coach their workouts/,
+      /Coach\s*Free.*Everything in Athlete.*A workspace for your clients.*Log and coach their workouts/,
     );
   });
 

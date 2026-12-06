@@ -11,11 +11,7 @@ function NutritionLockedScreen() {
       testID="nutrition-locked-screen"
       header={<AppHeader testID="nutrition-locked-header" title="Nutrition" menu />}
     >
-      <MembershipLocked
-        testID="nutrition-locked"
-        part="Nutrition"
-        includedIn="Workouts + Nutrition and Everything"
-      />
+      <MembershipLocked testID="nutrition-locked" part="Nutrition" includedIn="Athlete and Coach" />
     </Screen>
   );
 }

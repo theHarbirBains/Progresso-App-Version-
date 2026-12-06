@@ -83,10 +83,12 @@ export function membershipArea(area: MembershipArea): MembershipAreaDetails {
   return MEMBERSHIP_AREAS.find((details) => details.area === area)!;
 }
 
+// Their names (Harbir's pick, 2026-12-06): Lifter, Athlete and Coach -- the last the one with
+// Trainer Mode. The tiers' ids (workouts, workouts_nutrition, everything) stay as they are.
 export const MEMBERSHIP_OPTIONS: MembershipOption[] = [
   {
     tier: 'workouts',
-    name: 'Workouts',
+    name: 'Lifter',
     summary: 'Track your training and watch your strength grow.',
     icon: 'activity',
     areas: ['workouts'],
@@ -98,24 +100,24 @@ export const MEMBERSHIP_OPTIONS: MembershipOption[] = [
   },
   {
     tier: 'workouts_nutrition',
-    name: 'Workouts + Nutrition',
+    name: 'Athlete',
     summary: 'Your training and what you eat, side by side.',
     icon: 'pie-chart',
     areas: ['workouts', 'nutrition'],
     highlights: [
-      { icon: 'check', text: 'Everything in Workouts' },
+      { icon: 'check', text: 'Everything in Lifter' },
       { icon: 'search', text: 'Food logging and barcode scans' },
       { icon: 'target', text: 'Calorie and macro targets' },
     ],
   },
   {
     tier: 'everything',
-    name: 'Everything',
+    name: 'Coach',
     summary: 'For coaches: train your clients in Progresso too.',
     icon: 'star',
     areas: ['workouts', 'nutrition', 'trainer'],
     highlights: [
-      { icon: 'check', text: 'Everything in Workouts + Nutrition' },
+      { icon: 'check', text: 'Everything in Athlete' },
       { icon: 'briefcase', text: 'A workspace for your clients' },
       { icon: 'edit-3', text: 'Log and coach their workouts' },
     ],

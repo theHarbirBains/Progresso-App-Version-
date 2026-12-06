@@ -257,7 +257,7 @@ describe('AchievementsScreen', () => {
 
     renderScreen('workouts');
     expect(screen.getByTestId('achievements-nutrition-note')).toHaveTextContent(
-      /Nutrition achievements aren't included.*Workouts \+ Nutrition and Everything.*can't be earned.*don't add points to your rank/,
+      /Nutrition achievements aren't included.*Athlete and Coach.*can't be earned.*don't add points to your rank/,
     );
     fireEvent.press(screen.getByTestId('achievements-nutrition-note-membership'));
     expect(mockNavigate).toHaveBeenCalledWith('SettingsMembership');
