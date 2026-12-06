@@ -11,7 +11,7 @@ import type {
 } from '../lib/api';
 import { includesNutrition } from '../membership/membershipTiers';
 import { MAX_PRIORITIES } from '../programs/programs';
-import type { EquipmentAccess, PriorityArea } from '../programs/programTypes';
+import type { PriorityArea, TrainingPlace } from '../programs/programTypes';
 import { defaultRepRange } from '../workouts/progression';
 import { MAX_FITNESS_GOALS, MIN_SIGNUP_AGE } from './onboardingOptions';
 
@@ -192,7 +192,7 @@ export interface CatchUpAnswers {
   trainingComfort?: TrainingComfort;
   workoutFrequencyDays?: number;
   trainingPriorities?: PriorityArea[];
-  equipmentAccess?: EquipmentAccess;
+  equipmentAccess?: TrainingPlace;
   country?: string;
   gender?: Gender;
   birthday?: string;

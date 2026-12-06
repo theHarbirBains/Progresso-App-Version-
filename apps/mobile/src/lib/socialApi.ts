@@ -90,6 +90,11 @@ export type TrophyLiftKey = 'squat' | 'bench' | 'deadlift';
 export interface TrophyLift {
   lift: TrophyLiftKey;
   weightKg: number;
+  /**
+   * Where its owner put it on the podium (20270119100000): 1 the top step in the middle, 2 left,
+   * 3 right; null or absent, the places left by weight.
+   */
+  place?: 1 | 2 | 3 | null;
 }
 
 export interface PersonProfile {

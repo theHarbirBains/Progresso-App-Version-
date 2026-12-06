@@ -1233,14 +1233,41 @@ describe('OnboardingScreen -- the steps added for sign-up', () => {
     });
   });
 
-  it("never asks what equipment they have at home, or what they'd rather not train", async () => {
+  it('asks Full Gym or Home, and at Home what equipment they have there (Harbir, 2026-12-06)', async () => {
     await startAt('equipmentAccess', { equipmentAccess: null });
-    fireEvent.press(await screen.findByTestId('onboarding-equipment-dumbbells'));
+    const step = await screen.findByTestId('onboarding-step-equipment-access');
+    expect(step).toHaveTextContent(/Full Gym.*Home/);
+    // Dumbbells Only and Bodyweight Only are no longer offered.
+    expect(screen.queryByTestId('onboarding-equipment-dumbbells')).toBeNull();
+    expect(screen.queryByTestId('onboarding-equipment-bodyweight')).toBeNull();
+    fireEvent.press(screen.getByTestId('onboarding-equipment-home'));
+
+    // Every piece, each with its picture's square (the glyph until Harbir's pictures are in).
+    expect(await screen.findByTestId('onboarding-step-home-equipment')).toHaveTextContent(
+      /No Equipment.*Dumbbells.*Bench.*Pull-Up Bar/,
+    );
+    expect(screen.getByText('What equipment do you have at home?')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('onboarding-home-equipment-dumbbells'));
+    fireEvent.press(screen.getByTestId('onboarding-home-equipment-bench'));
+    fireEvent.press(screen.getByTestId('onboarding-continue'));
+
+    await openSplitStep();
+    await waitFor(async () => {
+      const stored = JSON.parse((await AsyncStorage.getItem('@progresso/onboardingDraft'))!);
+      expect(stored.draft).toMatchObject({
+        equipmentAccess: 'home',
+        homeEquipment: ['dumbbells', 'bench'],
+      });
+    });
+    // What they'd rather not train is still never asked here.
+    expect(screen.queryByTestId('onboarding-step-training-exclusions')).toBeNull();
+  });
+
+  it('never asks about home equipment for a gym', async () => {
+    await startAt('equipmentAccess', { equipmentAccess: null });
+    fireEvent.press(await screen.findByTestId('onboarding-equipment-full_gym'));
     await openSplitStep();
     expect(screen.queryByTestId('onboarding-step-home-equipment')).toBeNull();
-    expect(screen.queryByText('What equipment do you have at home?')).toBeNull();
-    expect(screen.queryByTestId('onboarding-step-training-exclusions')).toBeNull();
-    expect(screen.queryByText(/rather not train directly/)).toBeNull();
   });
 
   it('offers the six areas to prioritize -- Quads and Glutes & Hamstrings among them -- and Balanced Training', async () => {

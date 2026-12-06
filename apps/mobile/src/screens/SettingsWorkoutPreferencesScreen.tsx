@@ -39,8 +39,14 @@ import {
   HomeEquipmentTiles,
   PriorityTiles,
 } from '../programs/PriorityChoices';
-import { EQUIPMENT_ACCESS_OPTIONS, MAX_PRIORITIES, PRIORITY_LABELS } from '../programs/programs';
-import type { EquipmentAccess, PriorityArea, TrainingExclusion } from '../programs/programTypes';
+import {
+  MAX_PRIORITIES,
+  PRIORITY_LABELS,
+  TRAINING_PLACE_OPTIONS,
+  trainingPlaceLabel,
+  trainingPlaceShown,
+} from '../programs/programs';
+import type { PriorityArea, TrainingExclusion, TrainingPlace } from '../programs/programTypes';
 import { useAppTheme } from '../theme/appThemeContext';
 
 // Any range from 1 rep up to 50, as the database allows: the bottom never above the top. A
@@ -142,9 +148,11 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
     );
   }
 
-  async function handleSelectEquipment(value: EquipmentAccess) {
+  async function handleSelectEquipment(value: TrainingPlace) {
     setEquipmentSheetOpen(false);
     await save({ equipmentAccess: value });
+    // Home goes on to what they have there, as onboarding does -- unless they've said already.
+    if (value === 'home' && homeEquipment.length === 0) setHomeDraft([]);
   }
 
   async function handleSaveHomeEquipment(next: HomeEquipment[]) {
@@ -160,9 +168,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
   const priorities = profile?.trainingPriorities ?? [];
   const homeEquipment = (profile?.homeEquipment ?? []) as HomeEquipment[];
   const exclusions = profile?.trainingExclusions ?? [];
-  const equipment = EQUIPMENT_ACCESS_OPTIONS.find(
-    (option) => option.value === profile?.equipmentAccess,
-  );
+  const place = profile?.equipmentAccess ?? null;
 
   async function handleSaveRange(next: RepRange) {
     setRangeDraft(null);
@@ -261,7 +267,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
           testID="open-equipment-access"
           glyph="map-pin"
           title="Where You Train"
-          value={equipment ? equipment.label : 'Not set'}
+          value={place ? trainingPlaceLabel(place) : 'Not set'}
           onPress={() => setEquipmentSheetOpen(true)}
           disabled={saving}
         />
@@ -381,7 +387,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
         <Text accessibilityRole="header" style={styles.sheetTitle}>
           Where do you train?
         </Text>
-        {EQUIPMENT_ACCESS_OPTIONS.map((option, index) => (
+        {TRAINING_PLACE_OPTIONS.map((option, index) => (
           <ListRow
             key={option.value}
             testID={`equipment-access-${option.value}`}
@@ -391,7 +397,7 @@ export function SettingsWorkoutPreferencesScreen({ navigation }: Props) {
             chevron={false}
             divider={index > 0}
             trailing={
-              option.value === profile?.equipmentAccess ? (
+              option.value === trainingPlaceShown(place) ? (
                 <Feather name="check" size={18} color={accent.accent} />
               ) : undefined
             }

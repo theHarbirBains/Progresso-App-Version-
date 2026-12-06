@@ -35,7 +35,8 @@ const SWEEP_AFTER_MS = RISE_DELAY_MS[1] + 420;
 /**
  * The trophy case (Harbir's call, 2026-12-03): the 1RMs someone typed in Edit Profile, never
  * filled in from what's logged, on a podium (his ask -- "a podium for each PR"): a step for each
- * of squat, bench and deadlift they filled in, the heaviest on the tallest step in the middle,
+ * of squat, bench and deadlift they filled in, each where they put it (Harbir's call, 2026-12-06 --
+ * never by weight; one not placed takes the places left, heaviest highest): the tallest in the middle,
  * then second on its left and third on its right, in gold, silver and bronze. Over each step its
  * weight; on its face its place, and the lift's name under it (Harbir's ask, 2026-12-03). With all
  * three, their total under the floor, as a meet's. Only the lifts they gave are there -- one stands alone -- and with none there's no case.

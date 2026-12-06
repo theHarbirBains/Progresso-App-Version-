@@ -1,5 +1,7 @@
 import { TEST_PROGRAM } from './__fixtures__/programs';
+import { preferencesFrom } from './programPreferences';
 import {
+  accessFor,
   builtinNeeds,
   exerciseNeeds,
   HOME_EQUIPMENT_OPTIONS,
@@ -135,5 +137,36 @@ describe('home programs, recommended from what someone has', () => {
     expect(recommendPrograms(both, prefs, 3, 'gym').map((r) => r.program.id)).toEqual([
       'test-split',
     ]);
+  });
+});
+
+describe('training at Home (Harbir, 2026-12-06)', () => {
+  it('needs what they have there: free weights count as dumbbells, anything else as bodyweight', () => {
+    expect(accessFor('home', ['adjustable_dumbbells', 'bench'])).toBe('dumbbells');
+    expect(accessFor('home', ['barbell'])).toBe('dumbbells');
+    expect(accessFor('home', ['pull_up_bar', 'resistance_bands'])).toBe('bodyweight');
+    // Nothing said about home yet: nothing assumed.
+    expect(accessFor('home', [])).toBe('bodyweight');
+  });
+
+  it('leaves a gym, and an older answer, as they were', () => {
+    expect(accessFor('full_gym', ['dumbbells'])).toBe('full_gym');
+    expect(accessFor('dumbbells', [])).toBe('dumbbells');
+    expect(accessFor('bodyweight', ['barbell'])).toBe('bodyweight');
+    expect(accessFor(null, [])).toBeNull();
+  });
+
+  it('recommends from it: no gym program for someone training at home', () => {
+    const prefs = preferencesFrom({
+      workoutFrequencyDays: 3,
+      trainingComfort: null,
+      fitnessGoals: [],
+      averageWorkoutLength: null,
+      trainingPriorities: [],
+      equipmentAccess: 'home',
+      homeEquipment: ['dumbbells'],
+      trainingExclusions: [],
+    });
+    expect(prefs.equipment).toBe('dumbbells');
   });
 });

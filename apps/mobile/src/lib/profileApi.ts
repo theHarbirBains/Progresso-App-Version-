@@ -1,4 +1,4 @@
-import type { EquipmentAccess, PriorityArea, TrainingExclusion } from '../programs/programTypes';
+import type { PriorityArea, TrainingExclusion, TrainingPlace } from '../programs/programTypes';
 import { request } from './apiClient';
 
 // Thin client for the backend API — the only place profile writes go
@@ -79,7 +79,7 @@ export interface ProfileResponse {
    * program recommendations -- empty until answered. */
   trainingPriorities: PriorityArea[];
   /** Where they train, for program recommendations -- null until answered. */
-  equipmentAccess: EquipmentAccess | null;
+  equipmentAccess: TrainingPlace | null;
   /** What they'd rather not train directly, for program recommendations. */
   trainingExclusions: TrainingExclusion[];
   /** Push for social activity (Settings > Notifications > Social), each on unless turned off. */
@@ -150,7 +150,7 @@ export interface UpdateProfileInput {
   progressionCuesEnabled?: boolean;
   /** Up to three, or ['balanced'] alone; never one of trainingExclusions. */
   trainingPriorities?: PriorityArea[];
-  equipmentAccess?: EquipmentAccess;
+  equipmentAccess?: TrainingPlace;
   trainingExclusions?: TrainingExclusion[];
   notifyFollows?: boolean;
   notifyLikes?: boolean;

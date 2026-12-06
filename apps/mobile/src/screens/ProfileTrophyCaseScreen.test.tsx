@@ -64,14 +64,64 @@ describe('ProfileTrophyCaseScreen', () => {
       fireEvent.press(screen.getByTestId('profile-trophy-case-save'));
     });
 
-    expect(saveMyTrophyLifts).toHaveBeenCalledWith('me', {
-      squat: 183.7,
-      bench: 142.88,
-      deadlift: null,
-    });
+    expect(saveMyTrophyLifts).toHaveBeenCalledWith(
+      'me',
+      { squat: 183.7, bench: 142.88, deadlift: null },
+      // Never placed: each kept where it shows -- by weight until one's moved.
+      { squat: 1, bench: 2, deadlift: null },
+    );
     expect(await screen.findByText('Saved')).toBeTruthy();
     // It stays on the page, as Edit Profile does.
     expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
+  it('puts each lift where you choose, never by weight -- the lift there swapping places', async () => {
+    mockUnit = 'kg';
+    (fetchMyTrophyLifts as jest.Mock).mockResolvedValue([
+      { lift: 'squat', weightKg: 180, place: null },
+      { lift: 'bench', weightKg: 140, place: null },
+      { lift: 'deadlift', weightKg: 220, place: null },
+    ]);
+    renderScreen();
+    // By weight until moved: the deadlift in the middle, the squat left, the bench right.
+    expect(await screen.findByTestId('profile-trophy-case-bench-place')).toBeTruthy();
+    expect(
+      screen.getByTestId('profile-trophy-case-bench-place-3').props.accessibilityState,
+    ).toMatchObject({ selected: true });
+
+    // The bench to the middle: the deadlift takes the right, where the bench was.
+    fireEvent.press(screen.getByTestId('profile-trophy-case-bench-place-1'));
+    expect(
+      screen.getByTestId('profile-trophy-case-deadlift-place-3').props.accessibilityState,
+    ).toMatchObject({ selected: true });
+    // The case above follows: the bench on the top step.
+    expect(
+      screen.getByTestId('profile-trophy-case-preview-bench').props.accessibilityLabel,
+    ).toMatch(/first place/);
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('profile-trophy-case-save'));
+    });
+    expect(saveMyTrophyLifts).toHaveBeenCalledWith(
+      'me',
+      { squat: 180, bench: 140, deadlift: 220 },
+      { squat: 2, bench: 1, deadlift: 3 },
+    );
+  });
+
+  it('places just one or two, wherever they go', async () => {
+    (fetchMyTrophyLifts as jest.Mock).mockResolvedValue([
+      { lift: 'squat', weightKg: 180, place: 3 },
+    ]);
+    renderScreen();
+    expect(
+      (await screen.findByTestId('profile-trophy-case-squat-place-3')).props.accessibilityState,
+    ).toMatchObject({ selected: true });
+    // A lift with nothing typed has nowhere to stand.
+    expect(screen.queryByTestId('profile-trophy-case-bench-place')).toBeNull();
+    expect(
+      screen.getByTestId('profile-trophy-case-preview-squat').props.accessibilityLabel,
+    ).toMatch(/third place/);
   });
 
   it("says what's wrong with a weight, and won't save until it's right", async () => {

@@ -24,6 +24,7 @@ import type {
   ProgramLevel,
   ProgramVariation,
   TrainingExclusion,
+  TrainingPlace,
   TrainingStyle,
   VariationProfile,
   WorkoutProgram,
@@ -126,7 +127,38 @@ export function priorityFull(current: readonly PriorityArea[], area: PriorityAre
   );
 }
 
-/** Where someone trains, from the most equipment to the least. */
+/** Where do you train? -- its answers (Harbir's call, 2026-12-06): a gym, or home. */
+export const TRAINING_PLACE_OPTIONS: readonly {
+  value: TrainingPlace;
+  label: string;
+  description: string;
+  icon: Glyph;
+}[] = [
+  {
+    value: 'full_gym',
+    label: 'Full Gym',
+    description: 'Barbells, dumbbells, cables and machines.',
+    icon: 'map-pin',
+  },
+  {
+    value: 'home',
+    label: 'Home',
+    description: 'You’ll say what equipment you have next.',
+    icon: 'home',
+  },
+];
+
+/** Where they train, in words -- an older answer (Dumbbells Only, Bodyweight Only) as it was. */
+export function trainingPlaceLabel(place: TrainingPlace): string {
+  return place === 'home' ? 'Home' : equipmentLabel(place);
+}
+
+/** The answer an older one (Dumbbells Only, Bodyweight Only) shows as: both were at home. */
+export function trainingPlaceShown(place: TrainingPlace | null | undefined): TrainingPlace | null {
+  return place === 'dumbbells' || place === 'bodyweight' ? 'home' : (place ?? null);
+}
+
+/** What a program needs, from the most equipment to the least (a variation's `equipment`). */
 export const EQUIPMENT_ACCESS_OPTIONS: readonly {
   value: EquipmentAccess;
   label: string;

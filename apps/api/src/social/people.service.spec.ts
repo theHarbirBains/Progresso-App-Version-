@@ -197,7 +197,7 @@ function queueFullProfile(
       ? {
           // As stored, in any order: shown in a meet's.
           data: [
-            { lift: 'deadlift', weight_kg: '250.00' },
+            { lift: 'deadlift', weight_kg: '250.00', place: 1 },
             { lift: 'bench', weight_kg: 140 },
           ],
           error: null,
@@ -391,10 +391,11 @@ describe('PeopleService', () => {
           ],
           bestMonth: { month: '2026-10', workouts: 14 },
         },
-        // Their trophy case, as they typed it, in a meet's order.
+        // Their trophy case, as they typed it, in a meet's order -- each where they put it
+        // (20270119100000), or null for the places left by weight.
         trophies: [
-          { lift: 'bench', weightKg: 140 },
-          { lift: 'deadlift', weightKg: 250 },
+          { lift: 'bench', weightKg: 140, place: null },
+          { lift: 'deadlift', weightKg: 250, place: 1 },
         ],
         // App versions before every exercise: the heaviest weighted lifts alone.
         bestLifts: [

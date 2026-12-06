@@ -31,7 +31,8 @@ import { activateProgram } from '../programs/programActivation';
 import type { ProgramChoice } from '../programs/programHost';
 import { programById, variationById } from '../programs/programs';
 import { preferencesFrom } from '../programs/programPreferences';
-import type { EquipmentAccess, PriorityArea } from '../programs/programTypes';
+import type { HomeEquipment } from '../programs/homeEquipment';
+import type { PriorityArea, TrainingPlace } from '../programs/programTypes';
 import type { ProgramPreferences } from '../programs/recommendations';
 
 /**
@@ -65,9 +66,12 @@ export interface OnboardingDraft {
    * (Balanced Development, offered before, alone) -- for program recommendations. */
   trainingPriorities: PriorityArea[];
   prioritiesSkipped: boolean;
-  /** Where they train, for program recommendations. */
-  equipmentAccess: EquipmentAccess | null;
+  /** Where they train -- Full Gym or Home -- for program recommendations. */
+  equipmentAccess: TrainingPlace | null;
   equipmentSkipped: boolean;
+  /** At Home, what they have there (users.home_equipment) -- what home splits will be built from. */
+  homeEquipment: HomeEquipment[];
+  homeEquipmentSkipped: boolean;
   /** Which parts of the app they'll use (membership/membershipTiers.ts). */
   membershipTier: MembershipTier | null;
   /** How active they are -- for the calorie estimate, with Nutrition in the membership. */
@@ -154,6 +158,8 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   prioritiesSkipped: false,
   equipmentAccess: null,
   equipmentSkipped: false,
+  homeEquipment: [],
+  homeEquipmentSkipped: false,
   membershipTier: null,
   activityLevel: null,
   nutritionTargets: null,
@@ -198,9 +204,10 @@ export const STEP_ORDER = [
   // recommended from (programs/recommendations.ts).
   'trainingPriorities',
   'equipmentAccess',
-  // What they have at home (Harbir's call, 2026-12-02 -- home workouts are coming as a feature of
-  // their own) and what they'd rather not train directly (his call, 2026-12-03) aren't asked here;
-  // Settings > Workout Preferences still has both.
+  // At Home, what they have there (Harbir's call, 2026-12-06 -- the home splits he writes will be
+  // built from it). What they'd rather not train directly (his call, 2026-12-03) isn't asked here;
+  // Settings > Workout Preferences has it.
+  'homeEquipment',
   'workoutSplit',
   // Where location is there to ask: the country they're in goes first in the list.
   'location',
@@ -245,6 +252,7 @@ export const STEP_SECTIONS: readonly { title: string; steps: readonly Onboarding
       'workoutFrequency',
       'trainingPriorities',
       'equipmentAccess',
+      'homeEquipment',
       'workoutSplit',
     ],
   },
@@ -340,6 +348,8 @@ export function stepApplies(
       return HEALTH_PREVIEW_ENABLED && context.healthAvailable;
     case 'location':
       return context.locationAvailable;
+    case 'homeEquipment':
+      return draft.equipmentAccess === 'home';
     default:
       return true;
   }
@@ -405,6 +415,8 @@ export function isStepAnswered(step: OnboardingStep, draft: OnboardingDraft): bo
       return draft.trainingPriorities.length > 0 || draft.prioritiesSkipped;
     case 'equipmentAccess':
       return draft.equipmentAccess != null || draft.equipmentSkipped;
+    case 'homeEquipment':
+      return (draft.homeEquipment ?? []).length > 0 || draft.homeEquipmentSkipped;
     case 'membership':
       return draft.membershipTier != null;
     case 'activityLevel':
@@ -476,6 +488,10 @@ function draftToProfileInput(draft: OnboardingDraft): UpdateProfileInput {
   if (draft.fitnessGoals.length > 0) input.fitnessGoals = draft.fitnessGoals;
   if (draft.trainingPriorities.length > 0) input.trainingPriorities = draft.trainingPriorities;
   if (draft.equipmentAccess != null) input.equipmentAccess = draft.equipmentAccess;
+  // What they have at home, only where they said they train there.
+  if (draft.equipmentAccess === 'home' && (draft.homeEquipment ?? []).length > 0) {
+    input.homeEquipment = draft.homeEquipment;
+  }
   if (draft.membershipTier != null) input.membershipTier = draft.membershipTier;
   if (draft.trainingComfort != null) {
     input.trainingComfort = draft.trainingComfort;
@@ -504,6 +520,7 @@ export function draftPreferences(draft: OnboardingDraft): ProgramPreferences {
     averageWorkoutLength: null,
     trainingPriorities: draft.trainingPriorities,
     equipmentAccess: draft.equipmentAccess,
+    homeEquipment: draft.equipmentAccess === 'home' ? (draft.homeEquipment ?? []) : [],
     trainingExclusions: [],
     gender: draft.gender,
   });

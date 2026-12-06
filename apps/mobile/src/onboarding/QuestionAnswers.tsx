@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { colors, spacing } from '../design/theme';
 import type { ActivityLevel, Gender } from '../lib/api';
 import { ACTIVITY_LEVELS } from '../nutrition/calorieEstimationInput';
-import { EQUIPMENT_ACCESS_OPTIONS } from '../programs/programs';
-import type { EquipmentAccess } from '../programs/programTypes';
+import { TRAINING_PLACE_OPTIONS, trainingPlaceShown } from '../programs/programs';
+import type { TrainingPlace } from '../programs/programTypes';
 import { AnswerRow } from './AnswerRow';
 import { OnboardingAnswers } from './OnboardingAnswers';
 import { ACTIVITY_GUIDES, SEX_OPTIONS } from './onboardingOptions';
@@ -45,7 +45,7 @@ export function SexAnswers({
   );
 }
 
-/** Where do you train? -- a row a place, with what it means. */
+/** Where do you train? -- Full Gym or Home (Harbir's call, 2026-12-06), with what each means. */
 export function EquipmentAnswers({
   testID,
   rowPrefix,
@@ -54,12 +54,12 @@ export function EquipmentAnswers({
 }: {
   testID: string;
   rowPrefix: string;
-  value: EquipmentAccess | null;
-  onPick: (equipmentAccess: EquipmentAccess) => void;
+  value: TrainingPlace | null;
+  onPick: (equipmentAccess: TrainingPlace) => void;
 }) {
   return (
     <View testID={testID}>
-      {EQUIPMENT_ACCESS_OPTIONS.map((option, index) => (
+      {TRAINING_PLACE_OPTIONS.map((option, index) => (
         <AnswerRow
           key={option.value}
           testID={`${rowPrefix}-${option.value}`}
@@ -68,7 +68,7 @@ export function EquipmentAnswers({
           glyph={option.icon}
           title={option.label}
           description={option.description}
-          selected={value === option.value}
+          selected={trainingPlaceShown(value) === option.value}
           onPress={() => onPick(option.value)}
         />
       ))}

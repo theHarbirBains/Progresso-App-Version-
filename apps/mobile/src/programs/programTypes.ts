@@ -32,6 +32,13 @@ export type PriorityArea =
 /** Where someone trains -- and the least a program needs: a full gym, dumbbells, or nothing. */
 export type EquipmentAccess = 'full_gym' | 'dumbbells' | 'bodyweight';
 
+/**
+ * Where someone trains (users.equipment_access): Full Gym or Home (Harbir's call, 2026-12-06 --
+ * Home goes on to what they have there, users.home_equipment). Dumbbells Only and Bodyweight
+ * Only, answered before, stay on the accounts that gave them; they're no longer offered.
+ */
+export type TrainingPlace = EquipmentAccess | 'home';
+
 /** Whether a program's for a gym or for home (the library's Gym | Home switch). */
 export type ProgramSetting = 'gym' | 'home';
 

@@ -48,7 +48,7 @@ import { OnboardingAnswers } from '../onboarding/OnboardingAnswers';
 import { AppleHealthAsk, LocationAsk, NotificationsAsk } from '../onboarding/PermissionAsks';
 import { includesTrainerMode } from '../membership/membershipTiers';
 import { PLAN_BUILT_MS, PlanSummary } from '../onboarding/PlanSummary';
-import { PriorityTiles } from '../programs/PriorityChoices';
+import { HomeEquipmentTiles, PriorityTiles } from '../programs/PriorityChoices';
 import { OnboardingProgress } from '../onboarding/OnboardingProgress';
 import { QuestionSlide, type SlideDirection } from '../onboarding/QuestionSlide';
 import { TrainerCodeStep } from '../onboarding/TrainerCodeStep';
@@ -84,6 +84,8 @@ const CONTINUE_STEPS = new Set<OnboardingStep>([
   // Several goals can be picked, so a tap can't be the answer -- nor up to three priorities.
   'fitnessGoal',
   'trainingPriorities',
+  // As much home equipment as they have.
+  'homeEquipment',
   // Several devices can be picked too.
   'healthDevices',
   // The trainer's code is typed.
@@ -580,6 +582,33 @@ export function OnboardingScreen({ onSwitchToSignIn }: Props) {
                   label="Skip for now"
                   onPress={() => {
                     updateDraft({ equipmentAccess: null, equipmentSkipped: true });
+                    advance();
+                  }}
+                />
+              </View>
+            </>
+          ) : null}
+
+          {step === 'homeEquipment' ? (
+            <>
+              <Text style={styles.stepTitle}>What equipment do you have at home?</Text>
+              <Text style={styles.stepExplanation}>
+                Pick everything you have. Splits for training at home are built around it.
+              </Text>
+              <HomeEquipmentTiles
+                testID="onboarding-step-home-equipment"
+                tilePrefix="onboarding-home-equipment"
+                value={draft.homeEquipment ?? []}
+                onChange={(homeEquipment) =>
+                  updateDraft({ homeEquipment, homeEquipmentSkipped: false })
+                }
+              />
+              <View style={styles.footer}>
+                <TextButton
+                  testID="onboarding-skip-home-equipment"
+                  label="Skip for now"
+                  onPress={() => {
+                    updateDraft({ homeEquipment: [], homeEquipmentSkipped: true });
                     advance();
                   }}
                 />

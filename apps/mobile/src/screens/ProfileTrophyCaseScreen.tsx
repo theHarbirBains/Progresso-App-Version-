@@ -7,6 +7,7 @@ import { ErrorState } from '../design/ErrorState';
 import { Part } from '../design/Part';
 import { SaveButton, useSavedFlash } from '../design/SaveButton';
 import { Screen } from '../design/Screen';
+import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonRows } from '../design/Skeleton';
 import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
@@ -17,10 +18,14 @@ import { useProgressTheme } from '../progress/useProgressTheme';
 import { settingsListStyles } from '../settings/SettingsList';
 import { TrophyCase } from '../social/TrophyCase';
 import {
+  moveTrophy,
   parseTrophyWeight,
+  podiumPlaces,
   TROPHY_LIFTS,
+  TROPHY_SPOTS,
   type TrophyLift,
   type TrophyLiftKey,
+  type TrophyPlace,
 } from '../social/trophyLifts';
 import { fetchMyTrophyLifts, saveMyTrophyLifts } from '../social/trophyQueries';
 
@@ -30,11 +35,17 @@ type Typed = Record<TrophyLiftKey, string>;
 
 const EMPTY: Typed = { squat: '', bench: '', deadlift: '' };
 
+type Places = Record<TrophyLiftKey, TrophyPlace | null>;
+
+const UNPLACED: Places = { squat: null, bench: null, deadlift: null };
+
 /**
  * Edit Profile > Trophy Case (Harbir's call, 2026-12-03): the one-rep max they want shown on each
  * of squat, bench and deadlift, typed in their unit -- never filled in from what's logged. Each is
- * optional: one left empty comes off the case. The case above shows them as the profile will, as
- * they're typed; Save Changes keeps them (own-row RLS, 20261230100000).
+ * optional: one left empty comes off the case. **Where each stands is theirs** (his call,
+ * 2026-12-06 -- never ordered by weight): every lift typed has Left / Middle / Right under it, the
+ * lift already there swapping to where this one was. The case above shows them as the profile
+ * will, as they're typed; Save Changes keeps them (own-row RLS, 20261230100000, 20270119100000).
  */
 export function ProfileTrophyCaseScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -43,6 +54,7 @@ export function ProfileTrophyCaseScreen({ navigation }: Props) {
   const [saved, setSavedLifts] = useState<TrophyLift[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [typed, setTyped] = useState<Typed>(EMPTY);
+  const [places, setPlaces] = useState<Places>(UNPLACED);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const { saved: savedFlash, flash } = useSavedFlash();
@@ -65,6 +77,10 @@ export function ProfileTrophyCaseScreen({ navigation }: Props) {
       const lifts = await fetchMyTrophyLifts(userId);
       setSavedLifts(lifts);
       setTyped(typedFrom(lifts));
+      setPlaces({
+        ...UNPLACED,
+        ...Object.fromEntries(lifts.map((l) => [l.lift, l.place ?? null])),
+      });
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Could not load your trophy case');
     }
@@ -82,11 +98,15 @@ export function ProfileTrophyCaseScreen({ navigation }: Props) {
     [typed, weightUnit],
   );
   const valid = TROPHY_LIFTS.every(({ key }) => parsed[key].error === undefined);
-  // The case as it will show: every lift typed right.
+  // The case as it will show: every lift typed right, where it's been put.
   const preview: TrophyLift[] = TROPHY_LIFTS.flatMap(({ key }) => {
     const kg = parsed[key].kg;
-    return kg ? [{ lift: key, weightKg: kg }] : [];
+    return kg ? [{ lift: key, weightKg: kg, place: places[key] }] : [];
   });
+  // Where each stands now: its own place, or where it falls until one's chosen.
+  const placeOf = Object.fromEntries(
+    podiumPlaces(preview).map(({ lift, place }) => [lift.lift, place]),
+  ) as Partial<Record<TrophyLiftKey, TrophyPlace>>;
 
   async function save() {
     if (!userId || !valid || saving) return;
@@ -96,7 +116,10 @@ export function ProfileTrophyCaseScreen({ navigation }: Props) {
       const values = Object.fromEntries(
         TROPHY_LIFTS.map(({ key }) => [key, parsed[key].kg ?? null]),
       ) as Record<TrophyLiftKey, number | null>;
-      await saveMyTrophyLifts(userId, values);
+      // Every lift kept where it shows, so the profile is exactly the preview.
+      const shownPlaces: Places = { ...UNPLACED, ...placeOf };
+      await saveMyTrophyLifts(userId, values, shownPlaces);
+      setPlaces(shownPlaces);
       setSavedLifts(preview);
       setTyped(typedFrom(preview));
       flash();
@@ -146,19 +169,38 @@ export function ProfileTrophyCaseScreen({ navigation }: Props) {
           <Part title="Your 1RMs" first={preview.length === 0}>
             <View style={styles.fields}>
               {TROPHY_LIFTS.map(({ key, title }) => (
-                <TextInput
-                  key={key}
-                  testID={`profile-trophy-case-${key}`}
-                  label={title}
-                  placeholder="Not shown"
-                  keyboardType="decimal-pad"
-                  value={typed[key]}
-                  onChangeText={(text) => setTyped((prev) => ({ ...prev, [key]: text }))}
-                  error={parsed[key].error}
-                  rightAccessory={<Text style={styles.unit}>{weightUnit}</Text>}
-                  accessibilityLabel={`${title} one rep max, in ${weightUnit}`}
-                  maxLength={7}
-                />
+                <View key={key} style={styles.lift}>
+                  <TextInput
+                    testID={`profile-trophy-case-${key}`}
+                    label={title}
+                    placeholder="Not shown"
+                    keyboardType="decimal-pad"
+                    value={typed[key]}
+                    onChangeText={(text) => setTyped((prev) => ({ ...prev, [key]: text }))}
+                    error={parsed[key].error}
+                    rightAccessory={<Text style={styles.unit}>{weightUnit}</Text>}
+                    accessibilityLabel={`${title} one rep max, in ${weightUnit}`}
+                    maxLength={7}
+                  />
+                  {/* Where it stands, once it's on the case. */}
+                  {placeOf[key] ? (
+                    <SegmentedControl<`${TrophyPlace}`>
+                      testID={`profile-trophy-case-${key}-place`}
+                      stretch
+                      options={TROPHY_SPOTS.map((spot) => ({
+                        value: `${spot.place}`,
+                        label: spot.label,
+                        accessibilityLabel: `${title} on the ${spot.label.toLowerCase()} step`,
+                      }))}
+                      value={`${placeOf[key]!}`}
+                      onChange={(place) =>
+                        setPlaces(moveTrophy(preview, key, Number(place) as TrophyPlace))
+                      }
+                      accentColor={theme.accent}
+                      onAccentColor={theme.onAccent}
+                    />
+                  ) : null}
+                </View>
               ))}
             </View>
           </Part>
@@ -189,7 +231,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   fields: {
-    gap: spacing.md,
+    gap: spacing.lg,
+  },
+  lift: {
+    gap: spacing.sm,
   },
   unit: {
     ...typeScale.figureS,

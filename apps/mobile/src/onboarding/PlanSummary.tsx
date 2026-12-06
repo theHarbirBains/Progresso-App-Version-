@@ -5,12 +5,13 @@ import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { includesNutrition, membershipOption } from '../membership/membershipTiers';
 import {
-  equipmentLabel,
   PRIORITY_LABELS,
   programById,
   splitNameFor,
   variationById,
+  trainingPlaceLabel,
 } from '../programs/programs';
+import { HOME_EQUIPMENT_LABELS } from '../programs/homeEquipment';
 import { WORKOUT_SPLIT_PRESETS } from '../workouts/workoutSplitPresets';
 import type { OnboardingDraft, OnboardingStep } from './onboardingDraft';
 import {
@@ -79,7 +80,11 @@ function itemsFor(draft: OnboardingDraft): Item[] {
       step: 'equipmentAccess',
       icon: 'map-pin',
       label: 'Where You Train',
-      value: equipmentLabel(draft.equipmentAccess),
+      // At Home, what they have there too.
+      value:
+        draft.equipmentAccess === 'home' && (draft.homeEquipment ?? []).length > 0
+          ? `Home · ${draft.homeEquipment.map((item) => HOME_EQUIPMENT_LABELS[item]).join(', ')}`
+          : trainingPlaceLabel(draft.equipmentAccess),
     });
   }
   const preset = WORKOUT_SPLIT_PRESETS.find((p) => p.id === draft.selectedSplitPresetId);

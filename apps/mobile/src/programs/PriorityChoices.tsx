@@ -12,6 +12,7 @@ import {
   togglePriority,
   TRAINING_EXCLUSIONS,
 } from './programs';
+import { HomeEquipmentArt } from './HomeEquipmentArt';
 import { HOME_EQUIPMENT_OPTIONS, toggleHomeEquipment, type HomeEquipment } from './homeEquipment';
 import type { PriorityArea, TrainingExclusion } from './programTypes';
 
@@ -150,8 +151,9 @@ export function ExclusionTiles({
 }
 
 /**
- * What someone has at home, as rows -- each its glyph -- as many as they have, or No
- * Equipment on its own (it replaces the rest, and any other replaces it).
+ * What someone has at home, as rows -- each its picture (HomeEquipmentArt: Harbir's, once he sends
+ * them; its glyph in the same square until then) -- as many as they have, or No Equipment on its
+ * own (it replaces the rest, and any other replaces it).
  */
 export function HomeEquipmentTiles({
   value,
@@ -175,7 +177,7 @@ export function HomeEquipmentTiles({
       options={HOME_EQUIPMENT_OPTIONS.map((option) => ({
         value: option.value,
         label: option.label,
-        icon: option.icon,
+        art: <HomeEquipmentArt item={option.value} />,
       }))}
       isSelected={(item) => value.includes(item)}
       onPress={(item) => onChange(toggleHomeEquipment(value, item))}

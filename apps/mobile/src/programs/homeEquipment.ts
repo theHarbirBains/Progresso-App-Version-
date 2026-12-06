@@ -1,6 +1,11 @@
 import type { Feather } from '@expo/vector-icons';
 import { BUILTIN_CATALOG } from '../exercises/illustrations/builtinCatalog.generated';
-import type { ProgramExercise, ProgramVariation } from './programTypes';
+import type {
+  EquipmentAccess,
+  ProgramExercise,
+  ProgramVariation,
+  TrainingPlace,
+} from './programTypes';
 
 // Home workouts: what someone has at home (onboarding, Settings > Workout Preferences --
 // users.home_equipment), and what a home program's exercises need. An exercise's need is worked
@@ -40,6 +45,27 @@ export const HOME_EQUIPMENT_OPTIONS: readonly {
   { value: 'home_gym', label: 'Home Gym / Multi-Gym', icon: 'home' },
   { value: 'other', label: 'Other Equipment', icon: 'plus-circle' },
 ];
+
+/** Free weights at home: what a dumbbell program needs. */
+const FREE_WEIGHTS: readonly HomeEquipment[] = [
+  'dumbbells',
+  'adjustable_dumbbells',
+  'barbell',
+  'home_gym',
+];
+
+/**
+ * What a program may need of where someone trains: a gym's everything; at home, dumbbells' worth
+ * with free weights there, else their bodyweight (nothing said yet counts as nothing). An older
+ * answer (Dumbbells Only, Bodyweight Only) is what it said.
+ */
+export function accessFor(
+  place: TrainingPlace | null,
+  home: readonly HomeEquipment[],
+): EquipmentAccess | null {
+  if (place !== 'home') return place;
+  return home.some((item) => FREE_WEIGHTS.includes(item)) ? 'dumbbells' : 'bodyweight';
+}
 
 export const HOME_EQUIPMENT_LABELS = Object.fromEntries(
   HOME_EQUIPMENT_OPTIONS.map((option) => [option.value, option.label]),

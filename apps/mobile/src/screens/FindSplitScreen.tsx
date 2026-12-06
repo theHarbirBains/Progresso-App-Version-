@@ -33,14 +33,15 @@ import {
 import { useProgramHost } from '../programs/programHost';
 import { preferencesFrom } from '../programs/programPreferences';
 import {
-  EQUIPMENT_ACCESS_OPTIONS,
   exerciseInfo,
   prescription,
   PRIORITY_CHOICES,
   REST_BETWEEN_SETS,
+  TRAINING_PLACE_OPTIONS,
+  trainingPlaceShown,
   weekText,
 } from '../programs/programs';
-import type { EquipmentAccess, PriorityArea, TrainingExclusion } from '../programs/programTypes';
+import type { PriorityArea, TrainingExclusion, TrainingPlace } from '../programs/programTypes';
 import { findSplits, type SplitSuggestion } from '../programs/splitFinder';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { SPLIT_MUSCLE_GROUP_LABELS } from '../workouts/splitMuscleGroups';
@@ -91,7 +92,7 @@ interface Answers {
   /** The areas they don't care about; [] is Train Everything, null not answered. */
   trainingExclusions: TrainingExclusion[] | null;
   trainingComfort: TrainingComfort | null;
-  equipmentAccess: EquipmentAccess | null;
+  equipmentAccess: TrainingPlace | null;
 }
 
 /** Their answers as saved, where onboarding (or Settings) has them. */
@@ -497,7 +498,7 @@ export function FindSplitScreen({ navigation }: Props) {
           />
         ) : (
           <View testID="find-split-equipment-access">
-            {EQUIPMENT_ACCESS_OPTIONS.map((option, i) => (
+            {TRAINING_PLACE_OPTIONS.map((option, i) => (
               <AnswerRow
                 key={option.value}
                 testID={`find-split-equipment-${option.value}`}
@@ -506,7 +507,7 @@ export function FindSplitScreen({ navigation }: Props) {
                 glyph={option.icon}
                 title={option.label}
                 description={option.description}
-                selected={answers.equipmentAccess === option.value}
+                selected={trainingPlaceShown(answers.equipmentAccess) === option.value}
                 onPress={() => answerAndMoveOn({ equipmentAccess: option.value })}
               />
             ))}

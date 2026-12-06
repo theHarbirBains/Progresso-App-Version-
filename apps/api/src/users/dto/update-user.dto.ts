@@ -49,7 +49,9 @@ const TRAINING_PRIORITIES = [
   'glutes',
   'core',
 ] as const;
-const EQUIPMENT_ACCESS = ['full_gym', 'dumbbells', 'bodyweight'] as const;
+// Where they train: Full Gym or Home (Harbir's call, 2026-12-06 -- 20270119110000); Dumbbells Only
+// and Bodyweight Only stay valid for the accounts (and older app versions) that send them.
+const EQUIPMENT_ACCESS = ['full_gym', 'home', 'dumbbells', 'bodyweight'] as const;
 // The six areas someone can leave out -- what Find My Split asks (20270111100000).
 const TRAINING_EXCLUSIONS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes'] as const;
 // Mirrors apps/mobile/src/nutrition/calorieEstimationInput.ts's ACTIVITY_LEVELS

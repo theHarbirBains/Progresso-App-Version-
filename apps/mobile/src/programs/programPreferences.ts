@@ -6,14 +6,9 @@ import type {
   TrainingComfort,
   TrainingExperience,
 } from '../lib/api';
-import type { HomeEquipment } from './homeEquipment';
+import { accessFor, type HomeEquipment } from './homeEquipment';
 import type { ProgramPreferences } from './recommendations';
-import type {
-  EquipmentAccess,
-  PriorityArea,
-  ProgramLevel,
-  TrainingExclusion,
-} from './programTypes';
+import type { PriorityArea, ProgramLevel, TrainingExclusion, TrainingPlace } from './programTypes';
 
 // What a program recommendation is worked out from, read from the answers someone gave: in
 // onboarding (the draft) or since (their profile). Nothing here is asked for its own sake.
@@ -41,7 +36,7 @@ export interface PreferenceAnswers {
   fitnessGoals: FitnessGoal[];
   averageWorkoutLength: AverageWorkoutLength | null;
   trainingPriorities: PriorityArea[];
-  equipmentAccess: EquipmentAccess | null;
+  equipmentAccess: TrainingPlace | null;
   trainingExclusions: TrainingExclusion[];
   /** What they have at home; empty when they haven't said. */
   homeEquipment?: HomeEquipment[];
@@ -57,7 +52,8 @@ export function preferencesFrom(answers: PreferenceAnswers): ProgramPreferences 
       : (answers.trainingExperience ?? null),
     goals: answers.fitnessGoals,
     priorities: answers.trainingPriorities,
-    equipment: answers.equipmentAccess,
+    // Home is what they have there (accessFor); a gym is everything.
+    equipment: accessFor(answers.equipmentAccess, answers.homeEquipment ?? []),
     exclusions: answers.trainingExclusions,
     sessionMinutes: answers.averageWorkoutLength
       ? SESSION_MINUTES[answers.averageWorkoutLength]

@@ -43,6 +43,8 @@ const MONTAGE_LINK_SECONDS = 60 * 60;
 export interface TrophyLift {
   lift: 'squat' | 'bench' | 'deadlift';
   weightKg: number;
+  /** Where its owner put it on the podium (20270119100000): 1 middle, 2 left, 3 right; null by weight. */
+  place: 1 | 2 | 3 | null;
 }
 
 /** The trophy case's lifts, in a meet's order. */
@@ -702,13 +704,17 @@ export class PeopleService {
       const { data, error } = await this.supabaseService
         .getClient()
         .from('profile_trophy_lifts')
-        .select('lift, weight_kg')
+        .select('lift, weight_kg, place')
         .eq('user_id', personId);
       if (error) throw new Error(error.message);
-      const rows = (data ?? []) as { lift: TrophyLift['lift']; weight_kg: number | string }[];
+      const rows = (data ?? []) as {
+        lift: TrophyLift['lift'];
+        weight_kg: number | string;
+        place: TrophyLift['place'];
+      }[];
       return TROPHY_ORDER.flatMap((lift) => {
         const row = rows.find((candidate) => candidate.lift === lift);
-        return row ? [{ lift, weightKg: Number(row.weight_kg) }] : [];
+        return row ? [{ lift, weightKg: Number(row.weight_kg), place: row.place ?? null }] : [];
       });
     } catch (err) {
       this.logger.warn(`Could not load a trophy case: ${err instanceof Error ? err.message : err}`);

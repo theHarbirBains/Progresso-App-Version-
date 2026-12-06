@@ -30,17 +30,61 @@ export function trophiesInOrder(lifts: readonly TrophyLift[]): TrophyLift[] {
   });
 }
 
-/** A lift's place on the podium: first is the heaviest. */
+/** A lift's place on the podium: 1 the top step in the middle, 2 on its left, 3 on its right. */
 export type TrophyPlace = 1 | 2 | 3;
 
-/** The lifts placed by weight -- the heaviest first, a tie to the first in a meet's order. */
+/** The podium's places, as the person picks them: left to right. */
+export const TROPHY_SPOTS: readonly { place: TrophyPlace; label: string }[] = [
+  { place: 2, label: 'Left' },
+  { place: 1, label: 'Middle' },
+  { place: 3, label: 'Right' },
+];
+
+/**
+ * Each lift's place: where its owner put it (Harbir's call, 2026-12-06 -- never ordered by weight
+ * for them), and any they haven't placed in the places left, the heaviest highest (a tie to the
+ * first in a meet's order) -- as every case was placed before they could choose.
+ */
 export function podiumPlaces(
   lifts: readonly TrophyLift[],
 ): { lift: TrophyLift; place: TrophyPlace }[] {
-  return trophiesInOrder(lifts)
+  const shown = trophiesInOrder(lifts);
+  const placeOf = new Map<TrophyLiftKey, TrophyPlace>();
+  for (const lift of shown) {
+    const place = lift.place;
+    if (place && ![...placeOf.values()].includes(place)) placeOf.set(lift.lift, place);
+  }
+  const free = ([1, 2, 3] as const).filter((place) => ![...placeOf.values()].includes(place));
+  shown
     .map((lift, order) => ({ lift, order }))
+    .filter(({ lift }) => !placeOf.has(lift.lift))
     .sort((a, b) => b.lift.weightKg - a.lift.weightKg || a.order - b.order)
-    .map(({ lift }, index) => ({ lift, place: (index + 1) as TrophyPlace }));
+    .forEach(({ lift }, index) => placeOf.set(lift.lift, free[index]!));
+  return shown
+    .map((lift) => ({ lift, place: placeOf.get(lift.lift)! }))
+    .sort((a, b) => a.place - b.place);
+}
+
+/**
+ * Every lift typed, placed (podiumPlaces), with `key` moved to `place` -- the lift standing there
+ * taking the place `key` had.
+ */
+export function moveTrophy(
+  lifts: readonly TrophyLift[],
+  key: TrophyLiftKey,
+  place: TrophyPlace,
+): Record<TrophyLiftKey, TrophyPlace | null> {
+  const places: Record<TrophyLiftKey, TrophyPlace | null> = {
+    squat: null,
+    bench: null,
+    deadlift: null,
+  };
+  for (const placed of podiumPlaces(lifts)) places[placed.lift.lift] = placed.place;
+  const was = places[key];
+  const there = TROPHY_LIFTS.find(({ key: other }) => other !== key && places[other] === place);
+  if (there) places[there.key] = was;
+  places[key] = place;
+  return places;
 }
 
 /** Where each stands, left to right, as on a podium: second, first, third. */

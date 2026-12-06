@@ -262,13 +262,22 @@ describe('SettingsWorkoutPreferencesScreen -- program recommendations', () => {
     expect(await screen.findByTestId('open-training-priorities')).toHaveTextContent(/Back, Glutes/);
   });
 
-  it('saves where they train from its sheet', async () => {
-    mockUpdateMyProfile.mockResolvedValue({ ...baseProfile, equipmentAccess: 'dumbbells' });
+  it('saves where they train from its sheet -- Full Gym or Home, Home asking what they have', async () => {
+    mockUpdateMyProfile.mockResolvedValue({ ...baseProfile, equipmentAccess: 'home' });
     renderScreen();
     fireEvent.press(await screen.findByTestId('open-equipment-access'));
-    fireEvent.press(screen.getByTestId('equipment-access-dumbbells'));
+    expect(screen.queryByTestId('equipment-access-dumbbells')).toBeNull();
+    fireEvent.press(screen.getByTestId('equipment-access-home'));
 
-    expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', { equipmentAccess: 'dumbbells' });
+    expect(mockUpdateMyProfile).toHaveBeenCalledWith('token-123', { equipmentAccess: 'home' });
+    expect(await screen.findByTestId('open-equipment-access')).toHaveTextContent(/Home/);
+    // Nothing said yet about home: what they have there is asked next.
+    expect(await screen.findByTestId('home-equipment-sheet')).toBeTruthy();
+  });
+
+  it('shows an older Dumbbells Only answer as it was, ticked as Home in the sheet', async () => {
+    mockFetchMyProfile.mockResolvedValue({ ...baseProfile, equipmentAccess: 'dumbbells' });
+    renderScreen();
     expect(await screen.findByTestId('open-equipment-access')).toHaveTextContent(/Dumbbells Only/);
   });
 
