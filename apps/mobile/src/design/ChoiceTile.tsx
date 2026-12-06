@@ -5,6 +5,7 @@ import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
 import { colors, radii, spacing } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
+import { springs } from './motion';
 
 interface Props {
   children: ReactNode;
@@ -23,9 +24,9 @@ interface Props {
 
 // Pressed in, the tile gives a little; chosen, it pops back with a slight bounce.
 const PRESS_SCALE = 0.96;
-const PRESS_SPRING = { stiffness: 320, damping: 20, mass: 1 } as const;
+const PRESS_SPRING = springs.press;
 const POP_FROM = 0.94;
-const POP_SPRING = { stiffness: 240, damping: 12, mass: 1 } as const;
+const POP_SPRING = springs.pop;
 const CHOOSE_MS = 180;
 
 /**

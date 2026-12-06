@@ -18,6 +18,7 @@ import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useProfileIfAny } from '../profile/profileContext';
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from './muscleGroups';
 import { MUSCLE_TILES } from './muscleTiles.generated';
+import { springs } from '../design/motion';
 
 const TILE_WIDTH = 100;
 const TILE_HEIGHT = 116;
@@ -86,9 +87,7 @@ function Tile({
     if (reduceMotion) return;
     Animated.spring(press, {
       toValue: value,
-      stiffness: 320,
-      damping: 22,
-      mass: 1,
+      ...springs.press,
       useNativeDriver: true,
     }).start();
   };

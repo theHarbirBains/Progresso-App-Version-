@@ -4,6 +4,7 @@ import { PrimaryButton, SecondaryButton } from '../design/Button';
 import { haptic } from '../design/haptics';
 import type { FollowStatus } from '../lib/followsApi';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { springs } from '../design/motion';
 
 /** How long after a tap a change of status still counts as that tap's answer. */
 const ANSWER_WINDOW_MS = 15_000;
@@ -54,9 +55,7 @@ export function FollowButton({
     pop.setValue(0);
     Animated.spring(pop, {
       toValue: 1,
-      stiffness: 420,
-      damping: 26,
-      mass: 1,
+      ...springs.pop,
       useNativeDriver: true,
     }).start();
   }, [status, reduceMotion, pop]);

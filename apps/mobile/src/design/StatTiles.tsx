@@ -7,6 +7,7 @@ import { Press } from './Press';
 import { RollingNumber } from './RollingNumber';
 import { Text } from './Text';
 import { colors, radii, spacing, typeScale } from './theme';
+import { springs } from './motion';
 
 /** One square widget: what it is, its figure, and a quiet line on what it's against. */
 export interface StatTile {
@@ -220,9 +221,7 @@ export function Arrive({
     const rise = Animated.spring(shown, {
       toValue: 1,
       delay: Math.min(index * STEP_MS, MOST_MS),
-      stiffness: 210,
-      damping: 29,
-      mass: 1,
+      ...springs.arrive,
       useNativeDriver: true,
     });
     rise.start();

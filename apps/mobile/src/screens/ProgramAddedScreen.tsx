@@ -15,6 +15,7 @@ import { programById, splitNameFor, variationById } from '../programs/programs';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { workoutSplitStyles as splitStyles } from './workoutSplitStyles';
+import { springs } from '../design/motion';
 
 type Props = RootStackScreenProps<'ProgramAdded'>;
 
@@ -39,8 +40,7 @@ export function ProgramAddedScreen({ navigation, route }: Props) {
     }
     const animation = Animated.spring(pop, {
       toValue: 1,
-      stiffness: 180,
-      damping: 12,
+      ...springs.pop,
       useNativeDriver: true,
     });
     animation.start();

@@ -4,6 +4,7 @@ import { Avatar, nameInitial } from '../design/Avatar';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { springs } from '../design/motion';
 
 /** One person in the group: their photo, or their initial. */
 export interface CrewMember {
@@ -124,9 +125,7 @@ function Face({
     // A tap's small momentum: a little give as it lands.
     Animated.spring(there, {
       toValue: 1,
-      stiffness: 380,
-      damping: 20,
-      mass: 1,
+      ...springs.flick,
       useNativeDriver: true,
     }).start();
     // Once, as it arrives or starts to leave.

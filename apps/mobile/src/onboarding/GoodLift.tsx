@@ -4,13 +4,14 @@ import { haptic } from '../design/haptics';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { springs } from '../design/motion';
 
 const LIGHT = 56;
 /** How far apart the three judges' lights come on, left to right. */
 export const GOOD_LIFT_STAGGER_MS = 260;
 /** How long the three stay lit before the welcome goes on. */
 export const GOOD_LIFT_HOLD_MS = 900;
-const LIGHT_SPRING = { stiffness: 260, damping: 16, mass: 1 } as const;
+const LIGHT_SPRING = springs.pop;
 
 /**
  * A new account's good lift (Harbir's pick, section 9): a powerlifting meet's three judges' lights.

@@ -6,6 +6,7 @@ import { colors, radii, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
+import { springs } from '../design/motion';
 
 export interface BoxOption<T> {
   value: T;
@@ -19,7 +20,7 @@ export interface BoxOption<T> {
 
 // Chosen, the box gives a little and comes back lit.
 const POP_FROM = 0.94;
-const POP_SPRING = { stiffness: 240, damping: 12, mass: 1 } as const;
+const POP_SPRING = springs.pop;
 
 /**
  * A number question's answers as one row of attempt boxes (Meet Day, section 9 -- Harbir's

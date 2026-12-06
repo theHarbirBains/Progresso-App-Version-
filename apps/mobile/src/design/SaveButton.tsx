@@ -3,6 +3,7 @@ import { Animated } from 'react-native';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { PrimaryButton } from './Button';
 import { haptic } from './haptics';
+import { springs } from './motion';
 
 /** How long "Saved" stays before the button is itself again. */
 export const SAVED_MS = 1600;
@@ -47,9 +48,7 @@ export function SaveButton({
     pop.setValue(0.92);
     Animated.spring(pop, {
       toValue: 1,
-      stiffness: 420,
-      damping: 22,
-      mass: 1,
+      ...springs.pop,
       useNativeDriver: true,
     }).start();
   }, [saved, reduceMotion, pop]);

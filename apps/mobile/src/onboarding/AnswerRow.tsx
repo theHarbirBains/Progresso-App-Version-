@@ -7,6 +7,7 @@ import { colors, radii, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
+import { springs } from '../design/motion';
 
 type Glyph = keyof typeof Feather.glyphMap;
 
@@ -42,7 +43,7 @@ export interface AnswerRowProps {
 }
 
 // Lit, the check lands with a little give, as a chosen tile's does.
-const POP_SPRING = { stiffness: 240, damping: 12, mass: 1 } as const;
+const POP_SPRING = springs.pop;
 const CHECK = 24;
 
 /**

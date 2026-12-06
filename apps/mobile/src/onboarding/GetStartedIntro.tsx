@@ -6,6 +6,7 @@ import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { useAppTheme } from '../theme/appThemeContext';
+import { springs } from '../design/motion';
 
 const MARK_WIDTH = 132;
 const MARK_HEIGHT = markHeight(MARK_WIDTH);
@@ -90,7 +91,7 @@ export function GetStartedIntro({ returning, onReveal, onFinish }: Props) {
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.spring(markIn, { toValue: 1, stiffness: 160, damping: 13, useNativeDriver: true }),
+        Animated.spring(markIn, { toValue: 1, ...springs.pop, useNativeDriver: true }),
         Animated.stagger(
           130,
           words.map((word) =>

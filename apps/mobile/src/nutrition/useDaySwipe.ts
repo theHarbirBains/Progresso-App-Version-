@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder } from 'react-native';
 import { isSidewaysDrag } from '../design/sidewaysDrag';
 import { daySwipe, shiftDay } from './logDay';
+import { springs } from '../design/motion';
 
 // How the Nutrition screen turns from one day to the next. The day's widgets follow the finger
 // and turn back in depth as they go -- tilting and shrinking, fading -- like a card turned on a
@@ -141,9 +142,7 @@ export function useDaySwipe({ day, onDay, width, reduceMotion }: Options) {
       Animated.spring(slide, {
         toValue: 0,
         useNativeDriver: true,
-        stiffness: 260,
-        damping: 18,
-        mass: 1,
+        ...springs.flick,
       }).start();
     };
     const claims = (gesture: { dx: number; dy: number }) =>
@@ -256,7 +255,7 @@ export function useDaySwipe({ day, onDay, width, reduceMotion }: Options) {
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
-          Animated.spring(slide, { toValue: 0, useNativeDriver: true, bounciness: 10 }),
+          Animated.spring(slide, { toValue: 0, useNativeDriver: true, ...springs.settle }),
         ]).start();
       }, 900);
     })();

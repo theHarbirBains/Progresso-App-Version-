@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { haptic } from '../design/haptics';
 import { colors } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { springs } from '../design/motion';
 
 /** The little burst a like gives off: this many sparks, flying this far from the heart. */
 const SPARKS = 6;
@@ -39,8 +40,7 @@ export function useLikePop() {
           // A tap with momentum earns a little bounce on the way back.
           Animated.spring(scale, {
             toValue: 1,
-            friction: 4,
-            tension: 160,
+            ...springs.pop,
             useNativeDriver: true,
           }),
         ]),

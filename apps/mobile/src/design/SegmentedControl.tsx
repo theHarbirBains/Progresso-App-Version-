@@ -7,9 +7,10 @@ import { colors, fonts, radii, spacing, typeScale } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { Press } from './Press';
+import { springs } from './motion';
 
 // Meet Day's default spring: no bounce, about 0.3s (damping ratio 1, response 0.3).
-const SLIDE = { stiffness: 438, damping: 42, mass: 1, useNativeDriver: false } as const;
+const SLIDE = { ...springs.settle, useNativeDriver: false } as const;
 
 interface Option<T extends string> {
   label: string;

@@ -20,6 +20,7 @@ import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { membershipArea, MEMBERSHIP_OPTIONS } from './membershipTiers';
 import { Press } from '../design/Press';
+import { springs } from '../design/motion';
 
 interface Props {
   testID: string;
@@ -38,7 +39,7 @@ const GAP = spacing.md;
 const UNMEASURED_WIDTH = 320;
 
 // The check lands with a little give (Harbir's pick, section 8 -- choice spring), as ChoiceTile's pop.
-const CHECK_SPRING = { stiffness: 240, damping: 12, mass: 1 } as const;
+const CHECK_SPRING = springs.pop;
 
 /**
  * The chosen card's check. Chosen here, it springs in from small; the one chosen when the cards

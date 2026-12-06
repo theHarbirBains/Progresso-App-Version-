@@ -17,6 +17,7 @@ import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { TrainerEmblem } from './TrainerEmblem';
 import { WORKSPACES, type Workspace } from './WorkspaceContext';
+import { springs } from '../design/motion';
 
 /** A switch asked for: where to, and the point it grows from (the workspace pill's middle). */
 export interface WorkspaceSwitchRequest {
@@ -160,9 +161,7 @@ export function WorkspaceTransition({
           // A touch of give as it lands, the one spring here that isn't critically damped.
           Animated.spring(mark, {
             toValue: 1,
-            stiffness: 210,
-            damping: 17,
-            mass: 1,
+            ...springs.pop,
             useNativeDriver: true,
           }),
         ]),

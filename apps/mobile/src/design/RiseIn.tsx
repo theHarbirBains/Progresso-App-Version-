@@ -20,6 +20,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { springs } from './motion';
 
 // How a list of widgets rolls out: each one springs up from below -- rising,
 // growing to full size and fading in, settling with a slight bounce -- one
@@ -28,7 +29,7 @@ const STAGGER_MS = 110;
 const RISE = 44;
 const START_SCALE = 0.94;
 // A soft spring: about half a second to settle, with a small overshoot.
-const SPRING = { stiffness: 140, damping: 14, mass: 1 } as const;
+const SPRING = springs.arrive;
 // Only the first few in a rollout wait their turn; the rest are below the
 // fold anyway, so the whole cascade is over in about a second.
 const MAX_STAGGERED = 6;
