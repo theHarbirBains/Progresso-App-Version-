@@ -46,27 +46,88 @@ describe('AutoCarousel', () => {
     }
   });
 
-  it('can be swiped by hand at any time, and waits a full turn after a swipe before moving on', () => {
-    renderCarousel(['a', 'b', 'c']);
+  it('can be swiped by hand at any time, and stays where it is left while it is in view', () => {
+    const seen = jest.spyOn(inView, 'useInView').mockReturnValue(true);
+    const items = ['a', 'b', 'c'];
+    const view = () => (
+      <AutoCarousel
+        testID="c"
+        items={items}
+        keyOf={(item) => item}
+        renderSlide={(item) => <Text>{item}</Text>}
+      />
+    );
+    const { rerender } = render(view());
     const strip = screen.UNSAFE_getByType(ScrollView);
     fireEvent(strip, 'layout', { nativeEvent: { layout: { width: 300, height: 80 } } });
 
     act(() => {
       jest.advanceTimersByTime(3000);
     });
-    // Swiped to the third, half a second before it would have moved on by itself.
+    // Swiped to the third (past the copy of the last at the start), half a second before it
+    // would have moved on by itself.
     fireEvent(strip, 'scrollBeginDrag');
-    fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 600, y: 0 } } });
+    fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 900, y: 0 } } });
+    expect(selected()).toBe(2);
+    act(() => {
+      jest.advanceTimersByTime(20000);
+    });
     expect(selected()).toBe(2);
 
+    // Out of sight and back: it carries on from there, a full turn later.
+    seen.mockReturnValue(false);
+    rerender(view());
+    seen.mockReturnValue(true);
+    rerender(view());
     act(() => {
-      jest.advanceTimersByTime(3400);
-    });
-    expect(selected()).toBe(2);
-    act(() => {
-      jest.advanceTimersByTime(100);
+      jest.advanceTimersByTime(3500);
     });
     expect(selected()).toBe(0);
+  });
+
+  it('goes round both ways: a swipe right from the first shows the last', () => {
+    renderCarousel(['a', 'b', 'c']);
+    const strip = screen.UNSAFE_getByType(ScrollView);
+    fireEvent(strip, 'layout', { nativeEvent: { layout: { width: 300, height: 80 } } });
+
+    // Onto the copy of the last, before the first.
+    fireEvent(strip, 'scrollBeginDrag');
+    fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
+    expect(selected()).toBe(2);
+    // And on past the last onto the copy of the first.
+    fireEvent(strip, 'scrollBeginDrag');
+    fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 1200, y: 0 } } });
+    expect(selected()).toBe(0);
+  });
+
+  it('holds still while a finger is on it', () => {
+    renderCarousel(['a', 'b', 'c']);
+    const strip = screen.UNSAFE_getByType(ScrollView);
+    fireEvent(strip, 'touchStart');
+    act(() => {
+      jest.advanceTimersByTime(7000);
+    });
+    expect(selected()).toBe(0);
+    fireEvent(strip, 'touchEnd');
+    act(() => {
+      jest.advanceTimersByTime(3500);
+    });
+    expect(selected()).toBe(1);
+  });
+
+  it('opens what a slide is about when it is tapped', () => {
+    const onPressSlide = jest.fn();
+    render(
+      <AutoCarousel
+        testID="c"
+        items={['a', 'b']}
+        keyOf={(item) => item}
+        renderSlide={(item) => <Text>{item}</Text>}
+        onPressSlide={onPressSlide}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('c-slide-b'));
+    expect(onPressSlide).toHaveBeenCalledWith('b', 1);
   });
 
   it('fills the dot of the slide in view in full ink -- a dot like the rest, never a longer pill', () => {
@@ -83,12 +144,14 @@ describe('AutoCarousel', () => {
     expect(StyleSheet.flatten(screen.getByTestId('c-dot-1').props.style).width).toBe(6);
   });
 
-  it('goes round onto a copy of the first slide, hidden from VoiceOver, rather than rewinding', () => {
+  it('goes round onto copies of the first and last, hidden from VoiceOver, rather than rewinding', () => {
     renderCarousel(['a', 'b', 'c']);
 
-    // The real first, and its copy after the last -- which VoiceOver never reaches.
+    // The real first and last, and their copies at the ends -- which VoiceOver never reaches.
     expect(screen.getAllByText('a', { includeHiddenElements: true })).toHaveLength(2);
     expect(screen.getAllByText('a')).toHaveLength(1);
+    expect(screen.getAllByText('c', { includeHiddenElements: true })).toHaveLength(2);
+    expect(screen.getAllByText('c')).toHaveLength(1);
   });
 
   it('holds still until it has been scrolled into view, then waits a full turn', () => {
@@ -164,7 +227,7 @@ describe('AutoCarousel', () => {
     expect(selected()).toBe(0);
 
     fireEvent(strip, 'scrollBeginDrag');
-    fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 300, y: 0 } } });
+    fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 600, y: 0 } } });
     expect(selected()).toBe(1);
     act(() => {
       jest.advanceTimersByTime(20000);

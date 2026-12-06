@@ -12,20 +12,24 @@ const PHOTO_SIZE = 48;
 interface Props {
   topSets: WorkoutTopSet[];
   weightUnit: 'kg' | 'lb';
+  /** A top set tapped opens its workout, as the rest of the card does. */
+  onOpen?: () => void;
   testID?: string;
 }
 
 /**
  * A finished workout's top sets on Feed: every exercise with a real top set, one slide each, in
  * the shared AutoCarousel (Harbir's call, back after Meet Day's first pass dropped it) --
- * swiped by hand whenever they like, moving on by itself every few seconds (a swipe starts that
- * wait over), held still while Feed isn't the page in view and swiped by hand only under Reduce
- * Motion, with a quiet row of dots. Each slide is the exercise's name (its gym and handle
+ * swiped left or right by hand whenever they like (his ask, 2026-12-05), round in both
+ * directions, moving on by itself every few seconds until it's swiped (then it stays where it's
+ * left while it's in view), held still while Feed isn't the page in view and swiped by hand only
+ * under Reduce Motion, with a quiet row of dots. Its slides take their own touches -- a tap opens
+ * the workout -- so the card around it, itself a button, never holds a swipe back. Each slide is the exercise's name (its gym and handle
  * under it, when it has them, as friends see them) and its heaviest set in mono, rolling into
  * place the first time it shows; a machine photo, when there is one, sits beside it and opens
  * full size.
  */
-export function RecentWorkoutTopSets({ topSets, weightUnit, testID }: Props) {
+export function RecentWorkoutTopSets({ topSets, weightUnit, onOpen, testID }: Props) {
   if (topSets.length === 0) {
     return (
       <View testID={testID} style={styles.wrap}>
@@ -43,6 +47,7 @@ export function RecentWorkoutTopSets({ topSets, weightUnit, testID }: Props) {
         testID={testID}
         items={topSets}
         keyOf={(topSet) => topSet.exerciseId}
+        onPressSlide={onOpen ? () => onOpen() : undefined}
         renderSlide={(topSet) => {
           const machine = machineLine(topSet);
           return (

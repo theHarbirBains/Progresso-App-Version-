@@ -178,6 +178,7 @@ export function WorkoutFeedCard({
           testID={`${testID}-top-sets`}
           topSets={workout.topSets}
           weightUnit={weightUnit}
+          onOpen={onPress}
         />
         {cardio.length > 0 ? (
           <View testID={`${testID}-cardio`} style={styles.cardioList}>

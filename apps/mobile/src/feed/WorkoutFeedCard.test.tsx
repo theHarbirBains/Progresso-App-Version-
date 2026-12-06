@@ -70,6 +70,44 @@ describe('WorkoutFeedCard', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the workout from a top set too -- its carousel takes its own touches, so it swipes', () => {
+    const onPress = jest.fn();
+    render(
+      <WorkoutFeedCard
+        idPrefix="card"
+        workout={workout({
+          topSets: [
+            {
+              exerciseId: 'bench',
+              exerciseName: 'Bench Press',
+              photoUrl: null,
+              measurementType: 'weight_reps',
+              weightKg: 100,
+              reps: 5,
+              durationSeconds: null,
+            },
+            {
+              exerciseId: 'row',
+              exerciseName: 'Seated Row',
+              photoUrl: null,
+              measurementType: 'weight_reps',
+              weightKg: 70,
+              reps: 10,
+              durationSeconds: null,
+            },
+          ],
+        })}
+        authorName="Sam"
+        timestamp="2026-11-20T10:00:00Z"
+        weightUnit="kg"
+        onPress={onPress}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('card-w1-top-sets-slide-row'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('stays one element when it has no buttons of its own', () => {
     render(
       <WorkoutFeedCard
