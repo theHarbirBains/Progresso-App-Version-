@@ -7,6 +7,8 @@ import {
 import { HealthSection } from './HealthSection';
 
 jest.mock('../lib/supabase', () => ({ supabase: {} }));
+// Health's Training widgets show weights in the person's unit.
+jest.mock('./useProgressTheme', () => ({ useProgressTheme: () => ({ weightUnit: 'kg' }) }));
 jest.mock('../health/data/useHealthSetup', () => ({
   useHealthSetup: () => ({
     loaded: true,
