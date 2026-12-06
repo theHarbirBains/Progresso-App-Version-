@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, KeyboardAvoidingView, LayoutAnimation, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createGestureController } from 'react-native-gesture-handler/jest-utils';
-import { chooseInNextMenu } from '../testUtils/itemMenu';
 import { fetchExerciseSettings, saveExerciseSetting } from '../workouts/exerciseSettingsQueries';
 import { useAuth } from '../auth/AuthProvider';
 import { clearLiveWorkoutDraft } from '../workouts/liveWorkoutDraft';
@@ -489,8 +488,7 @@ describe('ActiveWorkoutScreen', () => {
     const number = screen.getByTestId('exercise-card-we1-set-s1-number');
     expect(number).toHaveTextContent(/^1/);
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('2');
-    // The number opens the set's menu: Mark as Warm-up.
-    chooseInNextMenu('Mark as Warm-up');
+    // A tap on the number marks it a warm-up -- no menu in the way.
     fireEvent.press(number);
 
     expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent(/^W/);
@@ -498,7 +496,6 @@ describe('ActiveWorkoutScreen', () => {
     // A warm-up counts toward nothing, Total Sets included.
     expect(screen.getByTestId('workout-summary-total-sets')).toHaveTextContent('1');
 
-    chooseInNextMenu('Make Working Set');
     fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-number'));
     expect(screen.getByTestId('exercise-card-we1-set-s1-number')).toHaveTextContent(/^1/);
     await waitFor(() => expect(mockUpdateSet).toHaveBeenCalledWith('s1', { isWarmup: false }));
@@ -873,7 +870,6 @@ describe('ActiveWorkoutScreen', () => {
     );
 
     // Marking one is learning it: the tip goes, and stays gone.
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId('exercise-card-we1-set-s1-number'));
     expect(screen.queryByTestId('exercise-card-we1-warmup-hint')).toBeNull();
     await waitFor(() => expect(mockUpdateSet).toHaveBeenCalledWith('s1', { isWarmup: true }));
@@ -1476,10 +1472,11 @@ describe('ActiveWorkoutScreen', () => {
       wrapper: TestProviders,
     });
 
-    // The selected muscle tab is filled with the accent -- always the theme's, never a
+    // The one filled button, Finish, is filled with the accent -- always the theme's, never a
     // color saved by the old color picker.
-    const allTab = await screen.findByTestId('active-workout-muscle-tabs-all');
-    expect(StyleSheet.flatten(allTab.props.style).backgroundColor).toBe(DEFAULT_WORKOUT_COLOR);
+    await screen.findByTestId('exercise-card-we1');
+    const finish = screen.getByTestId('complete-workout');
+    expect(JSON.stringify(StyleSheet.flatten(finish.props.style))).toContain(DEFAULT_WORKOUT_COLOR);
   });
 
   it('has no back arrow or "..." options menu -- Finish Workout/Cancel Workout are the only exits', async () => {
@@ -3295,13 +3292,16 @@ describe('ActiveWorkoutScreen -- a guided workout (a planned day)', () => {
     });
     renderGuided();
 
-    // The plan's first exercise is already in: All and Chest -- not Quads or Back, still ahead.
+    // The plan's first exercise is already in: one muscle group, so nothing to filter -- no tabs.
+    await screen.findByTestId('exercise-card-we1');
+    expect(screen.queryByTestId('active-workout-muscle-tabs')).toBeNull();
+
+    // A second muscle group started: All, Chest and Quads -- not Back, still ahead.
+    fireEvent.press(screen.getByTestId('active-workout-up-next-start'));
     const tabs = await screen.findByTestId('active-workout-muscle-tabs');
     expect(within(tabs).getByTestId('active-workout-muscle-tabs-chest')).toBeTruthy();
-    expect(within(tabs).queryByTestId('active-workout-muscle-tabs-quads')).toBeNull();
-
-    fireEvent.press(screen.getByTestId('active-workout-up-next-start'));
     expect(await screen.findByTestId('active-workout-muscle-tabs-quads')).toBeTruthy();
+    expect(within(tabs).queryByTestId('active-workout-muscle-tabs-back')).toBeNull();
     expect(await screen.findByTestId('exercise-card-we2')).toBeTruthy();
 
     // Chest: just the bench press, folded, a tap from open -- not the squat being done, and no
@@ -3314,10 +3314,10 @@ describe('ActiveWorkoutScreen -- a guided workout (a planned day)', () => {
     fireEvent.press(screen.getByTestId('active-workout-done-we1'));
     expect(await screen.findByTestId('exercise-card-we1')).toBeTruthy();
 
-    // Moving on set the squat aside untouched, so it's back in Up Next and its tab has gone.
-    fireEvent.press(screen.getByTestId('active-workout-muscle-tabs-all'));
+    // Moving on set the squat aside untouched, so it's back in Up Next and, one muscle group
+    // again, the tabs have gone -- the page shows everything.
     expect(screen.getByTestId('active-workout-up-next-name')).toHaveTextContent('Squat');
-    expect(screen.queryByTestId('active-workout-muscle-tabs-quads')).toBeNull();
+    expect(screen.queryByTestId('active-workout-muscle-tabs')).toBeNull();
   });
 
   it('is the usual live workout for a planned day with no plan to follow', async () => {

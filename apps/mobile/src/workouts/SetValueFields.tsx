@@ -5,6 +5,10 @@ import type { MeasurementType } from '../exercises/movementTypes';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import { TimedSetField } from './TimedSetField';
 
+// What an empty field shows: a dash, never a 0 that reads as one logged (Meet Day -- a gap reads
+// as a gap). Last time's figure is beside it, a tap away.
+const EMPTY = '–';
+
 interface Props {
   setId: string;
   /** Names the fields for assistive tech: "Set 2", "Set 2 left". */
@@ -81,7 +85,7 @@ export function SetValueFields({
       value={reps}
       onChangeText={(text) => onChangeReps(setId, text)}
       editable={!completed}
-      placeholder="0"
+      placeholder={EMPTY}
       placeholderTextColor={colors.textMuted}
     />
   );
@@ -112,7 +116,7 @@ export function SetValueFields({
         value={weight}
         onChangeText={(text) => onChangeWeight(setId, text)}
         editable={!completed}
-        placeholder="0"
+        placeholder={EMPTY}
         placeholderTextColor={colors.textMuted}
       />
       {repsField}

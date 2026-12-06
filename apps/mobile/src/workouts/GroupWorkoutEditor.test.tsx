@@ -1,4 +1,3 @@
-import { chooseInNextMenu } from '../testUtils/itemMenu';
 import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -564,7 +563,6 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
   it("marks a set a warm-up from its number -- on anyone's tab, for that person's set", async () => {
     renderEditor({ warmupsAndDrops: true });
 
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(
       await screen.findByTestId('group-workout-exercise-squat-set-w-me-set-1-number'),
     );
@@ -575,7 +573,6 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
 
     // Sam's tab: Sam's own set.
     fireEvent.press(screen.getByTestId('group-workout-tabs-sam'));
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(
       await screen.findByTestId('group-workout-exercise-squat-set-w-sam-set-1-number'),
     );
@@ -586,7 +583,6 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
     jest.mocked(updateSet).mockRejectedValueOnce(new Error('No connection'));
     renderEditor({ warmupsAndDrops: true });
 
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(
       await screen.findByTestId('group-workout-exercise-squat-set-w-me-set-1-number'),
     );
@@ -662,7 +658,6 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
     renderEditor({ warmupsAndDrops: true });
     expect(await screen.findByTestId('group-workout-exercise-squat-add-drop-set')).toBeTruthy();
 
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId('group-workout-exercise-squat-set-w-me-set-1-number'));
 
     expect(screen.queryByTestId('group-workout-exercise-squat-add-drop-set')).toBeNull();
@@ -729,7 +724,6 @@ describe('GroupWorkoutEditor -- warm-ups and drop sets', () => {
       await screen.findByTestId('group-workout-exercise-own-row');
 
       fireEvent.press(screen.getByTestId('group-workout-tabs-sam'));
-      chooseInNextMenu('Mark as Warm-up');
       fireEvent.press(await screen.findByTestId('group-workout-exercise-own-row-set-1-number'));
 
       expect(updateSet).toHaveBeenCalledWith('w-sam-row-1-left', { isWarmup: true });

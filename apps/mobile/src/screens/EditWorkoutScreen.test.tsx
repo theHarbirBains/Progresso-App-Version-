@@ -1,4 +1,3 @@
-import { chooseInNextMenu } from '../testUtils/itemMenu';
 import type { PropsWithChildren } from 'react';
 import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -771,7 +770,6 @@ describe('EditWorkoutScreen -- saving changes', () => {
     renderScreen();
     await screen.findByTestId(EX);
 
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId(`${EX}-set-1-number`));
     fireEvent.press(screen.getByTestId('edit-workout-save'));
 

@@ -87,7 +87,7 @@ export function TimedSetField({
           onChangeDuration?.(setId, text);
         }}
         editable={!completed && !running}
-        placeholder="0:00"
+        placeholder="–:––"
         placeholderTextColor={colors.textMuted}
       />
       {showTimer ? (

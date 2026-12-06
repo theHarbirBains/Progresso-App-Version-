@@ -583,8 +583,10 @@ export function GroupWorkoutEditor({
   // One muscle tab per primary muscle group the group's exercises train, in the order first
   // added; a tab whose last exercise is removed goes, and All shows again.
   const muscleTabs = workoutMuscleTabs(exercises);
+  // With one muscle group there's nothing to filter: no tabs at all.
+  const showsMuscleTabs = muscleTabs.length > 1;
   const activeMuscleTab: MuscleTab =
-    muscleTab !== 'all' && muscleTabs.includes(muscleTab) ? muscleTab : 'all';
+    showsMuscleTabs && muscleTab !== 'all' && muscleTabs.includes(muscleTab) ? muscleTab : 'all';
   const shownExercises = exercises.filter(
     (exercise) => activeMuscleTab === 'all' || exercise.muscleGroup === activeMuscleTab,
   );
@@ -640,7 +642,7 @@ export function GroupWorkoutEditor({
           <EmptyState testID={`${testID}-empty`} title="Add your first exercise to get started." />
         ) : null}
 
-        {muscleTabs.length > 0 ? (
+        {showsMuscleTabs ? (
           <FilterChips<MuscleTab>
             testID={`${testID}-muscle-tabs`}
             options={[

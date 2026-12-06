@@ -836,8 +836,11 @@ export function LiveWorkoutView({
   // One tab per primary muscle group trained so far, in the order they were first added; a tab
   // whose last exercise is removed goes, and All shows again.
   const muscleTabs = workoutMuscleTabs(workout.exercises);
+  // With one muscle group there's nothing to filter: no tabs at all (Harbir, 2026-12-05 -- "All |
+  // Shoulders" over a page of shoulders said nothing).
+  const showsMuscleTabs = muscleTabs.length > 1;
   const activeTab: MuscleTab =
-    muscleTab !== 'all' && muscleTabs.includes(muscleTab) ? muscleTab : 'all';
+    showsMuscleTabs && muscleTab !== 'all' && muscleTabs.includes(muscleTab) ? muscleTab : 'all';
   const onTab = (exercise: { muscleGroup: MuscleGroup }) =>
     activeTab === 'all' || exercise.muscleGroup === activeTab;
   const shownExercises = workout.exercises
@@ -1006,7 +1009,7 @@ export function LiveWorkoutView({
             accessibilityElementsHidden={page !== LIFTING_PAGE}
             importantForAccessibility={page === LIFTING_PAGE ? 'auto' : 'no-hide-descendants'}
           >
-            {muscleTabs.length > 0 ? (
+            {showsMuscleTabs ? (
               <View style={styles.muscleTabs}>
                 <FilterChips<MuscleTab>
                   testID="active-workout-muscle-tabs"

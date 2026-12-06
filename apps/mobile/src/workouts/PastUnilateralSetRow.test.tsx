@@ -1,4 +1,3 @@
-import { chooseInNextMenu } from '../testUtils/itemMenu';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { arePropsEqual, PastUnilateralSetRow } from './PastUnilateralSetRow';
 
@@ -91,7 +90,6 @@ describe('PastUnilateralSetRow render behaviour', () => {
     const { rerender } = render(
       <PastUnilateralSetRow {...baseProps} onToggleWarmup={onToggleWarmup} />,
     );
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId('past-unilateral-set-number'));
     expect(onToggleWarmup).toHaveBeenCalled();
 

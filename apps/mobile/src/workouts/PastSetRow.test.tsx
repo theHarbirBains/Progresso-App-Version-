@@ -1,4 +1,3 @@
-import { chooseInNextMenu } from '../testUtils/itemMenu';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { arePropsEqual, PastSetRow } from './PastSetRow';
 
@@ -78,7 +77,6 @@ describe('PastSetRow render behaviour', () => {
   it('marks a warm-up from its number, and shows a drop set under its set', () => {
     const onToggleWarmup = jest.fn();
     const { rerender } = render(<PastSetRow {...baseProps} onToggleWarmup={onToggleWarmup} />);
-    chooseInNextMenu('Mark as Warm-up');
     fireEvent.press(screen.getByTestId('past-set-row-number'));
     expect(onToggleWarmup).toHaveBeenCalled();
 

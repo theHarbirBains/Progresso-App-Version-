@@ -22,11 +22,12 @@ interface Props {
 }
 
 /**
- * A set's number at the start of its row -- and the set's own button (Harbir's pick, 2026-12-05,
- * so a warm-up is plainly a tap away): a small key with the number and a down-arrow, which a tap
- * (or a hold) opens to iPhone's own menu -- Mark as Warm-up or Make Working Set, and Remove Set, as
- * a swipe does. A warm-up's key is a "W" on a soft tint of the accent. A drop has an arrow turning
- * in under its set in place of a number, its menu just Remove Drop.
+ * A set's number at the start of its row -- and the set's own key. **A tap marks it a warm-up, or
+ * back to a working set** (Harbir, 2026-12-05: the boxed number with its down-arrow didn't look
+ * right -- now one tap, no menu in the way): the number alone, plain in mono; a warm-up a "W" on a
+ * soft tint of the accent, with a light tap. **A hold** opens iPhone's own menu -- the same choice
+ * and Remove Set, as a swipe does -- and VoiceOver has both as actions. A drop has an arrow turning
+ * in under its set in place of a number, a tap or hold its menu: just Remove Drop.
  */
 export function SetNumber({
   index,
@@ -63,40 +64,39 @@ export function SetNumber({
     );
   }
   if (!onToggleWarmup) return <Text style={liveWorkoutStyles.setIndex}>{index}</Text>;
+  const toggle = onToggleWarmup;
   const menu = open([
-    { label: warmup ? 'Make Working Set' : 'Mark as Warm-up', onPress: onToggleWarmup },
+    { label: warmup ? 'Make Working Set' : 'Mark as Warm-up', onPress: toggle },
     ...removeAction,
   ]);
-  const ink = warmup ? accentColor : colors.textPrimary;
   return (
     <Press
       testID={testID ? `${testID}-number` : undefined}
-      onPress={menu}
+      onPress={toggle}
       onLongPress={menu}
+      haptic="light"
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={warmup ? `Set ${index}, warm-up` : `Set ${index}`}
-      accessibilityHint="Opens its options: warm-up or working set, and remove"
+      accessibilityHint={warmup ? 'Makes it a working set' : 'Marks it a warm-up'}
+      accessibilityActions={onRemove ? [{ name: 'remove', label: 'Remove Set' }] : undefined}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'remove') onRemove?.();
+      }}
       style={styles.slot}
     >
       <View
         style={[
           styles.key,
-          warmup
-            ? {
-                backgroundColor: withAlpha(accentColor, 0.16),
-                borderColor: withAlpha(accentColor, 0.45),
-              }
-            : styles.plain,
+          warmup && {
+            backgroundColor: withAlpha(accentColor, 0.16),
+            borderColor: withAlpha(accentColor, 0.45),
+          },
         ]}
       >
-        <Text style={[styles.label, { color: ink }]}>{warmup ? 'W' : index}</Text>
-        <Feather
-          name="chevron-down"
-          size={11}
-          color={warmup ? accentColor : colors.textMuted}
-          style={styles.chevron}
-        />
+        <Text style={[styles.label, { color: warmup ? accentColor : colors.textSecondary }]}>
+          {warmup ? 'W' : index}
+        </Text>
       </View>
     </Press>
   );
@@ -108,19 +108,15 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  // The set's key: a small raised button, the number and its down-arrow.
+  // The set's key: the number alone, in a square that only shows itself as a warm-up's tint.
   key: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    width: 28,
     height: 28,
-    paddingLeft: 7,
-    paddingRight: 4,
-    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.sm - 2,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  plain: {
-    backgroundColor: colors.surfaceRaised,
-    borderColor: colors.hairlineStrong,
+    borderColor: 'transparent',
   },
   // Lined up under the set's number above it.
   dropGlyph: {
@@ -128,9 +124,6 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typeScale.figureM,
-    fontSize: 13,
-  },
-  chevron: {
-    marginLeft: 1,
+    fontSize: 15,
   },
 });
