@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
@@ -15,6 +15,7 @@ import { DragGrip } from './DragGrip';
 import type { PlannedExercise } from './splitPlanQueries';
 import type { DragHandle } from './useDragReorder';
 import type { WorkoutExerciseWithSets } from './workoutQueries';
+import { Press } from '../design/Press';
 
 // The guided workout's own pieces (guidedWorkout.ts): the exercises not being done, folded to a
 // slim row each, and the Up Next card.
@@ -51,7 +52,7 @@ export function FoldedExerciseRow({
       ]}
     >
       <DragHold hold={reorder?.hold} testID={testID}>
-        <TouchableOpacity
+        <Press
           testID={testID}
           style={styles.foldedTitle}
           onPress={() => onOpen(exercise.id)}
@@ -62,7 +63,7 @@ export function FoldedExerciseRow({
             {exercise.exerciseName}
           </Text>
           <Text style={styles.foldedStatus}>{status}</Text>
-        </TouchableOpacity>
+        </Press>
       </DragHold>
       <Feather name="chevron-right" size={18} color={colors.textMuted} />
       {reorder ? (
@@ -101,7 +102,7 @@ export function UpNextCard({
   return (
     <AppCard testID={testID}>
       <SectionHeader label="Up Next" />
-      <TouchableOpacity
+      <Press
         testID={`${testID}-start`}
         onPress={() => onStart(next)}
         disabled={busy}
@@ -130,7 +131,7 @@ export function UpNextCard({
             {busy ? 'Starting…' : 'Start'}
           </Text>
         </View>
-      </TouchableOpacity>
+      </Press>
       {others.length > 0 ? (
         <>
           <TextButton

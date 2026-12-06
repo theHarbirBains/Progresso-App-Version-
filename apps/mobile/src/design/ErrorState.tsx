@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { balancedLines, Text } from './Text';
 import { colors, fonts, minTouchTarget, spacing, typeScale } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from './Press';
 
 interface Props {
   title?: string;
@@ -36,12 +37,11 @@ export function ErrorState({
         {message}
       </Text>
       {onRetry ? (
-        <TouchableOpacity
+        <Press
           testID={testID ? `${testID}-retry` : undefined}
           onPress={onRetry}
           disabled={retrying}
           style={styles.retry}
-          activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Retry"
           accessibilityState={{ disabled: Boolean(retrying) }}
@@ -51,7 +51,7 @@ export function ErrorState({
           ) : (
             <Text style={[styles.retryText, { color: accent }]}>Retry</Text>
           )}
-        </TouchableOpacity>
+        </Press>
       ) : null}
     </View>
   );

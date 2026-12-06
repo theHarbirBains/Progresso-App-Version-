@@ -1,7 +1,7 @@
 import { useRangeFor } from '../workouts/topSetRanges';
 import { topLoggedSet } from '../workouts/topSetRule';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, TouchableOpacity, View, type ScrollViewInstance } from 'react-native';
+import { Alert, View, type ScrollViewInstance } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
@@ -68,6 +68,7 @@ import {
   type FriendGroupEntry,
   type GroupWorkoutPerson,
 } from '../workouts/groupWorkoutHistory';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'WorkoutDetail'>;
 
@@ -626,7 +627,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
               shownOwner.displayName === 'You' ? (
                 <Text style={styles.eyebrow}>Your workout</Text>
               ) : (
-                <TouchableOpacity
+                <Press
                   testID="workout-detail-author"
                   onPress={() =>
                     navigation.navigate('PersonProfile', { userId: shownOwner.userId })
@@ -637,17 +638,17 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                   <Text style={styles.eyebrow}>
                     {shownOwner.displayName ?? 'Member'}&apos;s workout
                   </Text>
-                </TouchableOpacity>
+                </Press>
               )
             ) : friend && author ? (
-              <TouchableOpacity
+              <Press
                 testID="workout-detail-author"
                 onPress={() => navigation.navigate('PersonProfile', { userId: author.id })}
                 accessibilityRole="button"
                 accessibilityLabel={`${personLabel(author).title}, open profile`}
               >
                 <Text style={styles.eyebrow}>{personLabel(author).title}&apos;s workout</Text>
-              </TouchableOpacity>
+              </Press>
             ) : null}
             {muscles ? <Text style={styles.eyebrow}>{muscles}</Text> : null}
             {hero ? (
@@ -674,7 +675,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
               ))}
             </View>
             {WORKOUT_GYMS_OPEN && isOwn && !clientId && shown.id === workoutId ? (
-              <TouchableOpacity
+              <Press
                 testID="workout-detail-gym-row"
                 style={styles.gymLine}
                 onPress={() => setGymPickerOpen(true)}
@@ -692,7 +693,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                     {gym.address}
                   </Text>
                 ) : null}
-              </TouchableOpacity>
+              </Press>
             ) : null}
             {gymError ? (
               <Text testID="workout-detail-gym-error" style={styles.errorText}>
@@ -747,7 +748,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                 {/* Your own workout's exercise opens its one page (Meet Day: one page per
                 exercise -- its picture, latest top set, records, setup and history), whatever it
                 measures; someone else's opens nothing, the page being the signed-in person's. */}
-                <TouchableOpacity
+                <Press
                   testID={`exercise-title-${exercise.id}`}
                   style={styles.exerciseTitleRow}
                   onPress={() =>
@@ -777,7 +778,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                   {type === 'weight_reps' && isOwn ? (
                     <Feather name="chevron-right" size={18} color={colors.textMuted} />
                   ) : null}
-                </TouchableOpacity>
+                </Press>
                 {topSet ? (
                   <View style={styles.topSetBlock}>
                     <Text

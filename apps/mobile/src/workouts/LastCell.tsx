@@ -1,6 +1,7 @@
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '../design/Text';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
+import { Press } from '../design/Press';
 
 /**
  * A set row's LAST cell on Log a Past Workout and Edit Workout: what the same set was last time
@@ -29,7 +30,7 @@ export function LastCell({
     );
   }
   return (
-    <TouchableOpacity
+    <Press
       testID={testID ? `${testID}-last` : undefined}
       style={styles.setLastCell}
       onPress={onCopy}
@@ -46,6 +47,6 @@ export function LastCell({
       >
         {value}
       </Text>
-    </TouchableOpacity>
+    </Press>
   );
 }

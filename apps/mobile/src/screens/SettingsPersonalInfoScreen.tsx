@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { haptic } from '../design/haptics';
 import { AppHeader } from '../design/AppHeader';
@@ -21,6 +21,7 @@ import { useProgressTheme } from '../progress/useProgressTheme';
 import { formatPhone, phoneCountry, toE164 } from '../lib/phoneNumbers';
 import { SettingsRow, settingsListStyles } from '../settings/SettingsList';
 import { settingsStyles as styles } from '../settings/settingsStyles';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'SettingsPersonalInfo'>;
 
@@ -148,7 +149,7 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
 
         <Part title="Personal Details" first>
           <View style={localStyles.form}>
-            <TouchableOpacity
+            <Press
               testID="settings-personal-info-avatar"
               style={localStyles.identity}
               onPress={avatar.openSheet}
@@ -179,7 +180,7 @@ export function SettingsPersonalInfoScreen({ navigation }: Props) {
                 </Text>
                 <Text style={styles.rowSubtitle}>Tap to change it</Text>
               </View>
-            </TouchableOpacity>
+            </Press>
 
             {avatar.error ? (
               <Text testID="settings-personal-info-avatar-error" style={styles.errorText}>

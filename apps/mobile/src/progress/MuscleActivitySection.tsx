@@ -5,7 +5,6 @@ import {
   Easing,
   Pressable,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -51,6 +50,7 @@ import {
 } from './muscleActivity';
 import { fetchMuscleActivity, type ActivityEntry } from './muscleActivityQueries';
 import { ProgressCardHeader } from './ProgressCardHeader';
+import { Press } from '../design/Press';
 
 const FIGURE_HEIGHT = 300;
 /**
@@ -720,7 +720,7 @@ export function MuscleActivitySection({
           title="Muscle Breakdown"
           subtitle={`Last ${days}`}
           action={
-            <TouchableOpacity
+            <Press
               testID="muscle-activity-sort"
               onPress={() => setSortOpen(true)}
               hitSlop={12}
@@ -735,7 +735,7 @@ export function MuscleActivitySection({
                 </Text>
               </Text>
               <Feather name="chevron-down" size={14} color={colors.textSecondary} />
-            </TouchableOpacity>
+            </Press>
           }
         />
 
@@ -747,7 +747,7 @@ export function MuscleActivitySection({
           ),
         )}
         {sorted.length > ROWS_SHOWN ? (
-          <TouchableOpacity
+          <Press
             testID="muscle-activity-view-all"
             onPress={() => setShowAll((all) => !all)}
             style={styles.viewAll}
@@ -758,7 +758,7 @@ export function MuscleActivitySection({
               {showAll ? 'Show Fewer' : 'View All Muscles'}
             </Text>
             <Feather name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={accentColor} />
-          </TouchableOpacity>
+          </Press>
         ) : null}
       </View>
 

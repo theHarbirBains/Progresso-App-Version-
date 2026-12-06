@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, TouchableOpacity, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { colors, typeScale } from '../design/theme';
@@ -13,6 +13,7 @@ import { PRFeedRecordRow } from './PRRow';
 import { ProgressEmptyState } from './ProgressEmptyState';
 import { fetchWorkoutIdForSet } from './progressStatsQueries';
 import { progressStyles as styles } from './progressStyles';
+import { Press } from '../design/Press';
 
 // A structural subset of the real navigation prop -- only the two routes
 // this component actually navigates to. Any screen's real navigation
@@ -130,7 +131,7 @@ export function PRsSection({
           {shareError}
         </Text>
       ) : null}
-      <TouchableOpacity
+      <Press
         testID="progress-share-recent-pr"
         style={[styles.shareButton, { borderColor: accentColor, marginBottom: 16 }]}
         onPress={handleShareMostRecent}
@@ -139,7 +140,7 @@ export function PRsSection({
       >
         <Feather name="share-2" size={14} color={accentColor} />
         <Text style={[styles.shareButtonText, { color: accentColor }]}>Share Progress</Text>
-      </TouchableOpacity>
+      </Press>
       {scrollable ? (
         <FlatList
           keyboardDismissMode="on-drag"

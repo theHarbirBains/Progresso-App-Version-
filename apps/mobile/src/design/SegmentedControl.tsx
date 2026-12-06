@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { GlassBackground } from './GlassBackground';
 import { haptic } from './haptics';
 import { colors, fonts, radii, spacing, typeScale } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { Press } from './Press';
 
 // Meet Day's default spring: no bounce, about 0.3s (damping ratio 1, response 0.3).
 const SLIDE = { stiffness: 438, damping: 42, mass: 1, useNativeDriver: false } as const;
@@ -118,7 +119,7 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <TouchableOpacity
+          <Press
             key={option.value}
             testID={testID ? `${testID}-${option.value}` : undefined}
             style={[
@@ -138,7 +139,6 @@ export function SegmentedControl<T extends string>({
               onChange(option.value);
             }}
             disabled={disabled}
-            activeOpacity={sliding ? 1 : 0.8}
             accessibilityRole="button"
             accessibilityState={{ selected, disabled: Boolean(disabled) }}
             accessibilityLabel={option.accessibilityLabel ?? option.label}
@@ -155,7 +155,7 @@ export function SegmentedControl<T extends string>({
                 {option.label}
               </Text>
             )}
-          </TouchableOpacity>
+          </Press>
         );
       })}
     </View>

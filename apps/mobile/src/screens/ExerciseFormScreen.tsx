@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppHeader } from '../design/AppHeader';
@@ -61,6 +61,7 @@ import { usePhotoField } from '../lib/usePhotoField';
 import { createExercise, updateExercise, type CreateExerciseInput } from '../lib/api';
 import { uploadEquipmentPhoto } from '../lib/equipmentPhotoUpload';
 import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from '../design/Press';
 
 type Props = {
   onDone: () => void;
@@ -554,7 +555,7 @@ export function ExerciseFormScreen(props: Props) {
             </Text>
             {photo.shown ? (
               <View style={styles.photoPreviewRow}>
-                <TouchableOpacity
+                <Press
                   onPress={() => setPhotoLightboxOpen(true)}
                   accessibilityRole="imagebutton"
                   accessibilityLabel="View equipment photo"
@@ -564,7 +565,7 @@ export function ExerciseFormScreen(props: Props) {
                     source={{ uri: photo.shown }}
                     style={styles.photoPreviewImage}
                   />
-                </TouchableOpacity>
+                </Press>
                 <View style={styles.photoActions}>
                   <SecondaryButton
                     testID="exercise-form-photo-change"

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { BottomSheet } from '../design/BottomSheet';
@@ -7,6 +7,7 @@ import { ListRow } from '../design/ListRow';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from './muscleGroups';
 import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from '../design/Press';
 
 interface Props {
   value: MuscleGroup | null;
@@ -35,7 +36,7 @@ export function MuscleGroupSelect({
   return (
     <View>
       <Text style={styles.fieldLabel}>Muscle Group</Text>
-      <TouchableOpacity
+      <Press
         testID={testID}
         style={styles.field}
         onPress={() => setOpen(true)}
@@ -48,7 +49,7 @@ export function MuscleGroupSelect({
           {value ? MUSCLE_GROUP_LABELS[value] : 'Select a muscle group'}
         </Text>
         <Feather name="chevron-down" size={18} color={colors.textMuted} />
-      </TouchableOpacity>
+      </Press>
 
       <BottomSheet
         visible={open}

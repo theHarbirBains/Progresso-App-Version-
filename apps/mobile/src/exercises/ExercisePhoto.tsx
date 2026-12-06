@@ -1,4 +1,4 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Avatar } from '../design/Avatar';
 import { ZoomablePhoto } from '../design/PhotoLightbox';
 import { colors, typeScale } from '../design/theme';
@@ -6,6 +6,7 @@ import { useBuiltinExtras } from './builtinExtras';
 import { useOwnPhoto } from './ownPhotos';
 import { ExerciseMuscleThumb, thumbMuscleFor } from './ExerciseMuscleThumb';
 import { useGuideSheet } from './useGuideSheet';
+import { Press } from '../design/Press';
 
 interface Props {
   /** The machine/equipment photo, or null/undefined for most exercises (see exercises.photo_url). */
@@ -70,28 +71,28 @@ export function ExercisePhoto({
     );
     if (onEdit || !exerciseId) {
       return onEdit ? (
-        <TouchableOpacity
+        <Press
           testID={testID ? `${testID}-edit` : undefined}
           onPress={onEdit}
           accessibilityRole="button"
           accessibilityLabel={`Edit ${name}`}
         >
           {art}
-        </TouchableOpacity>
+        </Press>
       ) : (
         art
       );
     }
     return (
       <>
-        <TouchableOpacity
+        <Press
           testID={testID ? `${testID}-guide` : undefined}
           onPress={guide.open}
           accessibilityRole="imagebutton"
           accessibilityLabel={`How to do ${name}`}
         >
           {art}
-        </TouchableOpacity>
+        </Press>
         {guide.sheet}
       </>
     );
@@ -113,14 +114,14 @@ export function ExercisePhoto({
 
   if (onEdit) {
     return (
-      <TouchableOpacity
+      <Press
         testID={testID ? `${testID}-edit` : undefined}
         onPress={onEdit}
         accessibilityRole="button"
         accessibilityLabel={`Edit ${name}`}
       >
         {photo}
-      </TouchableOpacity>
+      </Press>
     );
   }
 

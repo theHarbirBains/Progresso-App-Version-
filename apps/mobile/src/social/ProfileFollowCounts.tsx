@@ -1,11 +1,12 @@
 import { Feather } from '@expo/vector-icons';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { Avatar, nameInitial } from '../design/Avatar';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
 import type { PersonProfile } from '../lib/api';
 import { personLabel } from './PeopleList';
 import { personProfileStyles as styles } from './personProfileStyles';
+import { Press } from '../design/Press';
 
 /**
  * Under a profile's bio (PersonProfilePage): "12 followers • 3 following" on one line -- on your
@@ -31,7 +32,7 @@ export function ProfileFollowCounts({
   return (
     <>
       <View testID="person-profile-counts" style={styles.counts}>
-        <TouchableOpacity
+        <Press
           testID="person-profile-count-followers"
           style={styles.count}
           disabled={!profile.canSeeActivity}
@@ -41,11 +42,11 @@ export function ProfileFollowCounts({
           <Text style={styles.countText}>
             {profile.followerCount} {profile.followerCount === 1 ? 'follower' : 'followers'}
           </Text>
-        </TouchableOpacity>
+        </Press>
         {requestCount > 0 ? (
           <>
             <Text style={styles.countDot}>•</Text>
-            <TouchableOpacity
+            <Press
               testID="person-profile-count-requests"
               style={styles.count}
               onPress={onOpenRequests}
@@ -54,11 +55,11 @@ export function ProfileFollowCounts({
               <Text style={[styles.countText, { color: accent }]}>
                 {requestCount} {requestCount === 1 ? 'request' : 'requests'}
               </Text>
-            </TouchableOpacity>
+            </Press>
           </>
         ) : null}
         <Text style={styles.countDot}>•</Text>
-        <TouchableOpacity
+        <Press
           testID="person-profile-count-following"
           style={styles.count}
           disabled={!profile.canSeeActivity}
@@ -66,11 +67,11 @@ export function ProfileFollowCounts({
           accessibilityRole={profile.canSeeActivity ? 'button' : undefined}
         >
           <Text style={styles.countText}>{profile.followingCount} following</Text>
-        </TouchableOpacity>
+        </Press>
       </View>
 
       {profile.mutuals.count > 0 ? (
-        <TouchableOpacity
+        <Press
           testID="person-profile-mutuals"
           style={styles.mutuals}
           onPress={onOpenMutuals}
@@ -99,7 +100,7 @@ export function ProfileFollowCounts({
             {profile.mutuals.count} mutual {profile.mutuals.count === 1 ? 'friend' : 'friends'}
           </Text>
           <Feather name="chevron-right" size={16} color={colors.textSecondary} />
-        </TouchableOpacity>
+        </Press>
       ) : null}
     </>
   );

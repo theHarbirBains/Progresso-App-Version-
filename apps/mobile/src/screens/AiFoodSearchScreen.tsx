@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
@@ -48,6 +48,7 @@ import { OnboardingOptionCard } from '../onboarding/OnboardingOptionCard';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { aiFoodSearchStyles as styles } from './aiFoodSearchStyles';
 import { wholeFigure } from '../nutrition/wholeFigures';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'AiFoodSearch'>;
 
@@ -288,7 +289,7 @@ export function AiFoodSearchScreen({ navigation, route }: Props) {
               </View>
               <View style={styles.unitCell}>
                 <Text style={styles.fieldLabel}>Unit</Text>
-                <Pressable
+                <Press
                   testID="ai-food-search-unit"
                   style={styles.unitButton}
                   onPress={() => setUnitSheetOpen(true)}
@@ -299,7 +300,7 @@ export function AiFoodSearchScreen({ navigation, route }: Props) {
                     {unitLabel(unit)}
                   </Text>
                   <Feather name="chevron-down" size={16} color={colors.textMuted} />
-                </Pressable>
+                </Press>
               </View>
             </View>
             <TextInput

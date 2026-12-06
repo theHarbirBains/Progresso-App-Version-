@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from '../social/RankFrame';
 import { Text } from '../design/Text';
@@ -13,6 +13,7 @@ import type { SocialSummary } from '../lib/socialApi';
 import { WorkoutSocialBar } from '../social/WorkoutSocialBar';
 import { RecentWorkoutTopSets } from './RecentWorkoutTopSets';
 import { inlineFigure } from '../design/FigureLine';
+import { Press } from '../design/Press';
 
 /** The fields a workout row shows; Feed and the trainer view both supply these. */
 export type WorkoutCardData = Pick<
@@ -99,7 +100,7 @@ export function WorkoutFeedCard({
         pressed && onPress ? styles.pressed : null,
       ]}
     >
-      <TouchableOpacity
+      <Press
         testID={`${testID}-author`}
         onPress={onAuthorPress}
         disabled={!onAuthorPress}
@@ -120,7 +121,7 @@ export function WorkoutFeedCard({
             circle
           />
         </RankFramed>
-      </TouchableOpacity>
+      </Press>
 
       <View style={styles.body}>
         <View style={styles.byline}>

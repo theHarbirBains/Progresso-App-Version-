@@ -9,6 +9,7 @@ import { colors, radii, spacing, typeScale } from '../../design/theme';
 import { useReduceMotionPreference } from '../../navigation/navigationTransitions';
 import { withAlpha } from '../../theme/accentColor';
 import type { ExerciseVideoUrls } from './exerciseVideoSource';
+import { Press } from '../../design/Press';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -208,7 +209,7 @@ export function ExerciseVideo({
             accessibilityRole="button"
             accessibilityLabel={`${exerciseName} demonstration. ${action}`}
           />
-          <Pressable
+          <Press
             testID={`${testID}-control`}
             onPress={toggle}
             hitSlop={4}
@@ -217,9 +218,9 @@ export function ExerciseVideo({
             accessibilityLabel={action}
           >
             <Feather name={icon} size={16} color={colors.textPrimary} />
-          </Pressable>
+          </Press>
           {sound ? (
-            <Pressable
+            <Press
               testID={`${testID}-sound`}
               onPress={toggleSound}
               hitSlop={4}
@@ -232,7 +233,7 @@ export function ExerciseVideo({
                 size={16}
                 color={colors.textPrimary}
               />
-            </Pressable>
+            </Press>
           ) : null}
         </>
       ) : null}

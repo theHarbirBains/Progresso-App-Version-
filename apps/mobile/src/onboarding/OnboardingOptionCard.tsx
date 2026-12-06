@@ -1,8 +1,9 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { Feather } from '@expo/vector-icons';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
 import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from '../design/Press';
 
 interface Props {
   testID: string;
@@ -30,12 +31,11 @@ export function OnboardingOptionCard({
   const themeAccent = useAppTheme().accent.accent;
   const accentColor = accentColorProp ?? themeAccent;
   return (
-    <TouchableOpacity
+    <Press
       testID={testID}
       style={[styles.card, selected && { borderColor: accentColor }, disabled && styles.disabled]}
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.85}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
     >
@@ -44,7 +44,7 @@ export function OnboardingOptionCard({
         {description ? <Text style={styles.description}>{description}</Text> : null}
       </View>
       {selected ? <Feather name="check-circle" size={20} color={accentColor} /> : null}
-    </TouchableOpacity>
+    </Press>
   );
 }
 

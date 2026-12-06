@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -15,6 +15,7 @@ import { projectedRest } from './momentum';
 import { Text } from './Text';
 import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from './theme';
 import { addMonths, buildMonthGrid, MONTH_LABELS, WEEKDAY_LABELS } from './calendarGrid';
+import { Press } from './Press';
 
 interface Props {
   testID?: string;
@@ -83,7 +84,7 @@ type GridProps = Pick<
 
 // One month's days: a 7-column grid of fixed-size cells, each deriving its state
 // (today/selected/marked/dimmed) from plain booleans -- no per-cell wrapper beyond the one
-// TouchableOpacity and its mark. Each day is named for assistive tech.
+// Press and its mark. Each day is named for assistive tech.
 function MonthGrid({
   testID,
   year,
@@ -117,12 +118,11 @@ function MonthGrid({
         const id = hidden ? undefined : testID;
 
         return (
-          <TouchableOpacity
+          <Press
             key={day.dateKey}
             testID={hidden ? undefined : `calendar-day-${day.dateKey}`}
             style={styles.dayCell}
             onPress={() => onSelectDate(day.dateKey)}
-            activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel={describeDay(
               day.dateKey,
@@ -170,7 +170,7 @@ function MonthGrid({
                 />
               )}
             </View>
-          </TouchableOpacity>
+          </Press>
         );
       })}
     </View>
@@ -288,7 +288,7 @@ export function MonthCalendar({
   return (
     <View testID={testID} style={styles.container}>
       <View style={styles.monthRow}>
-        <TouchableOpacity
+        <Press
           testID="calendar-prev-month"
           style={styles.navButton}
           onPress={() => arrow(-1)}
@@ -296,11 +296,11 @@ export function MonthCalendar({
           accessibilityRole="button"
         >
           <Feather name="chevron-left" size={18} color={colors.textSecondary} />
-        </TouchableOpacity>
+        </Press>
         <Text style={styles.monthLabel}>
           {MONTH_LABELS[month - 1]} {year}
         </Text>
-        <TouchableOpacity
+        <Press
           testID="calendar-next-month"
           style={styles.navButton}
           onPress={() => arrow(1)}
@@ -308,7 +308,7 @@ export function MonthCalendar({
           accessibilityRole="button"
         >
           <Feather name="chevron-right" size={18} color={colors.textSecondary} />
-        </TouchableOpacity>
+        </Press>
       </View>
 
       <View style={styles.weekdayRow}>

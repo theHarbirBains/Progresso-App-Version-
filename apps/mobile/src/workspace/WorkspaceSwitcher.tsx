@@ -4,7 +4,6 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  TouchableOpacity,
   View,
   type HostInstance,
 } from 'react-native';
@@ -20,6 +19,7 @@ import { withAlpha } from '../theme/accentColor';
 import { TrainerEmblem } from './TrainerEmblem';
 import { WORKSPACES, useWorkspace, type Workspace } from './WorkspaceContext';
 import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from '../design/Press';
 
 const SLIDE_MS = 260;
 const PANEL_TRAVEL = 420;
@@ -56,12 +56,11 @@ export function WorkspaceSwitcher({ testID = 'workspace-switcher' }: { testID?: 
 
   return (
     <>
-      <TouchableOpacity
+      <Press
         ref={pill}
         testID={testID}
         style={styles.pill}
         onPress={openPanel}
-        activeOpacity={0.8}
         accessibilityRole="button"
         accessibilityLabel={`${current.title}, ${current.subtitle}. Switch workspace`}
       >
@@ -76,7 +75,7 @@ export function WorkspaceSwitcher({ testID = 'workspace-switcher' }: { testID?: 
           </Text>
         </View>
         <Feather name="chevron-down" size={16} color={colors.textSecondary} />
-      </TouchableOpacity>
+      </Press>
 
       <SwitchWorkspacePanel
         testID={`${testID}-panel`}
@@ -202,7 +201,7 @@ function SwitchWorkspacePanel({
           const selected = which === current;
           const info = WORKSPACES[which];
           return (
-            <TouchableOpacity
+            <Press
               key={which}
               testID={`${testID}-${which}`}
               style={[
@@ -213,7 +212,6 @@ function SwitchWorkspacePanel({
                 },
               ]}
               onPress={() => onPick(which)}
-              activeOpacity={0.8}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
               accessibilityLabel={`${info.title}, ${info.subtitle}`}
@@ -231,7 +229,7 @@ function SwitchWorkspacePanel({
               ) : (
                 <View style={[styles.mark, styles.markOff]} />
               )}
-            </TouchableOpacity>
+            </Press>
           );
         })}
         <View style={styles.grabber} />

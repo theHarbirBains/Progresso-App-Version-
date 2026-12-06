@@ -1,7 +1,8 @@
 import { Feather } from '@expo/vector-icons';
-import { TouchableOpacity } from 'react-native';
+
 import { colors } from '../design/theme';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
+import { Press } from '../design/Press';
 
 // The button at the end of a set row: a check where a live set has one (SetRow, UnilateralSetRow).
 // Every set -- live or past -- is removed by swiping it away (SwipeToRemove), or with VoiceOver's
@@ -40,7 +41,7 @@ export function LiveSetActions({
   return (
     <>
       {onComplete ? (
-        <TouchableOpacity
+        <Press
           testID={testID ? `${testID}-complete` : undefined}
           style={[
             styles.setCompleteButton,
@@ -60,7 +61,7 @@ export function LiveSetActions({
             size={18}
             color={completed ? onAccentColor : canToggle ? colors.textSecondary : colors.textMuted}
           />
-        </TouchableOpacity>
+        </Press>
       ) : null}
     </>
   );

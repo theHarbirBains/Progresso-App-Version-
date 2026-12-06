@@ -4,7 +4,6 @@ import {
   AppState,
   Easing,
   StyleSheet,
-  TouchableOpacity,
   View,
   type StyleProp,
   type ViewStyle,
@@ -19,6 +18,7 @@ import { useScreenFocused } from '../../navigation/useScreenFocused';
 import { mixHex, withAlpha } from '../../theme/accentColor';
 import { framedRect, HEIGHT_RATIO, leanFor, photoSize, SKEW, type Size } from './montageFrame';
 import { photoSource, videoSource } from './montageMedia';
+import { Press } from '../../design/Press';
 
 // A profile's montage, after Harbir's reference: one strip the width of the page under its
 // buttons, four slanted panels in view at once, divided by thin light seams, in a frame of the
@@ -295,16 +295,15 @@ export function ProfileMontage({
   );
 
   return onOpen ? (
-    <TouchableOpacity
+    <Press
       testID={testID}
-      activeOpacity={0.85}
       onPress={onOpen}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint="Plays it full screen"
     >
       {strip}
-    </TouchableOpacity>
+    </Press>
   ) : (
     <View testID={testID} accessible accessibilityRole="image" accessibilityLabel={label}>
       {strip}

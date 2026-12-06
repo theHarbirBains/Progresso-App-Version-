@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from 'react';
 import {
   FlatList,
   StyleSheet,
-  TouchableOpacity,
   View,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
@@ -10,6 +9,7 @@ import {
 import { haptic } from './haptics';
 import { Text } from './Text';
 import { colors, fonts, radii, spacing, typeScale } from '../design/theme';
+import { Press } from './Press';
 
 const ITEM_HEIGHT = 44;
 const VISIBLE_ITEMS = 5;
@@ -93,10 +93,9 @@ export function WheelPicker({ testID, values, selectedValue, onChange }: Props) 
         scrollEventThrottle={16}
         onMomentumScrollEnd={handleMomentumEnd}
         renderItem={({ item }) => (
-          <TouchableOpacity
+          <Press
             testID={`${testID}-item-${item}`}
             style={styles.item}
-            activeOpacity={0.7}
             onPress={() => {
               if (item === selectedValue) return;
               haptic('selection');
@@ -106,7 +105,7 @@ export function WheelPicker({ testID, values, selectedValue, onChange }: Props) 
             <Text style={[styles.itemText, item === selectedValue && styles.itemTextSelected]}>
               {item}
             </Text>
-          </TouchableOpacity>
+          </Press>
         )}
       />
     </View>

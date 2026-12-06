@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Animated, RefreshControl, ScrollView, TouchableOpacity, View } from 'react-native';
+import { Animated, RefreshControl, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { AppHeader } from '../design/AppHeader';
 import { Avatar, nameInitial } from '../design/Avatar';
@@ -61,6 +61,7 @@ import { useSocialSummaries } from '../social/useSocialSummaries';
 import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider';
 import { personProfileStyles as styles } from '../social/personProfileStyles';
 import { confirmUnfollow } from '../social/confirmUnfollow';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'PersonProfile'>;
 type Tab = 'stats' | 'workouts' | 'prs' | 'achievements';
@@ -331,7 +332,7 @@ export function PersonProfilePage({
   function renderRank(target: PersonProfile, title: string) {
     const rank = rankForPoints(target.rank!.points);
     return (
-      <TouchableOpacity
+      <Press
         testID="person-profile-rank"
         style={styles.rank}
         onPress={() =>
@@ -355,7 +356,7 @@ export function PersonProfilePage({
             size={RANK_EMBLEM_SIZE}
           />
         </EmblemGlint>
-      </TouchableOpacity>
+      </Press>
     );
   }
 

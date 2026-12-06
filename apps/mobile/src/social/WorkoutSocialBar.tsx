@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { colors, minTouchTarget, spacing, typeScale } from '../design/theme';
 import type { SocialSummary } from '../lib/socialApi';
 import { LikeHeart, useLikePop } from './LikeHeart';
+import { Press } from '../design/Press';
 
 const HEART = 20;
 
@@ -37,7 +38,7 @@ export function WorkoutSocialBar({
 
   return (
     <View testID={testID} style={styles.bar}>
-      <TouchableOpacity
+      <Press
         testID={`${testID}-like`}
         style={styles.action}
         onPress={toggleLike}
@@ -59,8 +60,8 @@ export function WorkoutSocialBar({
         >
           {likeCount}
         </Text>
-      </TouchableOpacity>
-      <TouchableOpacity
+      </Press>
+      <Press
         testID={`${testID}-comments`}
         style={styles.action}
         onPress={onComments}
@@ -71,7 +72,7 @@ export function WorkoutSocialBar({
         <Text testID={`${testID}-comment-count`} style={styles.count}>
           {commentCount}
         </Text>
-      </TouchableOpacity>
+      </Press>
     </View>
   );
 }

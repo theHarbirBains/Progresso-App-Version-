@@ -1,8 +1,9 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { colors, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
 import { useAppTheme } from '../theme/appThemeContext';
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from './muscleGroups';
+import { Press } from '../design/Press';
 
 /** The groups an exercise can also work: every group but Full Body and Other. */
 export const SECONDARY_CHOICES: readonly MuscleGroup[] = MUSCLE_GROUPS.filter(
@@ -44,7 +45,7 @@ export function SecondaryMuscleSelect({
         {choices.map((group) => {
           const selected = value.includes(group);
           return (
-            <TouchableOpacity
+            <Press
               key={group}
               testID={`${testID}-${group}`}
               style={[
@@ -73,7 +74,7 @@ export function SecondaryMuscleSelect({
               >
                 {MUSCLE_GROUP_LABELS[group]}
               </Text>
-            </TouchableOpacity>
+            </Press>
           );
         })}
       </View>

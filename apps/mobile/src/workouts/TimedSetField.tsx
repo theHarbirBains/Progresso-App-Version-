@@ -1,5 +1,5 @@
 import type { StyleProp, TextStyle } from 'react-native';
-import { Pressable, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from '../design/Text';
 import { colors } from '../design/theme';
@@ -14,6 +14,7 @@ import {
   useTimerClock,
 } from './setTimers';
 import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from '../design/Press';
 
 interface Props {
   setId: string;
@@ -90,7 +91,7 @@ export function TimedSetField({
         placeholderTextColor={colors.textMuted}
       />
       {showTimer ? (
-        <Pressable
+        <Press
           testID={testID ? `${testID}-timer` : undefined}
           style={[styles.setTimerButton, running ? { borderColor: accentColor } : null]}
           onPress={handleTimer}
@@ -105,7 +106,7 @@ export function TimedSetField({
           <Text style={[styles.setTimerLabel, running ? { color: accentColor } : null]}>
             {running ? 'Pause' : timer ? 'Resume' : 'Start'}
           </Text>
-        </Pressable>
+        </Press>
       ) : null}
     </>
   );

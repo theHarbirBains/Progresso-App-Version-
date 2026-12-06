@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '../design/BottomSheet';
 import { ListRow } from '../design/ListRow';
 import { SegmentedControl } from '../design/SegmentedControl';
@@ -12,6 +12,7 @@ import { ShareDesign } from './ShareCard';
 import { photoRect, type SharePhoto } from './sharePhoto';
 import type { ShareBackgroundKind } from './shareLook';
 import type { SharePhotoState } from './useSharePhoto';
+import { Press } from '../design/Press';
 
 const THUMB = 36;
 const CHOICE = 64;
@@ -56,7 +57,7 @@ function BackdropTiles({
       {SHARE_BACKDROPS.map((backdrop) => {
         const selected = backdrop.id === chosen;
         return (
-          <TouchableOpacity
+          <Press
             key={backdrop.id}
             testID={`${testID}-${backdrop.id}`}
             style={[styles.tile, selected && { borderColor: accentColor }]}
@@ -81,7 +82,7 @@ function BackdropTiles({
                 <Feather name="check" size={10} color={onAccentColor} />
               </View>
             ) : null}
-          </TouchableOpacity>
+          </Press>
         );
       })}
     </View>
@@ -188,7 +189,7 @@ export function ShareBackgroundControl({
           </Text>
           {/* Where it sits in the card, once its size is known (a photo can't be framed without). */}
           {state.photo && !state.picking ? (
-            <TouchableOpacity
+            <Press
               testID={`${testID}-adjust`}
               style={styles.rowAction}
               onPress={onAdjust}
@@ -207,9 +208,9 @@ export function ShareBackgroundControl({
               >
                 Adjust
               </Text>
-            </TouchableOpacity>
+            </Press>
           ) : null}
-          <TouchableOpacity
+          <Press
             testID={`${testID}-photo-row`}
             style={styles.rowAction}
             onPress={openChooser}
@@ -222,7 +223,7 @@ export function ShareBackgroundControl({
             <Text style={[styles.change, { color: accentColor }]}>
               {state.photo ? 'Change' : 'Choose Photo'}
             </Text>
-          </TouchableOpacity>
+          </Press>
         </View>
       ) : null}
 
@@ -242,7 +243,7 @@ export function ShareBackgroundControl({
           {state.profilePhotos.map((photo) => {
             const chosen = photo.key === chosenKey;
             return (
-              <TouchableOpacity
+              <Press
                 key={photo.key}
                 testID={`${testID}-choice-${photo.key.split(':')[0]}${
                   photo.key.startsWith('montage:') ? `-${photo.key.slice(8)}` : ''
@@ -267,7 +268,7 @@ export function ShareBackgroundControl({
                 <Text style={styles.choiceLabel} numberOfLines={1}>
                   {photo.key.startsWith('avatar:') ? 'Profile' : 'Montage'}
                 </Text>
-              </TouchableOpacity>
+              </Press>
             );
           })}
           {state.montageLoading ? (

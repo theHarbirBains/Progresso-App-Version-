@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Text } from '../design/Text';
 import { AppHeader } from '../design/AppHeader';
@@ -23,6 +23,7 @@ import {
   type WorkoutSplitDetail,
 } from '../workouts/workoutSplitQueries';
 import { workoutSplitStyles as styles } from './workoutSplitStyles';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'WorkoutSplitView'>;
 
@@ -224,7 +225,7 @@ export function WorkoutSplitViewScreen({ navigation, route }: Props) {
               No muscle groups set
             </Text>
           )}
-          <TouchableOpacity
+          <Press
             testID={`workout-split-view-day-${day.id}-plan`}
             style={styles.planLink}
             onPress={() =>
@@ -241,7 +242,7 @@ export function WorkoutSplitViewScreen({ navigation, route }: Props) {
             <Text style={[styles.planAction, { color: theme.accent }]}>
               {(plans.get(day.id) ?? []).length === 0 ? 'Add Exercises' : 'Edit'}
             </Text>
-          </TouchableOpacity>
+          </Press>
         </View>
       ))}
 

@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, View, type StyleProp, type TextStyle } from 'react-native';
+import { View, type StyleProp, type TextStyle } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { Card } from '../design/Card';
@@ -48,6 +48,7 @@ import { dayFromKey } from '../lib/dayKey';
 import { useProfile } from '../profile/ProfileProvider';
 import { useProgressTheme } from '../progress/useProgressTheme';
 import { micronutrientsStyles as styles } from './micronutrientsStyles';
+import { Press } from '../design/Press';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NutrientDetail'>;
 
@@ -508,7 +509,7 @@ function SourceLink({
   testID: string;
 }) {
   return (
-    <Pressable
+    <Press lit
       testID={testID}
       accessibilityRole="link"
       accessibilityLabel={`${title}, ${meta}. Opens the source.`}
@@ -517,6 +518,6 @@ function SourceLink({
     >
       <Text style={styles.sourceTitle}>{title}</Text>
       <Text style={styles.sourceMeta}>{meta}</Text>
-    </Pressable>
+    </Press>
   );
 }

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { TextButton } from '../design/Button';
 import { PhotoLightbox } from '../design/PhotoLightbox';
 import { Text } from '../design/Text';
@@ -23,6 +23,7 @@ import { MOVEMENT_TYPE_LABELS } from './movementTypes';
 import { MUSCLE_GROUP_LABELS } from './muscleGroups';
 import { changeOwnPhoto } from './ownPhotoActions';
 import { canKeepOwnPhotos, useOwnPhoto } from './ownPhotos';
+import { Press } from '../design/Press';
 
 /** The tallest the picture at the top draws. */
 const HERO_MAX = 300;
@@ -57,10 +58,9 @@ function Hero({
   if (photoUri) {
     return (
       <>
-        <TouchableOpacity
+        <Press
           testID={`${testID}-photo`}
           onPress={() => setPhotoOpen(true)}
-          activeOpacity={0.85}
           accessibilityRole="imagebutton"
           accessibilityLabel={`${exerciseName} photo. View full screen`}
           style={[styles.hero, { width, height: side }]}
@@ -72,7 +72,7 @@ function Hero({
             cachePolicy="memory-disk"
             accessibilityIgnoresInvertColors
           />
-        </TouchableOpacity>
+        </Press>
         <PhotoLightbox
           testID={`${testID}-lightbox`}
           visible={photoOpen}
@@ -86,11 +86,10 @@ function Hero({
   const demo = EXERCISE_DEMOS[slug];
   const video = demo?.video ?? null;
   return (
-    <TouchableOpacity
+    <Press
       testID={`${testID}-hero`}
       onPress={onOpenGuide}
       disabled={!onOpenGuide}
-      activeOpacity={0.85}
       accessibilityRole={onOpenGuide ? 'button' : 'image'}
       accessibilityLabel={`${exerciseName}${video ? ' demonstration' : ''}${
         onOpenGuide ? '. How to Do It' : ''
@@ -116,7 +115,7 @@ function Hero({
       ) : (
         <VideoComingSoon testID={`${testID}-coming-soon`} />
       )}
-    </TouchableOpacity>
+    </Press>
   );
 }
 

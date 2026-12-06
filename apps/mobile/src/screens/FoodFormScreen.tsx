@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
@@ -20,6 +20,7 @@ import {
   servingUnitOptions,
 } from '../nutrition/servingUnits';
 import { createFood, updateFood, type FoodRow } from '../nutrition/foodQueries';
+import { Press } from '../design/Press';
 
 type CommonProps = {
   /** Called after a save. A create passes the food it just made, so the caller can carry straight on (e.g. to logging it). */
@@ -297,7 +298,7 @@ export function FoodFormScreen(props: Props) {
           </View>
           <View style={styles.cell}>
             <Text style={styles.fieldLabel}>Serving unit</Text>
-            <Pressable
+            <Press
               testID="food-form-serving-unit"
               style={styles.unitButton}
               onPress={() => setUnitSheetOpen(true)}
@@ -308,7 +309,7 @@ export function FoodFormScreen(props: Props) {
                 {servingUnitLabel(servingUnit)}
               </Text>
               <Feather name="chevron-down" size={16} color={colors.textMuted} />
-            </Pressable>
+            </Press>
           </View>
         </View>
       </Part>

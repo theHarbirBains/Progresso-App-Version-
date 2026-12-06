@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AttemptBox } from '../design/AttemptBox';
@@ -37,6 +37,7 @@ import { useDragReorder } from '../workouts/useDragReorder';
 import { usePreviousExercises } from '../workouts/usePreviousExercises';
 import { ExerciseFormScreen } from './ExerciseFormScreen';
 import { resolveClientExercise } from '../lib/api';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'SplitDayPlan'>;
 
@@ -263,7 +264,7 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                     </Text>
                   </View>
                   {item.compact || forClient || !programOptionsFor(planned.slug) ? null : (
-                    <TouchableOpacity
+                    <Press
                       testID={`split-day-plan-swap-${planned.id}`}
                       style={styles.iconButton}
                       onPress={() => setSwapping(planned)}
@@ -271,10 +272,10 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                       accessibilityLabel={`Swap ${planned.exerciseName} for another`}
                     >
                       <Feather name="repeat" size={18} color={colors.textMuted} />
-                    </TouchableOpacity>
+                    </Press>
                   )}
                   {item.compact ? null : (
-                    <TouchableOpacity
+                    <Press
                       testID={`split-day-plan-remove-${planned.id}`}
                       style={styles.iconButton}
                       onPress={() => handleRemove(planned)}
@@ -282,7 +283,7 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                       accessibilityLabel={`Remove ${planned.exerciseName} from this day`}
                     >
                       <Feather name="trash-2" size={18} color={colors.textMuted} />
-                    </TouchableOpacity>
+                    </Press>
                   )}
                   <DragGrip
                     handle={item}
@@ -304,7 +305,7 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                       ) : null}
                     </View>
                     <View style={[styles.stepper, { borderColor: withAlpha(theme.accent, 0.35) }]}>
-                      <TouchableOpacity
+                      <Press
                         testID={`split-day-plan-fewer-${planned.id}`}
                         style={styles.iconButton}
                         onPress={() => handleSets(planned, -1)}
@@ -317,11 +318,11 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                           size={18}
                           color={planned.targetSets <= 1 ? colors.textMuted : theme.accent}
                         />
-                      </TouchableOpacity>
+                      </Press>
                       <Text testID={`split-day-plan-sets-${planned.id}`} style={styles.sets}>
                         {planned.targetSets}
                       </Text>
-                      <TouchableOpacity
+                      <Press
                         testID={`split-day-plan-more-${planned.id}`}
                         style={styles.iconButton}
                         onPress={() => handleSets(planned, 1)}
@@ -334,7 +335,7 @@ export function SplitDayPlanScreen({ navigation, route }: Props) {
                           size={18}
                           color={planned.targetSets >= MAX_SETS ? colors.textMuted : theme.accent}
                         />
-                      </TouchableOpacity>
+                      </Press>
                     </View>
                   </View>
                 )}

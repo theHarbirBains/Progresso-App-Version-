@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { BottomSheet } from '../design/BottomSheet';
 import { EmptyState } from '../design/EmptyState';
@@ -8,6 +8,7 @@ import { Text } from '../design/Text';
 import { TextInput } from '../design/TextInput';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import type { SharingFriend } from './sharingFriends';
+import { Press } from '../design/Press';
 
 interface Props {
   /** The people you follow who share exercises (sharingFriends), A-Z. */
@@ -55,7 +56,7 @@ export function FriendPicker({
   return (
     <>
       <View style={styles.row}>
-        <TouchableOpacity
+        <Press
           testID={testID}
           style={styles.trigger}
           onPress={() => setOpen(true)}
@@ -67,10 +68,10 @@ export function FriendPicker({
             {chosen ? chosen.name : 'All Friends'}
           </Text>
           <Feather name="chevron-down" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
+        </Press>
         {/* A friend chosen: back to everyone's in one tap. */}
         {chosen ? (
-          <TouchableOpacity
+          <Press
             testID={`${testID}-clear`}
             onPress={() => onChange(null)}
             accessibilityRole="button"
@@ -78,7 +79,7 @@ export function FriendPicker({
             hitSlop={8}
           >
             <Text style={[styles.clearText, { color: accentColor }]}>Show All</Text>
-          </TouchableOpacity>
+          </Press>
         ) : null}
       </View>
 

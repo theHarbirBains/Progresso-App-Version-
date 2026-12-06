@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../design/Text';
 import { useAuth } from '../auth/AuthProvider';
 import { AppCard } from '../design/AppCard';
@@ -40,6 +40,7 @@ import { useDragReorder } from '../workouts/useDragReorder';
 import { liveWorkoutStyles } from './liveWorkoutStyles';
 import { SPLITS_GUTTER, workoutSplitStyles as styles } from './workoutSplitStyles';
 import { setClientActiveSplit } from '../trainer/clientSplit';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'WorkoutSplitForm'>;
 
@@ -463,7 +464,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                         {SPLIT_MUSCLE_GROUPS.map((group) => {
                           const selected = day.muscleGroups.includes(group);
                           return (
-                            <TouchableOpacity
+                            <Press
                               key={group}
                               testID={`workout-split-day-${day.id}-muscle-${group}`}
                               style={[
@@ -474,7 +475,6 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                                 },
                               ]}
                               onPress={() => handleToggleMuscleGroup(day, group)}
-                              activeOpacity={0.8}
                               hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
                               accessibilityRole="button"
                               accessibilityState={{ selected }}
@@ -484,7 +484,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                               >
                                 {SPLIT_MUSCLE_GROUP_LABELS[group]}
                               </Text>
-                            </TouchableOpacity>
+                            </Press>
                           );
                         })}
                       </View>
@@ -498,7 +498,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                           </View>
                         </View>
                         {plan.length === 0 ? (
-                          <TouchableOpacity
+                          <Press
                             testID={`workout-split-day-plan-${day.id}`}
                             style={[
                               local.addPlan,
@@ -521,7 +521,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                               </Text>
                             </View>
                             <Feather name="chevron-right" size={18} color={theme.accent} />
-                          </TouchableOpacity>
+                          </Press>
                         ) : (
                           <>
                             {plan.slice(0, PLAN_PREVIEW).map((planned) => (
@@ -537,7 +537,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                             {plan.length > PLAN_PREVIEW ? (
                               <Text style={local.planMore}>+{plan.length - PLAN_PREVIEW} more</Text>
                             ) : null}
-                            <TouchableOpacity
+                            <Press
                               testID={`workout-split-day-plan-${day.id}`}
                               style={local.editPlan}
                               onPress={() => openPlan(day)}
@@ -552,7 +552,7 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
                                 Edit
                               </Text>
                               <Feather name="chevron-right" size={16} color={theme.accent} />
-                            </TouchableOpacity>
+                            </Press>
                           </>
                         )}
                       </View>
@@ -572,20 +572,19 @@ export function WorkoutSplitFormScreen({ navigation, route }: Props) {
             </Text>
             <View style={styles.chipRow}>
               {SPLIT_DAY_TEMPLATES.map((template) => (
-                <TouchableOpacity
+                <Press
                   key={template.name}
                   testID={`workout-split-form-quick-${template.name}`}
                   style={[styles.chip, local.quickChip]}
                   onPress={() => handleAddDay(template)}
                   disabled={adding !== null}
-                  activeOpacity={0.8}
                   hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Add ${template.name}`}
                 >
                   <Feather name="plus" size={14} color={theme.accent} />
                   <Text style={styles.chipText}>{template.name}</Text>
-                </TouchableOpacity>
+                </Press>
               ))}
             </View>
             <View style={local.blankDay}>

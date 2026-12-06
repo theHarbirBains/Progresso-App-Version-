@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { AnimatedBar } from '../design/AnimatedBar';
 import { Card } from '../design/Card';
@@ -32,6 +32,7 @@ import { EmblemGlint } from '../achievements/EmblemGlint';
 import { nextRankLabel, rankForPoints } from '../achievements/ranks';
 import { formatCardDate } from '../workouts/workoutFormat';
 import { achievementsStyles as styles } from './achievementsStyles';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'Achievements'>;
 type Filter = 'all' | AchievementCategory;
@@ -92,7 +93,8 @@ export function AchievementsScreen({ navigation }: Props) {
   function renderRow(status: AchievementStatus, index: number) {
     const { definition } = status;
     return (
-      <TouchableOpacity
+      <Press
+        lit
         key={definition.id}
         testID={`achievement-${definition.id}`}
         style={[styles.row, index > 0 && styles.rowDivider]}
@@ -153,7 +155,7 @@ export function AchievementsScreen({ navigation }: Props) {
           ) : null}
         </View>
         <Feather name="chevron-right" size={16} color={colors.textMuted} />
-      </TouchableOpacity>
+      </Press>
     );
   }
 
@@ -178,7 +180,7 @@ export function AchievementsScreen({ navigation }: Props) {
           {/* The rank, the page's one hero (Harbir's pick): its emblem catching one glint, the AP as
               the big mono figure, the bar to the next division. */}
           <Card hero testID="achievements-summary">
-            <TouchableOpacity
+            <Press
               testID="achievements-rank"
               style={styles.rank}
               onPress={() => navigation.navigate('RankProgression')}
@@ -211,12 +213,12 @@ export function AchievementsScreen({ navigation }: Props) {
                 </Text>
               </View>
               <Feather name="chevron-right" size={18} color={colors.textMuted} />
-            </TouchableOpacity>
+            </Press>
             <Text testID="achievements-count" style={styles.count}>
               {levelsReached} of {levelsInAll} levels reached across {shown.length} achievements
             </Text>
             {/* How your rank compares with the people you follow. */}
-            <TouchableOpacity
+            <Press
               testID="achievements-leaderboard"
               style={styles.noteLink}
               onPress={() => navigation.navigate('Leaderboard')}
@@ -226,7 +228,7 @@ export function AchievementsScreen({ navigation }: Props) {
                 Friends Leaderboard
               </Text>
               <Feather name="arrow-right" size={14} color={theme.accent} />
-            </TouchableOpacity>
+            </Press>
           </Card>
 
           {nutrition ? null : (
@@ -239,7 +241,7 @@ export function AchievementsScreen({ navigation }: Props) {
                     They come with Workouts + Nutrition and Everything. With your membership they
                     can&apos;t be earned, so they don&apos;t add points to your rank.
                   </Text>
-                  <TouchableOpacity
+                  <Press
                     testID="achievements-nutrition-note-membership"
                     style={styles.noteLink}
                     onPress={() => navigation.navigate('SettingsMembership')}
@@ -249,7 +251,7 @@ export function AchievementsScreen({ navigation }: Props) {
                       Change Membership
                     </Text>
                     <Feather name="arrow-right" size={14} color={theme.accent} />
-                  </TouchableOpacity>
+                  </Press>
                 </View>
               </View>
             </View>

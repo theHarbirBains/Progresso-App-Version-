@@ -1,7 +1,8 @@
-import { ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Text } from './Text';
 import { colors, minTouchTarget, radii, spacing, typeScale } from './theme';
 import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from './Press';
 
 export interface FilterChipOption<T extends string> {
   value: T;
@@ -46,7 +47,7 @@ export function FilterChips<T extends string>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <TouchableOpacity
+          <Press
             key={option.value}
             testID={testID ? `${testID}-${option.value}` : undefined}
             style={[
@@ -66,7 +67,7 @@ export function FilterChips<T extends string>({
             >
               {option.label}
             </Text>
-          </TouchableOpacity>
+          </Press>
         );
       })}
     </ScrollView>

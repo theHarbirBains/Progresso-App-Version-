@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from '../design/Text';
 import { colors, radii, spacing, typeScale } from '../design/theme';
 import { withAlpha } from '../theme/accentColor';
+import { Press } from '../design/Press';
 
 // Marking a set a warm-up is a tap on its number (SetNumber), which nothing on the page would
 // otherwise say. So the live workout shows a one-time tip on its first exercise until it's
@@ -69,7 +70,7 @@ export function WarmupHint({
       <Text style={styles.text}>
         Tap a set’s number to mark it a warm-up. Warm-ups don’t count toward your records.
       </Text>
-      <TouchableOpacity
+      <Press
         testID={testID ? `${testID}-dismiss` : undefined}
         onPress={onDismiss}
         hitSlop={10}
@@ -77,7 +78,7 @@ export function WarmupHint({
         accessibilityLabel="Got it"
       >
         <Feather name="x" size={16} color={colors.textSecondary} />
-      </TouchableOpacity>
+      </Press>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppCard } from '../design/AppCard';
 import { BottomSheet } from '../design/BottomSheet';
 import { TextButton } from '../design/Button';
@@ -50,6 +50,7 @@ import {
 } from './programs';
 import type { ProgramSetting, ResolvedVariation } from './programTypes';
 import { recommendPrograms, type ProgramPreferences } from './recommendations';
+import { Press } from '../design/Press';
 
 /** A section shows this many titles until Show All; one with a title more shows them all. */
 const COLLAPSED_ROWS = 4;
@@ -206,7 +207,7 @@ function SplitRow({
   );
   const style = [styles.row, divider && styles.rowDivider];
   return choice ? (
-    <TouchableOpacity
+    <Press
       testID={testID}
       style={style}
       onPress={() => onOpen(choice)}
@@ -214,7 +215,7 @@ function SplitRow({
       accessibilityLabel={label}
     >
       {body}
-    </TouchableOpacity>
+    </Press>
   ) : (
     <View testID={testID} style={style} accessible accessibilityLabel={label}>
       {body}
@@ -275,7 +276,8 @@ function LibrarySectionBlock({
           );
         })}
         {folds ? (
-          <TouchableOpacity
+          <Press
+            lit
             testID={`${testID}-more`}
             style={[styles.row, styles.rowDivider, styles.moreRow]}
             onPress={onToggle}
@@ -294,7 +296,7 @@ function LibrarySectionBlock({
               size={16}
               color={accent.accent}
             />
-          </TouchableOpacity>
+          </Press>
         ) : null}
       </AppCard>
     </View>

@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SecondaryButton } from '../design/Button';
 import { Text } from '../design/Text';
 import { colors, minTouchTarget, radii, spacing, typeScale } from '../design/theme';
@@ -9,6 +9,7 @@ import type { ExerciseRow } from './exerciseQueries';
 import { LOAD_TYPE_LABELS, pulleyPositionText, pulleyText } from './machineLoad';
 import { MEASUREMENT_TYPE_LABELS, MOVEMENT_TYPE_LABELS, measurementTypeOf } from './movementTypes';
 import { MUSCLE_GROUP_LABELS } from './muscleGroups';
+import { Press } from '../design/Press';
 
 /** Where a shared exercise came from, as the sheet says it. */
 const SHARED_FROM: Record<NonNullable<ExerciseRow['shared']>['source'], string> = {
@@ -77,7 +78,7 @@ export function ExerciseInfoSheet({
           <Text style={styles.headerText} accessibilityRole="header">
             About This Exercise
           </Text>
-          <TouchableOpacity
+          <Press
             testID={`${testID}-close`}
             onPress={onClose}
             hitSlop={8}
@@ -86,7 +87,7 @@ export function ExerciseInfoSheet({
             style={styles.close}
           >
             <Feather name="x" size={20} color={colors.textPrimary} />
-          </TouchableOpacity>
+          </Press>
         </View>
         {exercise ? (
           <ScrollView

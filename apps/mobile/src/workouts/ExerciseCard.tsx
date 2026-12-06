@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { memo, useCallback, useRef, useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { SecondaryButton } from '../design/Button';
 import { haptic } from '../design/haptics';
 import { RiseIn } from '../design/RiseIn';
@@ -37,6 +37,7 @@ import { DragGrip } from './DragGrip';
 import { ExerciseTargetLine } from './ExerciseTargetLine';
 import { sameHandle, type DragHandle } from './useDragReorder';
 import { WarmupHint } from './WarmupHint';
+import { Press } from '../design/Press';
 
 const PHOTO_SIZE = 48;
 
@@ -203,7 +204,7 @@ function MenuAction({
 }) {
   const color = destructive ? colors.destructive : colors.textSecondary;
   return (
-    <TouchableOpacity
+    <Press
       testID={testID}
       style={styles.menuAction}
       onPress={onPress}
@@ -212,7 +213,7 @@ function MenuAction({
     >
       <Feather name={icon} size={18} color={color} />
       <Text style={[styles.menuActionLabel, { color }]}>{label}</Text>
-    </TouchableOpacity>
+    </Press>
   );
 }
 
@@ -231,7 +232,7 @@ function UndoLine({
   return (
     <View testID={testID} style={styles.undoLine}>
       <Text style={styles.undoText}>{label}</Text>
-      <TouchableOpacity
+      <Press
         testID={testID ? `${testID}-undo` : undefined}
         style={styles.undoButton}
         onPress={onUndo}
@@ -239,7 +240,7 @@ function UndoLine({
         accessibilityLabel={`Undo, ${label}`}
       >
         <Text style={[styles.undoButtonText, { color: accentColor }]}>Undo</Text>
-      </TouchableOpacity>
+      </Press>
     </View>
   );
 }
@@ -465,7 +466,7 @@ function ExerciseCardComponent({
           />
         )}
         {compact ? null : (
-          <TouchableOpacity
+          <Press
             testID={id('menu')}
             style={styles.exerciseAction}
             onPress={() => setMenuOpen((open) => !open)}
@@ -478,7 +479,7 @@ function ExerciseCardComponent({
               size={18}
               color={colors.textSecondary}
             />
-          </TouchableOpacity>
+          </Press>
         )}
         {reorder ? (
           <DragGrip

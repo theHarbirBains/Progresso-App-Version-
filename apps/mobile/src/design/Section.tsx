@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SectionHeader } from './SectionHeader';
 import { Text } from './Text';
 import { colors, minTouchTarget, spacing, typeScale } from './theme';
 import { Card } from './Card';
 import { useInsideCard } from './insideCard';
+import { Press } from './Press';
 
 interface SectionAction {
   label: string;
@@ -43,7 +44,7 @@ export function Section({
       <View style={styles.header}>
         <SectionHeader label={title} testID={titleTestID} />
         {action ? (
-          <TouchableOpacity
+          <Press
             testID={action.testID}
             onPress={action.onPress}
             // The label is small; the touch area is not.
@@ -53,7 +54,7 @@ export function Section({
             accessibilityLabel={`${action.label}, ${title}`}
           >
             <Text style={[styles.actionText, { color: actionColor }]}>{action.label}</Text>
-          </TouchableOpacity>
+          </Press>
         ) : null}
       </View>
       {children}

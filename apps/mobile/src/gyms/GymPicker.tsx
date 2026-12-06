@@ -6,7 +6,6 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
@@ -29,6 +28,7 @@ import {
   type GymPlace,
 } from './gymSearch';
 import { fetchRecentGyms } from './workoutGyms';
+import { Press } from '../design/Press';
 
 /** How long typing rests before Apple Maps is searched. */
 const SEARCH_DEBOUNCE_MS = 350;
@@ -58,7 +58,8 @@ function GymRow({
   testID: string;
 }) {
   return (
-    <TouchableOpacity
+    <Press
+      lit
       testID={testID}
       style={[styles.row, divider && styles.rowDivider]}
       onPress={onPress}
@@ -86,7 +87,7 @@ function GymRow({
         size={22}
         color={chosen ? accentColor : colors.textMuted}
       />
-    </TouchableOpacity>
+    </Press>
   );
 }
 
@@ -411,7 +412,8 @@ export function GymPicker({
 
           {typedGym ? (
             <AppCard style={styles.list}>
-              <TouchableOpacity
+              <Press
+                lit
                 testID={`${testID}-typed`}
                 style={styles.row}
                 onPress={() => setChosen(typedGym)}
@@ -428,7 +430,7 @@ export function GymPicker({
                   size={22}
                   color={chosen && sameGym(chosen, typedGym) ? accentColor : colors.textMuted}
                 />
-              </TouchableOpacity>
+              </Press>
             </AppCard>
           ) : null}
         </ScrollView>

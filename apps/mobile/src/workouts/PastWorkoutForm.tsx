@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { CardioSection } from '../cardio/CardioSection';
 import { CardioSheet } from '../cardio/CardioSheet';
 import { useRecentCardio } from '../cardio/useRecentCardio';
@@ -50,6 +50,7 @@ import type { DragHandle } from './useDragReorder';
 import type { SetRecord } from './workoutQueries';
 import { formatCardDate, formatShortDate } from './workoutFormat';
 import type { WorkoutSplitDay } from './workoutSplitQueries';
+import { Press } from '../design/Press';
 
 // The parts Log a Past Workout and Edit Workout share. Each takes the page's
 // testID prefix ("log-past-workout", "edit-workout"), so its parts keep their
@@ -340,7 +341,7 @@ export function PastExerciseCard({
         </DragHold>
         {compact ? null : (
           <View style={liveWorkoutStyles.exerciseActions}>
-            <TouchableOpacity
+            <Press
               testID={`${prefix}-remove`}
               style={liveWorkoutStyles.exerciseAction}
               onPress={() => draft.removeExercise(exercise.localId)}
@@ -348,7 +349,7 @@ export function PastExerciseCard({
               accessibilityLabel="Remove exercise"
             >
               <Text style={styles.removeExerciseGlyph}>×</Text>
-            </TouchableOpacity>
+            </Press>
           </View>
         )}
         {reorder ? (

@@ -3,7 +3,6 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -11,6 +10,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './IconButton';
 import { colors } from './theme';
+import { Press } from './Press';
 
 interface Props {
   visible: boolean;
@@ -38,14 +38,14 @@ export function ZoomablePhoto({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <TouchableOpacity
+      <Press
         testID={testID ? `${testID}-zoom` : undefined}
         onPress={() => setOpen(true)}
         accessibilityRole="imagebutton"
         accessibilityLabel={`View ${name} photo`}
       >
         {children}
-      </TouchableOpacity>
+      </Press>
       <PhotoLightbox
         testID={testID ? `${testID}-lightbox` : undefined}
         visible={open}

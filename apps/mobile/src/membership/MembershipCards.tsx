@@ -3,7 +3,6 @@ import {
   Animated,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -20,6 +19,7 @@ import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { membershipArea, MEMBERSHIP_OPTIONS } from './membershipTiers';
+import { Press } from '../design/Press';
 
 interface Props {
   testID: string;
@@ -218,7 +218,7 @@ export function MembershipCards({ testID, value, onChoose, saving = null }: Prop
                 </View>
 
                 {next ? (
-                  <TouchableOpacity
+                  <Press
                     testID={`${testID}-${option.tier}-next`}
                     style={styles.next}
                     onPress={() => goTo(index + 1)}
@@ -229,7 +229,7 @@ export function MembershipCards({ testID, value, onChoose, saving = null }: Prop
                       Swipe for {next.name}
                     </Text>
                     <Feather name="arrow-right" size={16} color={accent.accent} />
-                  </TouchableOpacity>
+                  </Press>
                 ) : null}
               </AppCard>
             </View>
@@ -239,7 +239,7 @@ export function MembershipCards({ testID, value, onChoose, saving = null }: Prop
 
       <View style={styles.dots}>
         {MEMBERSHIP_OPTIONS.map((option, index) => (
-          <TouchableOpacity
+          <Press
             key={option.tier}
             testID={`${testID}-dot-${index}`}
             onPress={() => goTo(index)}
@@ -255,7 +255,7 @@ export function MembershipCards({ testID, value, onChoose, saving = null }: Prop
                 page === index ? { backgroundColor: accent.accent } : null,
               ]}
             />
-          </TouchableOpacity>
+          </Press>
         ))}
       </View>
     </View>

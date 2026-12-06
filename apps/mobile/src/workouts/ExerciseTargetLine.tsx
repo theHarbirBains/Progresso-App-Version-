@@ -1,8 +1,9 @@
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '../design/Text';
 import { liveWorkoutStyles as styles } from '../screens/liveWorkoutStyles';
 import type { AllTimeBest } from './progression';
 import { formatSetValues } from './setValues';
+import { Press } from '../design/Press';
 
 /**
  * What to aim for on a live exercise's card, on one line (Harbir's pick, 2026-12-05): the rep
@@ -66,7 +67,7 @@ export function ExerciseTargetLine({
         ) : null}
       </View>
       {onViewHistory ? (
-        <TouchableOpacity
+        <Press
           testID={id('view-history')}
           onPress={onViewHistory}
           accessibilityRole="button"
@@ -75,7 +76,7 @@ export function ExerciseTargetLine({
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 0 }}
         >
           <Text style={[styles.historyText, { color: accentColor }]}>History</Text>
-        </TouchableOpacity>
+        </Press>
       ) : null}
     </View>
   );

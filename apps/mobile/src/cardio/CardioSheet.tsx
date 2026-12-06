@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { BottomSheet } from '../design/BottomSheet';
 import { PrimaryButton, TextButton } from '../design/Button';
 import { ChoiceTile } from '../design/ChoiceTile';
@@ -28,6 +28,7 @@ import {
 import { Glyph } from '../design/Glyph';
 import { chunk } from '../lib/fetchAllRows';
 import type { CardioHistoryEntry } from './cardioQueries';
+import { Press } from '../design/Press';
 
 interface Props {
   visible: boolean;
@@ -399,7 +400,7 @@ function CardioFieldInput({
     onChange(String(Math.round(next * 10) / 10));
   };
   const stepper = (by: number) => (
-    <Pressable
+    <Press
       testID={`${testID}-${by > 0 ? 'up' : 'down'}`}
       onPress={() => nudge(by)}
       hitSlop={6}
@@ -408,7 +409,7 @@ function CardioFieldInput({
       accessibilityLabel={`${by > 0 ? 'Raise' : 'Lower'} the ${spec.label.toLowerCase()}`}
     >
       <Feather name={by > 0 ? 'plus' : 'minus'} size={16} color={colors.textSecondary} />
-    </Pressable>
+    </Press>
   );
   return (
     <TextInput

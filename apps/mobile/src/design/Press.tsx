@@ -9,13 +9,15 @@ import {
 } from 'react-native';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { haptic as playHaptic, type HapticKind } from './haptics';
+import { springs } from './motion';
+import { colors } from './theme';
 
 /** How far anything pressed gives on touch-down. */
 export const PRESSED_SCALE = 0.97;
 
-// Critically damped (damping ratio 1, no bounce) with a 0.2s response: stiffness (2π / 0.2)² and
-// damping 2·√stiffness at mass 1. On the native driver, so it never waits on JS.
-const PRESS_SPRING = { stiffness: 987, damping: 63, mass: 1, useNativeDriver: true } as const;
+// Critically damped (damping ratio 1, no bounce) with a 0.2s response (motion.ts's `press`). On the
+// native driver, so it never waits on JS.
+const PRESS_SPRING = { ...springs.press, useNativeDriver: true } as const;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -24,6 +26,12 @@ export interface PressProps extends Omit<PressableProps, 'style' | 'children'> {
   children?: React.ReactNode;
   /** A haptic the press commits with, on the same frame as its `onPress`. */
   haptic?: HapticKind;
+  /**
+   * A row in a list: instead of giving, it lights to the raised surface the moment the finger lands
+   * and goes back on release -- the iOS list's own response (ListRow's). For anything that spans
+   * the row it sits in; a button, chip or tile gives.
+   */
+  lit?: boolean;
 }
 
 /**
@@ -34,6 +42,47 @@ export interface PressProps extends Omit<PressableProps, 'style' | 'children'> {
  * 0.85 -- three strengths) everywhere a shared component draws a pressable surface.
  */
 export const Press = forwardRef<ComponentRef<typeof Pressable>, PressProps>(function Press(
+  { style, haptic, lit, onPressIn, onPressOut, onPress, disabled, children, ...rest },
+  ref,
+) {
+  if (lit) {
+    return (
+      <Pressable
+        ref={ref}
+        {...rest}
+        disabled={disabled}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={(event: GestureResponderEvent) => {
+          if (haptic) playHaptic(haptic);
+          onPress?.(event);
+        }}
+        style={({ pressed }) => [style, pressed && LIT]}
+      >
+        {children}
+      </Pressable>
+    );
+  }
+  return (
+    <Give
+      ref={ref}
+      {...rest}
+      style={style}
+      haptic={haptic}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      onPress={onPress}
+      disabled={disabled}
+    >
+      {children}
+    </Give>
+  );
+});
+
+const LIT = { backgroundColor: colors.surfaceRaised } as const;
+
+/** What gives on touch-down: the scale, or under Reduce Motion a slight dim. */
+const Give = forwardRef<ComponentRef<typeof Pressable>, Omit<PressProps, 'lit'>>(function Give(
   { style, haptic, onPressIn, onPressOut, onPress, disabled, children, ...rest },
   ref,
 ) {

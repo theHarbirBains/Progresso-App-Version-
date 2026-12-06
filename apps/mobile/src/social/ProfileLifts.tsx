@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { EmptyState } from '../design/EmptyState';
 import { Part } from '../design/Part';
 import { Text } from '../design/Text';
@@ -10,6 +10,7 @@ import { machineLine } from '../exercises/machineDetails';
 import type { ExerciseBest } from '../lib/api';
 import { personProfileStyles as styles } from './personProfileStyles';
 import { setText } from './setText';
+import { Press } from '../design/Press';
 
 /** Past this many exercises, the PRs tab offers a search. */
 const LIFT_SEARCH_FROM = 6;
@@ -82,7 +83,8 @@ export function ProfileLifts({
         );
         const best = setText(lift, lift.measurementType, weightUnit);
         return (
-          <TouchableOpacity
+          <Press
+            lit
             key={lift.exerciseId}
             testID={`person-profile-lift-${lift.exerciseId}`}
             style={[styles.lift, index > 0 && styles.liftDivider]}
@@ -108,7 +110,7 @@ export function ProfileLifts({
             </View>
             <Text style={styles.liftValue}>{best}</Text>
             <Feather name="chevron-right" size={16} color={colors.textMuted} />
-          </TouchableOpacity>
+          </Press>
         );
       })}
     </Part>

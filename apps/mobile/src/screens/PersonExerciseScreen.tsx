@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { Card } from '../design/Card';
@@ -21,6 +21,7 @@ import { useProgressTheme } from '../progress/useProgressTheme';
 import { setText } from '../social/setText';
 import { formatCardDate } from '../workouts/workoutFormat';
 import { personExerciseStyles as styles } from './personExerciseStyles';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'PersonExercise'>;
 
@@ -180,7 +181,8 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
           <Part testID="person-exercise-top-sets" title="Top Sets">
             <View>
               {data.topSets.map((set, index) => (
-                <TouchableOpacity
+                <Press
+                  lit
                   key={set.workoutId}
                   testID={`person-exercise-top-set-${set.workoutId}`}
                   style={[styles.row, index > 0 && styles.rowDivider]}
@@ -202,7 +204,7 @@ export function PersonExerciseScreen({ route, navigation }: Props) {
                     {setText(set, data.exercise.measurementType, weightUnit)}
                   </Text>
                   <Feather name="chevron-right" size={16} color={colors.textMuted} />
-                </TouchableOpacity>
+                </Press>
               ))}
             </View>
           </Part>

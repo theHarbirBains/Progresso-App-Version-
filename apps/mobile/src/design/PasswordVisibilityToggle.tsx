@@ -1,6 +1,7 @@
-import { TouchableOpacity } from 'react-native';
+
 import { Feather } from '@expo/vector-icons';
 import { colors } from './theme';
+import { Press } from './Press';
 
 interface Props {
   testID: string;
@@ -13,7 +14,7 @@ interface Props {
 // same eye/eye-off toggle instead of each screen hand-rolling its own.
 export function PasswordVisibilityToggle({ testID, visible, onToggle }: Props) {
   return (
-    <TouchableOpacity
+    <Press
       testID={testID}
       onPress={onToggle}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -21,6 +22,6 @@ export function PasswordVisibilityToggle({ testID, visible, onToggle }: Props) {
       accessibilityLabel={visible ? 'Hide password' : 'Show password'}
     >
       <Feather name={visible ? 'eye-off' : 'eye'} size={20} color={colors.textSecondary} />
-    </TouchableOpacity>
+    </Press>
   );
 }

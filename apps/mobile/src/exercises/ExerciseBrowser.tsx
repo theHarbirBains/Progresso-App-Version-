@@ -12,7 +12,6 @@ import {
   Animated,
   Easing,
   Pressable,
-  TouchableOpacity,
   View,
   type SectionListData,
 } from 'react-native';
@@ -48,6 +47,7 @@ import { machineLine } from './machineDetails';
 import { sidesLabel } from './movementTypes';
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from './muscleGroups';
 import { SkeletonRows } from '../design/Skeleton';
+import { Press } from '../design/Press';
 
 const SOURCE_OPTIONS: { value: ExerciseSource; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -373,7 +373,7 @@ export function ExerciseBrowser({
           : 'Built-in';
       const photo =
         onPhotoPress !== undefined && item.photoUrl ? (
-          <TouchableOpacity
+          <Press
             testID={`exercise-item-${item.id}-photo`}
             onPress={() => item.photoUrl && onPhotoPress(item)}
             disabled={!item.photoUrl}
@@ -381,7 +381,7 @@ export function ExerciseBrowser({
             accessibilityLabel={item.photoUrl ? `View ${item.name} photo` : undefined}
           >
             <ExercisePhoto uri={item.photoUrl} name={item.name} />
-          </TouchableOpacity>
+          </Press>
         ) : (
           <ExercisePhoto
             testID={`exercise-item-${item.id}-photo`}
@@ -437,7 +437,7 @@ export function ExerciseBrowser({
               </Text>
             ) : null}
           </View>
-          <TouchableOpacity
+          <Press
             testID={`exercise-info-${item.id}`}
             onPress={() => openInfo(item)}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 8 }}
@@ -446,7 +446,7 @@ export function ExerciseBrowser({
             style={styles.infoButton}
           >
             <Feather name="info" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
+          </Press>
         </>
       );
       // The row is one accessible element, so the (i) and the photo inside it are out of

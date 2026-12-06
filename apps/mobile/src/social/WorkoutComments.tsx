@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar, nameInitial } from '../design/Avatar';
 import { RankFramed } from './RankFrame';
@@ -29,6 +29,7 @@ import { formatCardDate } from '../workouts/workoutFormat';
 import { LikeHeart, useLikePop } from './LikeHeart';
 import { personLabel } from './PeopleList';
 import { PersonActionsSheet } from './PersonActionsSheet';
+import { Press } from '../design/Press';
 
 /** The longest comment (the database's own limit). */
 export const COMMENT_MAX = 500;
@@ -192,7 +193,7 @@ export function WorkoutComments({
       }
     >
       <View style={styles.likeRow}>
-        <TouchableOpacity
+        <Press
           testID={`${testID}-like`}
           style={styles.likeButton}
           onPress={() => void toggleLike()}
@@ -207,9 +208,9 @@ export function WorkoutComments({
             pop={likePop}
             sparkTestID={`${testID}-like-spark`}
           />
-        </TouchableOpacity>
+        </Press>
         {likedBy ? (
-          <TouchableOpacity
+          <Press
             testID={`${testID}-liked-by`}
             style={styles.likedBy}
             onPress={() => setLikersOpen(true)}
@@ -219,7 +220,7 @@ export function WorkoutComments({
             <Text style={styles.likedByText} numberOfLines={1}>
               {likedBy}
             </Text>
-          </TouchableOpacity>
+          </Press>
         ) : (
           <Text style={styles.muted}>Be the first to like it</Text>
         )}
@@ -239,7 +240,7 @@ export function WorkoutComments({
                   testID={`${testID}-comment-${comment.id}`}
                   style={[styles.comment, index > 0 && styles.commentDivider]}
                 >
-                  <TouchableOpacity
+                  <Press
                     onPress={() => onOpenPerson(comment.user.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`${title}, open profile`}
@@ -254,7 +255,7 @@ export function WorkoutComments({
                         circle
                       />
                     </RankFramed>
-                  </TouchableOpacity>
+                  </Press>
                   <View style={styles.commentBody}>
                     <Text style={styles.commentMeta} numberOfLines={1}>
                       <Text style={styles.commentName}>{title}</Text>

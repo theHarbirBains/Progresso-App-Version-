@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { withAlpha } from '../theme/accentColor';
 import { useAppTheme } from '../theme/appThemeContext';
 import { Text } from './Text';
 import { colors, minTouchTarget, radii, spacing, typeScale } from './theme';
+import { Press } from './Press';
 
 const PILL_HEIGHT = minTouchTarget - 8;
 
@@ -31,7 +32,7 @@ export function FilterPill({
   const { accent } = useAppTheme();
   const tint = accentColor ?? accent.accent;
   return (
-    <TouchableOpacity
+    <Press
       testID={testID}
       onPress={onPress}
       hitSlop={{ top: 4, bottom: 4 }}
@@ -44,7 +45,7 @@ export function FilterPill({
         {label}
       </Text>
       <Feather name="chevron-down" size={14} color={active ? tint : colors.textMuted} />
-    </TouchableOpacity>
+    </Press>
   );
 }
 

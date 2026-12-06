@@ -6,6 +6,7 @@ import { colors, minTouchTarget, radii, spacing, typeScale } from '../design/the
 import { dayFromKey } from '../lib/dayKey';
 import { dayLabel, isTodayKey } from './logDay';
 import type { DayDirection } from './useDaySwipe';
+import { Press } from '../design/Press';
 
 interface Props {
   day: string;
@@ -80,7 +81,7 @@ export function DayBar({
     return (
       <View testID="nutrition-day-bar" style={styles.compactBar}>
         <View style={styles.compactRow}>
-          <Pressable
+          <Press
             testID="nutrition-day-previous"
             onPress={() => onAdjust('previous')}
             style={styles.arrow}
@@ -88,7 +89,7 @@ export function DayBar({
             accessibilityLabel="The day before"
           >
             <Feather name="chevron-left" size={22} color={colors.textSecondary} />
-          </Pressable>
+          </Press>
           <Pressable
             testID="nutrition-day-label"
             accessibilityRole="adjustable"
@@ -123,7 +124,7 @@ export function DayBar({
               </Text>
             </Animated.View>
           </Pressable>
-          <Pressable
+          <Press
             testID="nutrition-day-next"
             onPress={() => onAdjust('next')}
             style={styles.arrow}
@@ -131,7 +132,7 @@ export function DayBar({
             accessibilityLabel="The day after"
           >
             <Feather name="chevron-right" size={22} color={colors.textSecondary} />
-          </Pressable>
+          </Press>
         </View>
       </View>
     );

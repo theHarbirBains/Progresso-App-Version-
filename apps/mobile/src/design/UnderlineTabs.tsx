@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
   type ScrollViewInstance,
 } from 'react-native';
 import { Text } from './Text';
 import { Feather } from '@expo/vector-icons';
 import { colors, fonts, spacing, typeScale } from './theme';
+import { Press } from './Press';
 
 interface Props<T extends string> {
   categories: { key: T; label: string; icon: keyof typeof Feather.glyphMap }[];
@@ -59,12 +59,11 @@ export function UnderlineTabs<T extends string>({
       {categories.map((category) => {
         const selected = category.key === active;
         return (
-          <TouchableOpacity
+          <Press
             key={category.key}
             testID={testID ? `${testID}-${category.key}` : undefined}
             style={[styles.tab, selected && { borderBottomColor: accentColor }]}
             onPress={() => onSelect(category.key)}
-            activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel={category.label}
             accessibilityState={{ selected }}
@@ -82,7 +81,7 @@ export function UnderlineTabs<T extends string>({
             >
               {category.label}
             </Text>
-          </TouchableOpacity>
+          </Press>
         );
       })}
     </View>
@@ -128,7 +127,7 @@ function CompactTabs<T extends string>({
         {categories.map((category) => {
           const selected = category.key === active;
           return (
-            <TouchableOpacity
+            <Press
               key={category.key}
               testID={testID ? `${testID}-${category.key}` : undefined}
               style={[styles.compactTab, selected && { borderBottomColor: accentColor }]}
@@ -138,7 +137,6 @@ function CompactTabs<T extends string>({
                 spots.current.set(category.key, { x, width });
                 if (selected) reveal(category.key, false);
               }}
-              activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={category.label}
               accessibilityState={{ selected }}
@@ -154,7 +152,7 @@ function CompactTabs<T extends string>({
               >
                 {category.label}
               </Text>
-            </TouchableOpacity>
+            </Press>
           );
         })}
       </ScrollView>

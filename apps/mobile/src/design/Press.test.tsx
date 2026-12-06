@@ -75,6 +75,21 @@ describe('Press', () => {
     fireEvent(screen.getByTestId('p'), 'pressOut');
     expect(screen.getByTestId('p')).toHaveStyle({ opacity: 1 });
   });
+
+  it('a list row lights while pressed instead of giving, and presses through', () => {
+    const onPress = jest.fn();
+    render(
+      <Press testID="row" lit onPress={onPress} style={{ paddingVertical: 8 }}>
+        <Text>Row</Text>
+      </Press>,
+    );
+
+    fireEvent(screen.getByTestId('row'), 'pressIn');
+    fireEvent.press(screen.getByTestId('row'));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('row')).toHaveStyle({ paddingVertical: 8 });
+  });
 });
 
 describe('haptic', () => {
@@ -97,4 +112,5 @@ describe('haptic', () => {
 
     expect(() => haptic('selection')).not.toThrow();
   });
+
 });

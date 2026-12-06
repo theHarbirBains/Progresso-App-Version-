@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { RankEmblem } from '../achievements/RankEmblem';
 import { rankForPoints } from '../achievements/ranks';
@@ -34,6 +34,7 @@ import {
 } from '../social/leaderboardBoards';
 import { personLabel } from '../social/PeopleList';
 import { withAlpha } from '../theme/accentColor';
+import { Press } from '../design/Press';
 
 type Props = RootStackScreenProps<'Leaderboard'>;
 
@@ -192,7 +193,8 @@ export function LeaderboardScreen({ navigation }: Props) {
         <Text style={styles.sheetTitle}>Rank by Muscle</Text>
         <ScrollView keyboardDismissMode="on-drag">
           {LEADERBOARD_MUSCLES.map((group, index) => (
-            <TouchableOpacity
+            <Press
+              lit
               key={group}
               testID={`leaderboard-muscle-${group}`}
               style={[styles.muscleRow, index > 0 && styles.divider]}
@@ -204,7 +206,7 @@ export function LeaderboardScreen({ navigation }: Props) {
               {metric === 'muscle' && muscle === group ? (
                 <Feather name="check" size={18} color={theme.accent} />
               ) : null}
-            </TouchableOpacity>
+            </Press>
           ))}
         </ScrollView>
       </BottomSheet>
@@ -232,7 +234,7 @@ function LeaderboardRow({
   const figure = leaderboardValue(metric, entry.value, weightUnit);
   const rank = metric === 'ap' ? rankForPoints(entry.value) : null;
   return (
-    <TouchableOpacity
+    <Press
       testID={`leaderboard-row-${entry.user.id}`}
       style={[
         styles.row,
@@ -273,7 +275,7 @@ function LeaderboardRow({
       <Text style={styles.figure} numberOfLines={1}>
         {figure}
       </Text>
-    </TouchableOpacity>
+    </Press>
   );
 }
 
