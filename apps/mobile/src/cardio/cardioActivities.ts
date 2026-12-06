@@ -1,5 +1,6 @@
 import type { Feather } from '@expo/vector-icons';
 import { formatDuration } from '../lib/duration';
+import { countText } from '../lib/countText';
 
 // Cardio in a workout (explicitly requested -- 20261208100000_workout_cardio.sql, and its metrics,
 // 20261211100000_cardio_metrics.sql): the activities, what each asks for, and how its figures are
@@ -393,9 +394,6 @@ export function cardioName(entry: { activity: CardioActivity; name?: string | nu
   return entry.activity === 'other' && entry.name ? entry.name : CARDIO_INFO[entry.activity].label;
 }
 
-const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-
 /**
  * Its figures in one line, in the order they matter ("30 min · 5 km · 6:00 /km", "20 min ·
  * 4.8 km · Speed 6.5 · Incline 2.5") -- only what was saved, never calories. A figure an older
@@ -417,14 +415,14 @@ export function cardioDetails(entry: CardioValues): string {
   // The incline as the machine shows it, a number with no unit -- like its speed.
   if (known(entry.inclinePercent)) parts.push(`Incline ${trimNumber(entry.inclinePercent, 1)}`);
   if (known(entry.resistanceLevel)) parts.push(`${info.levelLabel} ${entry.resistanceLevel}`);
-  if (known(entry.floors)) parts.push(plural(entry.floors, 'floor', 'floors'));
-  if (known(entry.steps)) parts.push(plural(entry.steps, 'step', 'steps'));
+  if (known(entry.floors)) parts.push(countText(entry.floors, 'floor', 'floors'));
+  if (known(entry.steps)) parts.push(countText(entry.steps, 'step', 'steps'));
   if (known(entry.strokeRate)) parts.push(`${entry.strokeRate} spm`);
   if (known(entry.laps)) {
     parts.push(
       known(entry.poolLengthM)
-        ? `${plural(entry.laps, 'lap', 'laps')} of ${trimNumber(entry.poolLengthM, 2)} m`
-        : plural(entry.laps, 'lap', 'laps'),
+        ? `${countText(entry.laps, 'lap', 'laps')} of ${trimNumber(entry.poolLengthM, 2)} m`
+        : countText(entry.laps, 'lap', 'laps'),
     );
   } else if (known(entry.poolLengthM)) {
     parts.push(`${trimNumber(entry.poolLengthM, 2)} m pool`);

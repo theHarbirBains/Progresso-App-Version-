@@ -22,8 +22,7 @@ import {
   presetSplitForClient,
   type ClientSplit,
 } from './clientSplit';
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import { countText } from '../lib/countText';
 
 type Source = 'mine' | 'presets' | null;
 
@@ -175,7 +174,7 @@ export function ClientSplitSection({
                 key={preset.id}
                 testID={`${testID}-preset-${preset.id}`}
                 title={preset.name}
-                subtitle={plural(preset.days.length, 'day', 'days')}
+                subtitle={countText(preset.days.length, 'day', 'days')}
                 divider
                 style={styles.choice}
                 disabled={busy !== null}
@@ -241,7 +240,7 @@ export function ClientSplitSection({
             <Text style={styles.nextLine}>
               {[
                 nextPlan.length > 0
-                  ? plural(nextPlan.length, 'exercise', 'exercises') + ' planned'
+                  ? countText(nextPlan.length, 'exercise', 'exercises') + ' planned'
                   : 'Nothing planned for it yet',
                 next.previousDayName ? `After ${next.previousDayName}` : 'Their first day',
               ].join(' · ')}
@@ -275,7 +274,7 @@ export function ClientSplitSection({
               title={`${index + 1}. ${day.name}`}
               subtitle={[
                 day.muscleGroups.length > 0 ? musclesLabel(day) : null,
-                planned > 0 ? plural(planned, 'exercise', 'exercises') : null,
+                planned > 0 ? countText(planned, 'exercise', 'exercises') : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  AppState,
-  Easing,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Animated, AppState, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthProvider';
 import { AnimatedBar } from '../design/AnimatedBar';
@@ -51,6 +44,7 @@ import {
 import { fetchMuscleActivity, type ActivityEntry } from './muscleActivityQueries';
 import { ProgressCardHeader } from './ProgressCardHeader';
 import { Press } from '../design/Press';
+import { countText } from '../lib/countText';
 
 const FIGURE_HEIGHT = 300;
 /**
@@ -70,9 +64,6 @@ function volumeText(kg: number, unit: 'kg' | 'lb'): string {
   return `${Math.round(fromKg(kg, unit)).toLocaleString('en-US')} ${unit}`;
 }
 
-const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-
 /** A level's swatch, in its colour. */
 function Swatch({ color, size = 12 }: { color: string; size?: number }) {
   return (
@@ -87,10 +78,13 @@ function Swatch({ color, size = 12 }: { color: string; size?: number }) {
 function statsLine(group: GroupActivity, unit: 'kg' | 'lb'): string {
   if (group.sets === 0) {
     return group.secondarySets > 0
-      ? `Also worked · ${plural(group.secondarySets, 'set', 'sets')}`
+      ? `Also worked · ${countText(group.secondarySets, 'set', 'sets')}`
       : 'Nothing logged';
   }
-  const parts = [plural(group.sessions, 'session', 'sessions'), plural(group.sets, 'set', 'sets')];
+  const parts = [
+    countText(group.sessions, 'session', 'sessions'),
+    countText(group.sets, 'set', 'sets'),
+  ];
   if (group.volumeKg > 0) parts.push(volumeText(group.volumeKg, unit));
   return parts.join(' · ');
 }
@@ -360,7 +354,7 @@ function GroupDetails({
         <View testID="muscle-activity-group-also" style={styles.alsoRow}>
           <Feather name="git-branch" size={13} color={colors.textMuted} />
           <Text style={styles.also}>
-            Also worked in {plural(group.secondarySets, 'set', 'sets')} of other exercises
+            Also worked in {countText(group.secondarySets, 'set', 'sets')} of other exercises
           </Text>
         </View>
       ) : null}
@@ -388,7 +382,7 @@ function GroupDetails({
               accessibilityRole={onOpenExercise ? 'button' : undefined}
               accessibilityLabel={[
                 exercise.name,
-                plural(exercise.sets, 'set', 'sets'),
+                countText(exercise.sets, 'set', 'sets'),
                 ...(exercise.volumeKg > 0 ? [volumeText(exercise.volumeKg, unit)] : []),
                 sinceText(exercise.lastDoneAt, now) ?? '',
                 ...(exercise.primary ? [] : ['Also works it']),
@@ -408,7 +402,7 @@ function GroupDetails({
                 </View>
               </View>
               <View style={styles.exerciseFigures}>
-                <Text style={styles.exerciseSets}>{plural(exercise.sets, 'set', 'sets')}</Text>
+                <Text style={styles.exerciseSets}>{countText(exercise.sets, 'set', 'sets')}</Text>
                 {exercise.volumeKg > 0 ? (
                   <Text style={styles.exerciseVolume}>{volumeText(exercise.volumeKg, unit)}</Text>
                 ) : null}
@@ -702,7 +696,7 @@ export function MuscleActivitySection({
                   <Text style={styles.balancePercent}>{Math.round(balance[key].share * 100)}%</Text>
                   <Text style={styles.balanceDetail}>
                     {volumeText(balance[key].volumeKg, weightUnit)} ·{' '}
-                    {plural(balance[key].sets, 'set', 'sets')}
+                    {countText(balance[key].sets, 'set', 'sets')}
                   </Text>
                 </View>
               ))}

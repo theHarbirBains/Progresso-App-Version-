@@ -15,6 +15,7 @@ import { COMPARISON_WEEKS, MAIN_LIFTS, type WeeklySummary } from './weeklySummar
 import type { WeekSummaries } from './useWeeklySummaries';
 import { shareDisplayNames } from '../sharing/shareNames';
 import { TopSetsCycle } from './TopSetsCycle';
+import { countText } from '../lib/countText';
 
 type Week = 'thisWeek' | 'lastWeek';
 
@@ -37,10 +38,6 @@ export function weekLabel(range: { start: Date; end: Date }): string {
   return last.getMonth() === range.start.getMonth()
     ? `${first} – ${last.getDate()}`
     : `${first} – ${MONTHS[last.getMonth()]} ${last.getDate()}`;
-}
-
-function count(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
 }
 
 function liftText(lift: { weightKg: number; reps: number }, unit: 'kg' | 'lb'): string {
@@ -130,7 +127,7 @@ function SummaryTiles({
             testID: 'weekly-summary-muscles',
             label: 'Muscle groups',
             value: String(trained.length),
-            note: most ? `Most: ${most.label}, ${count(most.sets, 'set', 'sets')}` : null,
+            note: most ? `Most: ${most.label}, ${countText(most.sets, 'set', 'sets')}` : null,
           },
         ]
       : []),
@@ -158,8 +155,8 @@ function SummaryTiles({
             value: nutrition.avgCalories!.toLocaleString(),
             note:
               nutrition.daysWithinCalories !== null
-                ? `${nutrition.daysWithinCalories} of ${count(nutrition.loggedDays, 'day', 'days')} on target`
-                : count(nutrition.loggedDays, 'day logged', 'days logged'),
+                ? `${nutrition.daysWithinCalories} of ${countText(nutrition.loggedDays, 'day', 'days')} on target`
+                : countText(nutrition.loggedDays, 'day logged', 'days logged'),
           },
           {
             key: 'protein',
@@ -169,7 +166,7 @@ function SummaryTiles({
             unit: 'g',
             note:
               nutrition.daysProteinMet !== null
-                ? `${nutrition.daysProteinMet} of ${count(nutrition.loggedDays, 'day', 'days')} on target`
+                ? `${nutrition.daysProteinMet} of ${countText(nutrition.loggedDays, 'day', 'days')} on target`
                 : null,
           },
         ];
