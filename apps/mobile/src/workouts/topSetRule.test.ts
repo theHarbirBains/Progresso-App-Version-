@@ -19,6 +19,26 @@ describe('topLoggedSet', () => {
     expect(topLoggedSet(sets, 'weight_reps', { min: 8, max: 12 })?.id).toBe('b');
   });
 
+  it('counts a set past the top of the range -- more reps is never worse (Harbir, 2026-12-05)', () => {
+    const range = { min: 8, max: 12 };
+    // His friend's Seated Row: 200 x 13 before 200 x 10.
+    expect(topLoggedSet([set('s2', 200, 13), set('s3', 200, 10)], 'weight_reps', range)?.id).toBe(
+      's2',
+    );
+    // As heavy, more reps wins whichever came first.
+    expect(topLoggedSet([set('s2', 180, 9), set('s3', 180, 13)], 'weight_reps', range)?.id).toBe(
+      's3',
+    );
+    // Heavier past the top beats lighter inside it; short of the bottom still doesn't.
+    expect(
+      topLoggedSet(
+        [set('in', 200, 10), set('past', 210, 14), set('short', 250, 3)],
+        'weight_reps',
+        range,
+      )?.id,
+    ).toBe('past');
+  });
+
   it('falls back to the heaviest set when none is in the range', () => {
     expect(topLoggedSet(sets, 'weight_reps', { min: 15, max: 20 })?.id).toBe('c');
   });

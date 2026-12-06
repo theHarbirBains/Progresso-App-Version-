@@ -1,4 +1,4 @@
-import { loadRepRanges, topSetCandidates } from '../feed/top-set';
+import { loadRepRanges, outranksTopSet, topSetCandidates } from '../feed/top-set';
 import {
   ForbiddenException,
   Injectable,
@@ -242,7 +242,13 @@ export class WorkoutSocialService {
             ? (set.durationSeconds ?? 0)
             : (set.weightKg ?? 0);
       let top: WorkoutSet | null = null;
-      for (const set of candidates) if (!top || scoreOf(set) > scoreOf(top)) top = set;
+      for (const set of candidates) {
+        const beats =
+          type === 'weight_reps'
+            ? (held: WorkoutSet) => outranksTopSet(set, held)
+            : (held: WorkoutSet) => scoreOf(set) > scoreOf(held);
+        if (!top || beats(top)) top = set;
+      }
       return top?.id ?? null;
     };
     return {

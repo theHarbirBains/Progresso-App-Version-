@@ -2,7 +2,7 @@ import type { MeasurementType, MovementType } from '../exercises/movementTypes';
 import type { TrainingComfort } from '../lib/api';
 import { bestLoggedSet, loggedSets } from './setValues';
 import { beatsBestTopSet, NO_BEST_TOP_SET, withSets, type PRFigures } from './topSetPRs';
-import { topLoggedSet } from './topSetRule';
+import { reachesRange, topLoggedSet } from './topSetRule';
 import type { SetRecord } from './workoutQueries';
 
 // Progressive overload, worked out from sets already logged. Nothing here stores anything or
@@ -267,7 +267,7 @@ export function allTimeBest(input: {
       achievedAt: null,
     })),
   ];
-  const inRange = candidates.filter((c) => c.reps >= range.min && c.reps <= range.max);
+  const inRange = candidates.filter((c) => reachesRange(c.reps, range));
   let best: (typeof candidates)[number] | null = null;
   for (const candidate of inRange.length > 0 ? inRange : candidates) {
     if (

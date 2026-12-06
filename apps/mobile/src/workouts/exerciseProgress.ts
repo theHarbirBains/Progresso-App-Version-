@@ -1,5 +1,6 @@
 import type { RepRange } from './progression';
 import { workingSets } from './exerciseHistoryGrouping';
+import { reachesRange } from './topSetRule';
 import type { HistoricalSet } from './exerciseHistoryQueries';
 
 // Pure, deterministic derivations over raw historical sets -- no estimation,
@@ -13,20 +14,23 @@ export interface ChartPoint {
 
 /**
  * Each workout's top set of the exercise, chronologically ascending -- never a drop set: the
- * heaviest with its reps in `range` (the person's for it), and where none is, the heaviest
- * (Harbir's call, 2026-12-03). No range: the heaviest.
+ * heaviest reaching `range` (the person's for it -- past its top included, topSetRule's
+ * reachesRange), and where none does, the heaviest; as heavy, more reps. No range: the heaviest.
  */
 function bestSetPerOccurrence(sets: HistoricalSet[], range: RepRange | null): HistoricalSet[] {
   const bestByOccurrence = new Map<string, HistoricalSet>();
   const inRangeByOccurrence = new Map<string, HistoricalSet>();
   for (const s of workingSets(sets)) {
-    const current = bestByOccurrence.get(s.workoutExerciseId);
-    if (!current || s.weightKg > current.weightKg) {
+    // Heavier, or as heavy for more reps (topLoggedSet's order).
+    const beats = (held: HistoricalSet | undefined) =>
+      !held || s.weightKg > held.weightKg || (s.weightKg === held.weightKg && s.reps > held.reps);
+    if (beats(bestByOccurrence.get(s.workoutExerciseId))) {
       bestByOccurrence.set(s.workoutExerciseId, s);
     }
-    if (range && s.reps >= range.min && s.reps <= range.max) {
-      const held = inRangeByOccurrence.get(s.workoutExerciseId);
-      if (!held || s.weightKg > held.weightKg) inRangeByOccurrence.set(s.workoutExerciseId, s);
+    if (range && reachesRange(s.reps, range)) {
+      if (beats(inRangeByOccurrence.get(s.workoutExerciseId))) {
+        inRangeByOccurrence.set(s.workoutExerciseId, s);
+      }
     }
   }
   for (const [occurrence, set] of inRangeByOccurrence) bestByOccurrence.set(occurrence, set);

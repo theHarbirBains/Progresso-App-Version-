@@ -1,4 +1,4 @@
-import { loadRepRanges, topSetCandidates } from './top-set';
+import { loadRepRanges, outranksTopSet, topSetCandidates } from './top-set';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import type { MeasurementType } from '../exercises/movement-type';
 import { FollowsService, type FollowUserSummary } from '../follows/follows.service';
@@ -387,7 +387,8 @@ export class FeedService {
         completedExerciseCount += 1;
         const type = row.info.measurementType;
         // Same rule as the app's topLoggedSet: sets in set order, the first best wins -- for
-        // weight and reps, among those in the author's rep range for it, if any are.
+        // weight and reps, among those reaching the author's rep range for it, if any do, as
+        // heavy going to more reps.
         const ordered = [...completed].sort((x, y) => x.setIndex - y.setIndex);
         const candidates =
           type === 'weight_reps'
@@ -395,7 +396,11 @@ export class FeedService {
             : ordered;
         let top = candidates[0]!;
         for (const set of candidates) {
-          if (score(set, type) > score(top, type)) top = set;
+          if (
+            type === 'weight_reps' ? outranksTopSet(set, top) : score(set, type) > score(top, type)
+          ) {
+            top = set;
+          }
         }
         topSets.push({
           exerciseId: row.info.exerciseId,

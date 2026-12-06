@@ -63,17 +63,29 @@ async function readRepRanges(client: Client, ids: string[]): Promise<RangeFor> {
 }
 
 /**
- * The sets a weighted exercise's top set is picked from (Harbir's call, 2026-12-03): those with
- * their reps in the range -- or, with none in it (or no range known), all of them, so the top set
- * is the heaviest within the person's rep range, else the heaviest.
+ * The sets a weighted exercise's top set is picked from (Harbir's calls, 2026-12-03 and
+ * 2026-12-05): those reaching the range -- at least its bottom, past its top included (more reps
+ * is never a worse set) -- or, with none reaching it (or no range known), all of them, so the top
+ * set is the heaviest reaching the person's rep range, else the heaviest. The app's topLoggedSet.
  */
 export function topSetCandidates<T extends { reps: number | null }>(
   sets: T[],
   range: RepRange | null,
 ): T[] {
   if (!range) return sets;
-  const inRange = sets.filter(
-    (set) => set.reps !== null && set.reps >= range.min && set.reps <= range.max,
-  );
-  return inRange.length > 0 ? inRange : sets;
+  const reaching = sets.filter((set) => set.reps !== null && set.reps >= range.min);
+  return reaching.length > 0 ? reaching : sets;
+}
+
+/**
+ * Whether a weighted set outranks the top set so far: heavier, or as heavy for more reps (the
+ * first logged keeps a full tie).
+ */
+export function outranksTopSet(
+  set: { weightKg: number | null; reps: number | null },
+  top: { weightKg: number | null; reps: number | null },
+): boolean {
+  const weight = set.weightKg ?? 0;
+  const topWeight = top.weightKg ?? 0;
+  return weight > topWeight || (weight === topWeight && (set.reps ?? 0) > (top.reps ?? 0));
 }

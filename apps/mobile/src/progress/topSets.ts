@@ -1,4 +1,4 @@
-import { NO_RANGES, type RangeFor } from '../workouts/topSetRule';
+import { NO_RANGES, reachesRange, type RangeFor } from '../workouts/topSetRule';
 import type { MachineDetails } from '../exercises/machineDetails';
 import type { MuscleGroup } from '../exercises/muscleGroups';
 import type { HistoricalSetWithExercise } from '../workouts/allExerciseHistoryQueries';
@@ -58,7 +58,7 @@ export function computeTopSets(
   for (const s of workingSets(history)) {
     if (better(s, anyByExercise.get(s.exerciseId))) anyByExercise.set(s.exerciseId, rowOf(s));
     const range = rangeFor(s.exerciseId);
-    if (range && s.reps >= range.min && s.reps <= range.max) {
+    if (range && reachesRange(s.reps, range)) {
       if (better(s, inRangeByExercise.get(s.exerciseId))) {
         inRangeByExercise.set(s.exerciseId, rowOf(s));
       }

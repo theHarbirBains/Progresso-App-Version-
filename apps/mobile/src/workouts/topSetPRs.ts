@@ -1,6 +1,7 @@
 import type { MeasurementType } from '../exercises/movementTypes';
 import type { RepRange } from './progression';
 import { loggedSets } from './setValues';
+import { reachesRange } from './topSetRule';
 import type { SetRecord } from './workoutQueries';
 
 /**
@@ -31,12 +32,9 @@ export interface BestTopSet<T extends PRFigures = PRFigures> {
 
 export const NO_BEST_TOP_SET: BestTopSet<never> = { inRange: null, any: null };
 
+// "In the range" for a top set: reaching it, past its top included (topSetRule's reachesRange).
 const inRangeOf = (set: PRFigures, type: MeasurementType, range: RepRange | null) =>
-  type === 'weight_reps' &&
-  range !== null &&
-  set.reps !== null &&
-  set.reps >= range.min &&
-  set.reps <= range.max;
+  type === 'weight_reps' && range !== null && reachesRange(set.reps, range);
 
 /** Which of two sets is better: heavier, then more reps; at bodyweight more reps; timed longer. */
 function compare(a: PRFigures, b: PRFigures, type: MeasurementType): number {
