@@ -626,6 +626,34 @@ export function FeedScreen({ navigation }: Props) {
   const nextDone = !themeLoading && (activeWorkoutSplitId === null || nextSettled);
   const settled = startsKnown || (!initialLoading && liveKnown && nextDone && social.loaded);
   const showPage = useShowAllAtOnce(settled);
+  // Feed's one hero -- a workout going, the next split day, or Start a Workout with no split (or
+  // none of its days) -- carries the greeting and today's steps across its top.
+  const heroShown =
+    showPage &&
+    (liveHero !== undefined || (showNextWorkout && nextPlan !== null) || showStartWorkout);
+  // The greeting, with today's steps on its right lined up with its two lines -- in the hero, or on
+  // its own while there's none.
+  const greeting = (inCard: boolean) => (
+    <FeedGreeting
+      displayName={displayName}
+      inCard={inCard}
+      aside={(headlineHeight) => (
+        <DailyStepsWidget
+          steps={steps}
+          headlineHeight={headlineHeight}
+          // Health's tab while it's in the app; while it's hidden, only Connect does anything.
+          onOpen={
+            HEALTH_TAB_OPEN
+              ? () => goToSection(navigation, 'ProgressOverview', { section: 'Health' })
+              : steps.access === 'notAsked'
+                ? connectSteps
+                : undefined
+          }
+          openLabel={HEALTH_TAB_OPEN ? 'Opens your steps.' : 'Connects Apple Health.'}
+        />
+      )}
+    />
+  );
   // Opening the app, the launch mark waits for this first page and fades straight into it
   // (lib/launchHold.ts) -- today's steps in too (or known not to come), so nothing beside the
   // greeting comes in after.
@@ -776,31 +804,17 @@ export function FeedScreen({ navigation }: Props) {
         ) : null}
       </BubbleMenu>
 
-      <FeedGreeting
-        displayName={displayName}
-        aside={
-          <DailyStepsWidget
-            steps={steps}
-            // Health's tab while it's in the app; while it's hidden, only Connect does anything.
-            onOpen={
-              HEALTH_TAB_OPEN
-                ? () => goToSection(navigation, 'ProgressOverview', { section: 'Health' })
-                : steps.access === 'notAsked'
-                  ? connectSteps
-                  : undefined
-            }
-            openLabel={HEALTH_TAB_OPEN ? 'Opens your steps.' : 'Connects Apple Health.'}
-          />
-        }
-      />
+      {/* No hero to sit in (still being read): the greeting on its own. */}
+      {showPage && !heroShown ? greeting(false) : null}
 
-      {!showPage ? <SkeletonCards testID="feed-loading" heights={[200, 220, 220]} /> : null}
+      {!showPage ? <SkeletonCards testID="feed-loading" heights={[280, 220, 220]} /> : null}
 
       <RiseInGroup>
         {showPage && liveHero ? (
           <Arrive rises={risesIn}>
             <FeedHeroCard
               testID={liveHero.testID}
+              greeting={greeting(true)}
               status="live"
               title={liveHero.title}
               detail={
@@ -831,6 +845,7 @@ export function FeedScreen({ navigation }: Props) {
             <TutorialTarget id="feed.next">
               <FeedHeroCard
                 testID="feed-next-workout"
+                greeting={greeting(true)}
                 status="next"
                 title={nextPlan.day.name}
                 // Its muscles -- never the day before it (Harbir's call, 2026-12-05).
@@ -856,6 +871,7 @@ export function FeedScreen({ navigation }: Props) {
             <TutorialTarget id="feed.next">
               <FeedHeroCard
                 testID="feed-start-workout"
+                greeting={greeting(true)}
                 title="Start a Workout"
                 detail={noNextDayLine}
                 actionLabel="Start Workout"

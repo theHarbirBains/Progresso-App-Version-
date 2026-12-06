@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '../design/Button';
 import { Card } from '../design/Card';
@@ -12,6 +13,8 @@ import { WorkoutPlanPreview } from './WorkoutPlanPreview';
 
 interface Props {
   testID: string;
+  /** Across its top, over a hairline: Feed's greeting, with today's steps (FeedGreeting). */
+  greeting?: ReactNode;
   title: string;
   /** Over the title, as an amber pill: the day up next, or a workout under way. */
   status?: 'next' | 'live' | null;
@@ -65,10 +68,14 @@ function StatusPill({
  * "Up next" pill, its name large, its muscles, and its plan as an attempt card: each exercise with
  * a box per planned set and last time's figure faint inside -- or, while one is going, that one
  * to resume ("In progress"). The whole card is the one tap target; its button is shown for the
- * eye, its own touches off.
+ * eye, its own touches off. With a `greeting` (Harbir's call, 2026-12-06: the greeting and the
+ * workout "one aesthetic piece"), that's across the top over a hairline -- its steps a button of
+ * their own -- so VoiceOver reads the greeting, the steps and the workout as three, the workout
+ * still opening it.
  */
 export function FeedHeroCard({
   testID,
+  greeting,
   title,
   status,
   detail,
@@ -79,8 +86,8 @@ export function FeedHeroCard({
   accessibilityLabel,
 }: Props) {
   const { accent } = useAppTheme();
-  return (
-    <Card hero testID={testID} onPress={onPress} accessibilityLabel={accessibilityLabel}>
+  const body = (
+    <>
       {status ? (
         <StatusPill
           status={status}
@@ -108,11 +115,43 @@ export function FeedHeroCard({
           <PrimaryButton label={actionLabel} onPress={() => undefined} />
         </Glow>
       </View>
+    </>
+  );
+  if (!greeting) {
+    return (
+      <Card hero testID={testID} onPress={onPress} accessibilityLabel={accessibilityLabel}>
+        {body}
+      </Card>
+    );
+  }
+  // The card holds a button of its own (the steps), so it isn't one element: the workout is.
+  return (
+    <Card hero testID={testID} onPress={onPress} accessible={false}>
+      {greeting}
+      <View style={styles.rule} />
+      <View
+        testID={`${testID}-body`}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'activate') onPress();
+        }}
+      >
+        {body}
+      </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  // Between the greeting and the workout: one piece, two parts.
+  rule: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.hairline,
+    marginVertical: spacing.lg,
+  },
   // The status pill: its light sweeps across inside it, clipped to its round ends.
   pill: {
     flexDirection: 'row',

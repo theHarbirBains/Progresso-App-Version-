@@ -1058,6 +1058,47 @@ describe('FeedScreen -- greeting', () => {
     expect(greeting.props.children).toBe(greetingFor(new Date(), 'Harbir').headline);
     expect(greeting.props.accessibilityRole).toBe('header');
   });
+
+  it('sits across the top of the next workout, over it, as one piece', async () => {
+    mockFetchWorkoutSplitDetail.mockResolvedValue(oneDaySplit);
+    mockFetchLastWorkoutSplitDayId.mockResolvedValue(null);
+    renderScreen();
+
+    const card = await screen.findByTestId('feed-next-workout');
+    expect(within(card).getByTestId('feed-greeting')).toHaveTextContent(
+      greetingFor(new Date(), 'Harbir').line,
+      { exact: false },
+    );
+    // Once, in the card -- never again above it.
+    expect(screen.getAllByTestId('feed-greeting')).toHaveLength(1);
+    // The workout is the one button VoiceOver opens; the greeting is read as itself.
+    expect(card.props.accessible).toBe(false);
+    const body = screen.getByTestId('feed-next-workout-body');
+    expect(body.props.accessibilityRole).toBe('button');
+    expect(body.props.accessibilityLabel).toMatch(/^Next workout: Push/);
+    fireEvent(body, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(mockNavigate).toHaveBeenCalledWith('NewWorkout');
+  });
+
+  it('sits in Start a Workout the same way, with no split chosen', async () => {
+    mockFetchMyProfile.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@example.com',
+      role: 'user',
+      displayName: 'Harbir Bains',
+      username: null,
+      weightUnit: 'kg',
+      workoutAccentColor: null,
+      nutritionAccentColor: null,
+      avatarUrl: null,
+      activeWorkoutSplitId: null,
+    });
+    renderScreen();
+
+    const card = await screen.findByTestId('feed-start-workout');
+    expect(within(card).getByTestId('feed-greeting-headline')).toBeTruthy();
+    expect(screen.getAllByTestId('feed-greeting')).toHaveLength(1);
+  });
 });
 
 describe('FeedScreen -- Next Workout widget', () => {
@@ -1091,7 +1132,9 @@ describe('FeedScreen -- Next Workout widget', () => {
 
     const card = await screen.findByTestId('feed-start-workout');
     expect(card).toHaveTextContent(/Start a Workout.*No split chosen yet/);
-    expect(card.props.accessibilityLabel).toBe('Start a workout. No split chosen yet');
+    expect(screen.getByTestId('feed-start-workout-body').props.accessibilityLabel).toBe(
+      'Start a workout. No split chosen yet',
+    );
     expect(screen.queryByTestId('feed-next-workout')).toBeNull();
     expect(mockFetchWorkoutSplitDetail).not.toHaveBeenCalled();
     // The same hero: Meet Day's raised surface, with the amber button (the theme's accent).
@@ -1497,7 +1540,7 @@ describe('FeedScreen -- Daily Steps', () => {
     expect(screen.getByTestId('feed-greeting')).toBeTruthy();
   });
 
-  it("shows today's steps beside the greeting, against the 7-day average, and hands them to the Home Screen widget", async () => {
+  it("shows today's steps beside the greeting -- the count alone -- and hands them to the Home Screen widget", async () => {
     jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(2);
     jest
       .mocked(queryStatisticsForQuantity)
@@ -1513,14 +1556,12 @@ describe('FeedScreen -- Daily Steps', () => {
     await waitFor(() =>
       expect(screen.getByTestId('feed-daily-steps-count')).toHaveTextContent('8,412'),
     );
-    expect(screen.getByTestId('feed-daily-steps-note')).toHaveTextContent('7-day avg 9,000');
-    // Hidden from VoiceOver: the widget's label says it.
+    // No average and no bar (Harbir's call, 2026-12-06): STEPS and the count.
+    expect(widget).toHaveTextContent(/STEPS\s*8,412$/);
     expect(
-      screen.getByTestId('feed-daily-steps-bar', { includeHiddenElements: true }),
-    ).toBeTruthy();
-    expect(widget.props.accessibilityLabel).toMatch(
-      /Daily steps: 8,412 today, 93% of your 7-day average of 9,000\. Opens your steps\./,
-    );
+      screen.queryByTestId('feed-daily-steps-bar', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(widget.props.accessibilityLabel).toBe('Daily steps: 8,412 today. Opens your steps.');
     expect(jest.mocked(stepsWidget.updateTimeline).mock.calls.at(-1)?.[0][0].props.steps).toBe(
       '8,412',
     );
@@ -1541,23 +1582,6 @@ describe('FeedScreen -- Daily Steps', () => {
         },
       }),
     );
-  });
-
-  it('shows the count alone when the average cannot be read', async () => {
-    jest.mocked(getRequestStatusForAuthorization).mockResolvedValue(2);
-    jest
-      .mocked(queryStatisticsForQuantity)
-      .mockResolvedValue({ sumQuantity: { unit: 'count', quantity: 1200 }, sources: [] } as never);
-    jest.mocked(queryStatisticsCollectionForQuantity).mockRejectedValue(new Error('busy'));
-    renderScreen();
-
-    await waitFor(() =>
-      expect(screen.getByTestId('feed-daily-steps-count')).toHaveTextContent('1,200'),
-    );
-    expect(screen.getByTestId('feed-daily-steps-note')).toHaveTextContent('Today');
-    expect(
-      screen.queryByTestId('feed-daily-steps-bar', { includeHiddenElements: true }),
-    ).toBeNull();
   });
 
   it('says Connect until Apple Health is asked, and reads it again on coming back', async () => {
@@ -1626,9 +1650,9 @@ describe('FeedScreen -- Daily Steps', () => {
     });
     renderScreen();
 
-    expect(await screen.findByTestId('feed-daily-steps-note')).toHaveTextContent(
-      'Health unavailable',
+    expect(await screen.findByTestId('feed-daily-steps-count')).toHaveTextContent('—');
+    expect(screen.getByTestId('feed-daily-steps').props.accessibilityLabel).toMatch(
+      /^Daily steps\. Apple Health couldn’t be reached\./,
     );
-    expect(screen.getByTestId('feed-daily-steps-count')).toHaveTextContent('—');
   });
 });

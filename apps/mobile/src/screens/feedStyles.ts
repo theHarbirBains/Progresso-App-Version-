@@ -9,18 +9,19 @@ export const feedStyles = StyleSheet.create({
   content: {
     gap: widgetGap,
   },
-  // The greeting at the top (feed/FeedGreeting.tsx): straight on the photo, its words lined up
-  // with the cards' own text below it, and a little more room under it than between widgets.
+  // The greeting (feed/FeedGreeting.tsx) with no hero to sit in: straight on the background, its
+  // words lined up with the cards' own text below it, and a little more room under it than
+  // between widgets.
   greeting: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
   },
   // With the Daily Steps widget beside it: the words take the rest of the row, the widget its
-  // own width on the right, the two centred on each other.
+  // own width on the right, both from the top so the widget's lines meet the greeting's.
   greetingRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     paddingRight: 0,
   },
@@ -40,7 +41,6 @@ export const feedStyles = StyleSheet.create({
   },
   greetingLine: {
     ...typeScale.subhead,
-    marginTop: 2,
   },
 
   // The "Next Workout" widget pinned above everything else -- the redesign's
