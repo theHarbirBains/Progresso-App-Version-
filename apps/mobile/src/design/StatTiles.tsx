@@ -1,0 +1,281 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
+import { useReduceMotionPreference } from '../navigation/navigationTransitions';
+import { useAppTheme } from '../theme/appThemeContext';
+import { Press } from './Press';
+import { RollingNumber } from './RollingNumber';
+import { Text } from './Text';
+import { colors, radii, spacing, typeScale } from './theme';
+
+/** One square widget: what it is, its figure, and a quiet line on what it's against. */
+export interface StatTile {
+  key: string;
+  /** What it is, a word or three ("Workouts", "Avg pace"). */
+  label: string;
+  /** The figure, already formatted ("4", "1h 20m", "100 × 8"), in mono -- or "—" with none. */
+  value: string;
+  /** A quieter unit after it ("kg", "steps", " of 5"). */
+  unit?: string;
+  /** Under the figure: what it's against or when ("3 last week", "Within your usual"). */
+  note?: string | null;
+  /** The one figure on a page that matters most, in the accent. */
+  accent?: boolean;
+  /** Across both columns, the height of one square: a hero, or a figure that needs the room. */
+  wide?: boolean;
+  /** Something drawn beside a wide tile's figure (a ring). */
+  beside?: ReactNode;
+  /** Opens what it's about; a tile that opens nothing is still. */
+  onPress?: () => void;
+  /** What VoiceOver says, where the label, figure and note don't read well together. */
+  accessibilityLabel?: string;
+  testID?: string;
+}
+
+/** How far apart each tile starts as a grid arrives, and the most any waits. */
+const STEP_MS = 55;
+const MOST_MS = 440;
+/** Where a tile rises from as it arrives. */
+const RISE = 14;
+
+/**
+ * Square widgets (Harbir's ask, 2026-12-05: "relevant and related stats in the form of square
+ * widgets ... instead of a list going down"): two to a row, each a quiet raised square -- its label
+ * at the top, its figure in mono at the foot with its note under it, like an iPhone widget. A wide
+ * tile takes a whole row at one square's height. An odd one out keeps its square, never stretched.
+ * `arrive`: the grid's first showing rises in, a tile at a time, its figures rolling into place
+ * (Health's load-in); under Reduce Motion they're simply there.
+ */
+export function StatTiles({
+  tiles,
+  title,
+  arrive = false,
+  firstIndex = 0,
+  testID,
+}: {
+  tiles: readonly StatTile[];
+  /** A heading over the grid (title3), where the page has more than one. */
+  title?: string;
+  arrive?: boolean;
+  /** Where this grid's tiles come in a page's arrival, so a second grid follows the first. */
+  firstIndex?: number;
+  testID?: string;
+}) {
+  if (tiles.length === 0) return null;
+  // Rows: a wide tile alone, the rest two by two.
+  const rows: StatTile[][] = [];
+  for (const tile of tiles) {
+    const last = rows[rows.length - 1];
+    if (tile.wide || !last || last.length === 2 || last[0]!.wide) rows.push([tile]);
+    else last.push(tile);
+  }
+  let index = firstIndex;
+  return (
+    <View testID={testID} style={styles.grid}>
+      {title ? (
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      ) : null}
+      {rows.map((row) => (
+        <View key={row.map((tile) => tile.key).join('+')} style={styles.row}>
+          {row.map((tile) => (
+            <Arrival key={tile.key} index={index++} arrive={arrive} wide={tile.wide}>
+              <Tile tile={tile} roll={arrive} />
+            </Arrival>
+          ))}
+          {/* An odd one out keeps its square. */}
+          {row.length === 1 && !row[0]!.wide ? <View style={styles.cell} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Tile({ tile, roll }: { tile: StatTile; roll: boolean }) {
+  const accent = useAppTheme().accent.accent;
+  const valueStyle = [styles.value, tile.accent && { color: accent }];
+  const spoken =
+    tile.accessibilityLabel ??
+    [tile.label, `${tile.value}${tile.unit ? ` ${tile.unit.trim()}` : ''}`, tile.note]
+      .filter(Boolean)
+      .join(', ');
+  const figure = (
+    <View style={styles.figureRow}>
+      {roll ? (
+        <RollingNumber
+          testID={tile.testID ? `${tile.testID}-value` : undefined}
+          value={tile.value}
+          style={valueStyle}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        />
+      ) : (
+        <Text
+          testID={tile.testID ? `${tile.testID}-value` : undefined}
+          style={valueStyle}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {tile.value}
+        </Text>
+      )}
+      {tile.unit ? (
+        <Text style={styles.unit} numberOfLines={1}>
+          {tile.unit}
+        </Text>
+      ) : null}
+    </View>
+  );
+  const body = (
+    <>
+      <Text style={styles.label} numberOfLines={2}>
+        {tile.label}
+      </Text>
+      <View style={tile.beside ? styles.footWide : undefined}>
+        <View style={styles.foot}>
+          {figure}
+          {tile.note ? (
+            <Text
+              testID={tile.testID ? `${tile.testID}-note` : undefined}
+              style={styles.note}
+              numberOfLines={2}
+            >
+              {tile.note}
+            </Text>
+          ) : null}
+        </View>
+        {tile.beside}
+      </View>
+    </>
+  );
+  return tile.onPress ? (
+    <Press
+      testID={tile.testID}
+      onPress={tile.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={spoken}
+      style={styles.tile}
+    >
+      {body}
+    </Press>
+  ) : (
+    <View testID={tile.testID} style={styles.tile} accessible accessibilityLabel={spoken}>
+      {body}
+    </View>
+  );
+}
+
+/** A tile's place in the grid, rising in on the grid's first showing where asked. */
+function Arrival({
+  index,
+  arrive,
+  wide,
+  children,
+}: {
+  index: number;
+  arrive: boolean;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  const reduceMotion = useReduceMotionPreference();
+  const moves = arrive && !reduceMotion;
+  const shown = useRef(new Animated.Value(moves ? 0 : 1)).current;
+  useEffect(() => {
+    if (!moves) return undefined;
+    // Critically damped: it settles, never bounces -- nothing was thrown.
+    const rise = Animated.spring(shown, {
+      toValue: 1,
+      delay: Math.min(index * STEP_MS, MOST_MS),
+      stiffness: 210,
+      damping: 29,
+      mass: 1,
+      useNativeDriver: true,
+    });
+    rise.start();
+    return () => rise.stop();
+    // Once, as the grid first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <Animated.View
+      style={[
+        wide ? styles.wideCell : styles.cell,
+        moves && {
+          opacity: shown.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1] }),
+          transform: [
+            { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [RISE, 0] }) },
+            { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: {
+    gap: spacing.sm,
+  },
+  title: {
+    ...typeScale.title3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  cell: {
+    flex: 1,
+    aspectRatio: 1,
+  },
+  // A whole row at one square's height (two squares and the gap between).
+  wideCell: {
+    flex: 1,
+    aspectRatio: 2.05,
+  },
+  tile: {
+    flex: 1,
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surfaceLift,
+  },
+  label: {
+    ...typeScale.footnote,
+    fontFamily: typeScale.label.fontFamily,
+    color: colors.textSecondary,
+  },
+  footWide: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  foot: {
+    flexShrink: 1,
+    gap: 2,
+  },
+  figureRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+  },
+  value: {
+    ...typeScale.figureL,
+    color: colors.textPrimary,
+    flexShrink: 1,
+  },
+  unit: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+  note: {
+    ...typeScale.footnote,
+    color: colors.textMuted,
+  },
+});

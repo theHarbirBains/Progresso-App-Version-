@@ -1,27 +1,21 @@
 import { NO_RANGES, type RangeFor } from '../workouts/topSetRule';
 import { useMemo, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { AnimatedBar } from '../design/AnimatedBar';
-import { FigureLine } from '../design/FigureLine';
+import { ScrollView, View } from 'react-native';
 import { HeroFigure } from '../design/StatStrip';
+import { StatTiles, type StatTile } from '../design/StatTiles';
 import { Text } from '../design/Text';
-import { colors } from '../design/theme';
-import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { machineLine } from '../exercises/machineDetails';
 import { formatWeightKg, fromKg } from '../lib/units';
-import { withAlpha } from '../theme/accentColor';
 import type { RootStackScreenProps } from '../navigation/types';
 import type {
   ExerciseHistoryGroup,
   HistoricalSetWithExercise,
 } from '../workouts/allExerciseHistoryQueries';
-import type { OneRepMaxWithExercise } from '../workouts/prSummaryQueries';
 import { formatShortDate } from '../workouts/workoutFormat';
 import type { WorkoutSummary } from '../workouts/workoutQueries';
 import { computeLifetimeMilestones } from './allTimeMilestones';
-import { computeLifetimeVolumeKg, rankExercisesByVolume } from './lifetimeStats';
+import { computeLifetimeVolumeKg } from './lifetimeStats';
 import type { LifetimeStats } from './lifetimeStats';
-import { computeMuscleGroupVolumeKg } from './muscleGroupProgress';
 import { ProgressEmptyState } from './ProgressEmptyState';
 import { progressStyles as styles } from './progressStyles';
 import { computeTopSets } from './topSets';
@@ -29,7 +23,6 @@ import { computeTopSets } from './topSets';
 type Navigation = RootStackScreenProps<'ProgressOverview'>['navigation'];
 
 const TOP_RECORDS_LIMIT = 4;
-const TOP_EXERCISES_LIMIT = 5;
 
 interface Props {
   groups: ExerciseHistoryGroup[];
@@ -40,9 +33,7 @@ interface Props {
   lifetimeStats: LifetimeStats;
   totalCompletedSets: number;
   totalPRs: number;
-  oneRepMaxes: OneRepMaxWithExercise[];
   weightUnit: 'kg' | 'lb';
-  accentColor: string;
   navigation: Navigation;
   /** Inside Progress's Overview page, which scrolls it with its switch: no scroll of its own. */
   embedded?: boolean;
@@ -70,7 +61,7 @@ function Part({
   children: ReactNode;
 }) {
   return (
-    <View testID={testID} style={styles.part}>
+    <View testID={testID} style={[styles.part, styles.partInStack]}>
       <View style={styles.partHead}>
         <Text style={styles.partTitle} accessibilityRole="header">
           {title}
@@ -82,15 +73,19 @@ function Part({
   );
 }
 
-// Magnitude in chalk (Meet Day): nothing here is chosen, so no bar is in the accent.
-const BAR = withAlpha(colors.chalk, 0.45);
+/** "212h" -- or "45m" under an hour. */
+function hoursText(minutes: number): string {
+  if (minutes < 60) return `${Math.round(minutes)}m`;
+  return `${Math.floor(minutes / 60).toLocaleString()}h`;
+}
 
-// Overview's All Time (Meet Day): a lifetime view built entirely from data every other Progress
-// section already fetches/derives (real workout history, real PRs, real per-exercise/muscle-group
-// aggregation) -- no new query, no fabricated numbers, and no decorative banner or placeholder for
-// comparisons there's no data for. It leads with the workouts as its one big figure, the rest in a
-// strip under it, then its parts as sections on hairlines: the heaviest lifts, each muscle group's
-// volume as a bar in chalk, the top exercises by volume, and the highlights with their dates.
+/**
+ * Overview's All Time (Harbir's ask, 2026-12-05: simpler, square widgets, no bar charts): a
+ * lifetime view built entirely from data every other Progress section already fetches/derives --
+ * no new query, no fabricated numbers. It leads with the workouts as its one big figure, then its
+ * square widgets: sets, weight lifted, records and time trained; the heaviest lifts, each opening
+ * its exercise; and the highlights with their dates.
+ */
 export function AllTimeSection({
   groups,
   rangeFor = NO_RANGES,
@@ -99,22 +94,22 @@ export function AllTimeSection({
   lifetimeStats,
   totalCompletedSets,
   totalPRs,
-  oneRepMaxes,
   weightUnit,
-  accentColor,
   navigation,
   embedded = false,
 }: Props) {
   // Its own scroll, or (embedded) its parts for the page's.
   const frame = (children: ReactNode) =>
     embedded ? (
-      <View testID="progress-all-time-scroll">{children}</View>
+      <View testID="progress-all-time-scroll" style={styles.allTimeStack}>
+        {children}
+      </View>
     ) : (
       <ScrollView
         keyboardDismissMode="on-drag"
         testID="progress-all-time-scroll"
         style={styles.sectionFill}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={[styles.allTimeStack, { paddingBottom: 32 }]}
         showsVerticalScrollIndicator={false}
       >
         {children}
@@ -127,12 +122,6 @@ export function AllTimeSection({
         .sort((a, b) => b.weightKg - a.weightKg)
         .slice(0, TOP_RECORDS_LIMIT),
     [history, rangeFor],
-  );
-  const muscleGroupVolume = useMemo(() => computeMuscleGroupVolumeKg(history), [history]);
-  const maxMuscleGroupVolumeKg = muscleGroupVolume[0]?.volumeKg ?? 0;
-  const topExercises = useMemo(
-    () => rankExercisesByVolume(groups).slice(0, TOP_EXERCISES_LIMIT),
-    [groups],
   );
   const milestones = useMemo(
     () => computeLifetimeMilestones(completedWorkouts, history, weightUnit),
@@ -151,11 +140,53 @@ export function AllTimeSection({
     );
   }
 
+  const totals: StatTile[] = [
+    {
+      key: 'sets',
+      testID: 'progress-all-time-stat-sets',
+      label: 'Working sets',
+      value: totalCompletedSets.toLocaleString(),
+    },
+    {
+      key: 'volume',
+      testID: 'progress-all-time-stat-volume',
+      label: 'Weight lifted',
+      value: formatVolume(totalVolumeKg, weightUnit),
+      unit: weightUnit,
+    },
+    {
+      key: 'prs',
+      testID: 'progress-all-time-stat-prs',
+      label: totalPRs === 1 ? 'Record' : 'Records',
+      value: totalPRs.toLocaleString(),
+      note: '1 rep maxes and best sets',
+    },
+    {
+      key: 'time',
+      testID: 'progress-all-time-stat-time',
+      label: 'Time trained',
+      value: hoursText(lifetimeStats.totalMinutes),
+    },
+  ];
+  const lifts: StatTile[] = topRecords.map((record) => ({
+    key: record.exerciseId,
+    testID: `progress-all-time-pr-${record.exerciseId}`,
+    label: record.exerciseName,
+    value: `${formatWeight(record.weightKg, weightUnit)} ${weightUnit} × ${record.reps}`,
+    // Which machine it was on, as the Exercise Library names it: gym and handle.
+    note: machineLine(record),
+    onPress: () =>
+      navigation.navigate('ProgressExerciseDetail', {
+        exerciseId: record.exerciseId,
+        exerciseName: record.exerciseName,
+      }),
+  }));
+
   return frame(
     <>
       <HeroFigure
         testID="progress-all-time-stat-workouts"
-        value={String(lifetimeStats.totalWorkouts)}
+        value={lifetimeStats.totalWorkouts.toLocaleString()}
         label={
           <Text style={styles.heroNote}>
             {lifetimeStats.totalWorkouts === 1 ? 'Workout' : 'Workouts'} ·{' '}
@@ -166,124 +197,9 @@ export function AllTimeSection({
           </Text>
         }
       />
-      {/* Its figures as one line under it (not a strip of columns), then straight on to the
-          records themselves. */}
-      <FigureLine
-        testID="progress-all-time-figures"
-        style={styles.figureLine}
-        figures={[
-          {
-            testID: 'progress-all-time-stat-sets',
-            value: totalCompletedSets.toLocaleString(),
-            words: totalCompletedSets === 1 ? 'set' : 'sets',
-          },
-          {
-            testID: 'progress-all-time-stat-volume',
-            value: `${formatVolume(totalVolumeKg, weightUnit)} ${weightUnit}`,
-            words: 'lifted',
-          },
-          {
-            testID: 'progress-all-time-stat-prs',
-            value: totalPRs.toLocaleString(),
-            words: totalPRs === 1 ? 'record' : 'records',
-          },
-        ]}
-      />
-
-      {topRecords.length > 0 ? (
-        <Part testID="progress-all-time-prs" title="Heaviest Lifts">
-          {topRecords.map((record) => {
-            // Which machine it was on, as the Exercise Library shows it: photo, gym, handle.
-            const machine = machineLine(record);
-            return (
-              <Pressable
-                key={record.exerciseId}
-                testID={`progress-all-time-pr-${record.exerciseId}`}
-                style={({ pressed }) => [styles.row, styles.rowRule, pressed && styles.rowPressed]}
-                onPress={() =>
-                  navigation.navigate('ProgressExerciseDetail', {
-                    exerciseId: record.exerciseId,
-                    exerciseName: record.exerciseName,
-                  })
-                }
-                accessibilityRole="button"
-              >
-                <ExercisePhoto
-                  testID={`progress-all-time-pr-${record.exerciseId}-photo`}
-                  uri={record.photoUrl}
-                  name={record.exerciseName}
-                  size={40}
-                />
-                <View style={styles.rowBody}>
-                  <Text style={styles.rowName} numberOfLines={2}>
-                    {record.exerciseName}
-                  </Text>
-                  {machine ? (
-                    <Text
-                      testID={`progress-all-time-pr-${record.exerciseId}-machine`}
-                      style={styles.rowMeta}
-                      numberOfLines={1}
-                    >
-                      {machine}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={styles.rowValue}>
-                  {formatWeight(record.weightKg, weightUnit)} {weightUnit} × {record.reps}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </Part>
-      ) : null}
-
-      {muscleGroupVolume.length > 0 ? (
-        <Part testID="progress-all-time-muscle-volume" title="Muscle Group Volume">
-          {muscleGroupVolume.map((mg) => {
-            const percent = maxMuscleGroupVolumeKg > 0 ? mg.volumeKg / maxMuscleGroupVolumeKg : 0;
-            return (
-              <View
-                key={mg.group}
-                testID={`progress-all-time-muscle-${mg.group}`}
-                style={styles.barRow}
-                accessible
-                accessibilityLabel={`${mg.label}, ${formatVolume(mg.volumeKg, weightUnit)} ${weightUnit}`}
-              >
-                <View style={styles.barRowLine}>
-                  <Text style={styles.barRowLabel}>{mg.label}</Text>
-                  <Text style={styles.barRowValue}>
-                    {formatVolume(mg.volumeKg, weightUnit)} {weightUnit}
-                  </Text>
-                </View>
-                <AnimatedBar fraction={percent} color={BAR} />
-              </View>
-            );
-          })}
-        </Part>
-      ) : null}
-
-      {topExercises.length > 0 ? (
-        <Part
-          testID="progress-all-time-top-exercises"
-          title="Top Exercises"
-          subtitle="By total volume"
-        >
-          {topExercises.map((exercise, index) => (
-            <View
-              key={exercise.exerciseId}
-              testID={`progress-all-time-top-exercise-${exercise.exerciseId}`}
-              style={[styles.row, styles.rowRule]}
-            >
-              <Text style={styles.rowRank}>{index + 1}</Text>
-              <Text style={[styles.rowName, styles.rowBody]} numberOfLines={2}>
-                {exercise.exerciseName}
-              </Text>
-              <Text style={styles.rowValue}>
-                {formatVolume(exercise.volumeKg, weightUnit)} {weightUnit}
-              </Text>
-            </View>
-          ))}
-        </Part>
+      <StatTiles testID="progress-all-time-figures" tiles={totals} />
+      {lifts.length > 0 ? (
+        <StatTiles testID="progress-all-time-prs" title="Heaviest Lifts" tiles={lifts} />
       ) : null}
 
       {milestones.length > 0 ? (

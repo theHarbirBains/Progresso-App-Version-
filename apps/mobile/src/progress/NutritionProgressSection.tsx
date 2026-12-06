@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { AnimatedBar } from '../design/AnimatedBar';
 import { TextButton } from '../design/Button';
 import { ListRow } from '../design/ListRow';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonRows } from '../design/Skeleton';
-import { FigureLine } from '../design/FigureLine';
-import { HeroFigure } from '../design/StatStrip';
+import { StatTiles } from '../design/StatTiles';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
 import { dayFromKey, dayKey } from '../lib/dayKey';
 import { fetchIntakeForRange, type Intake } from '../nutrition/foodLogQueries';
-import { MacroRows } from '../nutrition/MacroRows';
 import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { wholeFigure, wholeFigureText } from '../nutrition/wholeFigures';
 import { progressStyles } from './progressStyles';
@@ -29,6 +26,13 @@ const RANGES: { label: string; value: Range; days: number | null }[] = [
 
 /** A day's calories count as on target when no more than this share off it. */
 const TOLERANCE = 0.1;
+
+/** The macros' widgets, in the Nutrition screen's order. */
+const MACROS = [
+  { key: 'protein', label: 'Protein' },
+  { key: 'carbs', label: 'Carbs' },
+  { key: 'fat', label: 'Fat' },
+] as const;
 
 export interface NutritionDay {
   key: string;
@@ -101,10 +105,10 @@ interface Props {
 
 /**
  * Progress's nutrition, All Time's second tab: all of it, or the last week, month or three months.
- * First the average logged day, as the Nutrition screen draws a day -- the calorie ring with the
- * average day's calories against the daily target, and protein, carbs and fat as rows of the way
- * to theirs -- then the days logged (out of the range's days, or all of them) and the days within
- * 10% of the calorie target, and, for a range, every logged day, newest first, each opening that
+ * First the average logged day as square widgets (Harbir's ask, 2026-12-05) -- its calories,
+ * protein, carbs and fat, each against its target where one's set -- then the days logged (out of
+ * the range's days, or all of them) and the days within 10% of the calorie target, and, for a
+ * range, every logged day, newest first, each opening that
  * day in Nutrition History. All Time opens on Nutrition History instead of listing every day. A
  * day with nothing logged is never counted: averages are over the days food was logged.
  */
@@ -181,73 +185,60 @@ export function NutritionProgressSection({
         </Text>
       ) : (
         <>
-          <View testID="progress-nutrition-average" style={styles.average}>
-            <Text style={progressStyles.partTitle} accessibilityRole="header">
-              Average Day
-            </Text>
-            {/* Calories a day on average lead, as the big figure -- the Nutrition screen's hero. */}
-            <HeroFigure
-              testID="progress-nutrition-calories"
-              value={wholeFigureText(average.calories)}
-              label={
-                goals?.calories != null
-                  ? `cal a day on average · target ${wholeFigureText(goals.calories)}`
-                  : 'cal a day on average'
-              }
-              accessibilityLabel={
-                goals?.calories != null
-                  ? `${wholeFigure(average.calories)} of ${wholeFigure(goals.calories)} calories a day on average`
-                  : `${wholeFigure(average.calories)} calories a day on average`
-              }
-            />
-            {goals?.calories != null && goals.calories > 0 ? (
-              <AnimatedBar
-                testID="progress-nutrition-calorie-bar"
-                height={8}
-                fraction={average.calories / goals.calories}
-                color={accentColor}
-                lit={average.calories >= goals.calories}
-              />
-            ) : null}
-            <View style={styles.macros}>
-              <MacroRows
-                testIDPrefix="progress-nutrition-"
-                spokenSuffix="a day on average"
-                accentColor={accentColor}
-                macros={[
-                  {
-                    key: 'protein',
-                    label: 'Protein',
-                    consumed: average.proteinG,
-                    goal: goals?.proteinG ?? null,
-                  },
-                  {
-                    key: 'carbs',
-                    label: 'Carbs',
-                    consumed: average.carbsG,
-                    goal: goals?.carbsG ?? null,
-                  },
-                  { key: 'fat', label: 'Fat', consumed: average.fatG, goal: goals?.fatG ?? null },
-                ]}
-              />
-            </View>
-          </View>
-
-          {/* The days behind the average, as one line -- a day without a target isn't counted
-              either way, so with none set the line says only the days logged. */}
-          <FigureLine
-            figures={[
+          {/* The average day as square widgets (Harbir's ask, 2026-12-05: no bars): calories and
+              the three macros, each against its target where one's set. */}
+          <StatTiles
+            testID="progress-nutrition-average"
+            title="Average Day"
+            tiles={[
               {
-                value: span !== null ? `${days.length} of ${span}` : days.length.toLocaleString(),
-                words: days.length === 1 && span === null ? 'day logged' : 'days logged',
+                key: 'calories',
+                testID: 'progress-nutrition-calories',
+                label: 'Calories',
+                value: wholeFigureText(average.calories),
+                note: goals?.calories != null ? `Target ${wholeFigureText(goals.calories)}` : null,
+                accessibilityLabel:
+                  goals?.calories != null
+                    ? `${wholeFigure(average.calories)} of ${wholeFigure(goals.calories)} calories a day on average`
+                    : `${wholeFigure(average.calories)} calories a day on average`,
+              },
+              ...MACROS.map(({ key, label }) => {
+                const consumed = wholeFigure(average[`${key}G`]);
+                const goal = goals?.[`${key}G`] ?? null;
+                return {
+                  key,
+                  testID: `progress-nutrition-${key}`,
+                  label,
+                  value: String(consumed),
+                  unit: 'g',
+                  note: goal !== null ? `Target ${wholeFigure(goal)} g` : null,
+                  accessibilityLabel:
+                    goal !== null
+                      ? `${label}, ${consumed} of ${wholeFigure(goal)} grams a day on average`
+                      : `${label}, ${consumed} grams a day on average`,
+                };
+              }),
+            ]}
+          />
+
+          {/* The days behind the average -- a day without a target isn't counted either way, so
+              with none set it's the days logged alone. */}
+          <StatTiles
+            tiles={[
+              {
+                key: 'logged',
                 testID: 'progress-nutrition-logged',
+                label: 'Days logged',
+                value: span !== null ? `${days.length} of ${span}` : days.length.toLocaleString(),
               },
               ...(withTarget.length > 0
                 ? [
                     {
-                      value: `${withTarget.filter(onTarget).length} of ${withTarget.length}`,
-                      words: 'on calories',
+                      key: 'on-target',
                       testID: 'progress-nutrition-on-target',
+                      label: 'On calories',
+                      value: `${withTarget.filter(onTarget).length} of ${withTarget.length}`,
+                      note: 'Within 10% of target',
                     },
                   ]
                 : []),
@@ -261,8 +252,7 @@ export function NutritionProgressSection({
                   year: 'numeric',
                 })}. `
               : ''}
-            Averages are over the days with food logged. On target is within 10% of the daily
-            calorie target.
+            Averages are over the days with food logged.
           </Text>
 
           {range === 'all' ? (
@@ -324,8 +314,7 @@ export function NutritionProgressSection({
   );
 }
 
-// Meet Day (section 5): the average day's calories as the big figure with its bar, the three
-// macros as a strip, the days logged and on target as one line, then the days.
+// The average day's four widgets, the days logged and on target as two more, then the days.
 const styles = StyleSheet.create({
   content: {
     gap: spacing.lg,
@@ -333,12 +322,6 @@ const styles = StyleSheet.create({
   },
   embedded: {
     gap: spacing.lg,
-  },
-  average: {
-    gap: spacing.md,
-  },
-  macros: {
-    marginTop: spacing.xs,
   },
   caption: {
     ...typeScale.footnote,

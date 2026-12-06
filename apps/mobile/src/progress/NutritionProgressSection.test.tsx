@@ -6,7 +6,6 @@ import { fetchNutritionGoals } from '../nutrition/nutritionGoalQueries';
 import { NutritionGoalsProvider } from '../nutrition/NutritionGoalsProvider';
 import { dayKey } from '../lib/dayKey';
 import { expectNoBareText } from '../testUtils/expectNoBareText';
-import { ConsistencyBlock } from './ConsistencyBlock';
 import { NutritionProgressSection, averageDay, nutritionDays } from './NutritionProgressSection';
 
 jest.mock('../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
@@ -97,7 +96,7 @@ describe('NutritionProgressSection', () => {
     const { onOpenHistory } = renderSection();
 
     expect(await screen.findByTestId('progress-nutrition-logged')).toHaveTextContent(
-      /^2 days logged$/,
+      /Days logged.*2$/,
     );
     expect(
       screen.getByTestId('progress-nutrition-range-all').props.accessibilityState.selected,
@@ -105,27 +104,22 @@ describe('NutritionProgressSection', () => {
     // Read from the very first log, up to the end of today.
     const [, start] = (fetchIntakeForRange as jest.Mock).mock.calls[0]!;
     expect((start as Date).getTime()).toBe(0);
-    // 2,225 cal, 120 g protein, 250.5 g carbs and 70.5 g fat a day -- each rounded down.
-    // The average day's calories lead, as the big figure (Meet Day), with its bar -- lit, since
-    // the average reached the target.
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('progress-nutrition-calories', { includeHiddenElements: true }),
-      ).toHaveTextContent('2,225'),
+    // 2,225 cal, 120 g protein, 250.5 g carbs and 70.5 g fat a day -- each rounded down -- as
+    // square widgets, each against its target; no bars.
+    expect(screen.getByTestId('progress-nutrition-calories-value')).toHaveTextContent('2,225');
+    expect(screen.getByTestId('progress-nutrition-calories-note')).toHaveTextContent(
+      'Target 2,000',
     );
-    expect(screen.getByTestId('progress-nutrition-average')).toHaveTextContent(
-      /cal a day on average · target 2,000/,
-    );
-    expect(
-      screen.getByTestId('progress-nutrition-calorie-bar-lit', { includeHiddenElements: true }),
-    ).toBeTruthy();
-    expect(screen.getByTestId('progress-nutrition-protein-consumed')).toHaveTextContent('120');
-    expect(screen.getByTestId('progress-nutrition-protein-goal')).toHaveTextContent('/150 g');
-    expect(screen.getByTestId('progress-nutrition-carbs-consumed')).toHaveTextContent('250');
-    expect(screen.getByTestId('progress-nutrition-fat-consumed')).toHaveTextContent('70');
-    expect(screen.getByTestId('progress-nutrition-fat-row').props.accessibilityLabel).toBe(
+    expect(screen.getByTestId('progress-nutrition-protein-value')).toHaveTextContent('120');
+    expect(screen.getByTestId('progress-nutrition-protein-note')).toHaveTextContent('Target 150 g');
+    expect(screen.getByTestId('progress-nutrition-carbs-value')).toHaveTextContent('250');
+    expect(screen.getByTestId('progress-nutrition-fat-value')).toHaveTextContent('70');
+    expect(screen.getByTestId('progress-nutrition-fat').props.accessibilityLabel).toBe(
       'Fat, 70 of 70 grams a day on average',
     );
+    expect(
+      screen.queryByTestId('progress-nutrition-calorie-bar', { includeHiddenElements: true }),
+    ).toBeNull();
     expect(screen.getByTestId('progress-nutrition-on-target')).toHaveTextContent(/1 of 2/);
     expect(screen.getByTestId('progress-nutrition-note')).toHaveTextContent(/^Since /);
     // Every day there is is Nutrition History's to list.
@@ -171,62 +165,11 @@ describe('NutritionProgressSection', () => {
     );
   });
 
-  it('shows the macros with no bar or target when there is none', async () => {
+  it('shows the macros with no target when there is none', async () => {
     (fetchIntakeForRange as jest.Mock).mockResolvedValue([log(0, 1950, 140, 240, 65)]);
     renderSection();
 
-    expect(await screen.findByTestId('progress-nutrition-protein-consumed')).toHaveTextContent(
-      '140',
-    );
-    expect(screen.queryByTestId('progress-nutrition-protein-goal')).toBeNull();
-    expect(
-      screen.queryByTestId('progress-nutrition-protein-bar', { includeHiddenElements: true }),
-    ).toBeNull();
-  });
-});
-
-describe('ConsistencyBlock', () => {
-  it('counts the weeks that reached the weekly goal over the last 12', () => {
-    render(
-      <ConsistencyBlock
-        // The first workout long ago, so all twelve weeks count (weeks before an account's first
-        // workout don't -- see ConsistencyBlock.test.tsx).
-        workouts={[
-          { performedAt: ago(0) },
-          { performedAt: ago(0) },
-          { performedAt: ago(21) },
-          { performedAt: ago(200) },
-        ]}
-        weeklyGoal={2}
-        accentColor="#E8A33D"
-        onOpenHistory={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByTestId('progress-consistency-goal')).toHaveTextContent(
-      '1 of the last 12 weeks reached your goal of 2 a week',
-    );
-    // This week's two, and three over twelve weeks; no line graph.
-    expect(screen.getByTestId('progress-consistency-this-week')).toHaveTextContent(/^2/);
-    expect(screen.getByTestId('progress-consistency-average')).toHaveTextContent(/^0.3/);
-    expect(screen.queryByTestId('progress-consistency-chart')).toBeNull();
-  });
-
-  it('just shows workouts a week without a goal, and links to the workouts', () => {
-    const onOpenHistory = jest.fn();
-    render(
-      <ConsistencyBlock
-        workouts={[]}
-        weeklyGoal={null}
-        accentColor="#E8A33D"
-        onOpenHistory={onOpenHistory}
-      />,
-    );
-
-    expect(screen.getByTestId('progress-consistency-goal')).toHaveTextContent(
-      'Workouts a week, the last 12 weeks',
-    );
-    fireEvent.press(screen.getByTestId('progress-consistency-history'));
-    expect(onOpenHistory).toHaveBeenCalled();
+    expect(await screen.findByTestId('progress-nutrition-protein-value')).toHaveTextContent('140');
+    expect(screen.queryByTestId('progress-nutrition-protein-note')).toBeNull();
   });
 });

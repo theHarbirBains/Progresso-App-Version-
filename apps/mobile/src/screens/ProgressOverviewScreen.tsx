@@ -25,9 +25,7 @@ import { TutorialTarget, useOfferTutorial } from '../tutorials/TutorialProvider'
 import { useShowAllAtOnce } from '../lib/useShowAllAtOnce';
 import { useWeeklySummaries } from '../progress/useWeeklySummaries';
 import { WeeklySummaryBlock } from '../progress/WeeklySummaryBlock';
-import { ConsistencyBlock } from '../progress/ConsistencyBlock';
 import { NutritionProgressSection } from '../progress/NutritionProgressSection';
-import { useProfile } from '../profile/ProfileProvider';
 import { ProgressHeader } from '../progress/ProgressHeader';
 import { CrossFade } from '../design/CrossFade';
 import { ownProgressSections, type ProgressSection } from '../progress/progressSections';
@@ -203,7 +201,6 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
     if (askedFor === 'AllTime') setOverviewView('allTime');
   }, [asked, askedFor]);
   const membership = useMembership();
-  const { profile } = useProfile();
   // A top set opened to fix it (Top Sets' pencil); saving reads the history and PRs again.
   const [editing, setEditing] = useState<TopSetToEdit | null>(null);
   // This week's and last week's summaries, read once as Progress opens.
@@ -300,9 +297,7 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                     lifetimeStats={lifetimeStats}
                     totalCompletedSets={workingSets(history).length}
                     totalPRs={totalPRs}
-                    oneRepMaxes={oneRepMaxes}
                     weightUnit={weightUnit}
-                    accentColor={theme.accent}
                     navigation={navigation}
                   />
                 ) : overviewView === 'nutrition' && membership.nutrition ? (
@@ -317,26 +312,12 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                   <OverviewSection
                     embedded
                     groups={groups}
-                    oneRepMaxes={oneRepMaxes}
-                    exerciseRecords={exerciseRecords}
-                    weightUnit={weightUnit}
-                    accentColor={theme.accent}
-                    navigation={navigation}
-                    onViewAllMilestones={() => setOverviewView('allTime')}
                     top={
                       <WeeklySummaryBlock
                         summaries={weekSummaries}
                         error={weekError}
                         weightUnit={weightUnit}
-                        weeks={(weeksAgo) => (
-                          <ConsistencyBlock
-                            workouts={completedWorkouts}
-                            weeklyGoal={profile?.workoutFrequencyDays ?? null}
-                            accentColor={theme.accent}
-                            onOpenHistory={() => navigation.navigate('WorkoutHistory')}
-                            selectedWeeksAgo={weeksAgo}
-                          />
-                        )}
+                        workouts={completedWorkouts}
                       />
                     }
                   />

@@ -135,9 +135,7 @@ export function ClientProgressTab({
                 lifetimeStats={lifetimeStats}
                 totalCompletedSets={workingSets(allSetHistory).length}
                 totalPRs={totalPRs}
-                oneRepMaxes={oneRepMaxes}
                 weightUnit={weightUnit}
-                accentColor={accent}
                 navigation={navigation}
               />
             ) : null}

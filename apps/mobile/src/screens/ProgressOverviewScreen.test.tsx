@@ -475,35 +475,17 @@ describe('ProgressOverviewScreen shell', () => {
     expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/2/);
   });
 
-  it('draws no line graph anywhere on Overview -- the weeks are bars', async () => {
+  it('draws no chart anywhere on Overview -- the week is its days and square widgets', async () => {
     mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
     renderScreen();
     await screen.findByTestId('progress-overview-scroll');
 
     expect(screen.queryByTestId('progress-overview-view-details')).toBeNull();
     expect(screen.queryByTestId('progress-consistency-chart')).toBeNull();
-    expect(screen.getByTestId('progress-consistency-bars')).toBeTruthy();
-    expect(screen.getByTestId('progress-consistency-this-week')).toBeTruthy();
-  });
-
-  it('switches to All Time when "View All" is pressed on the Recent Milestones card', async () => {
-    mockFetchAllExerciseHistory.mockResolvedValue(benchHistory);
-    // A weighted exercise's PR is its true 1RM.
-    mockFetchAllOneRepMaxes.mockResolvedValue([
-      {
-        exerciseId: 'ex-bench',
-        exerciseName: 'Bench Press',
-        weightKg: 120,
-        achievedAt: '2026-02-15T12:00:00Z',
-        sourceSetId: 'set-1',
-      },
-    ]);
-    renderScreen();
-    await screen.findByTestId('progress-overview-scroll');
-
-    fireEvent.press(screen.getByTestId('progress-overview-view-all-milestones'));
-
-    expect(await screen.findByTestId('progress-all-time-scroll')).toBeTruthy();
+    expect(screen.queryByTestId('progress-consistency-bars')).toBeNull();
+    expect(await screen.findByTestId('weekly-summary-days')).toBeTruthy();
+    // Its records are All Time's: no Recent Milestones.
+    expect(screen.queryByTestId('progress-overview-view-all-milestones')).toBeNull();
   });
 });
 
@@ -665,7 +647,9 @@ describe('ProgressOverviewScreen -- Weekly Summary', () => {
 
     expect(await screen.findByTestId('weekly-summary-workouts')).toHaveTextContent(/1/);
     expect(screen.getByTestId('weekly-summary-avg-calories')).toHaveTextContent(/1,900/);
-    expect(screen.getByTestId('weekly-summary-calorie-days')).toHaveTextContent(/1 of 1/);
+    expect(screen.getByTestId('weekly-summary-avg-calories')).toHaveTextContent(
+      /1 of 1 days on target/,
+    );
     expect(screen.getByTestId('weekly-summary-lift-ex-bench')).toHaveTextContent(/100 kg × 5/);
 
     // From four weeks before last Monday, to next Monday.

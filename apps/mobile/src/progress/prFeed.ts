@@ -33,9 +33,7 @@ export interface PRFeedRow {
  * Every personal record Progresso shows -- a weighted exercise's true 1RM (its PR: never the
  * heaviest at another rep count, Harbir's call 2026-12-03) and a bodyweight or timed exercise's
  * most reps or longest time (all database-maintained, see prSummaryQueries.ts) -- merged into one
- * feed, most recent first. The single shared derivation behind both PRsSection (the full list)
- * and OverviewSection's "Recent Milestones" (the newest few), so the merge/sort logic exists in
- * exactly one place.
+ * feed, most recent first: PRsSection's list, the merge/sort logic in exactly one place.
  */
 export function mergeAndSortPRs(
   oneRepMaxes: OneRepMaxWithExercise[],

@@ -50,8 +50,7 @@ interface Props {
 // Every personal record Progresso currently tracks: rep-count PRs, true
 // 1RMs and most-reps / longest records (all database-maintained, see
 // prSummaryQueries.ts), merged into one
-// feed sorted by when they were achieved (mergeAndSortPRs, shared with
-// OverviewSection's "Recent Milestones"). The record-type distinction shown
+// feed sorted by when they were achieved (mergeAndSortPRs). The record-type distinction shown
 // per row is exactly what the data supports -- nothing invented. Section 12
 // (Shareable Progress) lives here, next to the most recent record, reusing
 // the existing ShareWorkout flow by resolving a PR's source set back to the

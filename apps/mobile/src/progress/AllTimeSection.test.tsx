@@ -92,9 +92,7 @@ function renderAllTime(overrides: Partial<Parameters<typeof AllTimeSection>[0]> 
       lifetimeStats={lifetimeStats}
       totalCompletedSets={history.length}
       totalPRs={oneRepMaxes.length}
-      oneRepMaxes={oneRepMaxes}
       weightUnit="kg"
-      accentColor="#2F80FF"
       navigation={navigation}
       {...overrides}
     />,
@@ -119,39 +117,32 @@ describe('AllTimeSection', () => {
     expect(screen.queryByText(/Keep going/)).toBeNull();
   });
 
-  it('shows real lifetime stats -- never Total Calories', () => {
+  it('shows real lifetime stats as square widgets -- never Total Calories', () => {
     renderAllTime();
 
     expect(screen.getByTestId('progress-all-time-stat-workouts')).toHaveTextContent(/18/);
-    expect(screen.getByTestId('progress-all-time-stat-sets')).toHaveTextContent(/2/);
-    expect(screen.getByTestId('progress-all-time-stat-volume')).toHaveTextContent(/1,200 kg/);
-    expect(screen.getByTestId('progress-all-time-stat-prs')).toHaveTextContent(/1/);
+    expect(screen.getByTestId('progress-all-time-stat-sets-value')).toHaveTextContent('2');
+    expect(screen.getByTestId('progress-all-time-stat-volume-value')).toHaveTextContent('1,200');
+    expect(screen.getByTestId('progress-all-time-stat-volume')).toHaveTextContent(/kg/);
+    expect(screen.getByTestId('progress-all-time-stat-prs-value')).toHaveTextContent('1');
+    expect(screen.getByTestId('progress-all-time-stat-time')).toBeTruthy();
     expect(screen.queryByText(/Total Calories/)).toBeNull();
     expect(screen.queryByText(/calor/i)).toBeNull();
   });
 
-  it('shows the heaviest lifts using the real Top Set data, heaviest first', () => {
+  it('shows the heaviest lifts using the real Top Set data, heaviest first, with their machine', () => {
     renderAllTime();
 
-    const card = screen.getByTestId('progress-all-time-prs');
-    expect(card).toHaveTextContent(/Heaviest Lifts/);
+    expect(screen.getByTestId('progress-all-time-prs')).toHaveTextContent(/Heaviest Lifts/);
     expect(screen.getByTestId('progress-all-time-pr-ex-2')).toHaveTextContent(/Barbell Squat/);
-    expect(screen.getByTestId('progress-all-time-pr-ex-2')).toHaveTextContent(/140/);
-  });
-
-  it("shows each record's photo, gym and handle, as the library does", () => {
-    renderAllTime();
-
-    expect(screen.getByTestId('progress-all-time-pr-ex-2-machine')).toHaveTextContent(
+    expect(screen.getByTestId('progress-all-time-pr-ex-2-value')).toHaveTextContent(/140/);
+    expect(screen.getByTestId('progress-all-time-pr-ex-2-note')).toHaveTextContent(
       'Fit4Less Downtown · Safety squat bar',
     );
-    fireEvent.press(screen.getByTestId('progress-all-time-pr-ex-2-photo-zoom'));
-    expect(screen.getByTestId('progress-all-time-pr-ex-2-photo-lightbox')).toBeTruthy();
-    expect(screen.getByTestId('progress-all-time-pr-ex-1-photo')).toHaveTextContent('B');
-    expect(screen.queryByTestId('progress-all-time-pr-ex-1-machine')).toBeNull();
+    expect(screen.queryByTestId('progress-all-time-pr-ex-1-note')).toBeNull();
   });
 
-  it('navigates to exercise detail when a personal record is pressed', () => {
+  it('navigates to exercise detail when a heaviest lift is pressed', () => {
     renderAllTime();
 
     fireEvent.press(screen.getByTestId('progress-all-time-pr-ex-1'));
@@ -162,37 +153,19 @@ describe('AllTimeSection', () => {
     });
   });
 
-  it('shows Muscle Group Volume using real per-muscle-group volume totals', () => {
+  it("has no bar charts or ranked lists -- the muscles are the Muscles tab's", () => {
     renderAllTime();
 
-    const card = screen.getByTestId('progress-all-time-muscle-volume');
-    expect(card).toHaveTextContent(/Muscle Group Volume/);
-    expect(screen.getByTestId('progress-all-time-muscle-quadriceps')).toHaveTextContent(/700 kg/);
-    expect(screen.getByTestId('progress-all-time-muscle-chest')).toHaveTextContent(/500 kg/);
+    expect(screen.queryByTestId('progress-all-time-muscle-volume')).toBeNull();
+    expect(screen.queryByTestId('progress-all-time-top-exercises')).toBeNull();
   });
 
-  it('shows Avg Workouts/Week instead of a fabricated streak, and its figures as one line', () => {
+  it('shows Avg Workouts/Week instead of a fabricated streak', () => {
     renderAllTime();
 
     expect(screen.getByTestId('progress-all-time-stat-frequency')).toHaveTextContent(/3\.5/);
-    // Sets, weight lifted and records under the big figure as words -- no strip of columns, and
-    // no count of exercises (it changes nothing).
-    expect(screen.getByTestId('progress-all-time-figures')).toHaveTextContent(
-      /2 sets · 1,200 kg lifted · 1 record/,
-    );
     expect(screen.queryByTestId('progress-all-time-stat-exercises')).toBeNull();
     expect(screen.queryByText(/Workout Streak/)).toBeNull();
-  });
-
-  it('shows Top Exercises ranked by real lifetime volume', () => {
-    renderAllTime();
-
-    const card = screen.getByTestId('progress-all-time-top-exercises');
-    expect(card).toHaveTextContent(/Top Exercises/);
-    expect(card).toHaveTextContent(/By total volume/);
-    expect(screen.getByTestId('progress-all-time-top-exercise-ex-2')).toHaveTextContent(
-      /Barbell Squat/,
-    );
   });
 
   it('shows Progress Highlights built from real milestones', () => {

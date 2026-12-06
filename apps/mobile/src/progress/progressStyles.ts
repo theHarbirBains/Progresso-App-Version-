@@ -49,6 +49,14 @@ export const progressStyles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.hairlineStrong,
   },
+  // A part in a stack that spaces its own parts (All Time's).
+  partInStack: {
+    marginTop: 0,
+  },
+  // All Time's figures, widgets and parts, 20pt apart.
+  allTimeStack: {
+    gap: spacing.xl,
+  },
   partFirst: {
     marginTop: 0,
     paddingTop: 0,

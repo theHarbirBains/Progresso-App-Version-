@@ -7,8 +7,8 @@ import type { TrainerClient } from '../lib/api';
 import { withAlpha } from '../theme/accentColor';
 import { ClientAvatar } from './ClientAvatar';
 import { ClientBody, type BodyChange } from './ClientBody';
-import { lastTrainedText, type ClientTraining } from './clientTraining';
-import { WeekStrip } from './WeekStrip';
+import { lastTrainedText, weekSpoken, type ClientTraining } from './clientTraining';
+import { WeekStrip } from '../design/WeekStrip';
 
 /**
  * The top of a client's page (TrainerClientDetailScreen), centred as a profile's: their framed
@@ -98,7 +98,11 @@ export function ClientProfileTop({
 
       {canLog ? (
         <View testID="trainer-client-week" style={styles.week}>
-          <WeekStrip week={training.week} testID="trainer-client-week-days" />
+          <WeekStrip
+            week={training.week}
+            spoken={weekSpoken(training.week)}
+            testID="trainer-client-week-days"
+          />
           <Text testID="trainer-client-last-trained" style={styles.weekLine}>
             {weekLine}
           </Text>

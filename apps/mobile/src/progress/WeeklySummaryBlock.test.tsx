@@ -74,55 +74,74 @@ describe('WeeklySummaryBlock', () => {
     expect(screen.getByTestId('weekly-summary-week-lastWeek')).not.toBeDisabled();
   });
 
-  it('leads with the workout days as its one big figure, the weeks around it under it', () => {
-    const weeks = jest.fn(() => null);
-    renderBlock({ weeks });
+  it('leads with the workout days as its one big figure, the days trained under it -- no bars', () => {
+    renderBlock({
+      workouts: [
+        { performedAt: new Date(2026, 9, 19, 9).toISOString() },
+        { performedAt: new Date(2026, 9, 21, 7).toISOString() },
+        // Last week's: not this week's.
+        { performedAt: new Date(2026, 9, 14, 9).toISOString() },
+      ],
+      now: NOW,
+    });
 
     expect(screen.getByTestId('weekly-summary-workout-days')).toHaveTextContent('3 of 4');
-    // This week's bar is the one in the accent; stepping back, last week's.
-    expect(weeks).toHaveBeenLastCalledWith(0);
+    // Monday to Sunday, the days trained filled.
+    expect(screen.getByTestId('weekly-summary-days-0-trained')).toBeTruthy();
+    expect(screen.getByTestId('weekly-summary-days-2-trained')).toBeTruthy();
+    expect(screen.queryByTestId('weekly-summary-days-1-trained')).toBeNull();
+    expect(screen.getByTestId('weekly-summary-days').props.accessibilityLabel).toBe(
+      'Trained Monday and Wednesday',
+    );
+    expect(screen.queryByTestId('progress-consistency-chart')).toBeNull();
+
     fireEvent.press(screen.getByTestId('weekly-summary-week-lastWeek'));
-    expect(weeks).toHaveBeenLastCalledWith(1);
+    expect(screen.getByTestId('weekly-summary-days').props.accessibilityLabel).toBe(
+      'Trained Wednesday',
+    );
     expect(screen.getByTestId('weekly-summary-week-thisWeek')).not.toBeDisabled();
   });
 
-  it('shows training against the weekly goal, and nutrition over the days food was logged', () => {
-    renderBlock();
+  it('shows the training as widgets against last week, and nutrition over the days logged', () => {
+    renderBlock({
+      summaries: {
+        ...summaries,
+        lastWeek: {
+          range: LAST_WEEK,
+          summary: { ...busyWeek, training: { ...busyWeek.training, workouts: 2, sets: 30 } },
+        },
+      },
+    });
 
-    expect(screen.getByTestId('weekly-summary-workout-days')).toHaveTextContent(/3 of 4/);
-    expect(screen.getByTestId('weekly-summary-sets')).toHaveTextContent(/48/);
-    expect(screen.getByTestId('weekly-summary-avg-calories')).toHaveTextContent(/2,067/);
-    expect(screen.getByTestId('weekly-summary-avg-protein')).toHaveTextContent(/150g/);
-    expect(screen.getByTestId('weekly-summary-calorie-days')).toHaveTextContent(/2 of 3/);
-    expect(screen.getByTestId('weekly-summary-protein-days')).toHaveTextContent(/2 of 3/);
-    expect(screen.getByTestId('weekly-summary-logged-days')).toHaveTextContent(
-      'Out of 3 days with food logged · 6,200 of 14,000 cal for the week',
+    expect(screen.getByTestId('weekly-summary-workouts-value')).toHaveTextContent('3');
+    expect(screen.getByTestId('weekly-summary-workouts-note')).toHaveTextContent('2 last week');
+    expect(screen.getByTestId('weekly-summary-sets-value')).toHaveTextContent('48');
+    expect(screen.getByTestId('weekly-summary-sets-note')).toHaveTextContent('30 last week');
+    expect(screen.getByTestId('weekly-summary-muscles-value')).toHaveTextContent('1');
+    expect(screen.getByTestId('weekly-summary-muscles-note')).toHaveTextContent(
+      'Most: Chest, 14 sets',
+    );
+    expect(screen.getByTestId('weekly-summary-avg-calories-value')).toHaveTextContent('2,067');
+    expect(screen.getByTestId('weekly-summary-avg-calories-note')).toHaveTextContent(
+      '2 of 3 days on target',
+    );
+    expect(screen.getByTestId('weekly-summary-avg-protein-value')).toHaveTextContent('150');
+    expect(screen.getByTestId('weekly-summary-avg-protein-note')).toHaveTextContent(
+      '2 of 3 days on target',
     );
   });
 
-  it('shows sets per muscle group against the weeks before, and the main lifts in the chosen unit', () => {
+  it("shows the main lifts' top sets in the chosen unit, against the weeks before", () => {
     renderBlock({ weightUnit: 'lb' });
 
-    expect(screen.getByTestId('weekly-summary-group-chest')).toHaveTextContent(/14 sets/);
-    expect(screen.getByTestId('weekly-summary-group-chest')).toHaveTextContent(/4-week avg 10/);
-    expect(screen.getByTestId('weekly-summary-lift-bench')).toHaveTextContent(/187.4 lb × 6/);
-    expect(screen.getByTestId('weekly-summary-lift-bench')).toHaveTextContent(
-      /Best of the 4 weeks before: 181.9 lb × 8/,
+    expect(screen.getByTestId('weekly-summary-strength')).toHaveTextContent(/Top Lifts/);
+    expect(screen.getByTestId('weekly-summary-lift-bench-value')).toHaveTextContent('187.4 lb × 6');
+    expect(screen.getByTestId('weekly-summary-lift-bench-note')).toHaveTextContent(
+      'Before: 181.9 lb × 8',
     );
-    expect(screen.getByTestId('weekly-summary-lift-squat')).toHaveTextContent(/First in 4 weeks/);
-  });
-
-  it("shows each lift's photo, gym and handle, as the library does", () => {
-    renderBlock();
-
-    expect(screen.getByTestId('weekly-summary-lift-bench-machine')).toHaveTextContent(
-      'Fit4Less Downtown · Wide grip bar',
+    expect(screen.getByTestId('weekly-summary-lift-squat-note')).toHaveTextContent(
+      'First in 4 weeks',
     );
-    fireEvent.press(screen.getByTestId('weekly-summary-lift-bench-photo-zoom'));
-    expect(screen.getByTestId('weekly-summary-lift-bench-photo-lightbox')).toBeTruthy();
-    // A built-in with neither: its first letter, and no machine line.
-    expect(screen.getByTestId('weekly-summary-lift-squat-photo')).toHaveTextContent('S');
-    expect(screen.queryByTestId('weekly-summary-lift-squat-machine')).toBeNull();
   });
 
   it('switches to last week, which says when nothing was logged', () => {
@@ -158,10 +177,10 @@ describe('WeeklySummaryBlock', () => {
     });
 
     expect(screen.getByTestId('weekly-summary-workout-days')).toHaveTextContent(/^3/);
-    expect(screen.queryByTestId('weekly-summary-calorie-days')).toBeNull();
-    expect(screen.getByTestId('weekly-summary-logged-days')).toHaveTextContent(
-      'Out of 3 days with food logged',
+    expect(screen.getByTestId('weekly-summary-avg-calories-note')).toHaveTextContent(
+      '3 days logged',
     );
+    expect(screen.queryByTestId('weekly-summary-avg-protein-note')).toBeNull();
   });
 
   it('shows the loading and error states', () => {

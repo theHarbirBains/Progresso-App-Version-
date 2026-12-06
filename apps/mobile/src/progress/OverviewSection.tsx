@@ -1,51 +1,23 @@
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { TextButton } from '../design/Button';
-import { Text } from '../design/Text';
-import type { RootStackScreenProps } from '../navigation/types';
 import type { ExerciseHistoryGroup } from '../workouts/allExerciseHistoryQueries';
-import type {
-  ExerciseRecordWithExercise,
-  OneRepMaxWithExercise,
-} from '../workouts/prSummaryQueries';
-import { mergeAndSortPRs } from './prFeed';
-import { PRFeedRecordRow } from './PRRow';
 import { ProgressEmptyState } from './ProgressEmptyState';
 import { progressStyles as styles } from './progressStyles';
 
-type Navigation = RootStackScreenProps<'ProgressOverview'>['navigation'];
-
-const RECENT_MILESTONES_LIMIT = 3;
-// Stable, so the milestones aren't rebuilt on every render when a caller passes none.
-const EMPTY_RECORDS: ExerciseRecordWithExercise[] = [];
-
 interface Props {
   groups: ExerciseHistoryGroup[];
-  oneRepMaxes: OneRepMaxWithExercise[];
-  /** A bodyweight or timed exercise's most reps / longest time. */
-  exerciseRecords?: ExerciseRecordWithExercise[];
-  weightUnit: 'kg' | 'lb';
-  accentColor: string;
-  navigation: Navigation;
-  /** Shows All Time, where every record is -- "Recent Milestones" card's "View All" link. */
-  onViewAllMilestones: () => void;
-  /** Shown first, above everything else -- the Weekly Summary. */
+  /** The week (WeeklySummaryBlock). */
   top?: ReactNode;
   /** Inside Progress's Overview page, which scrolls it with its switch: no scroll of its own. */
   embedded?: boolean;
 }
 
-export function OverviewSection({
-  groups,
-  oneRepMaxes,
-  exerciseRecords = EMPTY_RECORDS,
-  weightUnit,
-  accentColor,
-  navigation,
-  onViewAllMilestones,
-  top,
-  embedded = false,
-}: Props) {
+/**
+ * Overview's This Week: the week (`top`) -- and, with nothing trained yet, a line saying how it
+ * fills in. Its records are All Time's and Top Sets' (Harbir's ask, 2026-12-05: Overview had too
+ * much to take in), never listed twice.
+ */
+export function OverviewSection({ groups, top, embedded = false }: Props) {
   // Its own scroll, or (embedded) its parts for the page's.
   const frame = (children: ReactNode) =>
     embedded ? (
@@ -61,10 +33,6 @@ export function OverviewSection({
         {children}
       </ScrollView>
     );
-  const recentMilestones = useMemo(
-    () => mergeAndSortPRs(oneRepMaxes, exerciseRecords).slice(0, RECENT_MILESTONES_LIMIT),
-    [oneRepMaxes, exerciseRecords],
-  );
 
   if (groups.length === 0) {
     const empty = (
@@ -87,34 +55,5 @@ export function OverviewSection({
     );
   }
 
-  return frame(
-    <>
-      {top}
-      {recentMilestones.length > 0 ? (
-        <View style={[styles.part, !top && styles.partFirst]}>
-          <View style={styles.partHead}>
-            <Text style={styles.partTitle} accessibilityRole="header">
-              Recent Milestones
-            </Text>
-            <TextButton
-              testID="progress-overview-view-all-milestones"
-              label="View All"
-              onPress={onViewAllMilestones}
-            />
-          </View>
-          {recentMilestones.map((item, index) => (
-            <PRFeedRecordRow
-              key={item.key}
-              testID={`progress-overview-milestone-${item.key}`}
-              item={item}
-              weightUnit={weightUnit}
-              accentColor={accentColor}
-              showDivider={index > 0}
-              navigation={navigation}
-            />
-          ))}
-        </View>
-      ) : null}
-    </>,
-  );
+  return frame(<>{top}</>);
 }
