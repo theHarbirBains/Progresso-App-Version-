@@ -125,6 +125,17 @@ export const workoutDetailStyles = StyleSheet.create({
     color: colors.textMuted,
     width: 56,
   },
+  // A unilateral set's side, Left or Right, before its figures.
+  setSide: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
+    width: 40,
+  },
+  // A unilateral set's right side: tucked in under its left, with no line between them.
+  sideRow: {
+    paddingTop: 0,
+    borderTopWidth: 0,
+  },
   setValue: {
     ...typeScale.figureM,
     color: colors.textPrimary,

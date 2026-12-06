@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Path } from 'react-native-svg';
 import { haptic } from '../design/haptics';
 import { WorkoutSocialBar } from './WorkoutSocialBar';
 
@@ -21,6 +22,16 @@ function renderBar(likedByMe: boolean, onToggleLike = jest.fn()) {
 
 describe('WorkoutSocialBar', () => {
   beforeEach(() => jest.mocked(haptic).mockClear());
+
+  it('fills the heart in the accent once liked, an outline until then', () => {
+    renderBar(false);
+    expect(screen.UNSAFE_getByType(Path).props.fill).toBe('none');
+    screen.unmount();
+
+    renderBar(true);
+    expect(screen.UNSAFE_getByType(Path).props.fill).toBe('#D99A50');
+    expect(screen.UNSAFE_getByType(Path).props.stroke).toBe('#D99A50');
+  });
 
   it('pops a like: a light tap, the heart springing, sparks ready to burst -- and likes it', () => {
     const onToggleLike = renderBar(false);

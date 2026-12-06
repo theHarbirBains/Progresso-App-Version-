@@ -1107,6 +1107,45 @@ describe("WorkoutDetailScreen -- a friend's workout", () => {
     expect(mockNavigate).toHaveBeenCalledWith('PersonProfile', { userId: 'sam' });
   });
 
+  it("names a unilateral set's sides, Left then Right, under the set's one number", async () => {
+    const { getFriendWorkout } = jest.requireMock('../lib/api') as { getFriendWorkout: jest.Mock };
+    const side = (id: string, setIndex: number, which: 'left' | 'right', kg: number) => ({
+      id,
+      setIndex,
+      side: which,
+      weightKg: kg,
+      reps: 10,
+      durationSeconds: null,
+      completedAt: '2026-01-01T12:05:00Z',
+    });
+    getFriendWorkout.mockResolvedValue({
+      ...theirs,
+      exercises: [
+        {
+          ...theirs.exercises[0],
+          movementType: 'unilateral',
+          // As the API may hand them out: the right side before the left.
+          sets: [side('r1', 1, 'right', 22), side('l1', 1, 'left', 20)],
+        },
+      ],
+    });
+    render(
+      <WorkoutDetailScreen
+        navigation={navigation}
+        route={{ params: { workoutId: 'fw1', authorId: 'sam' } } as never}
+      />,
+      { wrapper: ProfileProvider },
+    );
+
+    expect(await screen.findByTestId('set-side-l1')).toHaveTextContent('Left');
+    expect(screen.getByTestId('set-side-r1')).toHaveTextContent('Right');
+    // The set's number once, on its left side.
+    expect(screen.getByTestId('set-label-l1')).toHaveTextContent('Set 1');
+    expect(screen.getByTestId('set-label-r1')).toHaveTextContent('');
+    const card = screen.getByTestId('exercise-card-we-f1');
+    expect(card).toHaveTextContent(/Left.*20kg × 10.*Right.*22kg × 10/);
+  });
+
   it('offers Report Workout and Block from its header -- moved here from Feed', async () => {
     const { getFriendWorkout } = jest.requireMock('../lib/api') as { getFriendWorkout: jest.Mock };
     getFriendWorkout.mockResolvedValue(theirs);

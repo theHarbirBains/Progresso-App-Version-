@@ -1,6 +1,6 @@
-import { Feather } from '@expo/vector-icons';
 import { useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { haptic } from '../design/haptics';
 import { colors } from '../design/theme';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
@@ -62,7 +62,11 @@ export function useLikePop() {
   return { pop, scale, burst };
 }
 
-/** The heart itself, with its sparks: the accent once liked. */
+/** Feather's own heart, drawn here so a liked one can fill (the icon font only has its outline). */
+const HEART_PATH =
+  'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
+
+/** The heart itself, with its sparks: filled in the accent once liked (Harbir's ask, 2026-12-05). */
 export function LikeHeart({
   liked,
   accentColor,
@@ -120,7 +124,22 @@ export function LikeHeart({
         );
       })}
       <Animated.View style={{ transform: [{ scale }] }}>
-        <Feather name="heart" size={size} color={liked ? accentColor : colors.textSecondary} />
+        <Svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Path
+            d={HEART_PATH}
+            stroke={liked ? accentColor : colors.textSecondary}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill={liked ? accentColor : 'none'}
+          />
+        </Svg>
       </Animated.View>
     </View>
   );

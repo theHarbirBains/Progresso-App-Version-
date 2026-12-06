@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AnimatedBar } from '../design/AnimatedBar';
-import { AppCard } from '../design/AppCard';
+import { Press } from '../design/Press';
 import { Text } from '../design/Text';
 import { colors, fonts, spacing, typeScale } from '../design/theme';
 import type { StepsToday } from '../health/useStepsToday';
@@ -23,8 +23,8 @@ const MIN_WIDTH = 108;
 const MAX_WIDTH = 136;
 
 /**
- * Today's steps, from Apple Health, as a small widget beside Feed's greeting (iPhone only): the
- * count in the mono face, then a thin bar of today against the 7-day average with that average
+ * Today's steps, from Apple Health, beside Feed's greeting (iPhone only), out in the open -- no box
+ * round it (Harbir's call, 2026-12-05), its lines to the right edge: the count in the mono face, then a thin bar of today against the 7-day average with that average
  * under it -- there's no step goal, so the bar never says "short". Until Progresso has asked it
  * says Connect; when Apple Health can't be reached it says so. A tap opens the Health tab where
  * it's in the app (HEALTH_TAB_OPEN) -- while it's hidden, Connect connects and nothing else is a
@@ -49,16 +49,16 @@ export function DailyStepsWidget({ steps, onOpen, openLabel }: Props) {
             : ''
         }.`;
 
-  return (
-    <AppCard
-      testID="feed-daily-steps"
-      onPress={onOpen}
-      accessibilityLabel={onOpen && openLabel ? `${label} ${openLabel}` : label}
-      style={[
-        styles.widget,
-        { width: Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width * 0.32))) },
-      ]}
-    >
+  const shared = {
+    testID: 'feed-daily-steps',
+    accessibilityLabel: onOpen && openLabel ? `${label} ${openLabel}` : label,
+    style: [
+      styles.widget,
+      { width: Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width * 0.32))) },
+    ],
+  };
+  const body = (
+    <>
       <View style={styles.kickerRow}>
         <Feather name="trending-up" size={13} color={accent} />
         <Text style={styles.kicker}>STEPS</Text>
@@ -107,13 +107,23 @@ export function DailyStepsWidget({ steps, onOpen, openLabel }: Props) {
           )}
         </>
       )}
-    </AppCard>
+    </>
+  );
+  return onOpen ? (
+    <Press {...shared} onPress={onOpen} accessibilityRole="button">
+      {body}
+    </Press>
+  ) : (
+    <View {...shared} accessible>
+      {body}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Its lines to the right, under nothing but the page.
   widget: {
-    padding: spacing.md,
+    alignItems: 'flex-end',
     flexShrink: 0,
   },
   kickerRow: {
@@ -139,6 +149,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   bar: {
+    alignSelf: 'stretch',
     marginTop: spacing.xs,
   },
   note: {

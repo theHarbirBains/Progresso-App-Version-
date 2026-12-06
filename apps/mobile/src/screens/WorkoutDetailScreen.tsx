@@ -74,6 +74,22 @@ type Props = RootStackScreenProps<'WorkoutDetail'>;
 /** What a finished workout's chips show: every exercise, one muscle group's, or its cardio. */
 type DetailTab = MuscleTab | 'cardio';
 
+/** A unilateral set's sides, as its rows name them; a set done with both hands has none. */
+const SIDE_NAMES: Record<'left' | 'right' | 'none', string | null> = {
+  left: 'Left',
+  right: 'Right',
+  none: null,
+};
+
+/** The sets in their order -- a unilateral set's left side before its right. */
+function bySetThenSide(
+  a: { setIndex: number; side?: 'left' | 'right' | null },
+  b: { setIndex: number; side?: 'left' | 'right' | null },
+): number {
+  const rank = (side?: 'left' | 'right' | null) => (side === 'right' ? 1 : 0);
+  return a.setIndex - b.setIndex || rank(a.side) - rank(b.side);
+}
+
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     weekday: 'short',
@@ -785,7 +801,9 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                   </View>
                 ) : null}
                 <View style={styles.sets}>
-                  {exerciseSets.map((set) => {
+                  {/* A unilateral set's two sides, Left then Right (Harbir's ask, 2026-12-05):
+                      the set's name on its left side, the right tucked in under it. */}
+                  {[...exerciseSets].sort(bySetThenSide).map((set) => {
                     const record = recordOf(exercise.id, type, set);
                     const label = labelOf.get(set.setIndex);
                     const name = set.isWarmup
@@ -793,6 +811,8 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                       : label?.drop
                         ? 'Drop'
                         : `Set ${label?.number}`;
+                    const side = SIDE_NAMES[set.side ?? 'none'];
+                    const secondSide = set.side === 'right';
                     const value =
                       type === 'weight_reps'
                         ? `${formatWeightKg(set.weightKg ?? 0, weightUnit)}${weightUnit} × ${set.reps}`
@@ -804,15 +824,21 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                           styles.setRow,
                           set.isWarmup && styles.warmupRow,
                           label?.drop && styles.dropRow,
+                          secondSide && styles.sideRow,
                         ]}
                         accessible
-                        accessibilityLabel={`${name}, ${value}${
+                        accessibilityLabel={`${name}, ${side ? `${side.toLowerCase()}, ` : ''}${value}${
                           record ? (record === '1RM' ? ', one rep max' : ', personal record') : ''
                         }`}
                       >
                         <Text testID={`set-label-${set.id}`} style={styles.setLabel}>
-                          {name}
+                          {secondSide ? '' : name}
                         </Text>
+                        {side ? (
+                          <Text testID={`set-side-${set.id}`} style={styles.setSide}>
+                            {side}
+                          </Text>
+                        ) : null}
                         <Text style={styles.setValue}>{value}</Text>
                         {record ? (
                           <RecordMark
