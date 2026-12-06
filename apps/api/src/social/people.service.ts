@@ -208,6 +208,11 @@ export interface PersonProfile {
    */
   betaTester: boolean;
   /**
+   * The Creator of Progresso badge, in place of Beta Tester: the one who made it (users.creator,
+   * 20270117100000 -- set only by the server). Shown on every profile, as Beta Tester is.
+   */
+  creator: boolean;
+  /**
    * The title under their name: the name of an achievement they've earned and picked in Edit
    * Profile (users.profile_title, 20270104100000 -- public ones only). For whoever can see their
    * achievements; null with none, or when the viewer can't.
@@ -294,7 +299,7 @@ export class PeopleService {
         .eq('status', 'accepted'),
       client
         .from('users')
-        .select('last_name, bio, show_rank, time_zone, beta_tester, profile_title')
+        .select('last_name, bio, show_rank, time_zone, beta_tester, creator, profile_title')
         .eq('id', personId)
         .maybeSingle(),
       relationship.isSelf
@@ -311,6 +316,7 @@ export class PeopleService {
       show_rank: boolean | null;
       time_zone: string | null;
       beta_tester?: boolean | null;
+      creator?: boolean | null;
       profile_title?: string | null;
     } | null;
 
@@ -342,6 +348,7 @@ export class PeopleService {
       followingCount: following.count ?? 0,
       lastName: aboutRow?.last_name ?? null,
       betaTester: aboutRow?.beta_tester === true,
+      creator: aboutRow?.creator === true,
       // Only an achievement the viewer sees them holding: earned, and public.
       title: achievements?.find((a) => a.id === aboutRow?.profile_title)?.title ?? null,
       bio: visible ? (aboutRow?.bio ?? null) : null,

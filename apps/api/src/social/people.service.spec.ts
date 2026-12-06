@@ -349,6 +349,8 @@ describe('PeopleService', () => {
         // Their last name, after their first.
         lastName: 'Lee',
         betaTester: true,
+        // Not the creator: only the server ever sets it.
+        creator: false,
         // The achievement they picked as their title, by its name.
         title: 'First Steps',
         bio: 'Building strength.',
@@ -542,7 +544,12 @@ describe('PeopleService', () => {
       client.queue('follows', { data: null, error: null, count: 12 });
       client.queue('follows', { data: null, error: null, count: 3 });
       client.queue('users', {
-        data: { bio: 'Building strength.', beta_tester: true, profile_title: 'first-steps' },
+        data: {
+          bio: 'Building strength.',
+          beta_tester: true,
+          creator: true,
+          profile_title: 'first-steps',
+        },
         error: null,
       });
       const service = serviceWith(client);
@@ -558,8 +565,9 @@ describe('PeopleService', () => {
         bio: null,
         mutuals: { count: 0, people: [] },
         canSeeActivity: false,
-        // Who they are, the badge included -- never their training, nor the title they picked.
+        // Who they are, the badges included -- never their training, nor the title they picked.
         betaTester: true,
+        creator: true,
         title: null,
         stats: null,
         training: null,

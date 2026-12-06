@@ -568,6 +568,19 @@ describe('PersonProfileScreen', () => {
     expect(screen.getByTestId('person-profile-private-badge')).toBeTruthy();
   });
 
+  it("shows the creator's Creator of Progresso badge in place of Beta Tester, filled in the accent", async () => {
+    (getPersonProfile as jest.Mock).mockResolvedValue(profile({ betaTester: true, creator: true }));
+    renderScreen();
+    await screen.findByTestId('person-profile-name');
+
+    const badge = screen.getByTestId('person-profile-creator-badge');
+    expect(badge).toHaveTextContent(/Creator of Progresso$/);
+    expect(badge.props.accessibilityLabel).toBe('Creator of Progresso');
+    expect(StyleSheet.flatten(badge.props.style).backgroundColor).toBeTruthy();
+    // In its place: no Beta Tester badge beside it.
+    expect(screen.queryByTestId('person-profile-beta-badge')).toBeNull();
+  });
+
   it('wears the frame of the highest rank they reached, their title under their name in its colour', async () => {
     (getPersonProfile as jest.Mock).mockResolvedValue(
       profile({ user: { ...sam, rankPeak: 4_200 }, title: 'Record Breaker' }),

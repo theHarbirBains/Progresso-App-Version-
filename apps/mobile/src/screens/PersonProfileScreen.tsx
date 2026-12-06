@@ -576,11 +576,30 @@ export function PersonProfilePage({
                     {profile.title}
                   </Text>
                 ) : null}
-                {/* Their badges: Beta Tester (they had Progresso before its release) and, on someone
-                    else's private profile, that it's private -- whether or not you can see it. */}
-                {profile.betaTester || (!profile.isSelf && profile.isPublic === false) ? (
+                {/* Their badges: Creator of Progresso (the one who made it -- in place of Beta
+                    Tester, filled in the accent), Beta Tester (they had Progresso before its
+                    release) and, on someone else's private profile, that it's private -- whether
+                    or not you can see it. */}
+                {profile.creator ||
+                profile.betaTester ||
+                (!profile.isSelf && profile.isPublic === false) ? (
                   <View style={styles.badges}>
-                    {profile.betaTester ? (
+                    {profile.creator ? (
+                      <View
+                        testID="person-profile-creator-badge"
+                        style={[
+                          styles.privateBadge,
+                          { backgroundColor: theme.accent, borderColor: theme.accent },
+                        ]}
+                        accessible
+                        accessibilityLabel="Creator of Progresso"
+                      >
+                        <Feather name="star" size={12} color={theme.onAccent} />
+                        <Text style={[styles.creatorBadgeText, { color: theme.onAccent }]}>
+                          Creator of Progresso
+                        </Text>
+                      </View>
+                    ) : profile.betaTester ? (
                       <View
                         testID="person-profile-beta-badge"
                         style={[styles.privateBadge, { borderColor: withAlpha(theme.accent, 0.5) }]}

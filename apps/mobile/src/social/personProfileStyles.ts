@@ -81,6 +81,11 @@ export const personProfileStyles = StyleSheet.create({
     ...typeScale.footnote,
     color: colors.textSecondary,
   },
+  // The Creator of Progresso badge's words: a touch heavier, on the accent's fill.
+  creatorBadgeText: {
+    ...typeScale.footnote,
+    fontFamily: typeScale.label.fontFamily,
+  },
   // "12 followers • 2 requests • 3 following", on one line (wrapping on a narrow phone).
   counts: {
     flexDirection: 'row',

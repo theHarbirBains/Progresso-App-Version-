@@ -8310,6 +8310,44 @@ async function main() {
     record('Deleting an account deletes its trophy case', (await lifts(owner)).length === 0);
   }
 
+  // ---- the Creator badge (20270117100000) ----
+  {
+    const creator = randomUUID();
+    const someone = randomUUID();
+    const isCreator = async (user) =>
+      (await admin.query('select creator from public.users where id = $1', [user])).rows[0]
+        ?.creator;
+    await admin.query("insert into auth.users (id, email) values ($1, 'cr-maker@test.local')", [
+      creator,
+    ]);
+    await admin.query("insert into auth.users (id, email) values ($1, 'cr-someone@test.local')", [
+      someone,
+    ]);
+    record('A new account is never the creator', (await isCreator(someone)) === false);
+
+    await asUserCommitted(someone, (c) =>
+      c.query('update public.users set creator = true, bio = $2 where id = $1', [
+        someone,
+        'Made it.',
+      ]),
+    );
+    const own = (
+      await admin.query('select creator, bio from public.users where id = $1', [someone])
+    ).rows[0];
+    record(
+      'Nobody gives themselves the Creator badge -- the rest of their update still saves',
+      own.creator === false && own.bio === 'Made it.',
+      JSON.stringify(own),
+    );
+
+    // Only the server gives it, and the one who has it can't take it off by their own update.
+    await admin.query('update public.users set creator = true where id = $1', [creator]);
+    await asUserCommitted(creator, (c) =>
+      c.query('update public.users set creator = false where id = $1', [creator]),
+    );
+    record('The server gives it, and it stays', (await isCreator(creator)) === true);
+  }
+
   // ---- the Beta Tester badge (20270101100000) ----
   {
     const early = randomUUID();

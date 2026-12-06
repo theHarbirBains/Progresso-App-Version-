@@ -114,6 +114,11 @@ export interface PersonProfile {
    */
   betaTester?: boolean;
   /**
+   * The Creator of Progresso badge, in place of Beta Tester: the one who made it. Absent from an
+   * API from before it.
+   */
+  creator?: boolean;
+  /**
    * The title under their name: an achievement they've earned and picked (Edit Profile > Title).
    * Null with none, or while you can't see their achievements; absent from an API from before it.
    */
