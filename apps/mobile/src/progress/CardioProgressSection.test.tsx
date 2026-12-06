@@ -74,18 +74,28 @@ describe('CardioProgressSection', () => {
     ]);
     renderSection();
 
-    expect(await screen.findByTestId('progress-cardio-sessions')).toHaveTextContent(/^3/);
+    expect(await screen.findByTestId('progress-cardio-sessions-value')).toHaveTextContent('3');
     expect(screen.getByTestId('progress-cardio-time')).toHaveTextContent(/1h 50m/);
-    expect(screen.getByTestId('progress-cardio-distance')).toHaveTextContent(/15 km/);
-    expect(screen.getByTestId('progress-cardio-share-outdoor_run')).toHaveTextContent(
-      /Outdoor Running.*2 sessions · 15 km.*1h 30m/,
+    // Against the 30 days before: the half marathon's 2 hours.
+    expect(screen.getByTestId('progress-cardio-against')).toHaveTextContent(
+      '−10 min on the 30 days before',
     );
+    expect(screen.getByTestId('progress-cardio-distance-value')).toHaveTextContent('15 km');
+    expect(screen.getByTestId('progress-cardio-share-outdoor_run')).toHaveTextContent(
+      /Outdoor Running.*1h 30m.*2 sessions · 15 km/,
+    );
+    // An activity's widget shows that activity.
+    fireEvent.press(screen.getByTestId('progress-cardio-share-stairmaster'));
+    expect(screen.getByTestId('progress-cardio-avg-floors-value')).toHaveTextContent('50');
+    fireEvent.press(screen.getByTestId('progress-cardio-activity-all'));
     // Cardio only -- nothing about sets, volume or calories.
     expect(screen.queryByText(/volume|sets\b|cal\b/i)).toBeNull();
 
     fireEvent.press(screen.getByTestId('progress-cardio-range-all'));
-    expect(screen.getByTestId('progress-cardio-sessions')).toHaveTextContent(/^4/);
-    expect(screen.getByTestId('progress-cardio-distance')).toHaveTextContent(/36.1 km/);
+    expect(screen.getByTestId('progress-cardio-sessions-value')).toHaveTextContent('4');
+    expect(screen.getByTestId('progress-cardio-distance-value')).toHaveTextContent('36.1 km');
+    // All Time has nothing before it.
+    expect(screen.queryByTestId('progress-cardio-against')).toBeNull();
   });
 
   it("shows one activity's averages, bests and sessions -- only what it recorded", async () => {
@@ -99,13 +109,16 @@ describe('CardioProgressSection', () => {
 
     fireEvent.press(screen.getByTestId('progress-cardio-activity-outdoor_run'));
 
-    // 15 km in 90 minutes: 6:00 a km, 10 km/h.
+    // 15 km in 90 minutes: 6:00 a km, 10 km/h -- each a widget.
     expect(screen.getByTestId('progress-cardio-avg-rate')).toHaveTextContent(/Avg pace.*6:00 \/km/);
-    expect(screen.getByTestId('progress-cardio-avg-speed')).toHaveTextContent(/10 km\/h/);
-    expect(screen.getByTestId('progress-cardio-avg-distance')).toHaveTextContent(/7.5 km/);
+    expect(screen.getByTestId('progress-cardio-avg-speed-value')).toHaveTextContent('10 km/h');
+    expect(screen.getByTestId('progress-cardio-avg-distance-value')).toHaveTextContent('7.5 km');
     expect(screen.queryByTestId('progress-cardio-avg-incline')).toBeNull();
     expect(screen.queryByTestId('progress-cardio-avg-floors')).toBeNull();
-    expect(screen.getByTestId('progress-cardio-best-farthest')).toHaveTextContent(/10 km/);
+    expect(screen.getByTestId('progress-cardio-best-farthest-value')).toHaveTextContent('10 km');
+    expect(screen.getByTestId('progress-cardio-best-farthest-note')).toHaveTextContent(
+      'Wed, Nov 18',
+    );
     expect(screen.getByTestId('progress-cardio-best-fastest')).toHaveTextContent(
       /Best pace.*6:00 \/km/,
     );
@@ -117,7 +130,7 @@ describe('CardioProgressSection', () => {
     expect(onOpenWorkout).toHaveBeenCalledWith('long-run');
   });
 
-  it('lists the weeks with bars, by time, distance, sessions or pace', async () => {
+  it('shows one kind of cardio with its own figures, and no trend bars or their switches', async () => {
     mockFetch.mockResolvedValue([
       entry(on(10, 18), { distanceM: 10_000, durationSeconds: 3600 }),
       entry(on(10, 10), { distanceM: 5000 }),
@@ -127,27 +140,18 @@ describe('CardioProgressSection', () => {
     // Runs alone: no choosing -- the runs, with their own figures.
     expect(screen.queryByTestId('progress-cardio-activity')).toBeNull();
     expect(screen.getByTestId('progress-cardio-avg-rate')).toBeTruthy();
-
-    const current = () => screen.getByTestId('progress-cardio-trend-current');
-    expect(current()).toHaveTextContent(/This Week.*1 session · 10 km.*1h 0m/);
-    expect(screen.getAllByTestId('progress-cardio-trend')).toHaveLength(7);
-
-    fireEvent.press(screen.getByTestId('progress-cardio-metric-distance'));
-    expect(current()).toHaveTextContent(/10 km/);
-    fireEvent.press(screen.getByTestId('progress-cardio-metric-rate'));
-    expect(current()).toHaveTextContent(/6:00 \/km/);
-
-    fireEvent.press(screen.getByTestId('progress-cardio-period-monthly'));
-    expect(current()).toHaveTextContent(/This Month.*2 sessions · 15 km/);
+    expect(screen.queryByTestId('progress-cardio-trend-current')).toBeNull();
+    expect(screen.queryByTestId('progress-cardio-period')).toBeNull();
+    expect(screen.queryByTestId('progress-cardio-metric')).toBeNull();
   });
 
-  it("says so when there's none in the range, still showing the trends", async () => {
+  it("says so when there's none in the range, still showing the bests", async () => {
     mockFetch.mockResolvedValue([entry(on(7, 1), { distanceM: 5000 })]);
     renderSection();
     expect(await screen.findByTestId('progress-cardio-none')).toHaveTextContent(
       'No Outdoor Running in the last 30 days.',
     );
-    expect(within(screen.getByTestId('progress-cardio')).getByText('Trends')).toBeTruthy();
+    expect(within(screen.getByTestId('progress-cardio')).getByText('All-Time Bests')).toBeTruthy();
   });
 
   it('says so when the read fails', async () => {

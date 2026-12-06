@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import {
   CARDIO_INFO,
@@ -11,23 +11,21 @@ import {
   formatRate,
   rateLabel,
   type CardioActivity,
-  type CardioRate,
 } from '../cardio/cardioActivities';
 import { fetchCardioHistory, type CardioHistoryEntry } from '../cardio/cardioQueries';
 import { formatMinutes } from '../cardio/workoutTime';
-import { AnimatedBar } from '../design/AnimatedBar';
 import { EmptyState } from '../design/EmptyState';
 import { FilterChips } from '../design/FilterChips';
 import { ListRow } from '../design/ListRow';
 import { SegmentedControl } from '../design/SegmentedControl';
 import { SkeletonCards } from '../design/Skeleton';
-import { FigureLine } from '../design/FigureLine';
 import { HeroFigure } from '../design/StatStrip';
+import { StatTiles, type StatTile } from '../design/StatTiles';
 import { Text } from '../design/Text';
 import { colors, spacing, typeScale } from '../design/theme';
-import { withAlpha } from '../theme/accentColor';
 import {
   activitiesDone,
+  beforeRange,
   bestsOf,
   byActivity,
   CARDIO_RANGES,
@@ -35,13 +33,9 @@ import {
   inRange,
   rateOf,
   totalsOf,
-  trendOf,
   type CardioRange,
-  type TrendBucket,
-  type TrendPeriod,
 } from './cardioProgress';
 import { SectionScroll } from './progressPage';
-import { weekLabel } from './WeeklySummaryBlock';
 
 interface Props {
   accentColor: string;
@@ -54,26 +48,11 @@ interface Props {
 }
 
 type ActivityChoice = 'all' | CardioActivity;
-type TrendMetric = 'time' | 'distance' | 'sessions' | 'rate';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const FULL_MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 /** Sessions listed for a range, the latest first. */
-const RECENT_SHOWN = 10;
+const RECENT_SHOWN = 5;
 
 const RANGE_WORDS: Record<CardioRange, string> = {
   week: 'in the last 7 days',
@@ -90,8 +69,12 @@ const HERO_WORDS: Record<CardioRange, string> = {
   all: 'all time',
 };
 
-// Magnitude in chalk (Meet Day); the week or month that's now in the accent.
-const BAR = withAlpha(colors.chalk, 0.45);
+/** What a range is said against: the same number of days just before it. */
+const BEFORE_WORDS: Record<Exclude<CardioRange, 'all'>, string> = {
+  week: 'the 7 days before',
+  month: 'the 30 days before',
+  quarter: 'the 3 months before',
+};
 
 /** A part of the tab: a section on a hairline, its title plain (title3). */
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -112,26 +95,24 @@ function dayName(iso: string, now: Date): string {
   return at.getFullYear() === now.getFullYear() ? day : `${day}, ${at.getFullYear()}`;
 }
 
-function bucketName(bucket: TrendBucket, period: TrendPeriod, now: Date): string {
-  if (period === 'weekly') return bucket.current ? 'This Week' : weekLabel(bucket);
-  if (bucket.current) return 'This Month';
-  const month = FULL_MONTHS[bucket.start.getMonth()];
-  return bucket.start.getFullYear() === now.getFullYear()
-    ? month
-    : `${month} ${bucket.start.getFullYear()}`;
-}
-
 const sessionsText = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
 
+/** "+40 min on the 30 days before", "Same as the 7 days before" -- a change of time, never judged. */
+function timeAgainst(seconds: number, before: number, words: string): string {
+  const change = seconds - before;
+  if (Math.abs(change) < 60) return `Same as ${words}`;
+  return `${change > 0 ? '+' : '−'}${formatMinutes(Math.abs(change))} on ${words}`;
+}
+
 /**
- * Progress's Cardio tab: the cardio in the person's finished workouts, worked out from what was
- * saved and nothing else (progress/cardioProgress.ts) -- read each time the tab opens. A range
+ * Progress's Cardio tab (Harbir's ask, 2026-12-05: "way too much going on ... really simplify but
+ * still get the point across"): the cardio in the person's finished workouts, worked out from what
+ * was saved and nothing else (progress/cardioProgress.ts) -- read each time the tab opens. A range
  * (Week, Month, 3 Months, All Time) and an activity (All, or each one done, the most sessions
- * first) pick what the figures are over: sessions, time and distance; for All, each activity's
- * share; for one activity, its averages -- pace, speed or split as it's told, incline, level,
- * floors, steps, laps, stroke rate, only what it recorded -- its all-time bests, and its latest
- * sessions, each opening its workout. Trends list the last 8 weeks or 6 months as rows with bars,
- * by time, distance, sessions or pace. No line graph, no calories, nothing from lifting.
+ * first) pick what it's over. Its time leads, against the same days just before; then square
+ * widgets: the sessions and distance; for All each activity's time (a tap shows that activity);
+ * for one activity its averages and all-time bests -- only what it recorded; and the latest few
+ * sessions, each opening its workout. No bars, no line graph, no calories, nothing from lifting.
  */
 export function CardioProgressSection({
   accentColor,
@@ -146,8 +127,6 @@ export function CardioProgressSection({
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState<CardioRange>('month');
   const [choice, setChoice] = useState<ActivityChoice>('all');
-  const [period, setPeriod] = useState<TrendPeriod>('weekly');
-  const [metric, setMetric] = useState<TrendMetric>('time');
   const now = nowFn();
 
   useEffect(() => {
@@ -198,7 +177,7 @@ export function CardioProgressSection({
           testID="progress-cardio-empty"
           icon={<Feather name="activity" size={22} color={colors.textMuted} />}
           title="No cardio yet"
-          description="Add a run, a ride or the treadmill to any workout, and your sessions, time, distance and pace show here, week by week."
+          description="Add a run, a ride or the treadmill to any workout, and your sessions, time, distance and pace show here."
         />
       </SectionScroll>
     );
@@ -206,18 +185,31 @@ export function CardioProgressSection({
 
   const shown = inRange(ofActivity, range, now);
   const totals = totalsOf(shown);
-  const rate: CardioRate | null = activity === 'all' ? null : rateOf(activity);
-  const hasDistance = ofActivity.some((r) => r.distanceM !== null);
-  const trend = trendOf(ofActivity, period, now);
-  const hasSpeed = rate !== null && trend.some((bucket) => bucket.speedKmh !== null);
-  const metrics: { label: string; value: TrendMetric }[] = [
-    { label: 'Time', value: 'time' },
-    ...(hasDistance ? [{ label: 'Distance', value: 'distance' as const }] : []),
-    { label: 'Sessions', value: 'sessions' },
-    ...(rate && hasSpeed ? [{ label: rateLabel(rate), value: 'rate' as const }] : []),
-  ];
-  const trendMetric = metrics.some((m) => m.value === metric) ? metric : 'time';
+  const before = beforeRange(ofActivity, range, now);
   const activityName = activity === 'all' ? 'cardio' : CARDIO_INFO[activity].label;
+  const against =
+    range !== 'all' && before !== null && (shown.length > 0 || before.length > 0)
+      ? timeAgainst(totals.seconds, totalsOf(before).seconds, BEFORE_WORDS[range])
+      : null;
+
+  const figures: StatTile[] = [
+    {
+      key: 'sessions',
+      testID: 'progress-cardio-sessions',
+      label: totals.sessions === 1 ? 'Session' : 'Sessions',
+      value: String(totals.sessions),
+    },
+    ...(totals.withDistance > 0
+      ? [
+          {
+            key: 'distance',
+            testID: 'progress-cardio-distance',
+            label: 'Distance',
+            value: formatKm(totals.distanceM),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <SectionScroll testID="progress-cardio" contentContainerStyle={styles.content}>
@@ -247,80 +239,65 @@ export function CardioProgressSection({
         </View>
       ) : null}
 
-      {/* Its time as the one big figure, the sessions and distance one line under it -- then its
-          own bars. */}
-      <View style={styles.figures}>
-        <HeroFigure
-          testID="progress-cardio-time"
-          value={formatMinutes(totals.seconds)}
-          label={`${activity === 'all' ? 'Cardio' : CARDIO_INFO[activity].label} ${HERO_WORDS[range]}`}
-        />
-        <FigureLine
-          testID="progress-cardio-figures"
-          figures={[
-            {
-              testID: 'progress-cardio-sessions',
-              value: String(totals.sessions),
-              words: totals.sessions === 1 ? 'session' : 'sessions',
-            },
-            ...(totals.withDistance > 0
-              ? [{ testID: 'progress-cardio-distance', value: formatKm(totals.distanceM) }]
-              : []),
-          ]}
-        />
-      </View>
+      {/* Its time as the one big figure, against the same days just before. */}
+      <HeroFigure
+        testID="progress-cardio-time"
+        value={formatMinutes(totals.seconds)}
+        label={
+          <View style={styles.heroWords}>
+            <Text style={styles.heroLabel}>
+              {`${activity === 'all' ? 'Cardio' : CARDIO_INFO[activity].label} ${HERO_WORDS[range]}`}
+            </Text>
+            {against ? (
+              <Text testID="progress-cardio-against" style={styles.caption}>
+                {against}
+              </Text>
+            ) : null}
+          </View>
+        }
+      />
+
       {shown.length === 0 ? (
         <Text testID="progress-cardio-none" style={styles.body}>
           No {activityName} {RANGE_WORDS[range]}.
         </Text>
-      ) : null}
+      ) : (
+        <StatTiles testID="progress-cardio-figures" tiles={figures} />
+      )}
 
       {activity === 'all' && shown.length > 0 ? (
-        <ActivityShares shares={byActivity(shown)} onOpen={(value) => setChoice(value)} />
+        <StatTiles
+          testID="progress-cardio-shares"
+          title="By Activity"
+          tiles={byActivity(shown).map((share) => ({
+            key: share.activity,
+            testID: `progress-cardio-share-${share.activity}`,
+            label: CARDIO_INFO[share.activity].label,
+            value: formatMinutes(share.seconds),
+            note: [
+              sessionsText(share.sessions),
+              ...(share.withDistance > 0 ? [formatKm(share.distanceM)] : []),
+            ].join(' · '),
+            onPress: () => setChoice(share.activity),
+          }))}
+        />
       ) : null}
 
       {activity !== 'all' && shown.length > 0 ? (
-        <Averages records={shown} activity={activity} />
+        <StatTiles
+          testID="progress-cardio-averages"
+          title="Averages"
+          tiles={averageTiles(shown, activity)}
+        />
       ) : null}
 
-      <Part title="Trends">
-        <View style={styles.controls}>
-          <SegmentedControl
-            testID="progress-cardio-period"
-            options={[
-              { label: 'Weekly', value: 'weekly' },
-              { label: 'Monthly', value: 'monthly' },
-            ]}
-            value={period}
-            onChange={setPeriod}
-            accentColor={accentColor}
-            onAccentColor={onAccentColor}
-            sliding
-          />
-          <SegmentedControl
-            testID="progress-cardio-metric"
-            options={metrics}
-            value={trendMetric}
-            onChange={setMetric}
-            accentColor={accentColor}
-            onAccentColor={onAccentColor}
-            sliding
-          />
-        </View>
-        {trendMetric === 'rate' ? (
-          <Text style={styles.caption}>The longer the bar, the faster — against your fastest.</Text>
-        ) : null}
-        <TrendRows
-          buckets={trend}
-          period={period}
-          metric={trendMetric}
-          rate={rate}
-          now={now}
-          accentColor={accentColor}
+      {activity !== 'all' ? (
+        <StatTiles
+          testID="progress-cardio-bests"
+          title="All-Time Bests"
+          tiles={bestTiles(ofActivity, activity, now)}
         />
-      </Part>
-
-      {activity !== 'all' ? <Bests records={ofActivity} activity={activity} now={now} /> : null}
+      ) : null}
 
       {shown.length > 0 ? (
         <Part title="Recent Sessions">
@@ -349,333 +326,98 @@ export function CardioProgressSection({
   );
 }
 
-/** For All: each activity's time, sessions and distance, with a bar of the way to the most. */
-function ActivityShares({
-  shares,
-  onOpen,
-}: {
-  shares: ReturnType<typeof byActivity>;
-  onOpen: (activity: CardioActivity) => void;
-}) {
-  const most = Math.max(...shares.map((share) => share.seconds));
-  return (
-    <Part title="By Activity">
-      {shares.map((share) => {
-        const caption = [
-          sessionsText(share.sessions),
-          ...(share.withDistance > 0 ? [formatKm(share.distanceM)] : []),
-        ].join(' · ');
-        return (
-          <BarRow
-            key={share.activity}
-            testID={`progress-cardio-share-${share.activity}`}
-            label={CARDIO_INFO[share.activity].label}
-            caption={caption}
-            value={formatMinutes(share.seconds)}
-            fraction={most > 0 ? share.seconds / most : 0}
-            color={BAR}
-            onPress={() => onOpen(share.activity)}
-          />
-        );
-      })}
-    </Part>
-  );
-}
-
-/** One activity's averages over the range: only what its sessions recorded. */
-function Averages({
-  records,
-  activity,
-}: {
-  records: CardioHistoryEntry[];
-  activity: CardioActivity;
-}) {
+/** One activity's averages over the range, as widgets: only what its sessions recorded. */
+function averageTiles(records: CardioHistoryEntry[], activity: CardioActivity): StatTile[] {
   const figures = figuresOf(records);
   const { rate, levelLabel } = CARDIO_INFO[activity];
-  const rows: { key: string; label: string; value: string }[] = [];
-  if (figures.averageSeconds !== null) {
-    rows.push({ key: 'time', label: 'Avg time', value: formatMinutes(figures.averageSeconds) });
-  }
+  const tiles: StatTile[] = [];
+  const add = (key: string, label: string, value: string, unit?: string) =>
+    tiles.push({ key, testID: `progress-cardio-avg-${key}`, label, value, unit });
+  if (figures.averageSeconds !== null)
+    add('time', 'Avg time', formatMinutes(figures.averageSeconds));
   if (figures.averageDistanceM !== null) {
-    rows.push({
-      key: 'distance',
-      label: 'Avg distance',
-      value: formatKm(figures.averageDistanceM),
-    });
+    add('distance', 'Avg distance', formatKm(figures.averageDistanceM));
   }
   if (figures.averageSpeedKmh !== null) {
     const told = rate && rate !== 'speed' ? formatRate(figures.averageSpeedKmh, rate) : null;
-    if (rate && told) {
-      rows.push({ key: 'rate', label: `Avg ${rateLabel(rate).toLowerCase()}`, value: told });
-    }
-    rows.push({ key: 'speed', label: 'Avg speed', value: formatKmh(figures.averageSpeedKmh) });
+    if (rate && told) add('rate', `Avg ${rateLabel(rate).toLowerCase()}`, told);
+    add('speed', 'Avg speed', formatKmh(figures.averageSpeedKmh));
   }
   if (figures.averageSpeedSetting !== null) {
-    rows.push({
-      key: 'setting',
-      label: 'Avg machine speed',
-      value: String(Number(figures.averageSpeedSetting.toFixed(1))),
-    });
+    add('setting', 'Avg machine speed', String(Number(figures.averageSpeedSetting.toFixed(1))));
   }
   if (figures.averageIncline !== null) {
-    rows.push({
-      key: 'incline',
-      label: 'Avg incline',
-      // As the machine shows it: a number, no unit.
-      value: String(Number(figures.averageIncline.toFixed(1))),
-    });
+    // As the machine shows it: a number, no unit.
+    add('incline', 'Avg incline', String(Number(figures.averageIncline.toFixed(1))));
   }
   if (figures.averageLevel !== null) {
-    rows.push({
-      key: 'level',
-      label: `Avg ${levelLabel.toLowerCase()}`,
-      value: String(Number(figures.averageLevel.toFixed(1))),
-    });
+    add(
+      'level',
+      `Avg ${levelLabel.toLowerCase()}`,
+      String(Number(figures.averageLevel.toFixed(1))),
+    );
   }
   if (figures.averageStrokeRate !== null) {
-    rows.push({
-      key: 'strokes',
-      label: 'Avg stroke rate',
-      value: `${Math.round(figures.averageStrokeRate)} spm`,
-    });
+    add('strokes', 'Avg stroke rate', String(Math.round(figures.averageStrokeRate)), 'spm');
   }
-  if (figures.floors !== null) {
-    rows.push({ key: 'floors', label: 'Floors', value: figures.floors.toLocaleString('en-US') });
-  }
-  if (figures.steps !== null) {
-    rows.push({ key: 'steps', label: 'Steps', value: figures.steps.toLocaleString('en-US') });
-  }
-  if (figures.laps !== null) {
-    rows.push({ key: 'laps', label: 'Laps', value: figures.laps.toLocaleString('en-US') });
-  }
-  return (
-    <Part title="Averages">
-      {rows.map((row) => (
-        <FigureRow
-          key={row.key}
-          testID={`progress-cardio-avg-${row.key}`}
-          label={row.label}
-          value={row.value}
-        />
-      ))}
-    </Part>
-  );
+  if (figures.floors !== null) add('floors', 'Floors', figures.floors.toLocaleString('en-US'));
+  if (figures.steps !== null) add('steps', 'Steps', figures.steps.toLocaleString('en-US'));
+  if (figures.laps !== null) add('laps', 'Laps', figures.laps.toLocaleString('en-US'));
+  return tiles;
 }
 
-/** One activity's all-time bests: its longest session, farthest and fastest. */
-function Bests({
-  records,
-  activity,
-  now,
-}: {
-  records: CardioHistoryEntry[];
-  activity: CardioActivity;
-  now: Date;
-}) {
+/** One activity's all-time bests as widgets: its longest session, farthest and fastest. */
+function bestTiles(records: CardioHistoryEntry[], activity: CardioActivity, now: Date): StatTile[] {
   const { longest, farthest, fastest } = bestsOf(records);
   const rate = rateOf(activity);
-  const rows: { key: string; label: string; value: string; when: string }[] = [];
+  const tiles: StatTile[] = [];
   if (longest) {
-    rows.push({
+    tiles.push({
       key: 'longest',
+      testID: 'progress-cardio-best-longest',
       label: 'Longest',
       value: formatMinutes(longest.durationSeconds),
-      when: dayName(longest.performedAt, now),
+      note: dayName(longest.performedAt, now),
     });
   }
   if (farthest && farthest.distanceM !== null) {
-    rows.push({
+    tiles.push({
       key: 'farthest',
+      testID: 'progress-cardio-best-farthest',
       label: 'Farthest',
       value: formatKm(farthest.distanceM),
-      when: dayName(farthest.performedAt, now),
+      note: dayName(farthest.performedAt, now),
     });
   }
   if (fastest) {
     const value = rate ? formatRate(fastest.speedKmh, rate) : formatKmh(fastest.speedKmh);
     if (value) {
-      rows.push({
+      tiles.push({
         key: 'fastest',
+        testID: 'progress-cardio-best-fastest',
         label: rate && rate !== 'speed' ? `Best ${rateLabel(rate).toLowerCase()}` : 'Fastest',
         value,
-        when: dayName(fastest.record.performedAt, now),
+        note: dayName(fastest.record.performedAt, now),
       });
     }
   }
-  if (rows.length === 0) return null;
-  return (
-    <Part title="All-Time Bests">
-      {rows.map((row) => (
-        <FigureRow
-          key={row.key}
-          testID={`progress-cardio-best-${row.key}`}
-          label={row.label}
-          caption={row.when}
-          value={row.value}
-        />
-      ))}
-    </Part>
-  );
-}
-
-function TrendRows({
-  buckets,
-  period,
-  metric,
-  rate,
-  now,
-  accentColor,
-}: {
-  buckets: TrendBucket[];
-  period: TrendPeriod;
-  metric: TrendMetric;
-  rate: CardioRate | null;
-  now: Date;
-  accentColor: string;
-}) {
-  const amount = (bucket: TrendBucket) =>
-    metric === 'time'
-      ? bucket.seconds
-      : metric === 'distance'
-        ? bucket.distanceM
-        : metric === 'sessions'
-          ? bucket.sessions
-          : (bucket.speedKmh ?? 0);
-  const most = Math.max(...buckets.map(amount));
-  return (
-    <View>
-      {buckets.map((bucket) => {
-        const value =
-          metric === 'time'
-            ? formatMinutes(bucket.seconds)
-            : metric === 'distance'
-              ? formatKm(bucket.distanceM)
-              : metric === 'sessions'
-                ? String(bucket.sessions)
-                : bucket.speedKmh !== null && rate
-                  ? (formatRate(bucket.speedKmh, rate) ?? '—')
-                  : '—';
-        // What the value doesn't already say.
-        const distance = bucket.withDistance > 0 ? formatKm(bucket.distanceM) : null;
-        const parts =
-          metric === 'distance'
-            ? [sessionsText(bucket.sessions), formatMinutes(bucket.seconds)]
-            : metric === 'sessions'
-              ? [formatMinutes(bucket.seconds), distance]
-              : [sessionsText(bucket.sessions), distance];
-        const caption =
-          bucket.sessions === 0
-            ? 'Nothing logged'
-            : parts.filter((part): part is string => part !== null).join(' · ');
-        return (
-          <BarRow
-            key={bucket.start.toISOString()}
-            testID={bucket.current ? 'progress-cardio-trend-current' : 'progress-cardio-trend'}
-            label={bucketName(bucket, period, now)}
-            caption={caption}
-            value={value}
-            fraction={most > 0 ? amount(bucket) / most : 0}
-            color={bucket.current ? accentColor : BAR}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
-/** A row like the Steps tab's: a label over a caption, a mono value, and a bar under them. */
-function BarRow({
-  label,
-  caption,
-  value,
-  fraction,
-  color,
-  onPress,
-  testID,
-}: {
-  label: string;
-  caption: string;
-  value: string;
-  fraction: number;
-  /** The bar's: chalk, or the accent for the week or month that's now. */
-  color: string;
-  onPress?: () => void;
-  testID: string;
-}) {
-  const body = (
-    <>
-      <View style={styles.rowLine}>
-        <View style={styles.rowText}>
-          <Text style={styles.rowLabel}>{label}</Text>
-          <Text style={styles.caption}>{caption}</Text>
-        </View>
-        <Text style={styles.rowValue}>{value}</Text>
-      </View>
-      <AnimatedBar fraction={fraction} color={color} />
-    </>
-  );
-  return onPress ? (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value}, ${caption}`}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      {body}
-    </Pressable>
-  ) : (
-    <View
-      testID={testID}
-      style={styles.row}
-      accessible
-      accessibilityLabel={`${label}, ${value}, ${caption}`}
-    >
-      {body}
-    </View>
-  );
-}
-
-/** A label (and a quiet line under it) with its figure: an average or a best. */
-function FigureRow({
-  label,
-  caption,
-  value,
-  testID,
-}: {
-  label: string;
-  caption?: string;
-  value: string;
-  testID: string;
-}) {
-  return (
-    <View
-      testID={testID}
-      style={styles.figureRow}
-      accessible
-      accessibilityLabel={`${label}: ${value}${caption ? `, ${caption}` : ''}`}
-    >
-      <View style={styles.rowText}>
-        <Text style={styles.figureLabel}>{label}</Text>
-        {caption ? <Text style={styles.caption}>{caption}</Text> : null}
-      </View>
-      <Text style={styles.rowValue}>{value}</Text>
-    </View>
-  );
+  return tiles;
 }
 
 const styles = StyleSheet.create({
   content: {
-    gap: spacing.md,
+    gap: spacing.xl,
     paddingBottom: spacing.xxxl,
   },
-  figures: {
-    gap: spacing.xs,
-    marginTop: spacing.xs,
+  heroWords: {
+    gap: 2,
+  },
+  heroLabel: {
+    ...typeScale.footnote,
+    color: colors.textSecondary,
   },
   // A part: a section on a hairline (Meet Day), its title plain.
   part: {
-    marginTop: spacing.lg,
     paddingTop: spacing.md,
     gap: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -686,49 +428,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: spacing.xs,
   },
-  controls: {
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  row: {
-    paddingVertical: spacing.sm,
-  },
-  // A row pressed lights, never fades.
-  pressed: {
-    backgroundColor: colors.surfaceRaised,
-  },
-  rowLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginBottom: 6,
-  },
-  rowText: {
-    flex: 1,
-  },
-  rowLabel: {
-    ...typeScale.headline,
-    color: colors.textPrimary,
-  },
-  rowValue: {
-    ...typeScale.figureM,
-    color: colors.textPrimary,
-  },
-  figureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairline,
-  },
-  figureLabel: {
-    ...typeScale.subhead,
-    color: colors.textSecondary,
-  },
   body: {
     ...typeScale.subhead,
     color: colors.textSecondary,
@@ -736,6 +435,5 @@ const styles = StyleSheet.create({
   caption: {
     ...typeScale.footnote,
     color: colors.textMuted,
-    marginTop: 2,
   },
 });

@@ -5,7 +5,6 @@ import {
   type CardioRate,
   type CardioValues,
 } from '../cardio/cardioActivities';
-import { weekRange } from './weeklySummary';
 
 // What Progress's Cardio tab shows, worked out from the cardio actually saved in the person's
 // finished workouts (cardio/cardioQueries.ts's fetchCardioHistory) -- never estimated, and never
@@ -36,6 +35,29 @@ export function inRange<T extends { performedAt: string }>(
   if (days === null) return records;
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1)).getTime();
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  return records.filter((record) => {
+    const at = Date.parse(record.performedAt);
+    return at >= start && at < end;
+  });
+}
+
+/**
+ * The activities in the same number of days just before a range -- what its figures are said
+ * against ("+40 min on the 30 days before"); null for All Time, which has nothing before it.
+ */
+export function beforeRange<T extends { performedAt: string }>(
+  records: T[],
+  range: CardioRange,
+  now: Date,
+): T[] | null {
+  const days = CARDIO_RANGES.find((r) => r.value === range)?.days ?? null;
+  if (days === null) return null;
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1)).getTime();
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - (2 * days - 1),
+  ).getTime();
   return records.filter((record) => {
     const at = Date.parse(record.performedAt);
     return at >= start && at < end;
@@ -178,49 +200,4 @@ export function bestsOf<T extends CardioValues>(records: T[]): ActivityBests<T> 
 /** How an activity's speed reads, or none for one that isn't told by one. */
 export function rateOf(activity: CardioActivity): CardioRate | null {
   return CARDIO_INFO[activity].rate;
-}
-
-export type TrendPeriod = 'weekly' | 'monthly';
-
-/** How many weeks or months the trend lists, this one included. */
-export const TREND_LENGTH: Record<TrendPeriod, number> = { weekly: 8, monthly: 6 };
-
-export interface TrendBucket extends CardioTotals {
-  start: Date;
-  end: Date;
-  /** The week or month today falls in. */
-  current: boolean;
-  /** Time-weighted, over the sessions with one; null with none. */
-  speedKmh: number | null;
-}
-
-/**
- * The last weeks (Monday to Sunday, like the Weekly Summary) or calendar months, the current one
- * first, each with its sessions, time, distance and average speed. A week with nothing is a 0,
- * never skipped.
- */
-export function trendOf<T extends CardioValues & { performedAt: string }>(
-  records: T[],
-  period: TrendPeriod,
-  now: Date,
-): TrendBucket[] {
-  const buckets = Array.from({ length: TREND_LENGTH[period] }, (_, ago) => {
-    if (period === 'weekly') return { ...weekRange(now, ago), current: ago === 0 };
-    const start = new Date(now.getFullYear(), now.getMonth() - ago, 1);
-    const end = new Date(now.getFullYear(), now.getMonth() - ago + 1, 1);
-    return { start, end, current: ago === 0 };
-  });
-  return buckets.map(({ start, end, current }) => {
-    const inside = records.filter((record) => {
-      const at = Date.parse(record.performedAt);
-      return at >= start.getTime() && at < end.getTime();
-    });
-    return {
-      start,
-      end,
-      current,
-      ...totalsOf(inside),
-      speedKmh: weighted(inside, averageSpeedKmh),
-    };
-  });
 }

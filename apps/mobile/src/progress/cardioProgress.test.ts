@@ -1,12 +1,12 @@
 import type { CardioValues } from '../cardio/cardioActivities';
 import {
+  beforeRange,
   activitiesDone,
   bestsOf,
   byActivity,
   figuresOf,
   inRange,
   totalsOf,
-  trendOf,
   type CardioRecord,
 } from './cardioProgress';
 
@@ -120,39 +120,11 @@ describe("one activity's figures", () => {
   });
 });
 
-describe('trends', () => {
-  it('lists the last 8 weeks, Monday to Sunday, this week first, an empty one as nothing', () => {
-    const weeks = trendOf(
-      [
-        record(at(10, 21), { distanceM: 5000 }),
-        record(at(10, 16), { distanceM: 8000 }),
-        record(at(10, 15), { distanceM: 3000 }),
-      ],
-      'weekly',
-      now,
-    );
-    expect(weeks).toHaveLength(8);
-    // Monday the 16th to today; Sunday the 15th belongs to the week before.
-    expect(weeks[0]).toMatchObject({ current: true, sessions: 2, distanceM: 13_000 });
-    expect(weeks[0].start).toEqual(new Date(2026, 10, 16));
-    expect(weeks[1]).toMatchObject({ sessions: 1, distanceM: 3000 });
-    expect(weeks[2]).toMatchObject({ sessions: 0, seconds: 0, speedKmh: null });
-  });
-
-  it('lists the last 6 months, this one first, with each one’s average speed', () => {
-    const months = trendOf(
-      [
-        record(at(10, 3), { distanceM: 5000 }),
-        record(at(9, 12), { distanceM: 6000 }),
-        record(at(9, 20), { distanceM: 6000 }),
-      ],
-      'monthly',
-      now,
-    );
-    expect(months).toHaveLength(6);
-    expect(months[0]).toMatchObject({ current: true, sessions: 1 });
-    expect(months[1]).toMatchObject({ sessions: 2, distanceM: 12_000 });
-    expect(months[1].speedKmh).toBeCloseTo(12, 5);
-    expect(months[5].sessions).toBe(0);
+describe('the days before a range', () => {
+  it('is the same number of days just before it, and nothing for All Time', () => {
+    const records = [record(at(10, 21)), record(at(10, 14)), record(at(10, 13)), record(at(10, 6))];
+    // The last 7 days are the 15th to the 21st; the 7 before, the 8th to the 14th.
+    expect(beforeRange(records, 'week', now)).toEqual([records[1], records[2]]);
+    expect(beforeRange(records, 'all', now)).toBeNull();
   });
 });
