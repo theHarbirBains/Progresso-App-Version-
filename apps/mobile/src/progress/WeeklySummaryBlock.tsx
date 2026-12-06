@@ -256,7 +256,8 @@ export function WeeklySummaryBlock({
       )}
 
       {shown && !error ? (
-        // A week stepped to comes in from its side as the other eases out (Harbir, 2026-12-05).
+        // A week stepped to fades through from the other, settling in from its side (Harbir,
+        // 2026-12-05).
         <CrossFade blend swapKey={week} from={from}>
           <View style={styles.block}>
             <SummaryTiles

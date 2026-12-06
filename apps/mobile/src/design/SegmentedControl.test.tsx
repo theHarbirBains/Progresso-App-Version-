@@ -47,6 +47,9 @@ describe('SegmentedControl', () => {
   describe('sliding (Meet Day)', () => {
     function layOut() {
       act(() => {
+        fireEvent(screen.getByTestId('unit'), 'layout', {
+          nativeEvent: { layout: { x: 0, y: 0, width: 128, height: 44 } },
+        });
         fireEvent(screen.getByTestId('unit-kg'), 'layout', {
           nativeEvent: { layout: { x: 4, y: 4, width: 60, height: 36 } },
         });
@@ -72,6 +75,27 @@ describe('SegmentedControl', () => {
       layOut();
       expect(screen.getByTestId('unit-thumb')).toBeTruthy();
       expect(screen.getByTestId('unit-kg')).not.toHaveStyle({ backgroundColor: '#E8A33D' });
+    });
+
+    it("draws the chosen label's ink on the thumb itself, a copy VoiceOver never hears", () => {
+      render(
+        <SegmentedControl
+          testID="unit"
+          options={options}
+          value="kg"
+          onChange={jest.fn()}
+          accentColor="#E8A33D"
+          onAccentColor="#111111"
+          sliding
+        />,
+      );
+      layOut();
+      // VoiceOver hears each label once; the copy under the thumb is in the ink that reads on it.
+      expect(screen.getAllByText('KG')).toHaveLength(1);
+      expect(screen.getByText('KG')).not.toHaveStyle({ color: '#111111' });
+      const copies = screen.getAllByText('KG', { includeHiddenElements: true });
+      expect(copies).toHaveLength(2);
+      expect(copies[1]).toHaveStyle({ color: '#111111' });
     });
 
     it('gives a selection haptic for a new choice, and none for the one already chosen', () => {

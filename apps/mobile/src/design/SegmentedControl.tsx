@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { GlassBackground } from './GlassBackground';
@@ -8,9 +8,6 @@ import { useAppTheme } from '../theme/appThemeContext';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { Press } from './Press';
 import { springs } from './motion';
-
-// Meet Day's default spring: no bounce, about 0.3s (damping ratio 1, response 0.3).
-const SLIDE = { ...springs.settle, useNativeDriver: false } as const;
 
 interface Option<T extends string> {
   label: string;
@@ -41,27 +38,44 @@ interface Props<T extends string> {
   testID?: string;
 }
 
-/** The amber thumb under the chosen segment, sliding to each new one. */
+/**
+ * The amber thumb under the chosen segment, sliding to each new one (Meet Day's `settle`) on the
+ * native thread -- so a page busy drawing what was chosen never holds it up -- with the labels
+ * again in the ink that reads on it, clipped to it, so a label changes colour exactly as the
+ * thumb passes under it rather than before it gets there.
+ */
 function useThumb(sliding: boolean, value: string | null) {
   const reduceMotion = useReduceMotionPreference();
   const [spots, setSpots] = useState<Record<string, { x: number; width: number }>>({});
+  const [trackWidth, setTrackWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
+  // The labels under it go the other way, so they stay where the segments are.
+  const back = useRef(Animated.multiply(x, -1)).current;
+  // Its width: one segment's, moving (on the JS thread -- a width can't go native) only between
+  // segments of different widths.
   const width = useRef(new Animated.Value(0)).current;
-  const placed = useRef(false);
+  const widthNow = useRef<number | null>(null);
   const spot = sliding && value !== null ? spots[value] : undefined;
-  useEffect(() => {
-    if (!spot) return;
-    if (!placed.current || reduceMotion) {
+  // Before paint, so it sets off in the frame the choice is drawn.
+  useLayoutEffect(() => {
+    if (!spot) return undefined;
+    if (widthNow.current === null || reduceMotion) {
       // Where it starts, and every move under Reduce Motion: there, without sliding.
-      placed.current = true;
       x.setValue(spot.x);
       width.setValue(spot.width);
-      return;
+      widthNow.current = spot.width;
+      return undefined;
     }
-    const slide = Animated.parallel([
-      Animated.spring(x, { ...SLIDE, toValue: spot.x }),
-      Animated.spring(width, { ...SLIDE, toValue: spot.width }),
-    ]);
+    const moves = [
+      Animated.spring(x, { ...springs.settle, toValue: spot.x, useNativeDriver: true }),
+    ];
+    if (Math.abs(spot.width - widthNow.current) > 0.5) {
+      moves.push(
+        Animated.spring(width, { ...springs.settle, toValue: spot.width, useNativeDriver: false }),
+      );
+    }
+    widthNow.current = spot.width;
+    const slide = Animated.parallel(moves);
     slide.start();
     return () => slide.stop();
   }, [spot, reduceMotion, x, width]);
@@ -71,7 +85,20 @@ function useThumb(sliding: boolean, value: string | null) {
         ? now
         : { ...now, [key]: { x: layout.x, width: layout.width } },
     );
-  return { shown: !!spot, x, width, measure };
+  return { shown: !!spot && trackWidth > 0, x, back, width, trackWidth, setTrackWidth, measure };
+}
+
+/** A segment's label (and glyph), in the colour given. */
+function SegmentLabel<T extends string>({ option, color }: { option: Option<T>; color: string }) {
+  const label = <Text style={[styles.label, { color }]}>{option.label}</Text>;
+  return option.icon ? (
+    <View style={styles.withIcon}>
+      {option.icon(color)}
+      {label}
+    </View>
+  ) : (
+    label
+  );
 }
 
 // Component Logic: one pill-shaped row of equal-weight segments, generalizing
@@ -105,18 +132,11 @@ export function SegmentedControl<T extends string>({
         stretch && styles.stretchTrack,
         disabled && styles.disabled,
       ]}
+      onLayout={
+        sliding ? (event) => thumb.setTrackWidth(event.nativeEvent.layout.width) : undefined
+      }
     >
       {sliding ? null : <GlassBackground />}
-      {thumb.shown ? (
-        <Animated.View
-          testID={testID ? `${testID}-thumb` : undefined}
-          pointerEvents="none"
-          style={[
-            styles.thumb,
-            { backgroundColor: accentColor, left: thumb.x, width: thumb.width },
-          ]}
-        />
-      ) : null}
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -144,21 +164,40 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected, disabled: Boolean(disabled) }}
             accessibilityLabel={option.accessibilityLabel ?? option.label}
           >
-            {option.icon ? (
-              <View style={styles.withIcon}>
-                {option.icon(selected ? onAccentColor : colors.textSecondary)}
-                <Text style={[styles.label, selected && { color: onAccentColor }]}>
-                  {option.label}
-                </Text>
-              </View>
-            ) : (
-              <Text style={[styles.label, selected && { color: onAccentColor }]}>
-                {option.label}
-              </Text>
-            )}
+            {/* Under the thumb, its own copy (below) is what shows. */}
+            <SegmentLabel
+              option={option}
+              color={selected && !thumb.shown ? onAccentColor : colors.textSecondary}
+            />
           </Press>
         );
       })}
+      {thumb.shown ? (
+        <Animated.View
+          testID={testID ? `${testID}-thumb` : undefined}
+          pointerEvents="none"
+          style={[styles.thumb, { transform: [{ translateX: thumb.x }] }]}
+        >
+          <Animated.View
+            style={[styles.thumbFill, { width: thumb.width, backgroundColor: accentColor }]}
+          >
+            <Animated.View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.thumbLabels,
+                { width: thumb.trackWidth, transform: [{ translateX: thumb.back }] },
+              ]}
+            >
+              {options.map((option) => (
+                <View key={option.value} style={[styles.segment, stretch && styles.stretchSegment]}>
+                  <SegmentLabel option={option} color={onAccentColor} />
+                </View>
+              ))}
+            </Animated.View>
+          </Animated.View>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -184,11 +223,26 @@ const styles = StyleSheet.create({
   solidTrack: {
     backgroundColor: colors.surfaceRaised,
   },
+  // Over the segments (they're its ink's twins underneath), touched through.
   thumb: {
     position: 'absolute',
     top: 4,
     bottom: 4,
+    left: 0,
+  },
+  thumbFill: {
+    flex: 1,
     borderRadius: radii.pill,
+    overflow: 'hidden',
+  },
+  // The segments again, laid out as the track lays them out (its 4pt either side), held still.
+  thumbLabels: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    flexDirection: 'row',
+    paddingHorizontal: 4,
   },
   disabled: {
     opacity: 0.5,

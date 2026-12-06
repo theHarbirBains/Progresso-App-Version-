@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { CrossFade, useSlideFrom } from './CrossFade';
 import { Text } from './Text';
+import { useShown } from './useInView';
 
 function opacity(): unknown {
   return StyleSheet.flatten(screen.getByTestId('fade').props.style).opacity;
@@ -94,6 +96,43 @@ describe('CrossFade -- blend', () => {
     );
     expect(screen.getAllByText('A')).toHaveLength(1);
     expect(screen.queryByText('B')).toBeNull();
+  });
+});
+
+describe('CrossFade -- blend keeps what it has shown', () => {
+  const mounts: Record<string, number> = {};
+  function Named({ name }: { name: string }) {
+    useEffect(() => {
+      mounts[name] = (mounts[name] ?? 0) + 1;
+    }, [name]);
+    const shown = useShown();
+    return <Text testID={`view-${name}`}>{`${name} ${shown ? 'shown' : 'kept'}`}</Text>;
+  }
+  function Switch({ name }: { name: string }) {
+    return (
+      <CrossFade blend swapKey={name}>
+        <Named name={name} />
+      </CrossFade>
+    );
+  }
+
+  it('brings back the very one it showed, never mounting it again', () => {
+    const { rerender } = render(<Switch name="week" />);
+    rerender(<Switch name="allTime" />);
+    rerender(<Switch name="week" />);
+    rerender(<Switch name="allTime" />);
+    expect(mounts).toEqual({ week: 1, allTime: 1 });
+    expect(screen.getByTestId('view-allTime')).toHaveTextContent('allTime shown');
+  });
+
+  it('tells a view kept out of sight that it is not shown', () => {
+    const { rerender } = render(<Switch name="a" />);
+    rerender(<Switch name="b" />);
+    expect(screen.queryByTestId('view-a')).toBeNull();
+    expect(screen.getByTestId('view-a', { includeHiddenElements: true })).toHaveTextContent(
+      'a kept',
+    );
+    expect(screen.getByTestId('view-b')).toHaveTextContent('b shown');
   });
 });
 

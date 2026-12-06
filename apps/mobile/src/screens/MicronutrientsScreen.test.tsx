@@ -102,6 +102,11 @@ describe('MicronutrientsScreen', () => {
     await screen.findByTestId('micronutrients-reference');
 
     // Each switch is the sliding one (Meet Day): its thumb sits under the choice once laid out.
+    for (const track of ['micronutrients-range', 'micronutrients-category']) {
+      fireEvent(screen.getByTestId(track), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 330, height: 44 } },
+      });
+    }
     fireEvent(screen.getByTestId('micronutrients-range-day'), 'layout', {
       nativeEvent: { layout: { x: 4, y: 4, width: 160, height: 36 } },
     });

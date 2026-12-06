@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { TextButton } from '../design/Button';
@@ -14,6 +14,7 @@ import { useNutritionGoals } from '../nutrition/NutritionGoalsProvider';
 import { wholeFigure, wholeFigureText } from '../nutrition/wholeFigures';
 import { progressStyles } from './progressStyles';
 import { CrossFade, useSlideFrom } from '../design/CrossFade';
+import { useShown } from '../design/useInView';
 
 type Range = 'week' | 'month' | 'quarter' | 'all';
 
@@ -122,47 +123,9 @@ export function NutritionProgressSection({
   onOpenHistory,
   embedded = false,
 }: Props) {
-  const { user } = useAuth();
-  const userId = user?.id;
-  const { goals } = useNutritionGoals();
   const [range, setRange] = useState<Range>('all');
   const rangeFrom = useSlideFrom(range, RANGE_ORDER);
-  const [logs, setLogs] = useState<Intake[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const span = RANGES.find((r) => r.value === range)!.days;
-
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    setLogs(null);
-    setError(null);
-    // Up to the end of today: food planned for a day ahead isn't eaten yet.
-    const tomorrow = dayFromKey(dayKey(new Date()));
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const start = new Date(span === null ? 0 : tomorrow.getTime());
-    if (span !== null) start.setDate(start.getDate() - span);
-    fetchIntakeForRange(userId, start, tomorrow)
-      .then((rows) => {
-        if (!cancelled) setLogs(rows);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load food logs');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, span]);
-
-  const days = useMemo(
-    () => (logs ? nutritionDays(logs, () => goals?.calories ?? null) : []),
-    [logs, goals],
-  );
-  const average = useMemo(() => averageDay(days), [days]);
-  const onTarget = (day: NutritionDay) =>
-    day.calorieTarget !== null &&
-    Math.abs(day.calories - day.calorieTarget) <= day.calorieTarget * TOLERANCE;
-  const withTarget = days.filter((day) => day.calorieTarget !== null);
-  const firstDay = days[days.length - 1]?.key ?? null;
 
   const body = (
     <>
@@ -177,135 +140,15 @@ export function NutritionProgressSection({
         stretch
       />
 
-      {/* A range switched to comes in from its side as the last eases out (Harbir, 2026-12-05). */}
+      {/* A range switched to fades through from the last, each range its own read (Harbir,
+          2026-12-05) -- kept once shown, so coming back to one is instant. */}
       <CrossFade blend swapKey={range} from={rangeFrom}>
-        <View style={styles.embedded}>
-          {error ? (
-            <Text testID="progress-nutrition-error" style={styles.empty}>
-              {error}
-            </Text>
-          ) : logs === null ? (
-            <SkeletonRows testID="progress-nutrition-loading" count={4} />
-          ) : average === null ? (
-            <Text testID="progress-nutrition-empty" style={styles.empty}>
-              {range === 'all' ? 'No food logged yet.' : 'No food logged in this time.'}
-            </Text>
-          ) : (
-            <>
-              {/* The average day as square widgets (Harbir's ask, 2026-12-05: no bars): calories and
-                  the three macros, each against its target where one's set. */}
-              <StatTiles
-                testID="progress-nutrition-average"
-                title="Average Day"
-                tiles={[
-                  {
-                    key: 'calories',
-                    testID: 'progress-nutrition-calories',
-                    label: 'Calories',
-                    value: wholeFigureText(average.calories),
-                    note:
-                      goals?.calories != null ? `Target ${wholeFigureText(goals.calories)}` : null,
-                    accessibilityLabel:
-                      goals?.calories != null
-                        ? `${wholeFigure(average.calories)} of ${wholeFigure(goals.calories)} calories a day on average`
-                        : `${wholeFigure(average.calories)} calories a day on average`,
-                  },
-                  ...MACROS.map(({ key, label }) => {
-                    const consumed = wholeFigure(average[`${key}G`]);
-                    const goal = goals?.[`${key}G`] ?? null;
-                    return {
-                      key,
-                      testID: `progress-nutrition-${key}`,
-                      label,
-                      value: String(consumed),
-                      unit: 'g',
-                      note: goal !== null ? `Target ${wholeFigure(goal)} g` : null,
-                      accessibilityLabel:
-                        goal !== null
-                          ? `${label}, ${consumed} of ${wholeFigure(goal)} grams a day on average`
-                          : `${label}, ${consumed} grams a day on average`,
-                    };
-                  }),
-                ]}
-              />
-
-              {/* The days behind the average -- a day without a target isn't counted either way, so
-                  with none set it's the days logged alone. */}
-              <StatTiles
-                tiles={[
-                  {
-                    key: 'logged',
-                    testID: 'progress-nutrition-logged',
-                    label: 'Days logged',
-                    value:
-                      span !== null ? `${days.length} of ${span}` : days.length.toLocaleString(),
-                  },
-                  ...(withTarget.length > 0
-                    ? [
-                        {
-                          key: 'on-target',
-                          testID: 'progress-nutrition-on-target',
-                          label: 'On calories',
-                          value: `${withTarget.filter(onTarget).length} of ${withTarget.length}`,
-                          note: 'Within 10% of target',
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-              <Text testID="progress-nutrition-note" style={styles.caption}>
-                {range === 'all' && firstDay
-                  ? `Since ${dayFromKey(firstDay).toLocaleDateString(undefined, {
-                      month: 'long',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}. `
-                  : ''}
-                Averages are over the days with food logged.
-              </Text>
-
-              {range === 'all' ? (
-                <View style={styles.historyLink}>
-                  <TextButton
-                    testID="progress-nutrition-history"
-                    label="Every Day in Nutrition History"
-                    onPress={onOpenHistory}
-                  />
-                </View>
-              ) : (
-                <View style={styles.list}>
-                  {days.map((day, index) => {
-                    const diff =
-                      day.calorieTarget !== null
-                        ? wholeFigure(day.calories - day.calorieTarget)
-                        : null;
-                    return (
-                      <ListRow
-                        key={day.key}
-                        testID={`progress-nutrition-day-${day.key}`}
-                        title={dayFromKey(day.key).toLocaleDateString(undefined, {
-                          weekday: 'short',
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                        subtitle={
-                          diff === null
-                            ? `${wholeFigure(day.proteinG)} g protein`
-                            : onTarget(day)
-                              ? `On target · ${wholeFigure(day.proteinG)} g protein`
-                              : `${Math.abs(diff).toLocaleString()} ${diff > 0 ? 'over' : 'under'} · ${wholeFigure(day.proteinG)} g protein`
-                        }
-                        value={`${wholeFigureText(day.calories)} cal`}
-                        divider={index > 0}
-                        onPress={() => onOpenDay(day.key)}
-                      />
-                    );
-                  })}
-                </View>
-              )}
-            </>
-          )}
-        </View>
+        <NutritionRange
+          range={range}
+          span={span}
+          onOpenDay={onOpenDay}
+          onOpenHistory={onOpenHistory}
+        />
       </CrossFade>
     </>
   );
@@ -325,6 +168,199 @@ export function NutritionProgressSection({
       {body}
     </ScrollView>
   );
+}
+
+/** One range's average day, its days and (for a range) each day -- read for itself. */
+function NutritionRange({
+  range,
+  span,
+  onOpenDay,
+  onOpenHistory,
+}: {
+  range: Range;
+  /** Its days, up to today; null for every day there is. */
+  span: number | null;
+  onOpenDay: (key: string) => void;
+  onOpenHistory: () => void;
+}) {
+  const { user } = useAuth();
+  const userId = user?.id;
+  const { goals } = useNutritionGoals();
+  const shown = useShown();
+  const { logs, error } = useRangeIntake(userId, span, shown);
+
+  const days = useMemo(
+    () => (logs ? nutritionDays(logs, () => goals?.calories ?? null) : []),
+    [logs, goals],
+  );
+  const average = useMemo(() => averageDay(days), [days]);
+  const onTarget = (day: NutritionDay) =>
+    day.calorieTarget !== null &&
+    Math.abs(day.calories - day.calorieTarget) <= day.calorieTarget * TOLERANCE;
+  const withTarget = days.filter((day) => day.calorieTarget !== null);
+  const firstDay = days[days.length - 1]?.key ?? null;
+
+  return (
+    <View style={styles.embedded}>
+      {error ? (
+        <Text testID="progress-nutrition-error" style={styles.empty}>
+          {error}
+        </Text>
+      ) : logs === null ? (
+        <SkeletonRows testID="progress-nutrition-loading" count={4} />
+      ) : average === null ? (
+        <Text testID="progress-nutrition-empty" style={styles.empty}>
+          {range === 'all' ? 'No food logged yet.' : 'No food logged in this time.'}
+        </Text>
+      ) : (
+        <>
+          {/* The average day as square widgets (Harbir's ask, 2026-12-05: no bars): calories and
+              the three macros, each against its target where one's set. */}
+          <StatTiles
+            testID="progress-nutrition-average"
+            title="Average Day"
+            tiles={[
+              {
+                key: 'calories',
+                testID: 'progress-nutrition-calories',
+                label: 'Calories',
+                value: wholeFigureText(average.calories),
+                note: goals?.calories != null ? `Target ${wholeFigureText(goals.calories)}` : null,
+                accessibilityLabel:
+                  goals?.calories != null
+                    ? `${wholeFigure(average.calories)} of ${wholeFigure(goals.calories)} calories a day on average`
+                    : `${wholeFigure(average.calories)} calories a day on average`,
+              },
+              ...MACROS.map(({ key, label }) => {
+                const consumed = wholeFigure(average[`${key}G`]);
+                const goal = goals?.[`${key}G`] ?? null;
+                return {
+                  key,
+                  testID: `progress-nutrition-${key}`,
+                  label,
+                  value: String(consumed),
+                  unit: 'g',
+                  note: goal !== null ? `Target ${wholeFigure(goal)} g` : null,
+                  accessibilityLabel:
+                    goal !== null
+                      ? `${label}, ${consumed} of ${wholeFigure(goal)} grams a day on average`
+                      : `${label}, ${consumed} grams a day on average`,
+                };
+              }),
+            ]}
+          />
+
+          {/* The days behind the average -- a day without a target isn't counted either way, so
+              with none set it's the days logged alone. */}
+          <StatTiles
+            tiles={[
+              {
+                key: 'logged',
+                testID: 'progress-nutrition-logged',
+                label: 'Days logged',
+                value: span !== null ? `${days.length} of ${span}` : days.length.toLocaleString(),
+              },
+              ...(withTarget.length > 0
+                ? [
+                    {
+                      key: 'on-target',
+                      testID: 'progress-nutrition-on-target',
+                      label: 'On calories',
+                      value: `${withTarget.filter(onTarget).length} of ${withTarget.length}`,
+                      note: 'Within 10% of target',
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          <Text testID="progress-nutrition-note" style={styles.caption}>
+            {range === 'all' && firstDay
+              ? `Since ${dayFromKey(firstDay).toLocaleDateString(undefined, {
+                  month: 'long',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}. `
+              : ''}
+            Averages are over the days with food logged.
+          </Text>
+
+          {range === 'all' ? (
+            <View style={styles.historyLink}>
+              <TextButton
+                testID="progress-nutrition-history"
+                label="Every Day in Nutrition History"
+                onPress={onOpenHistory}
+              />
+            </View>
+          ) : (
+            <View style={styles.list}>
+              {days.map((day, index) => {
+                const diff =
+                  day.calorieTarget !== null ? wholeFigure(day.calories - day.calorieTarget) : null;
+                return (
+                  <ListRow
+                    key={day.key}
+                    testID={`progress-nutrition-day-${day.key}`}
+                    title={dayFromKey(day.key).toLocaleDateString(undefined, {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                    subtitle={
+                      diff === null
+                        ? `${wholeFigure(day.proteinG)} g protein`
+                        : onTarget(day)
+                          ? `On target · ${wholeFigure(day.proteinG)} g protein`
+                          : `${Math.abs(diff).toLocaleString()} ${diff > 0 ? 'over' : 'under'} · ${wholeFigure(day.proteinG)} g protein`
+                    }
+                    value={`${wholeFigureText(day.calories)} cal`}
+                    divider={index > 0}
+                    onPress={() => onOpenDay(day.key)}
+                  />
+                );
+              })}
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+/**
+ * A range's food logs: read as it's first shown (null until then) and again each time it's shown
+ * after -- a blend keeps a range switched away from -- keeping what it shows while it reads.
+ */
+function useRangeIntake(userId: string | undefined, span: number | null, shown: boolean) {
+  const [logs, setLogs] = useState<Intake[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const read = useRef(false);
+  useEffect(() => {
+    if (!userId || !shown) return undefined;
+    let cancelled = false;
+    // Up to the end of today: food planned for a day ahead isn't eaten yet.
+    const tomorrow = dayFromKey(dayKey(new Date()));
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const start = new Date(span === null ? 0 : tomorrow.getTime());
+    if (span !== null) start.setDate(start.getDate() - span);
+    fetchIntakeForRange(userId, start, tomorrow)
+      .then((rows) => {
+        if (cancelled) return;
+        read.current = true;
+        setLogs(rows);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        // A read again that fails keeps what's shown.
+        if (!cancelled && !read.current) {
+          setError(err instanceof Error ? err.message : 'Failed to load food logs');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, span, shown]);
+  return { logs, error };
 }
 
 // The average day's four widgets, the days logged and on target as two more, then the days.

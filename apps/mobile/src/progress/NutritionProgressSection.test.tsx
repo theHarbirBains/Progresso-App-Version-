@@ -165,6 +165,38 @@ describe('NutritionProgressSection', () => {
     );
   });
 
+  it("never shows one range's figures under another, and comes back to one at once", async () => {
+    (fetchIntakeForRange as jest.Mock).mockResolvedValueOnce([
+      log(0, 1950, 140),
+      log(40, 2500, 100),
+    ]);
+    renderSection();
+    expect(await screen.findByTestId('progress-nutrition-logged-value')).toHaveTextContent('2');
+
+    // The week's read hasn't come back: its own placeholder, not All Time's figures.
+    let answer: (rows: unknown[]) => void = () => {};
+    (fetchIntakeForRange as jest.Mock).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    fireEvent.press(screen.getByTestId('progress-nutrition-range-week'));
+    expect(screen.getByTestId('progress-nutrition-loading')).toBeTruthy();
+    expect(screen.queryByTestId('progress-nutrition-logged')).toBeNull();
+    answer([log(0, 1950, 140)]);
+    expect(await screen.findByTestId('progress-nutrition-logged')).toHaveTextContent(/1 of 7/);
+
+    // Back to All Time: its figures at once, read again behind them.
+    (fetchIntakeForRange as jest.Mock).mockResolvedValueOnce([
+      log(0, 1950, 140),
+      log(40, 2500, 100),
+    ]);
+    fireEvent.press(screen.getByTestId('progress-nutrition-range-all'));
+    expect(screen.queryByTestId('progress-nutrition-loading')).toBeNull();
+    expect(screen.getByTestId('progress-nutrition-logged-value')).toHaveTextContent('2');
+    await waitFor(() => expect(fetchIntakeForRange).toHaveBeenCalledTimes(3));
+  });
+
   it('shows the macros with no target when there is none', async () => {
     (fetchIntakeForRange as jest.Mock).mockResolvedValue([log(0, 1950, 140, 240, 65)]);
     renderSection();

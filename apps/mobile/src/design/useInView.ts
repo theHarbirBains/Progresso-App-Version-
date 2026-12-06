@@ -9,6 +9,17 @@ type WindowRect = (x: number, y: number, width: number, height: number) => void;
  */
 export const ViewportContext = createContext<((done: WindowRect) => void) | null>(null);
 
+/**
+ * False inside something kept mounted but not shown -- the views a CrossFade blend keeps after
+ * switching away from them: never on screen, whatever a measure says.
+ */
+export const ShownContext = createContext(true);
+
+/** Whether what's here is shown (false in a view kept out of sight -- ShownContext). */
+export function useShown(): boolean {
+  return useContext(ShownContext);
+}
+
 /** How often what's on screen is checked again. */
 const CHECK_MS = 400;
 
@@ -27,11 +38,12 @@ export function useInView(
   assume = true,
 ): boolean {
   const measureViewport = useContext(ViewportContext);
+  const shown = useShown();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [inView, setInView] = useState(assume);
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled || !shown) return undefined;
     let alive = true;
     const check = () => {
       const node = ref.current;
@@ -42,9 +54,9 @@ export function useInView(
         if (!alive || height <= 0 || width <= 0) return;
         const decide = (top: number, bottom: number) => {
           if (!alive) return;
-          const shown = Math.min(y + height, bottom) - Math.max(y, top);
+          const seen = Math.min(y + height, bottom) - Math.max(y, top);
           const across = x + width > 0 && x < windowWidth;
-          setInView(across && shown / height >= minShare);
+          setInView(across && seen / height >= minShare);
         };
         if (measureViewport) {
           measureViewport((_vx, vy, _vw, vh) => {
@@ -63,7 +75,7 @@ export function useInView(
       alive = false;
       clearInterval(id);
     };
-  }, [enabled, ref, measureViewport, windowWidth, windowHeight, minShare]);
+  }, [enabled, shown, ref, measureViewport, windowWidth, windowHeight, minShare]);
 
-  return inView;
+  return shown && inView;
 }

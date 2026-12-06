@@ -1,14 +1,28 @@
-import { useEffect, useReducer, useRef, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  type ReactNode,
+} from 'react';
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReduceMotionPreference } from '../navigation/navigationTransitions';
 import { durations, springs } from './motion';
+import { ShownContext, useShown } from './useInView';
 
-/** How far what comes in (or goes) travels as it fades. */
+/** How far what comes in travels as it fades. */
 const SLIDE = 24;
-/** What's leaving, in `blend`: quicker than what arrives, easing out of the way. */
-const LEAVE_MS = 180;
+/** `blend`: how far what comes in settles from -- a nudge saying which way, never a slide. */
+const SETTLE = 12;
+/** `blend`: what's leaving fades out, quickly, before what's new shows. */
+const LEAVE_MS = 120;
 
 type Side = 'left' | 'right';
+
+const sideOf = (from: Side | undefined) => (from === 'left' ? -1 : from === 'right' ? 1 : 0);
 
 /**
  * A page's own tabs switching (Progress's sections, Find People's tabs): what comes in fades up
@@ -16,11 +30,14 @@ type Side = 'left' | 'right';
  * a change of `swapKey` fades; the page opening is left to its own arrival. Opacity alone, on the
  * native thread, so nothing moves or reflows; under Reduce Motion it's quicker, never a slide.
  *
- * `blend` (Overview's filters, Harbir's ask, 2026-12-05: "smoother and more natural"): what was
- * there doesn't vanish -- it eases out (toward the side it's left behind on) while what's new
- * settles in, the two crossing for a moment, so the switch never blanks. What's leaving is
- * hidden from VoiceOver and touch as it goes, and switched back to before it's gone, it simply
- * comes back -- the same one, nothing read again.
+ * `blend` (Overview's switches, Harbir's ask, 2026-12-05: "smoother and more natural", then "it
+ * hitches and glitches still"): a fade through. What was there fades out where it is, quickly,
+ * and only then does what's new show, settling in a few points from its side -- the two never
+ * on screen together, so nothing doubles up. The tap answers at once (what's switched to is drawn
+ * after the tap's own frame, the old one staying whole until it's ready), and every view shown
+ * is kept: switched back to, it's the same one, at once -- nothing mounted or read again behind
+ * a placeholder. A view kept out of sight is out of VoiceOver's and the finger's reach and isn't
+ * drawn, and says it isn't shown (`useShown`), so nothing in it moves or counts as seen.
  */
 export function CrossFade({
   swapKey,
@@ -41,9 +58,6 @@ export function CrossFade({
   from?: Side;
   blend?: boolean;
 }) {
-  const firstKey = useRef(swapKey);
-  const swapped = useRef(false);
-  if (swapKey !== firstKey.current) swapped.current = true;
   if (blend) {
     return (
       <Blend swapKey={swapKey} from={from} style={style} testID={testID}>
@@ -52,9 +66,9 @@ export function CrossFade({
     );
   }
   return (
-    <Layer key={swapKey} fade={swapped.current} from={from} style={style} testID={testID}>
+    <Swap swapKey={swapKey} from={from} style={style} testID={testID}>
       {children}
-    </Layer>
+    </Swap>
   );
 }
 
@@ -72,12 +86,89 @@ export function useSlideFrom<T>(value: T, order: readonly T[]): Side | undefined
   return side.current;
 }
 
-interface Shown {
-  key: string;
-  node: ReactNode;
+/** The plain switch: what comes in, mounted afresh, fades up over the cut. */
+function Swap({
+  swapKey,
+  from,
+  children,
+  style,
+  testID,
+}: {
+  swapKey: string;
+  from?: Side;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  const firstKey = useRef(swapKey);
+  const swapped = useRef(false);
+  if (swapKey !== firstKey.current) swapped.current = true;
+  return (
+    <FadeUp key={swapKey} fade={swapped.current} from={from} style={style} testID={testID}>
+      {children}
+    </FadeUp>
+  );
 }
 
-/** `blend`: every layer in one keyed list, so what's leaving keeps its place (and its state). */
+function FadeUp({
+  fade,
+  from,
+  children,
+  style,
+  testID,
+}: {
+  fade: boolean;
+  from?: Side;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  const reduceMotion = useReduceMotionPreference();
+  const shown = useRef(new Animated.Value(fade ? 0 : 1)).current;
+  const slides = from !== undefined && !reduceMotion;
+  useEffect(() => {
+    if (!fade) return undefined;
+    // It settles into place from its side, or (no side, or Reduce Motion) just fades up.
+    const arrive = slides
+      ? Animated.spring(shown, { toValue: 1, ...springs.arrive, useNativeDriver: true })
+      : Animated.timing(shown, {
+          toValue: 1,
+          duration: reduceMotion ? durations.reducedFade : durations.crossfade,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        });
+    arrive.start();
+    return () => arrive.stop();
+  }, [fade, slides, reduceMotion, shown]);
+  // Made once: a node made again while the native thread animates it would jump to where it began.
+  const look = useMemo(
+    () =>
+      slides
+        ? {
+            opacity: shown.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1] }),
+            transform: [
+              {
+                translateX: shown.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [sideOf(from) * SLIDE, 0],
+                }),
+              },
+            ],
+          }
+        : { opacity: shown },
+    [slides, from, shown],
+  );
+  return (
+    <Animated.View testID={testID} style={[style, look]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * `blend`: every view shown, kept in one keyed list -- the one chosen in the page's flow, the rest
+ * laid over it while they fade, then put away (still mounted, so coming back is instant).
+ */
 function Blend({
   swapKey,
   from,
@@ -91,20 +182,21 @@ function Blend({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
+  // The tap's own render only moves the control; the view switched to is drawn in the next,
+  // which React can put off and break up, so the tap answers at once and the old view stays whole
+  // until the new one is ready.
+  const shownKey = useDeferredValue(swapKey);
+  // What each view was last drawn with: the one shown, its latest; the others as they were left
+  // (so the tap's own render draws none of them again -- not even one kept and coming back).
+  const nodes = useRef(new Map<string, ReactNode>());
+  if (swapKey === shownKey) nodes.current.set(swapKey, children);
+  const firstKey = useRef(swapKey);
+  const order = useRef<string[]>([]);
+  if (!order.current.includes(shownKey)) order.current.push(shownKey);
+  // The views that have finished fading out, put away until they're chosen again.
+  const away = useRef(new Set<string>());
+  away.current.delete(shownKey);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const current = useRef<Shown>({ key: swapKey, node: children });
-  const leaving = useRef<(Shown & { toward?: Side })[]>([]);
-  const swapped = useRef(false);
-  if (current.current.key !== swapKey) {
-    swapped.current = true;
-    // The one being left goes the way the new one came from's opposite; one coming back stops going.
-    const left = current.current;
-    leaving.current = [
-      ...leaving.current.filter((layer) => layer.key !== swapKey && layer.key !== left.key),
-      { ...left, toward: from === 'right' ? 'left' : from === 'left' ? 'right' : undefined },
-    ];
-  }
-  current.current = { key: swapKey, node: children };
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -112,128 +204,159 @@ function Blend({
     },
     [],
   );
-  const gone = (key: string) => {
+  const putAway = useCallback((key: string) => {
     if (!mounted.current) return;
-    leaving.current = leaving.current.filter((layer) => layer.key !== key);
+    away.current.add(key);
     redraw();
-  };
-  const layers = [...leaving.current, current.current];
+  }, []);
   return (
     <View testID={testID} style={style}>
-      {layers.map((layer) => {
-        const going = layer !== current.current;
+      {order.current.map((key) => {
+        const chosen = key === shownKey;
         return (
-          <Layer
-            key={layer.key}
-            fade={swapped.current}
-            from={going ? undefined : from}
-            leaving={going ? ((layer as { toward?: Side }).toward ?? 'none') : undefined}
-            onGone={going ? () => gone(layer.key) : undefined}
+          <BlendLayer
+            key={key}
+            layerKey={key}
+            chosen={chosen}
+            from={chosen ? from : undefined}
+            first={key === firstKey.current}
+            away={!chosen && away.current.has(key)}
+            onAway={putAway}
           >
-            {layer.node}
-          </Layer>
+            {nodes.current.get(key)}
+          </BlendLayer>
         );
       })}
     </View>
   );
 }
 
-function Layer({
-  fade,
+/**
+ * One of a blend's views. Memoised, so a view mid-fade is never drawn again by something else
+ * changing (a redraw would put its native-driven opacity back to where it began for a frame).
+ */
+const BlendLayer = memo(function BlendLayer({
+  layerKey,
+  chosen,
   from,
-  leaving,
-  onGone,
+  first,
+  away,
+  onAway,
   children,
-  style,
-  testID,
 }: {
-  fade: boolean;
+  layerKey: string;
+  chosen: boolean;
   from?: Side;
-  /** Leaving (`blend`): toward this side, or just fading ('none'). */
-  leaving?: Side | 'none';
-  onGone?: () => void;
+  /** The view the page opened on: there from the start, never faded in. */
+  first: boolean;
+  /** Faded out and put away: not drawn at all until it's chosen again. */
+  away: boolean;
+  onAway: (key: string) => void;
   children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-  testID?: string;
 }) {
   const reduceMotion = useReduceMotionPreference();
-  const shown = useRef(new Animated.Value(fade ? 0 : 1)).current;
-  // The side it slides from or to (-1 left, 1 right, 0 in place); how far is how faded it is.
-  const side = useRef(new Animated.Value(from === 'left' ? -1 : from === 'right' ? 1 : 0)).current;
-  const going = leaving !== undefined;
+  const shownAbove = useShown();
+  // How far it's arrived (0 at its side, unseen; 1 in place), how much of it is kept (1, fading
+  // to 0 as it leaves), and the side it arrives from (-1 left, 1 right, 0 in place).
+  const arrived = useRef(new Animated.Value(first ? 1 : 0)).current;
+  const kept = useRef(new Animated.Value(1)).current;
+  const side = useRef(new Animated.Value(0)).current;
+  // Gone (or never shown): its next arrival starts from its side. Still fading out, it comes back.
+  const gone = useRef(!first);
   useEffect(() => {
-    if (going) {
-      if (!reduceMotion && leaving !== 'none') side.setValue(leaving === 'left' ? -1 : 1);
-      const out = Animated.timing(shown, {
+    if (!chosen) {
+      const leave = Animated.timing(kept, {
         toValue: 0,
         duration: reduceMotion ? durations.reducedFade : LEAVE_MS,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       });
-      out.start(({ finished }) => {
-        if (finished) onGone?.();
+      leave.start(({ finished }) => {
+        if (!finished) return;
+        gone.current = true;
+        onAway(layerKey);
       });
-      return () => out.stop();
+      return () => leave.stop();
     }
-    if (!fade) return undefined;
-    // Arriving (or coming back while it was still leaving): it settles into place from its side.
-    const slides = from !== undefined && !reduceMotion;
-    side.setValue(from === 'left' ? -1 : from === 'right' ? 1 : 0);
-    const arrive = slides
-      ? Animated.spring(shown, { toValue: 1, ...springs.arrive, useNativeDriver: true })
-      : Animated.timing(shown, {
+    if (!gone.current) {
+      // Chosen again before it had gone (or the page's first): back from wherever it is.
+      const back = Animated.parallel([
+        Animated.timing(kept, {
           toValue: 1,
-          duration: reduceMotion ? durations.reducedFade : durations.crossfade,
+          duration: durations.crossfade,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
-        });
+        }),
+        Animated.spring(arrived, { toValue: 1, ...springs.arrive, useNativeDriver: true }),
+      ]);
+      back.start();
+      return () => back.stop();
+    }
+    gone.current = false;
+    // Unseen first (arrived 0 before kept 1), then from its side.
+    arrived.setValue(0);
+    kept.setValue(1);
+    side.setValue(reduceMotion ? 0 : sideOf(from));
+    const arrive = reduceMotion
+      ? Animated.timing(arrived, {
+          toValue: 1,
+          duration: durations.crossfade,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        })
+      : Animated.spring(arrived, { toValue: 1, ...springs.arrive, useNativeDriver: true });
     arrive.start();
     return () => arrive.stop();
-    // Once per arrival or departure: `onGone` changes every render.
+    // Once each time it's chosen or left; where it comes from is read as it's chosen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [going, fade, from, reduceMotion, shown, side]);
-  const moves = !reduceMotion && (from !== undefined || (going && leaving !== 'none'));
-  return (
-    <Animated.View
-      testID={testID}
-      pointerEvents={going ? 'none' : undefined}
-      accessibilityElementsHidden={going}
-      importantForAccessibility={going ? 'no-hide-descendants' : undefined}
-      style={[
-        style,
-        going && styles.leaving,
+  }, [chosen]);
+  // Made once, so nothing animating is ever handed a new node. It shows only once what's leaving
+  // has nearly gone (a quarter of the way in), and is all there three quarters of the way.
+  const look = useMemo(
+    () => ({
+      opacity: Animated.multiply(
+        arrived.interpolate({
+          inputRange: [0, 0.25, 0.75, 1],
+          outputRange: [0, 0, 1, 1],
+          extrapolate: 'clamp',
+        }),
+        kept,
+      ),
+      transform: [
         {
-          opacity: moves
-            ? shown.interpolate({
-                inputRange: [0, 0.5, 1],
-                outputRange: [0, 1, 1],
-                extrapolate: 'clamp',
-              })
-            : shown,
+          translateX: Animated.multiply(
+            side,
+            arrived.interpolate({ inputRange: [0, 1], outputRange: [SETTLE, 0] }),
+          ),
         },
-        moves && {
-          transform: [
-            {
-              translateX: Animated.multiply(
-                side,
-                shown.interpolate({ inputRange: [0, 1], outputRange: [SLIDE, 0] }),
-              ),
-            },
-          ],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
+      ],
+    }),
+    [arrived, kept, side],
   );
-}
+  return (
+    <ShownContext.Provider value={shownAbove && chosen}>
+      <Animated.View
+        pointerEvents={chosen ? undefined : 'none'}
+        accessibilityElementsHidden={!chosen}
+        importantForAccessibility={chosen ? undefined : 'no-hide-descendants'}
+        style={[!chosen && styles.over, away && styles.away, look]}
+      >
+        {children}
+      </Animated.View>
+    </ShownContext.Provider>
+  );
+});
 
 const styles = StyleSheet.create({
   // What's leaving lies over what's arriving, where it was, until it's gone.
-  leaving: {
+  over: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
+  },
+  // Put away: still mounted (so it comes back as it was), but not laid out or drawn.
+  away: {
+    display: 'none',
   },
 });

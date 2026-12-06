@@ -292,8 +292,8 @@ export function ProgressOverviewScreen({ navigation, route }: Props) {
                   stretch
                   sliding
                 />
-                {/* A view switched to comes in from its side as the last eases out (Harbir,
-                    2026-12-05: "smoother and more natural"). */}
+                {/* A view switched to fades through from the last, settling in from its side, and
+                    each is kept once shown (Harbir, 2026-12-05: "smoother and more natural"). */}
                 <CrossFade blend swapKey={shownView} from={viewFrom}>
                   {shownView === 'allTime' ? (
                     <AllTimeSection
