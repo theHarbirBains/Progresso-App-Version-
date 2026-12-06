@@ -292,12 +292,12 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   title: {
-    ...typeScale.display,
+    ...typeScale.largeTitle,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     textAlign: 'center',
     marginTop: spacing.md,

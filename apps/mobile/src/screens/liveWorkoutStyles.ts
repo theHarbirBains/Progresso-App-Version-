@@ -45,7 +45,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     gap: widgetGap,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
     marginTop: spacing.md,
   },
@@ -66,7 +66,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     alignItems: 'center',
   },
   statValue: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   statLabel: {
@@ -124,17 +124,17 @@ export const liveWorkoutStyles = StyleSheet.create({
     marginTop: spacing.md,
     paddingTop: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   rangeBody: {
     flex: 1,
   },
   rangeText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   rangeValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   rangeNote: {
@@ -148,7 +148,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
 
   // ---- Exercise section ------------------------------------------------------
@@ -346,7 +346,7 @@ export const liveWorkoutStyles = StyleSheet.create({
   },
   setIndex: {
     width: SET_NUMBER_WIDTH,
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textSecondary,
   },
   // The number being logged is the hero of the row: a 48pt-tall attempt box (Meet Day: 6pt
@@ -387,7 +387,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     height: minTouchTarget + spacing.xs,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -490,7 +490,7 @@ export const liveWorkoutStyles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   sessionCueText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     flex: 1,
   },

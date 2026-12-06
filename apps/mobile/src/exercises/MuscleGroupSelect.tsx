@@ -99,20 +99,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
   },
   fieldValue: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
   placeholder: {
     color: colors.textMuted,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     marginBottom: spacing.sm,
   },

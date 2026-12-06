@@ -77,7 +77,7 @@ describe('ListRow', () => {
     render(<ListRow testID="row" title="Weight" value="82.5 kg" />);
 
     const style = StyleSheet.flatten(screen.getByText('82.5 kg').props.style);
-    expect(style.fontFamily).toBe(fonts.monoBold);
+    expect(style.fontFamily).toBe(fonts.mono);
   });
 
   it('prefers custom trailing content over the value and the chevron', () => {
@@ -104,7 +104,7 @@ describe('ListRow', () => {
     rerender(<ListRow testID="row" title="A" divider />);
     const style = StyleSheet.flatten(screen.getByTestId('row').props.style);
     expect(style.borderTopWidth).toBe(StyleSheet.hairlineWidth);
-    expect(style.borderTopColor).toBe(colors.divider);
+    expect(style.borderTopColor).toBe(colors.hairline);
   });
 
   it('is at least 44pt tall, so it is comfortable to hit', () => {

@@ -14,7 +14,7 @@ export const startWorkoutStyles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
     marginBottom: spacing.sm,
   },

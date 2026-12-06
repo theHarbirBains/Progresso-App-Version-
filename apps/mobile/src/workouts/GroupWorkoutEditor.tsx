@@ -774,7 +774,7 @@ const styles = StyleSheet.create({
     gap: widgetGap,
   },
   error: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.destructive,
   },
   customExerciseModal: {

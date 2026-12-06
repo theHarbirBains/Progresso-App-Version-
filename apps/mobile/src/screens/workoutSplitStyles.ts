@@ -29,7 +29,7 @@ export const workoutSplitStyles = StyleSheet.create({
     paddingHorizontal: SPLITS_GUTTER,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 
@@ -43,7 +43,7 @@ export const workoutSplitStyles = StyleSheet.create({
 
   // ---- Split view (read-only) ----------------------------------------------
   dayName: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   // A day's planned exercises, and the way into its plan.
@@ -55,7 +55,7 @@ export const workoutSplitStyles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   planAction: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
   },
   // A day's muscle groups as plain text in a wrapping line -- no chips or
   // badges: they are read-only information, not controls.
@@ -68,15 +68,15 @@ export const workoutSplitStyles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   muscleLabel: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
   },
   muscleSeparator: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   noGroups: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: spacing.xs,
   },
@@ -104,11 +104,11 @@ export const workoutSplitStyles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
     backgroundColor: colors.surfaceRaised,
   },
   chipText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     fontFamily: typeScale.label.fontFamily,
     color: colors.textSecondary,
   },

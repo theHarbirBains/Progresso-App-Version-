@@ -144,11 +144,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   help: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   wheels: {
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });

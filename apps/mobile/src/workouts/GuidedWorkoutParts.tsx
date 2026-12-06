@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   planDone: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     textAlign: 'center',
     paddingHorizontal: spacing.lg,
@@ -213,11 +213,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   nextName: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   nextLine: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   startPill: {

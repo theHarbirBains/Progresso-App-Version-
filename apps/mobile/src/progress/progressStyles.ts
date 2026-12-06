@@ -174,7 +174,7 @@ export const progressStyles = StyleSheet.create({
   },
 
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
     marginBottom: spacing.md,
   },
@@ -292,7 +292,7 @@ export const progressStyles = StyleSheet.create({
     borderWidth: 1,
   },
   shareButtonText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     fontFamily: fonts.semibold,
   },
 });

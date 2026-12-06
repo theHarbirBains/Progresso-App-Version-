@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.md,
   },
   actionText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     fontFamily: typeScale.label.fontFamily,
   },
 });

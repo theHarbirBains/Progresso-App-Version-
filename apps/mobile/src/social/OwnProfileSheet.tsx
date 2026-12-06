@@ -54,7 +54,7 @@ export function OwnProfileSheet({
 
 const styles = StyleSheet.create({
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     marginBottom: spacing.sm,
   },

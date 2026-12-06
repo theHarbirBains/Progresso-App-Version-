@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   line: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   actions: {

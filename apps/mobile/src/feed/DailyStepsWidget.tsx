@@ -138,13 +138,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   count: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     fontFamily: fonts.monoBold,
     color: colors.textPrimary,
     marginTop: spacing.xs,
   },
   connect: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     marginTop: spacing.xs,
   },

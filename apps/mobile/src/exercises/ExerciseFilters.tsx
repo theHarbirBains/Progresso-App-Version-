@@ -237,11 +237,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   sheetNote: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
     marginBottom: spacing.xs,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   count: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     fontFamily: fonts.mono,
     color: colors.textMuted,
   },

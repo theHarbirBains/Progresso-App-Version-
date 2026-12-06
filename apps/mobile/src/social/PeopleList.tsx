@@ -180,7 +180,7 @@ export const peopleRowStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   error: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });

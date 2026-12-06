@@ -54,7 +54,7 @@ export function FilterChips<T extends string>({
               styles.chip,
               selected
                 ? { backgroundColor: accentColor, borderColor: accentColor }
-                : { borderColor: colors.border },
+                : { borderColor: colors.hairlineStrong },
             ]}
             onPress={() => onChange(option.value)}
             hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   chipText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: typeScale.label.fontFamily,
     flexShrink: 0,
   },

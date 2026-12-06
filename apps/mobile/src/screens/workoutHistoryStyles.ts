@@ -59,7 +59,7 @@ export const workoutHistoryStyles = StyleSheet.create({
   // workout in progress") -- layout-only: its colour comes at render time
   // (WorkoutHistoryScreen), at the top of the calendar widget.
   actionLine: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     marginBottom: spacing.sm,
   },
   // Choose a Workout Split, under Start New Workout when there's no split.
@@ -70,7 +70,7 @@ export const workoutHistoryStyles = StyleSheet.create({
   // Between what's next and the month's calendar, in their one widget.
   planDivider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.hairline,
     marginVertical: spacing.lg,
   },
 
@@ -80,7 +80,7 @@ export const workoutHistoryStyles = StyleSheet.create({
     gap: widgetGap,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });

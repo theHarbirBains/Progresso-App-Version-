@@ -49,14 +49,14 @@ export const feedStyles = StyleSheet.create({
   // `colors.textPrimary` at render time (FeedScreen), off-white over the
   // photo's darkened text side.
   nextWorkoutDayName: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
   },
   nextWorkoutMuscles: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     marginTop: 2,
   },
   nextWorkoutMeta: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     marginTop: spacing.sm,
   },
   nextWorkoutAction: {

@@ -17,7 +17,7 @@ export const workoutDetailStyles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 
@@ -156,16 +156,16 @@ export const workoutDetailStyles = StyleSheet.create({
     marginTop: spacing.sm,
     paddingTop: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   gymName: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
     flexShrink: 1,
   },
   gymAddress: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     flex: 1,
   },

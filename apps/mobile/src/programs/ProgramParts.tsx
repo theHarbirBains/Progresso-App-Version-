@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   cardName: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     fontFamily: fonts.displayHeavy,
     color: colors.textPrimary,
   },
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     ...typeScale.label,
   },
   cardMeta: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
   },
   cardLevels: {
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   noteText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
     flex: 1,
   },
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   checkText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
     flex: 1,
   },

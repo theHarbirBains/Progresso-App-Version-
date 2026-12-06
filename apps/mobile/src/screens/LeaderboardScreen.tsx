@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
   },
   muscleName: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
   },
 });

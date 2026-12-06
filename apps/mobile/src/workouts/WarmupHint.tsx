@@ -103,11 +103,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipText: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     fontSize: 13,
   },
   text: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
     flex: 1,
   },

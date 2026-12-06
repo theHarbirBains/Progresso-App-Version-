@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(colors.background, 0.6),
   },
   errorText: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   // Subtle: a small dark circle in the corner, never over the movement.

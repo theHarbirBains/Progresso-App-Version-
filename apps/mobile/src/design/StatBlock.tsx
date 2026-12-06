@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   value: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
   },
   label: {
     ...typeScale.caption,

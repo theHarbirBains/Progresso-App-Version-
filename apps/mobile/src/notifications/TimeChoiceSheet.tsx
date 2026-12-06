@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   wheels: {
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   preview: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     textAlign: 'center',
   },

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Text } from './Text';
-import { colors, fonts, minTouchTarget, radii, spacing, typeScale } from './theme';
+import { colors, minTouchTarget, spacing, typeScale } from './theme';
 
 export interface ListRowProps {
   title: string;
@@ -19,7 +19,7 @@ export interface ListRowProps {
   detail?: string;
   /** testID for the title text itself, for a screen that needs to assert on it. */
   titleTestID?: string;
-  /** A Feather glyph shown in a small neutral well on the left. Ignored when `leading` is given. */
+  /** A Feather glyph on the left, bare at 20pt in muted ink (Meet Day: no icon in a tinted well). Ignored when `leading` is given. */
   icon?: keyof typeof Feather.glyphMap;
   /** Fully custom leading content (an avatar, a thumbnail). Takes precedence over `icon`. */
   leading?: ReactNode;
@@ -79,11 +79,11 @@ export function ListRow({
       {leading ? (
         leading
       ) : icon ? (
-        <View style={styles.iconWell}>
+        <View style={styles.icon}>
           <Feather
             name={icon}
-            size={18}
-            color={destructive ? colors.destructive : colors.textSecondary}
+            size={20}
+            color={destructive ? colors.destructive : colors.textMuted}
           />
         </View>
       ) : null}
@@ -161,43 +161,38 @@ const styles = StyleSheet.create({
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   disabled: {
     opacity: 0.5,
   },
-  iconWell: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surfaceLift,
+  // The glyph's own column, so the titles of a group of rows line up whether or not each has one.
+  icon: {
+    width: 24,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   body: {
     flex: 1,
   },
+  // Meet Day's row: the title in reading size, its second line a step down and quieter.
   title: {
-    ...typeScale.callout,
-    fontFamily: fonts.semibold,
+    ...typeScale.reading,
     color: colors.textPrimary,
   },
   destructiveTitle: {
     color: colors.destructive,
   },
   subtitle: {
-    ...typeScale.secondary,
+    ...typeScale.subhead,
     color: colors.textSecondary,
-    marginTop: 2,
   },
   detail: {
-    ...typeScale.caption,
+    ...typeScale.footnote,
     color: colors.textMuted,
     marginTop: 2,
   },
   value: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textSecondary,
   },
 });

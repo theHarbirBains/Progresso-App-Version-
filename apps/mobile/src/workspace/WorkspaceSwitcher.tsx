@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   pillTitle: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   panelTitle: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
     color: colors.textPrimary,
     marginBottom: spacing.sm,
   },
@@ -311,15 +311,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   optionTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   optionSubtitle: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   optionDescription: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: 2,
   },

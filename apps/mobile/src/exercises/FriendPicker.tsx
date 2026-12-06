@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
     backgroundColor: colors.surfaceRaised,
   },
   triggerText: {
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   list: {

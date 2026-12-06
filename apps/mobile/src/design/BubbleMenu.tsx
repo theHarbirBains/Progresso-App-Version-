@@ -124,7 +124,7 @@ const rowStyles = StyleSheet.create({
     minHeight: minTouchTarget,
   },
   label: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },

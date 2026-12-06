@@ -10,7 +10,7 @@ export const chooseWorkoutSplitStyles = StyleSheet.create({
     gap: spacing.xxl,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });

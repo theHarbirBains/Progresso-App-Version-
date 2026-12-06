@@ -470,7 +470,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   unitValue: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flexShrink: 1,
   },

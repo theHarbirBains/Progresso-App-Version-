@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { withAlpha } from '../theme/accentColor';
-import { colors, widgetFillAlpha } from './theme';
+import { colors } from './theme';
 
 export type GlassVariant = 'surface' | 'chrome';
 
@@ -31,7 +31,9 @@ interface Props {
 // visible through it while its text keeps measured contrast -- see
 // DESIGN.md §3b -- app-wide, from this one shared token rather than
 // per-screen overrides.
-const FILL_ALPHA: Record<GlassVariant, number> = { surface: widgetFillAlpha, chrome: 0.8 };
+// Meet Day retired glass on content (2026-12-05): a surface is solid, its edge a hairline. Only
+// chrome -- the tab bar, sheets -- keeps the system's blur, one at a time.
+const FILL_ALPHA: Record<GlassVariant, number> = { surface: 1, chrome: 0.8 };
 const BLUR_INTENSITY: Record<GlassVariant, number> = { surface: 24, chrome: 46 };
 
 /**
@@ -52,7 +54,7 @@ export function GlassBackground({
 }: Props) {
   const base = tintColor ?? (variant === 'chrome' ? colors.surfaceRaised : colors.surface);
   const edge =
-    borderColor ?? (variant === 'chrome' ? colors.glassBorderStrong : colors.glassBorder);
+    borderColor ?? (variant === 'chrome' ? colors.glassBorderStrong : colors.hairline);
 
   return (
     <View testID={testID} style={StyleSheet.absoluteFill} pointerEvents="none">

@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
     padding: spacing.lg,
     marginBottom: spacing.md,
   },
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     marginRight: spacing.md,
   },
   label: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     fontFamily: fonts.display,
   },
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   description: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },

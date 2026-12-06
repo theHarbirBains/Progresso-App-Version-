@@ -46,7 +46,7 @@ export function LiveSetActions({
           style={[
             styles.setCompleteButton,
             {
-              borderColor: completed ? accentColor : colors.border,
+              borderColor: completed ? accentColor : colors.hairlineStrong,
               backgroundColor: completed ? accentColor : 'transparent',
             },
           ]}

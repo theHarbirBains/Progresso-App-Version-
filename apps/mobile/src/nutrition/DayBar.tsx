@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   labelText: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   dots: {

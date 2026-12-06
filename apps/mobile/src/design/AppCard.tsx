@@ -87,8 +87,10 @@ export function AppCard({
 
   const outline = variant === 'outline';
   const cardStyle = [styles.card, outline && styles.outline, style];
-  const tintColor = hero ? colors.surfaceHero : undefined;
-  const borderColor = hero ? colors.borderHero : undefined;
+  // The hero is Card's hero (Meet Day): the raised surface with a stronger hairline, never an amber
+  // tint or edge -- amber is earned by the one action and the key number.
+  const tintColor = undefined;
+  const borderColor = hero ? colors.hairlineStrong : undefined;
 
   const content = (
     <InsideCardContext.Provider value={true}>

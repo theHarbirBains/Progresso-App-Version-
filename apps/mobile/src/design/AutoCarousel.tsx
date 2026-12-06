@@ -217,6 +217,7 @@ export function AutoCarousel<T>({
         horizontal
         pagingEnabled
         directionalLockEnabled
+        keyboardDismissMode="on-drag"
         showsHorizontalScrollIndicator={false}
         // Until its width is known it can't sit on its first real slide: hidden, never a flash of
         // the copy before it.

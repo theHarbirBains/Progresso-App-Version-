@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   label: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textSecondary,
   },

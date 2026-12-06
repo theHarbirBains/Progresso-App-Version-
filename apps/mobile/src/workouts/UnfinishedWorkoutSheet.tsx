@@ -87,19 +87,19 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   name: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   summary: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   actions: {

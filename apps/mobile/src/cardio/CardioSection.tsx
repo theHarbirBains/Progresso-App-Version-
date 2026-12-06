@@ -180,11 +180,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   timeTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   note: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },
@@ -197,18 +197,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   totalRow: {
-    borderTopColor: colors.border,
+    borderTopColor: colors.hairline,
   },
   timeLabel: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     flex: 1,
   },
   timeValue: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   totalText: {

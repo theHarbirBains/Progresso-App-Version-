@@ -438,12 +438,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     flex: 1,
   },
   caption: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: -spacing.sm,
   },
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   lastFigures: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.mono,
     color: colors.textPrimary,
   },
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });

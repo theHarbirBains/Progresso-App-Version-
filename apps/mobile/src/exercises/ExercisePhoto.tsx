@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   initial: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textSecondary,
   },
 });

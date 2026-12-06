@@ -356,13 +356,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoLabel: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     flex: 1,
     minWidth: 0,
     color: colors.textPrimary,
   },
   change: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
   },
   // Adjust and Change, side by side at the line's end, each a full 44pt target.
@@ -379,11 +379,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   sheetNote: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },

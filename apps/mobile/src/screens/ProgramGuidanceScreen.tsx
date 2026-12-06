@@ -93,18 +93,18 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   title: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
     color: colors.textPrimary,
   },
   summary: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
   },
   paragraphs: {
     gap: spacing.md,
   },
   paragraph: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondaryBright,
   },
   points: {

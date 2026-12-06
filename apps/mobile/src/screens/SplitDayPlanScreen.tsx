@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   heroLine: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },
@@ -422,11 +422,11 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   emptyTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   emptyLine: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     textAlign: 'center',
   },
@@ -484,13 +484,13 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   sets: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textPrimary,
     minWidth: 28,
     textAlign: 'center',
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });

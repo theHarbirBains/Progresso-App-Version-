@@ -73,7 +73,7 @@ export function TextInput({
 }: Props) {
   const [focused, setFocused] = useState(false);
 
-  const borderColor = error ? colors.destructive : focused ? colors.textSecondary : colors.border;
+  const borderColor = error ? colors.destructive : focused ? colors.textSecondary : colors.hairlineStrong;
 
   return (
     <View>
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     paddingTop: INPUT_PADDING - TEXT_LIFT,
     paddingBottom: INPUT_PADDING + TEXT_LIFT,
     color: colors.textPrimary,
-    ...typeScale.body,
+    ...typeScale.subhead,
   },
   errorText: {
     ...typeScale.caption,

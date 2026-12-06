@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   },
   // Tabular figures: a count changing (a like) never shifts the bar.
   count: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     fontVariant: ['tabular-nums'],
   },

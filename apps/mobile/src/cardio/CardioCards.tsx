@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   name: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     flex: 1,
   },
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   notes: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.sm,
   },
@@ -175,14 +175,14 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: 2,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   lastLabel: {
     ...typeScale.caption,
     color: colors.textSecondary,
   },
   lastFigures: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.mono,
     color: colors.textSecondary,
   },

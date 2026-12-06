@@ -98,11 +98,11 @@ export function ProgramSwapSheet({
 
 const styles = StyleSheet.create({
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   aim: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: spacing.xs,
     marginBottom: spacing.sm,

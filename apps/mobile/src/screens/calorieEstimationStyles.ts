@@ -49,8 +49,8 @@ export const calorieEstimationStyles = StyleSheet.create({
     flex: 1,
   },
   tileTitle: {
-    ...typeScale.callout,
-    fontFamily: typeScale.cardTitle.fontFamily,
+    ...typeScale.subhead,
+    fontFamily: typeScale.headline.fontFamily,
     color: colors.textPrimary,
   },
   tileLabel: {
@@ -62,7 +62,7 @@ export const calorieEstimationStyles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   ageValue: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   measureHead: {
@@ -72,7 +72,7 @@ export const calorieEstimationStyles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   measureValue: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     color: colors.textPrimary,
     marginTop: 2,
   },
@@ -93,7 +93,7 @@ export const calorieEstimationStyles = StyleSheet.create({
 
   // Picker sheets.
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     marginBottom: spacing.md,
   },

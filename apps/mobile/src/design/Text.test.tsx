@@ -130,9 +130,6 @@ describe('type scale', () => {
       'figureL',
       'figureM',
       'figureS',
-      'statLarge',
-      'statMedium',
-      'statSmall',
     ]);
   });
 
@@ -167,7 +164,7 @@ describe('Text in every theme', () => {
   it('sets titles in Barlow Condensed and bold text in Barlow Bold, whatever the theme -- a theme is only an accent', () => {
     render(
       <>
-        <Text testID="title" style={typeScale.screenTitle}>
+        <Text testID="title" style={typeScale.title2}>
           Title
         </Text>
         <Text testID="bold" style={{ fontWeight: '700' }}>

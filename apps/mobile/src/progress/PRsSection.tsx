@@ -122,7 +122,7 @@ export function PRsSection({
     <View style={styles.sectionFill}>
       <Text
         testID="progress-prs-count"
-        style={[typeScale.cardTitle, { color: colors.textPrimary, marginBottom: 8 }]}
+        style={[typeScale.headline, { color: colors.textPrimary, marginBottom: 8 }]}
       >
         {rows.length} {rows.length === 1 ? 'Record' : 'Records'}
       </Text>

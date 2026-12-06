@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     height: TILE_HEIGHT,
     borderRadius: radii.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
     backgroundColor: colors.background,
     overflow: 'hidden',
   },

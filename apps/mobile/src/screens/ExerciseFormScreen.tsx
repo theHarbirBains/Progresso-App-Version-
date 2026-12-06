@@ -899,7 +899,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
   setup: {

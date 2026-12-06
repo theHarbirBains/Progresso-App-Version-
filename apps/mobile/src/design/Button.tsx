@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   },
   secondary: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
   },
   secondaryText: {
     color: colors.textPrimary,

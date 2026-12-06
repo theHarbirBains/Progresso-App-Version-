@@ -54,12 +54,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textMuted,
     textAlign: 'center',
   },
   description: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
     textAlign: 'center',
   },

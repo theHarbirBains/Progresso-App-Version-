@@ -120,14 +120,14 @@ const styles = StyleSheet.create({
   },
   plain: {
     backgroundColor: colors.surfaceRaised,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
   },
   // Lined up under the set's number above it.
   dropGlyph: {
     marginLeft: 6,
   },
   label: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     fontSize: 13,
   },
   chevron: {

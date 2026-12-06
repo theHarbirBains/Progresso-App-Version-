@@ -65,12 +65,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   message: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   retryText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.display,
   },
 });

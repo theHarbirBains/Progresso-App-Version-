@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   intro: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   days: {
@@ -629,16 +629,16 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sectionTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     fontFamily: fonts.displayHeavy,
     color: colors.textPrimary,
   },
   sectionBlurb: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   sectionCount: {
-    ...typeScale.statSmall,
+    ...typeScale.figureM,
     color: colors.textMuted,
   },
   listCard: {
@@ -653,7 +653,7 @@ const styles = StyleSheet.create({
   },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
   },
   rowWords: {
     flex: 1,
@@ -661,7 +661,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowName: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.semibold,
     color: colors.textPrimary,
   },
@@ -701,7 +701,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   sheetTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
     marginBottom: spacing.sm,
   },

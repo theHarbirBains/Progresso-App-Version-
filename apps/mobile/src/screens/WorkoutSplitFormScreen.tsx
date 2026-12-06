@@ -655,7 +655,7 @@ const local = StyleSheet.create({
     color: colors.textMuted,
   },
   nameHelp: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.md,
   },
@@ -690,7 +690,7 @@ const local = StyleSheet.create({
     marginTop: spacing.lg,
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.hairline,
     gap: spacing.sm,
   },
   planHead: {
@@ -728,7 +728,7 @@ const local = StyleSheet.create({
     gap: 2,
   },
   addPlanTitle: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: fonts.display,
   },
   addPlanLine: {
@@ -741,12 +741,12 @@ const local = StyleSheet.create({
     gap: spacing.md,
   },
   planName: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textPrimary,
     flex: 1,
   },
   planSets: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     fontFamily: fonts.mono,
     color: colors.textSecondaryBright,
   },
@@ -761,7 +761,7 @@ const local = StyleSheet.create({
     minHeight: minTouchTarget,
   },
   planSummary: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     flex: 1,
   },
@@ -769,11 +769,11 @@ const local = StyleSheet.create({
     ...typeScale.label,
   },
   quickTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   quickLine: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: spacing.xs,
     marginBottom: spacing.md,

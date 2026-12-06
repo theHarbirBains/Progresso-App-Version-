@@ -30,7 +30,7 @@ export const personProfileStyles = StyleSheet.create({
     gap: spacing.lg,
   },
   avatarInitial: {
-    ...typeScale.display,
+    ...typeScale.title1,
     color: colors.textSecondary,
   },
   identityText: {
@@ -246,7 +246,7 @@ export const personProfileStyles = StyleSheet.create({
     color: colors.textPrimary,
   },
   sheetSubtitle: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
     marginTop: 2,
     marginBottom: spacing.md,

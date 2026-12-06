@@ -533,17 +533,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   errorText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
     textAlign: 'center',
   },
   actionError: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
     textAlign: 'center',
   },
   actionNote: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     textAlign: 'center',
   },

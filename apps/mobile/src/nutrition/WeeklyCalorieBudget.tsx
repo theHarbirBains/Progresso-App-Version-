@@ -349,11 +349,11 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   value: {
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     color: colors.textPrimary,
   },
   target: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
   // The macros' bar, a little heavier: it's this widget's one figure.

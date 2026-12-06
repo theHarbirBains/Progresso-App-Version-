@@ -15,11 +15,11 @@ describe('GlassBackground', () => {
     expect(screen.queryByTestId('glass-blur')).toBeNull();
   });
 
-  it('tints a widget translucently, so the background photo shows through it', () => {
+  it('fills a surface solidly (Meet Day: no glass on content)', () => {
     render(<GlassBackground testID="glass" />);
 
-    // colors.surface (#1C1916) at 80%, the same opacity as Card's fill.
+    // colors.surface (#1C1916), solid.
     const fill = StyleSheet.flatten(screen.getByTestId('glass-fill').props.style);
-    expect(fill.backgroundColor).toBe('rgba(28, 25, 22, 0.8)');
+    expect(fill.backgroundColor).toBe('rgba(28, 25, 22, 1)');
   });
 });

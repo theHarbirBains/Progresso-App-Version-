@@ -19,11 +19,11 @@ export const logPastWorkoutStyles = StyleSheet.create({
     gap: spacing.md,
   },
   hint: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   removeExerciseGlyph: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textMuted,
   },
   // "Last time · Nov 28, 2026": when the session its LAST column compares with was.

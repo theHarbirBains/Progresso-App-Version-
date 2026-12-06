@@ -113,11 +113,11 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   pointTitle: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   pointBody: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
   },
 });

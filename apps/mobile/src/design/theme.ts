@@ -157,46 +157,35 @@ export const fonts = {
   monoBold: 'JetBrainsMono_700Bold',
 } as const;
 
-// The complete type scale. Use these; do not hand-pick a `fontSize`. Eight
-// text tokens plus three numeric readouts replace the 16 distinct literal
-// sizes the app had drifted into (10-30px) -- in particular `callout` (14)
-// exists because 14 was already the single most-used size, just without a
-// token.
+// The complete type scale (Meet Day, DESIGN.md §5). Use these; never hand-pick a `fontSize`. Every
+// style carries its line height, and tracking tightens as the size grows. Sentence case throughout --
+// nothing here is uppercase. The tokens from before Meet Day (screenTitle, cardTitle, the stat*
+// sizes, body, callout, secondary, display) are gone (2026-12-05): each screen reads one of these.
 export const typeScale = {
-  // Largest tier, above screenTitle -- for the rare hero/large-heading
-  // moment the reference design language calls for (e.g. a completion
-  // screen), not a general replacement for screenTitle.
-  display: { fontFamily: fonts.displayHeavy, fontSize: 32 },
-  screenTitle: { fontFamily: fonts.displayHeavy, fontSize: 24 },
-  cardTitle: { fontFamily: fonts.display, fontSize: 16 },
-  // Numeric readouts -- JetBrains Mono, the only place it is used.
-  statLarge: { fontFamily: fonts.monoBold, fontSize: 30 },
-  statMedium: { fontFamily: fonts.mono, fontSize: 19 },
-  statSmall: { fontFamily: fonts.monoBold, fontSize: 15 },
-  body: { fontFamily: fonts.body, fontSize: 15 },
-  // Dense list/row text: titles inside a row, button labels, compact meta.
-  callout: { fontFamily: fonts.body, fontSize: 14 },
-  // `secondary` already covers the "bodySmall" role (fontSize 13, muted
-  // supporting text) -- intentionally not duplicated under a second name.
-  secondary: { fontFamily: fonts.body, fontSize: 13 },
-  // Form-field label above an input -- distinct from a group's heading (`SectionHeader`,
-  // `headline` in `textMuted`). There's no uppercase, letter-spaced heading any more: that was
-  // the eyebrow look the no-AI-slop critique (2026-12-05, F5) flagged.
-  label: { fontFamily: fonts.displayMedium, fontSize: 13 },
-  caption: { fontFamily: fonts.displayMedium, fontSize: 11 },
-
-  // Meet Day's scale (DESIGN.md): each screen moves to these as it's redesigned, and the tokens
-  // above go once nothing uses them. Every one carries its line height; tracking tightens as the
-  // size grows. Sentence case throughout -- nothing here is uppercase.
+  // A tab's own title, and the one big moment on a page (a finish, a welcome).
   largeTitle: { fontFamily: fonts.display, fontSize: 36, lineHeight: 38, letterSpacing: -0.36 },
+  // The hero's name.
   title1: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30 },
+  // Section headings, a pushed page's title.
   title2: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26 },
+  // A workout's name in a row.
   title3: { fontFamily: fonts.displaySemibold, fontSize: 21, lineHeight: 24 },
+  // An exercise's name, a card's title, a group's heading.
   headline: { fontFamily: fonts.displaySemibold, fontSize: 17, lineHeight: 20 },
+  // Reading text and settings rows.
   reading: { fontFamily: fonts.body, fontSize: 17, lineHeight: 24 },
   buttonLabel: { fontFamily: fonts.displayMedium, fontSize: 17, lineHeight: 22 },
+  // A row's second line, body copy in a dense place.
   subhead: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21 },
+  // Notes, column heads, meta.
   footnote: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
+  // A form field's label above its input -- distinct from a group's heading (`SectionHeader`,
+  // `headline` in `textMuted`). There's no uppercase, letter-spaced heading any more: that was the
+  // eyebrow look the no-AI-slop critique (2026-12-05, F5) flagged.
+  label: { fontFamily: fonts.displayMedium, fontSize: 13, lineHeight: 18 },
+  // The smallest text: a badge, a chip's count, a tab label (12pt -- Meet Day lifted it from 11).
+  caption: { fontFamily: fonts.displayMedium, fontSize: 12, lineHeight: 16 },
+  // Figures -- JetBrains Mono, the only place it is used.
   figureHero: { fontFamily: fonts.monoBold, fontSize: 34, lineHeight: 36, letterSpacing: -0.68 },
   figureL: { fontFamily: fonts.monoBold, fontSize: 24, lineHeight: 28, letterSpacing: -0.48 },
   figureM: { fontFamily: fonts.mono, fontSize: 17, lineHeight: 22, letterSpacing: -0.34 },

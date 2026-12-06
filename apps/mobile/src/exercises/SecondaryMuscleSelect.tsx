@@ -52,7 +52,7 @@ export function SecondaryMuscleSelect({
                 styles.chip,
                 selected
                   ? { backgroundColor: accentColor, borderColor: accentColor }
-                  : { borderColor: colors.border },
+                  : { borderColor: colors.hairlineStrong },
               ]}
               onPress={() =>
                 onChange(
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   chipText: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     fontFamily: typeScale.label.fontFamily,
   },
   helperText: {

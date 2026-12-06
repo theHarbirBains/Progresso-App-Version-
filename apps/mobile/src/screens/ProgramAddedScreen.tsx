@@ -156,12 +156,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    ...typeScale.display,
+    ...typeScale.largeTitle,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   line: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     textAlign: 'center',
     paddingHorizontal: spacing.lg,
@@ -176,11 +176,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   splitName: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   splitDays: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondaryBright,
   },
   actions: {

@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   count: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.textSecondary,
   },
   card: {

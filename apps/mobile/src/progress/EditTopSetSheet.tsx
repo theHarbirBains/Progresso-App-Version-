@@ -162,11 +162,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   title: {
-    ...typeScale.cardTitle,
+    ...typeScale.headline,
     color: colors.textPrimary,
   },
   summary: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textSecondary,
   },
   fields: {
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   error: {
-    ...typeScale.callout,
+    ...typeScale.subhead,
     color: colors.destructive,
   },
 });

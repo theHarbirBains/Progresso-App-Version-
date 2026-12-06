@@ -75,14 +75,14 @@ const styles = StyleSheet.create({
     height: minTouchTarget + spacing.xs,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.hairlineStrong,
     backgroundColor: colors.surfaceRaised,
     color: colors.textPrimary,
-    ...typeScale.statMedium,
+    ...typeScale.figureM,
     textAlign: 'center',
   },
   unit: {
-    ...typeScale.secondary,
+    ...typeScale.footnote,
     color: colors.textMuted,
   },
 });

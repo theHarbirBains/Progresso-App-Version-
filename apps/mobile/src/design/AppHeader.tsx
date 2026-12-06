@@ -414,12 +414,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    ...typeScale.screenTitle,
+    ...typeScale.title2,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
-    ...typeScale.body,
+    ...typeScale.subhead,
     color: colors.textSecondary,
     marginTop: 2,
     textAlign: 'center',
